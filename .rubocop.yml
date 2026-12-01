@@ -1,0 +1,22 @@
+plugins:
+  - rubocop-rspec
+
+AllCops:
+  NewCops: enable
+  SuggestExtensions: false
+  TargetRubyVersion: 3.4
+  DisabledByDefault: true
+  Exclude:
+    - 'vendor/**/*'
+    - 'pkg/**/*'
+
+Lint:
+  Enabled: true
+
+Security:
+  Enabled: true
+
+Layout/TrailingWhitespace:
+  Enabled: true
+Layout/TrailingEmptyLines:
+  Enabled: true
