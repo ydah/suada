@@ -1,0 +1,6 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Presentation</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#121316;color:white;font:1rem system-ui}#stage{position:absolute;inset:0;overflow:hidden}#error{position:fixed;left:1rem;bottom:1rem;background:white;color:#84241e;padding:1rem;white-space:pre-wrap}</style></head><body>
+<main id="stage" aria-label="Audience slide"></main><pre id="error" role="alert" hidden></pre>
+<script type="module">import {start} from "./shell.js";import {showError} from "./viewer.js";start().catch(showError);</script>
+</body></html>

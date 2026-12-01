@@ -1,0 +1,81 @@
+# frozen_string_literal: true
+
+require "tmpdir"
+require "timeout"
+require "suada/errors"
+require "suada/watcher"
+require "suada/server"
+
+RSpec.describe Suada::Watcher do
+  it "detects equal-length saves with identical timestamps and additions to watched directories" do
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "deck.md")
+      File.write(file, "one")
+      stamp = File.mtime(file)
+      first = described_class.fingerprint([file, dir])
+      File.write(file, "two")
+      File.utime(stamp, stamp, file)
+      second = described_class.fingerprint([file, dir])
+      expect(second).not_to eq(first)
+      File.write(File.join(dir, "new.css"), "p {}")
+      expect(described_class.fingerprint([file, dir])).not_to eq(second)
+    end
+  end
+
+  it "replaces the watched input set after each build" do
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      image = File.join(dir, "image.png")
+      File.write(deck, "first")
+      File.write(image, "one")
+      builds = Queue.new
+      watch = Thread.new do
+        described_class.watch(deck, interval: 0.01) do
+          body = File.read(deck)
+          builds << [body, File.read(image)]
+          body == "first" ? [deck] : [deck, image]
+        end
+      end
+      begin
+        Timeout.timeout(3) do
+          expect(builds.pop).to eq(%w[first one])
+          File.write(deck, "second")
+          expect(builds.pop).to eq(%w[second one])
+          File.write(image, "two")
+          observed = builds.pop
+          observed = builds.pop while observed == %w[second one]
+          expect(observed).to eq(%w[second two])
+        end
+      ensure
+        watch.kill.join
+      end
+    end
+  end
+end
+
+RSpec.describe Suada::Server::PreviewState do
+  it "keeps the last good generation while notifying waiting clients of an error and recovery" do
+    state = described_class.new
+    state.success(1)
+    good = state.status
+    expect(state.wait(1, good.fetch(:revision), 0)).to be_nil
+    state.failure("bad deck")
+    expect(state.wait(1, good.fetch(:revision), 0)).to include(gen: 1, error: "bad deck")
+    state.success(2)
+    expect(state.wait(1, nil, 0)).to include(gen: 2, error: nil)
+  end
+end
+
+RSpec.describe Suada::Server do
+  it "refuses symlinks for its cache without writing through them" do
+    Dir.mktmpdir do |dir|
+      target = File.join(dir, "target")
+      Dir.mkdir(target)
+      File.symlink(target, File.join(dir, ".suada"))
+      expect {
+        described_class.run(File.join(dir, "deck.md"), mode: :preview, open_browser: false)
+      }.to raise_error(Suada::UsageError, /symbolic link/)
+      expect(Dir.children(target)).to be_empty
+    end
+  end
+end
