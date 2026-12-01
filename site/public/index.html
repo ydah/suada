@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Build Markdown presentations with HTML layouts, animated steps, and PDF export.">
+  <meta name="theme-color" content="#f9f9f6">
+  <title>Suada — Slides in Markdown</title>
+  <link rel="stylesheet" href="./landing.css">
+  <script type="module" src="./landing.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="wordmark" href="./" aria-label="Suada home"><span class="deck-mark" aria-hidden="true"></span>Suada</a>
+    <nav aria-label="Project"><a href="https://github.com/ydah/suada">GitHub</a><a href="https://rubygems.org/gems/suada">RubyGems</a></nav>
+  </header>
+
+  <main>
+    <div class="intro">
+      <h1>Slides in<br>Markdown.</h1>
+      <p>Shape your slides with HTML and CSS. Reveal each step as you present.</p>
+      <a class="guide" href="https://github.com/ydah/suada#start-a-talk">Get started</a>
+    </div>
+
+    <figure aria-label="Interactive example presentation">
+      <div id="stage"><a href="https://github.com/ydah/suada/blob/main/site/eclipse/deck.md">Read the eclipse example</a></div>
+      <figcaption>
+        <a href="https://github.com/ydah/suada/blob/main/site/eclipse/deck.md" aria-label="View eclipse.md on GitHub">eclipse.md</a>
+        <div class="controls" hidden>
+          <button type="button" id="prev" aria-label="Previous step" disabled>←</button>
+          <output aria-live="polite"></output>
+          <button type="button" id="next" aria-label="Next step">→</button>
+        </div>
+      </figcaption>
+    </figure>
+  </main>
+
+  <footer>
+    <span>Install <span class="requirement">/ Ruby 3.4+</span></span>
+    <code>gem install suada</code>
+  </footer>
+</body>
+</html>

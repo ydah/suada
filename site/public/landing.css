@@ -1,0 +1,93 @@
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("./fonts/bricolage-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+}
+:root {
+  color-scheme: light;
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  color: #171b2c;
+  background: #f9f9f6;
+  --muted: #515666;
+  --rule: #d9d9d6;
+}
+* { box-sizing: border-box; }
+body {
+  max-width: 92rem;
+  min-height: 100svh;
+  margin: 0 auto;
+  padding: 0 clamp(1.25rem, 5vw, 5rem);
+  display: flex;
+  flex-direction: column;
+}
+a { color: inherit; text-underline-offset: .2em; }
+a:focus-visible, button:focus-visible { outline: 3px solid #2855df; outline-offset: 4px; }
+.masthead, footer, figcaption, nav, .controls, .wordmark {
+  display: flex;
+  align-items: center;
+}
+.masthead, footer, figcaption { justify-content: space-between; }
+.masthead { padding: 1.6rem 0; border-bottom: 1px solid var(--rule); }
+.wordmark { gap: .65rem; text-decoration: none; font-size: 1.8rem; font-weight: 700; letter-spacing: -.035em; }
+.deck-mark { position: relative; width: 1.7rem; height: 1.55rem; }
+.deck-mark::before, .deck-mark::after {
+  content: "";
+  position: absolute;
+  width: 1.32rem;
+  height: .96rem;
+  border-radius: .13rem;
+}
+.deck-mark::before { top: .06rem; left: 0; border: 2px solid #243fc0; transform: rotate(-12deg); }
+.deck-mark::after { bottom: .06rem; right: 0; background: #243fc0; }
+nav { gap: clamp(1rem, 3vw, 2rem); }
+nav a { text-decoration: none; font-weight: 550; }
+nav a:hover, figcaption a:hover { text-decoration: underline; }
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+  align-content: center;
+  align-items: center;
+  gap: clamp(2rem, 5vw, 5rem);
+  padding: clamp(4rem, 10vh, 8rem) 0;
+}
+h1 { margin: 0; font-size: clamp(4.1rem, 6.8vw, 6.4rem); line-height: .98; font-weight: 620; letter-spacing: -.025em; }
+.intro p { max-width: 27rem; margin: 1.6rem 0; color: var(--muted); font-size: clamp(1.1rem, 1.5vw, 1.35rem); line-height: 1.45; }
+.guide { display: inline-block; padding: .8rem 1.25rem; border-radius: .36rem; color: white; background: #171b2c; text-decoration: none; font-weight: 650; }
+.guide:hover { background: #243fc0; }
+figure { min-width: 0; margin: 0; }
+#stage { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: .4rem; background: #243fc0; color: white; }
+figcaption { gap: 1rem; min-height: 3.4rem; padding: .35rem 0; }
+figcaption a, code { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+figcaption a { font-size: .91rem; color: var(--muted); text-decoration: none; }
+.controls { gap: .4rem; }
+.controls[hidden] { display: none; }
+.controls button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+.controls button:hover:enabled { background: #e7e9f3; }
+.controls button:disabled { color: #a7a9ae; cursor: default; }
+output { font-size: .9rem; font-variant-numeric: tabular-nums; }
+footer { justify-content: flex-start; flex-wrap: wrap; gap: .5rem 1.5rem; border-top: 1px solid var(--rule); padding: 1.4rem 0; font-size: .94rem; }
+.requirement { color: var(--muted); }
+code { font-size: .9rem; user-select: all; }
+@media (max-width: 52rem) {
+  main { grid-template-columns: 1fr; gap: 2.6rem; }
+  h1 { font-size: clamp(3.3rem, 10vw, 5rem); }
+  .masthead { padding: 1.1rem 0; }
+  .intro p { margin: 1rem 0 1.25rem; }
+}
+@media (max-width: 32rem) {
+  main { padding: 2.8rem 0 2rem; }
+  nav, footer { font-size: .87rem; }
+}
