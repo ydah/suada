@@ -6,12 +6,32 @@ require_relative "image_resolver"
 
 module Suada
   module Renderer
-    Slide = Data.define(:key, :number, :index, :html, :notes, :settings, :title, :layout)
+    Slide = Data.define(:key, :number, :index, :html, :notes, :settings, :title, :layout, :steps)
+    Step = Data.define(:number, :html, :auto, :transition, :fx, :layout)
     module_function
 
     def render(checked)
       checked => Deck::Checked
       Deck::Rendered.render(checked)
+    end
+
+    def render_slide(source, frames, index, path, images, settings)
+      title = nil
+      steps = frames.map do |frame|
+        step = frame.step
+        transition = step.attrs.fetch(:transition) do
+          step.number == 1 ? source.settings.fetch(:transition, settings.fetch(:transition, "cut")) : "morph"
+        end
+        root = slide_html(frame, index, path, images)
+        root["data-step"] = step.number.to_s
+        root["data-steps"] = frames.size.to_s
+        root["data-transition"] = transition
+        root["data-auto"] = step.attrs[:auto].to_s if step.attrs[:auto]
+        title ||= root.at_css(".slot-title")&.text.to_s
+        Step.new(step.number, root.to_html, step.attrs[:auto], transition, nil, frame.layout.name)
+      end
+      Slide.new(source.key, source.number, index, steps.map(&:html).join, source.notes, source.settings,
+                title, steps.first.layout, steps.freeze)
     end
 
     def slide_html(slide, index, path, images)

@@ -65,11 +65,33 @@ RSpec.describe Suada::Pipeline do
     layout("long", %w[title inline 1], %w[body blocks 1..*])
     deck = compile("# Title\n\nhello\n")
     expect(deck.slides.first.layout).to eq("long")
-    expect(deck.traces.fetch("title")).to include("short", "long", "matched", "type-driven dispatch")
+    expect(deck.traces.fetch("title/1")).to include("short", "long", "matched", "type-driven dispatch")
     layout("copy", %w[title inline 1], %w[body blocks 1..*])
     expect { compile("# Title\n\nhello\n") }.to raise_error(Suada::BuildError, /copy.*long/m)
     expect { compile("hello\n") }.to raise_error(Suada::BuildError, /copy.*long.*short/m)
     expect(compile("<!-- {\"layout\":\"copy\"} -->\n\n# Title\n\nhello\n").slides.first.layout).to eq("copy")
+  end
+
+  it "dispatches each step and keeps a single slide API" do
+    layout("first", %w[title inline 1])
+    layout("second", %w[title inline 1], %w[body blocks 1])
+    slide = compile("# Start\n\n+++ {layout=second}\n\n# End\n\nBody").slides.first
+    expect(slide.title).to eq("Start")
+    expect(slide.steps.map(&:layout)).to eq(%w[first second])
+    expect(slide.html).to eq(slide.steps.map(&:html).join)
+    sections = Nokogiri::HTML5.fragment(slide.html).css("section")
+    expect(sections.map { |node| [node["data-step"], node["data-steps"]] }).to eq([%w[1 2], %w[2 2]])
+  end
+
+  it "reports the step where a required slot is missing" do
+    expect { compile("# Start\n\n+++\nNo heading") }.to raise_error(Suada::BuildError) { |error|
+      expect([error.kind, error.slide_number, error.step_number]).to eq([:arity, 1, 2])
+    }
+  end
+
+  it "checks CSS step numbers in the selected slide" do
+    write("css/base.css", "[data-slide-key=start][data-step='3'] {}")
+    expect { compile("# Start\n+++\n# End") }.to raise_error(Suada::BuildError, /step/)
   end
 
   it "places explicit slots and refuses unknown slots even when the group is empty" do

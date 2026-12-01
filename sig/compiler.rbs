@@ -38,22 +38,31 @@ module Suada
   end
 
   module Mapper
-    class Slide < Data
+    class Frame < Data
+      attr_reader step: Parser::Step
       attr_reader source: Parser::Slide
       attr_reader layout: Layout
     end
-    def self.select: (Parser::Slide, Array[Layout], String) -> [Slide, String]
+    def self.select: (Parser::Slide, Parser::Step, Array[Layout], String) -> [Frame, String]
   end
 
   module Checker
-    def self.check_slide!: (Mapper::Slide, String) -> Mapper::Slide
+    def self.check_slide!: (Mapper::Frame, String) -> Mapper::Frame
   end
 
   module Theme
-    def self.build: (Array[String], Array[Mapper::Slide], Array[Layout]) -> String
+    def self.build: (Array[String], Array[Mapper::Frame], Array[Layout]) -> String
   end
 
   module Renderer
+    class Step < Data
+      attr_reader number: Integer
+      attr_reader html: String
+      attr_reader auto: Integer?
+      attr_reader transition: String
+      attr_reader fx: String?
+      attr_reader layout: String
+    end
     class Slide < Data
       attr_reader key: String
       attr_reader number: Integer
@@ -61,9 +70,10 @@ module Suada
       attr_reader html: String
       attr_reader notes: String
       attr_reader settings: Hash[Symbol, untyped]
+      attr_reader steps: Array[Step]
       attr_reader title: String
       attr_reader layout: String
-      def self.new: (String, Integer, Integer, String, String, Hash[Symbol, untyped], String, String) -> Slide
+      def self.new: (String, Integer, Integer, String, String, Hash[Symbol, untyped], String, String, Array[Step]) -> Slide
     end
 
     interface _Element
@@ -72,7 +82,8 @@ module Suada
       def to_html: () -> String
     end
 
-    def self.slide_html: (Mapper::Slide, Integer, String, ImageResolver) -> _Element
+    def self.render_slide: (Parser::Slide, Array[Mapper::Frame], Integer, String, ImageResolver, Hash[Symbol, untyped]) -> Slide
+    def self.slide_html: (Mapper::Frame, Integer, String, ImageResolver) -> _Element
     def self.render: (Deck::Checked) -> Deck::Rendered
   end
 
@@ -81,9 +92,9 @@ module Suada
       attr_reader parsed: Parsed
       attr_reader layouts: Array[Layout]
       attr_reader resolver: AssetResolver
-      def each_mapping: () { (Mapper::Slide, String) -> untyped } -> void
+      def each_mapping: () { (Mapper::Frame, String) -> untyped } -> void
       def self.map: (Parsed, Array[Layout], ?AssetResolver) -> Mapped
-      def slides: () -> Array[Mapper::Slide]
+      def slides: () -> Array[Mapper::Frame]
       def settings: () -> Hash[Symbol, untyped]
 
       private
@@ -95,14 +106,14 @@ module Suada
       attr_reader parsed: Parsed
       attr_reader layouts: Array[Layout]
       attr_reader resolver: AssetResolver
-      attr_reader slides: Array[Mapper::Slide]
+      attr_reader slides: Array[Mapper::Frame]
       attr_reader traces: Hash[String, String]
       def self.check: (Mapped) -> Checked
       def settings: () -> Hash[Symbol, untyped]
 
       private
       def with: (**untyped) -> instance
-      def self?.new: (Parsed, Array[Layout], AssetResolver, Array[Mapper::Slide], Hash[String, String]) -> Checked
+      def self?.new: (Parsed, Array[Layout], AssetResolver, Array[Mapper::Frame], Hash[String, String]) -> Checked
     end
 
     class Rendered < Data

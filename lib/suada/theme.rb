@@ -3,11 +3,11 @@
 module Suada
   module Theme
     TOKEN = %r{/\*[\s\S]*?(?:\*/|\z)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^/"'{};,]+|.}m
-    REFERENCE = /\[\s*data-(slide-key|empty-slots)\s*(?:=|~=)\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+))\s*\]|\.(slot-[a-z0-9-]+)|\[(?:[^\]"']|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')*\]/
+    REFERENCE = /\[\s*data-(slide-key|empty-slots|step)\s*(?:=|~=)\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+))\s*\]|\.(slot-[a-z0-9-]+)|\[(?:[^\]"']|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')*\]/
     module_function
 
     def build(paths, slides, layouts)
-      by_key = slides.to_h { |slide| [slide.source.key, slide.layout.slots.keys] }
+      by_key = slides.group_by { |frame| frame.source.key }
       all_slots = layouts.flat_map { |layout| layout.slots.keys }.uniq
       paths.map do |path|
         css = AssetResolver.read(path)
@@ -54,8 +54,15 @@ module Suada
         raise BuildError.new(kind: :theme, file: path, line:, message: "unknown slide key '#{value}' in override selector",
                              help: "known keys: #{by_key.keys.sort.join(', ')}")
       end
-      slots = scopes.empty? ? all_slots : scopes.flatten.uniq
+      frames = scopes.empty? ? by_key.values.flatten : scopes.flatten
+      slots = scopes.empty? ? all_slots : frames.flat_map { |frame| frame.layout.slots.keys }.uniq
       refs.each do |kind, value, line|
+        if kind == "step"
+          next if /\A[1-9]\d*\z/.match?(value) && frames.any? { |frame| frame.step.number == value.to_i }
+
+          raise BuildError.new(kind: :theme, file: path, line:, message: "unknown step '#{value}' in override selector",
+                               help: "use a step number present in the selected slides")
+        end
         next if kind == "slide-key" || slots.include?(value)
 
         raise BuildError.new(kind: :theme, file: path, line:, message: "unknown slot '#{value}' in override selector",

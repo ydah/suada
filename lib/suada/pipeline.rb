@@ -20,13 +20,15 @@ module Suada
       def each_mapping
         # Checking one slide before selecting the next layout keeps errors in source order.
         parsed.slides.each do |source|
-          slide, trace = Mapper.select(source, layouts, parsed.path)
-          yield slide, trace
+          source.steps.each do |step|
+            frame, trace = Mapper.select(source, step, layouts, parsed.path)
+            yield frame, trace
+          end
         end
       end
 
       def slides
-        # @type var result: Array[Mapper::Slide]
+        # @type var result: Array[Mapper::Frame]
         result = []
         each_mapping { |slide, _trace| result << slide }
         result
@@ -43,10 +45,10 @@ module Suada
         mapped => Mapped
         # @type var traces: Hash[String, String]
         traces = {}
-        # @type var slides: Array[Mapper::Slide]
+        # @type var slides: Array[Mapper::Frame]
         slides = []
         mapped.each_mapping do |slide, trace|
-          traces[slide.source.key] = trace
+          traces["#{slide.source.key}/#{slide.step.number}"] = trace
           slides << Checker.check_slide!(slide, mapped.parsed.path)
         end
         new(mapped.parsed, mapped.layouts, mapped.resolver, slides.freeze, traces.freeze)
@@ -63,11 +65,8 @@ module Suada
         checked => Checked
         path = checked.parsed.path
         images = ImageResolver.new(path)
-        slides = checked.slides.map.with_index do |slide, index|
-          root = Renderer.slide_html(slide, index, path, images)
-          source = slide.source
-          Renderer::Slide.new(source.key, source.number, index, root.to_html, source.notes, source.settings,
-                              root.at_css(".slot-title")&.text.to_s, slide.layout.name)
+        slides = checked.slides.group_by(&:source).map.with_index do |(source, frames), index|
+          Renderer.render_slide(source, frames, index, path, images, checked.settings)
         end
         css = Theme.build(checked.resolver.files(:css), checked.slides, checked.layouts)
         inputs = (checked.resolver.inputs + images.assets.values).uniq

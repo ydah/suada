@@ -26,7 +26,7 @@ module Suada
                else
                  "adjust the #{slot.name} slot arity or move excess content to another slot"
                end
-        fail_slide!(slide, path, :arity, excess ? excess.line : slide.source.line,
+        fail_slide!(slide, path, :arity, excess ? excess.line : slide.step.line,
                     "slot '#{slot.name}' got #{items.size} item(s), but layout '#{slide.layout.name}' allows #{slot.arity}", help)
       end
       leftover = slide.unassigned.first
@@ -45,7 +45,7 @@ module Suada
 
     def fail_slide!(slide, path, kind, line, message, help)
       raise BuildError.new(kind:, file: path, line:, message:, help:, slide_key: slide.source.key,
-                           slide_number: slide.source.number)
+                           slide_number: slide.source.number, step_number: slide.step.number)
     end
   end
 end
