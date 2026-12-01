@@ -231,6 +231,27 @@ RSpec.describe "step navigation in the browser" do
     expect(@page.evaluate("root.querySelector('.suada-call').getBoundingClientRect().right <= root.host.getBoundingClientRect().right")).to be(true)
   end
 
+  it "keeps both windows on the manual step when the audience goes back past a timed step" do
+    motion_fixture(auto: true)
+    manifest_path = File.join(@dir, "manifest.json")
+    manifest = JSON.parse(File.read(manifest_path))
+    manifest.fetch("slides").first["steps"] = 3
+    File.write(manifest_path, JSON.generate(manifest))
+    File.open(File.join(@dir, "intro.html"), "a") { |file| file.puts('<section class="suada-slide" data-step="3">Three</section>') }
+
+    @page.go_to("#{@url}/presenter.html#intro/3")
+    wait_for { @page.evaluate("!!document.querySelector('#audience')?.onclick") }
+    @page.at_css("#audience").click
+    audience = nil
+    wait_for { audience = @chrome.default_context.pages.find { |page| page.url.end_with?("/present.html#intro/3") } }
+    audience.keyboard.type(:left)
+    wait_for { [@page, audience].all? { |page| page.evaluate("location.hash") == "#intro" } }
+    sleep 0.35
+    expect([@page, audience].map { |page| page.evaluate("location.hash") }).to eq(%w[#intro #intro])
+    audience.keyboard.type(:right)
+    wait_for { [@page, audience].all? { |page| page.evaluate("location.hash") == "#intro/2" } }
+  end
+
   it "synchronizes the step within a slide and previews the following step" do
     @page.go_to("#{@url}/presenter.html")
     wait_for { @page.evaluate("document.querySelector('#next .suada-host')?.shadowRoot?.querySelector('h1')?.textContent") == "intro 2" }
