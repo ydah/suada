@@ -37,7 +37,7 @@ module Suada
     end
 
     def slides
-      marker = @source.lines.index { |line| line.match?(/[\u{F0001}-\u{F0003}]/) }
+      marker = @source.lines.index { |line| line.match?(InlineSpans::RESERVED) }
       fail_at(marker + 1, "reserved motion marker in source", "remove the private-use character") if marker
       first = @settings.fetch(:body_start_line)
       lines = @source.lines.drop(first - 1)
