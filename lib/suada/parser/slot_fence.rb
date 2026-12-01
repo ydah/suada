@@ -1,13 +1,18 @@
 # frozen_string_literal: true
 
+require_relative "../attributes"
+
 module Suada
   class Parser
     class SlotFence
-      Segment = Data.define(:slot, :line, :text)
+      Segment = Data.define(:attrs, :line, :text) do
+        def slot = attrs[:slot]
+      end
+      OPTIONS = { slot: :key, call: :string, tone: :key, below: :flag }.freeze
 
       def self.split(lines, first, protected_lines, file)
         segments = []
-        slot = nil
+        attrs = {}
         start = first
         buffer = +""
         lines.each_with_index do |raw, i|
@@ -18,26 +23,33 @@ module Suada
             next
           end
 
-          segments << Segment.new(slot, start, buffer) if slot || !buffer.empty?
+          segments << Segment.new(attrs, start, buffer) unless attrs.empty? && buffer.empty?
           buffer = +""
-          if (match = /\A:::\s*\{\s*slot=([a-z0-9-]+)\s*\}\s*\z/.match(text))
-            fail_at(file, number, "nested slot group") if slot
-            slot = match[1]
-          elsif text.strip == ":::"
-            fail_at(file, number, "closing ::: without an open slot group") unless slot
-            slot = nil
+          if text.strip == ":::"
+            fail_at(file, number, "closing ::: without an open group") if attrs.empty?
+            attrs = {}
+          elsif (match = /\A:::\s*\{(.*)\}\s*\z/.match(text))
+            fail_at(file, number, "nested slot or callout group") unless attrs.empty?
+            attrs = Attributes.parse(match[1], allowed: OPTIONS, file:, line: number)
+            if attrs.key?(:call) && !attrs.key?(:slot)
+              targets = attrs[:call].split
+              fail_at(file, number, "invalid call target") unless targets.all? { |target| Attributes::KEY.match?(target) }
+              attrs[:call] = targets
+            elsif attrs.keys != [:slot]
+              fail_at(file, number, "expected one slot or call group")
+            end
           else
-            fail_at(file, number, "unsupported slot fence '#{text}'")
+            fail_at(file, number, "unsupported fence '#{text}'")
           end
           start = number + 1
         end
-        fail_at(file, start - 1, "unclosed slot group '#{slot}'") if slot
-        segments << Segment.new(nil, start, buffer) unless buffer.empty?
+        fail_at(file, start - 1, "unclosed #{attrs[:call] ? 'callout' : 'slot'} group") unless attrs.empty?
+        segments << Segment.new({}, start, buffer) unless buffer.empty?
         segments
       end
 
       def self.fail_at(file, line, message)
-        raise BuildError.new(kind: :parse, file:, line:, message:, help: "pair ::: {slot=name} and ::: within the same slide, without a slide separator")
+        raise BuildError.new(kind: :parse, file:, line:, message:, help: "pair an opening fence with ::: within the same step")
       end
       private_class_method :fail_at
     end

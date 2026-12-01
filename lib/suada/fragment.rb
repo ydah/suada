@@ -27,7 +27,7 @@ module Suada
     Blockquote = Data.define(:line, :html) { def kind = :blockquote }
     Table = Data.define(:line, :html) { def kind = :table }
 
-    Code = Data.define(:line, :lang, :source) do
+    Code = Data.define(:line, :lang, :source, :attrs) do
       def kind = :code
       def html = nil
     end
@@ -36,6 +36,8 @@ module Suada
       def kind = :image
       def html = nil
     end
+
+    Callout = Data.define(:line, :targets, :tone, :below, :inline_html)
 
     SlotGroup = Data.define(:line, :slot, :children) do
       def kind = :slot_group

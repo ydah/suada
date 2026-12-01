@@ -10,7 +10,7 @@ module Suada
       MID = "\u{F0002}"
       CLOSE = "\u{F0003}"
       MARKERS = /#{OPEN}(\d+)#{MID}|#{CLOSE}/
-      OPTIONS = { k: :key, from: :key, in: %w[fade rise draw none], delay: 0..5000 }.freeze
+      OPTIONS = { k: :key, from: :key, in: %w[fade rise draw none], delay: 0..5000, mark: :key, wipe: :flag }.freeze
       BODY = /\{((?:[^{}"']|"(?:\\.|[^"\\])*"|'[^']*')*)\}/
 
       def initialize(node, file, offset)
@@ -83,6 +83,10 @@ module Suada
 
       def open_tag(body, line, opening_line)
         attrs = Attributes.parse(body, allowed: OPTIONS, file: @file, line:)
+        if attrs.delete(:wipe)
+          error(line, "wipe needs a mark on this span", "add a mark tone or remove wipe") unless attrs[:mark]
+          attrs["mark-in"] = "wipe"
+        end
         values = attrs.merge("suada-line" => opening_line)
         "<span" + values.map { |name, value| %( data-#{name}="#{CGI.escapeHTML(value.to_s)}") }.join + ">"
       end

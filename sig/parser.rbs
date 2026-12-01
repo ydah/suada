@@ -81,6 +81,7 @@ module Suada
       attr_reader line: Integer
       attr_reader lang: String?
       attr_reader source: String
+      attr_reader attrs: Hash[Symbol, untyped]
       def html: () -> nil
       def kind: () -> :code
     end
@@ -94,6 +95,14 @@ module Suada
     end
 
     type block = Heading | Paragraph | List | Blockquote | Table | Code | Image
+
+    class Callout < Data
+      attr_reader line: Integer
+      attr_reader targets: Array[String]
+      attr_reader tone: String?
+      attr_reader below: bool
+      attr_reader inline_html: String
+    end
 
     class SlotGroup < Data
       attr_reader line: Integer
@@ -119,7 +128,7 @@ module Suada
       attr_reader line: Integer
       attr_reader fragments: Array[Fragment::block | Fragment::SlotGroup]
       attr_reader attrs: Hash[Symbol, untyped]
-      attr_reader callouts: Array[untyped]
+      attr_reader callouts: Array[Fragment::Callout]
     end
 
     class Slide < Data
