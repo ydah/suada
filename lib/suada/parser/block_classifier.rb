@@ -4,6 +4,7 @@ require "commonmarker"
 require "rouge"
 require_relative "../fragment"
 require_relative "page_settings"
+require_relative "inline_spans"
 
 module Suada
   class Parser
@@ -21,6 +22,7 @@ module Suada
         line = node.source_position[:start_line] + offset
         return comment(node.literal, line) if node.type == :html_block
 
+        spans = InlineSpans.new(node, @path, offset)
         children = node.to_a
         if node.type == :paragraph && children.size == 1 && children.first.type == :image
           image = children.first
@@ -31,7 +33,7 @@ module Suada
         case node.type
         when :heading
           inline = children.map { |child| child.to_html(options: @options) }.join
-          Fragment::Heading.new(line, node.header_level, inline, plain_text(node))
+          Fragment::Heading.new(line, node.header_level, spans.html(inline), spans.text(plain_text(node)))
         when :code_block
           language, extra = node.fence_info.to_s.split
           error(line, "unsupported code fence options", "write a single language name after the fence") if extra
@@ -42,7 +44,7 @@ module Suada
         else
           klass = BLOCKS[node.type]
           error(line, "unsupported Markdown construct '#{node.type}'", RAW_HELP) unless klass
-          klass.new(line, node.to_html(options: @options))
+          klass.new(line, spans.html(node.to_html(options: @options)))
         end
       end
 

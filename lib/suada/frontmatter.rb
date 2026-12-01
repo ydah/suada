@@ -2,6 +2,7 @@
 
 require "psych"
 require_relative "source"
+require_relative "attributes"
 
 module Suada
   module PlannedTime
@@ -19,8 +20,8 @@ module Suada
   end
 
   module Frontmatter
-    DEFAULTS = { aspect_ratio: "16:9", breaks: false, lang: "en" }.freeze
-    KEYS = %w[layouts css time aspect_ratio breaks lang].freeze
+    DEFAULTS = { aspect_ratio: "16:9", breaks: false, lang: "en", transition: "cut" }.freeze
+    KEYS = %w[layouts css time aspect_ratio breaks lang transition].freeze
     LANGUAGE_TAG = /\A(?:
       (?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?
       (?:-(?:[a-z\d]{5,8}|\d[a-z\d]{3}))*(?:-[0-9a-wy-z](?:-[a-z\d]{2,8})+)*
@@ -62,6 +63,8 @@ module Suada
       case name
       when :time
         return PlannedTime.parse(raw) || fail_at(source, line, "invalid time '#{raw}'", "use minutes or a duration such as 1h30m")
+      when :transition
+        return raw if Attributes::TRANSITIONS.include?(raw)
       when :aspect_ratio
         return raw if %w[16:9 4:3].include?(raw)
       when :lang

@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
 require "json"
+require_relative "../attributes"
 
 module Suada
   class Parser
     module PageSettings
-      KEYS = %w[key layout section time skip draft].freeze
+      KEYS = %w[key layout section time skip draft transition].freeze
 
       def self.parse(comment, file, line)
         fields = JSON.parse(comment)
@@ -14,6 +15,7 @@ module Suada
         fields.each do |name, value|
           valid = case name
                   when "key" then value.is_a?(String) && /\A[a-z0-9-]+\z/.match?(value)
+                  when "transition" then Attributes::TRANSITIONS.include?(value)
                   when "section", "layout" then value.is_a?(String) && !value.strip.empty?
                   when "skip", "draft" then [true, false].include?(value)
                   when "time" then !PlannedTime.parse(value).nil?

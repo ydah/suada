@@ -5,7 +5,7 @@ require_relative "../attributes"
 module Suada
   class Parser
     module StepSplitter
-      OPTIONS = { carry: :flag, auto: 0..60_000, layout: :string, transition: %w[cut] }.freeze
+      OPTIONS = { carry: :flag, auto: 0..60_000, layout: :string, transition: Attributes::TRANSITIONS }.freeze
 
       def self.each(lines, first, protected_lines, file)
         start = 0

@@ -1,0 +1,95 @@
+# frozen_string_literal: true
+
+require "cgi/escape"
+require_relative "../attributes"
+
+module Suada
+  class Parser
+    class InlineSpans
+      OPEN = "\u{F0001}"
+      MID = "\u{F0002}"
+      CLOSE = "\u{F0003}"
+      MARKERS = /#{OPEN}(\d+)#{MID}|#{CLOSE}/
+      OPTIONS = { k: :key, from: :key, in: %w[fade rise draw none], delay: 0..5000 }.freeze
+      BODY = /\{((?:[^{}"']|"(?:\\.|[^"\\])*"|'[^']*')*)\}/
+
+      def initialize(node, file, offset)
+        @file = file
+        @offset = offset
+        @tags = []
+        mark(node)
+      end
+
+      def html(value)
+        value.gsub(MARKERS) { |marker| marker == CLOSE ? "</span>" : @tags.fetch(Regexp.last_match(1).to_i) }
+      end
+
+      def text(value)
+        value.gsub(MARKERS, "")
+      end
+
+      private
+
+      def mark(parent)
+        stack = []
+        buffers = []
+        last_type = nil
+        parent.each do |child|
+          if child.type == :text
+            input = child.string_content
+            line = @offset + child.source_position[:start_line]
+            if input.match?(/[\u{F0001}-\u{F0003}]/)
+              error(line, "reserved motion marker in source", "remove the private-use character")
+            end
+            if %i[link image].include?(last_type) && input.match?(/\A\{\s*[a-z][a-z0-9-]*(?:[=\s}])/)
+              error(line, "attributes after a link or image", "wrap the entire link: [[label](url)]{k=name}")
+            end
+            buffers << [child, scan(input, stack, line)]
+          elsif !%i[code html_inline escaped].include?(child.type)
+            mark(child)
+          end
+          last_type = child.type
+        end
+        buffers.each { |node, buffer| node.string_content = buffer unless node.string_content == buffer }
+      end
+
+      def scan(input, stack, line)
+        scanner = StringScanner.new(input)
+        out = +""
+        until scanner.eos?
+          if scanner.scan(/\[/)
+            stack << [out, out.length, line]
+            out << "["
+          elsif scanner.check(/\]\{/)
+            scanner.getch
+            unless scanner.scan(BODY)
+              error(line, "expected a closing brace for inline attributes", "complete the attributes or escape the closing bracket")
+            end
+            body = scanner[1]
+            error(line, "no opening bracket at this nesting level", "keep both brackets within the same emphasis or link") if stack.empty?
+            opener, index, opening_line = stack.pop
+            opener[index, 1] = "#{OPEN}#{@tags.size}#{MID}"
+            @tags << open_tag(body, line, opening_line)
+            out << CLOSE
+          elsif scanner.scan(/\]/)
+            stack.pop
+            out << "]"
+          else
+            out << scanner.scan(/[^\[\]]+/)
+          end
+        end
+        out
+      end
+
+      def open_tag(body, line, opening_line)
+        attrs = Attributes.parse(body, allowed: OPTIONS, file: @file, line:)
+        values = attrs.merge("suada-line" => opening_line)
+        "<span" + values.map { |name, value| %( data-#{name}="#{CGI.escapeHTML(value.to_s)}") }.join + ">"
+      end
+
+      def error(line, message, help)
+        raise BuildError.new(kind: :parse, file: @file, line:, message:, help:)
+      end
+    end
+  end
+end
