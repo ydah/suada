@@ -1,39 +1,90 @@
 # Suada
 
-TODO: Delete this and the text below, and describe your gem
+Write a presentation in Markdown, give it an HTML layout, and use CSS to style it. Suada checks that each slide fits the slots in its layout and reports the line and a suggested fix when it doesn't.
 
-Welcome to your new gem! In this directory, you'll find the files you need to be able to package up your Ruby library into a gem. Put your Ruby code in the file `lib/suada`. To experiment with that code, run `bin/console` for an interactive prompt.
+## Start a talk
 
-## Installation
+Install Ruby 3.4 or later, then run:
 
-TODO: Replace `UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG` with your gem name right after releasing it to RubyGems.org. Please do not do it earlier due to security reasons. Alternatively, replace this section with instructions to install your gem from git if you don't plan to release to RubyGems.org.
-
-Install the gem and add to the application's Gemfile by executing:
-
-```bash
-bundle add UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+```sh
+gem install suada
+suada new talk --theme light
+cd talk
+suada preview
 ```
 
-If bundler is not being used to manage dependencies, install the gem by executing:
+Edit `deck.md` while the preview is open. Use the arrow keys to move. Build a static copy with `suada build` and serve the resulting `dist/` directory over HTTP.
 
-```bash
-gem install UPDATE_WITH_YOUR_GEM_NAME_IMMEDIATELY_AFTER_RELEASE_TO_RUBYGEMS_ORG
+## Write slides
+
+Separate slides with a horizontal rule surrounded by blank lines. Give a slide an explicit key to keep its URL and CSS selectors stable as you edit. An independent HTML comment holds private speaker notes.
+
+````markdown
+<!-- {"key":"welcome","section":"Introduction","time":"2m"} -->
+# Welcome
+
+- Write content in Markdown.
+- Review layout changes in HTML and CSS.
+
+<!-- Explain the example before moving on. -->
+
+---
+
+# Example
+
+```ruby
+puts "Hello"
+```
+````
+
+Set deck-wide options in YAML frontmatter. Supported keys are `layouts`, `css`, `aspect_ratio`, `time`, `breaks` and `lang`. A slide can specify `layout`, `skip` (jump over it during presentation) or `draft` (omit it from the output). Pair each section name with a duration. Sections start on the first slide and their durations must add up to the deck's planned time when supplied.
+
+## Check a layout
+
+Place layouts in `layouts/*.html` next to the deck. Each layout contains one section. Each slot declares a name, the kind of content it accepts and the number of items allowed.
+
+```html
+<section class="suada-slide">
+  <h1><slot name="title" accepts="inline" arity="1"></slot></h1>
+  <slot name="body" accepts="blocks" arity="0..*"></slot>
+</section>
 ```
 
-## Usage
+Suada sends the shallowest heading to `title`, code blocks to `code`, and other blocks to `body`. A standalone Markdown image needs a slot with `accepts="image"`. Use a local PNG, JPEG, GIF, WebP or SVG file. Give an SVG explicit dimensions. For a custom slot such as `left`, wrap the Markdown in `::: {slot=left}` and close it with `:::` on its own line.
 
-TODO: Write usage instructions here
+Slot types are `inline`, `blocks`, `list`, `code`, `image`, and the reserved `text`. Cardinalities are `1`, `0..1`, `1..*` and `0..*`. With multiple layouts, exactly one must fit, or the slide must select one explicitly. Run `suada layouts --explain welcome` to see the match.
+
+CSS files in `css/` are combined in filename order. Use selectors such as `[data-slide-key="welcome"] .slot-title` to adjust one slide. Suada checks slide and slot references. Syntax highlighting uses Rouge for fenced code with a language name.
+
+## Present and distribute
+
+| Command | Result |
+| --- | --- |
+| `suada build [-o DIR]` | Write HTML slides, viewer, CSS, images and a manifest. |
+| `suada build --watch` | Rebuild on edits to the deck or its resources. |
+| `suada preview [--no-open]` | Open a live preview on localhost. |
+| `suada present` | Open the presenter view with notes, agenda and timer. Open the audience window from there. |
+| `suada export pdf -o talk.pdf` | Print one page per slide using Chrome. |
+| `suada lint` | Identify layout slots that overflow the slide. |
+| `suada publish -- COMMAND [ARG...]` | Check the distribution for speaker notes and presenter files, then run the deployment command. |
+
+PDF export and lint require Chrome or Chromium and the optional `ferrum` gem (`gem install ferrum`). Under Bundler, add `ferrum` to your application's Gemfile. Speaker notes stay in local preview and presenter caches. Serve only the distribution directory.
+
+Build and usage errors write diagnostics to standard error. Build errors and layout warnings exit with 1, invalid command options with 2, and unexpected errors with 3. A delegated deployment returns its own exit status.
+
+## Ruby API
+
+```ruby
+require "suada"
+
+deck = Suada.compile("deck.md")
+puts deck.slides.first.html
+result = Suada.build("deck.md", out: "dist")
+puts result.slide_count
+```
 
 ## Development
 
-After checking out the repo, run `bin/setup` to install dependencies. Then, run `rake spec` to run the tests. You can also run `bin/console` for an interactive prompt that will allow you to experiment.
+Run `bundle install` and `bundle exec rake`. Set `SUADA_BROWSER_TEST=1` to include Chrome checks.
 
-To install this gem onto your local machine, run `bundle exec rake install`. To release a new version, update the version number in `version.rb`, and then run `bundle exec rake release`, which will create a git tag for the version, push git commits and the created tag, and push the `.gem` file to [rubygems.org](https://rubygems.org).
-
-## Contributing
-
-Bug reports and pull requests are welcome on GitHub at https://github.com/[USERNAME]/suada.
-
-## License
-
-The gem is available as open source under the terms of the [MIT License](https://opensource.org/licenses/MIT).
+MIT license.
