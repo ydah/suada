@@ -1,0 +1,128 @@
+module Suada
+  class Arity < Data
+    attr_reader min: Integer
+    attr_reader max: Integer?
+    def self.parse: (String) -> Arity
+    def allows?: (Integer) -> bool
+    def to_s: () -> String
+  end
+
+  class SlotContract < Data
+    attr_reader name: String
+    attr_reader accepts: Symbol
+    attr_reader arity: Arity
+    attr_reader line: Integer
+  end
+
+  class Layout < Data
+    attr_reader name: String
+    attr_reader html: String
+    attr_reader slots: Hash[String, SlotContract]
+    attr_reader file: String
+  end
+
+  module LayoutParser
+    def self.parse: (name: String, html: String, file: String) -> Layout
+  end
+
+  class AssetResolver
+    attr_reader inputs: Array[String]
+    def initialize: (Deck::Parsed) -> void
+    def files: (:layouts | :css) -> Array[String]
+    def self.read: (String) -> String
+  end
+
+  class ImageResolver
+    attr_reader assets: Hash[String, String]
+    def initialize: (String) -> void
+  end
+
+  module Mapper
+    class Slide < Data
+      attr_reader source: Parser::Slide
+      attr_reader layout: Layout
+    end
+    def self.select: (Parser::Slide, Array[Layout], String) -> [Slide, String]
+  end
+
+  module Checker
+    def self.check_slide!: (Mapper::Slide, String) -> Mapper::Slide
+  end
+
+  module Theme
+    def self.build: (Array[String], Array[Mapper::Slide], Array[Layout]) -> String
+  end
+
+  module Renderer
+    class Slide < Data
+      attr_reader key: String
+      attr_reader number: Integer
+      attr_reader index: Integer
+      attr_reader html: String
+      attr_reader notes: String
+      attr_reader settings: Hash[Symbol, untyped]
+      attr_reader title: String
+      attr_reader layout: String
+      def self.new: (String, Integer, Integer, String, String, Hash[Symbol, untyped], String, String) -> Slide
+    end
+
+    interface _Element
+      def text: () -> String
+      def at_css: (String) -> _Element?
+      def to_html: () -> String
+    end
+
+    def self.slide_html: (Mapper::Slide, Integer, String, ImageResolver) -> _Element
+    def self.render: (Deck::Checked) -> Deck::Rendered
+  end
+
+  module Deck
+    class Mapped < Data
+      attr_reader parsed: Parsed
+      attr_reader layouts: Array[Layout]
+      attr_reader resolver: AssetResolver
+      def each_mapping: () { (Mapper::Slide, String) -> untyped } -> void
+      def self.map: (Parsed, Array[Layout], ?AssetResolver) -> Mapped
+      def slides: () -> Array[Mapper::Slide]
+      def settings: () -> Hash[Symbol, untyped]
+
+      private
+      def with: (**untyped) -> instance
+      def self?.new: (Parsed, Array[Layout], AssetResolver) -> Mapped
+    end
+
+    class Checked < Data
+      attr_reader parsed: Parsed
+      attr_reader layouts: Array[Layout]
+      attr_reader resolver: AssetResolver
+      attr_reader slides: Array[Mapper::Slide]
+      attr_reader traces: Hash[String, String]
+      def self.check: (Mapped) -> Checked
+      def settings: () -> Hash[Symbol, untyped]
+
+      private
+      def with: (**untyped) -> instance
+      def self?.new: (Parsed, Array[Layout], AssetResolver, Array[Mapper::Slide], Hash[String, String]) -> Checked
+    end
+
+    class Rendered < Data
+      attr_reader path: String
+      attr_reader settings: Hash[Symbol, untyped]
+      attr_reader slides: Array[Renderer::Slide]
+      attr_reader css: String
+      attr_reader assets: Hash[String, String]
+      attr_reader inputs: Array[String]
+      attr_reader layouts: Array[Layout]
+      attr_reader traces: Hash[String, String]
+      def self.render: (Checked) -> Rendered
+
+      private
+      def with: (**untyped) -> instance
+      def self?.new: (String, Hash[Symbol, untyped], Array[Renderer::Slide], String, Hash[String, String], Array[String], Array[Layout], Hash[String, String]) -> Rendered
+    end
+  end
+
+  module Pipeline
+    def self.compile: (string) -> Deck::Rendered
+  end
+end

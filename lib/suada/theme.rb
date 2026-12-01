@@ -1,0 +1,66 @@
+# frozen_string_literal: true
+
+module Suada
+  module Theme
+    TOKEN = %r{/\*[\s\S]*?(?:\*/|\z)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^/"'{};,]+|.}m
+    REFERENCE = /\[\s*data-(slide-key|empty-slots)\s*(?:=|~=)\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+))\s*\]|\.(slot-[a-z0-9-]+)|\[(?:[^\]"']|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')*\]/
+    module_function
+
+    def build(paths, slides, layouts)
+      by_key = slides.to_h { |slide| [slide.source.key, slide.layout.slots.keys] }
+      all_slots = layouts.flat_map { |layout| layout.slots.keys }.uniq
+      paths.map do |path|
+        css = AssetResolver.read(path)
+        each_selector(css) { |selector, line| validate(selector, line, path, by_key, all_slots) }
+        css
+      end.join("\n")
+    end
+
+    def each_selector(css)
+      selectors = []
+      buffer = +""
+      line = start = 1
+      css.scan(TOKEN) do |token|
+        finish = line + token.count("\n")
+        case token
+        when "{"
+          selectors << [buffer, start]
+          selectors.each { |selector, first| yield selector, first unless selector.lstrip.start_with?("@") }
+          selectors, buffer, start = [], +"", finish
+        when ";", "}"
+          selectors, buffer, start = [], +"", finish
+        when ","
+          selectors << [buffer, start]
+          buffer, start = +"", finish
+        else
+          buffer << (token.start_with?("/*") ? token.gsub(/[^\n]/, " ") : token)
+        end
+        line = finish
+      end
+    end
+
+    def validate(selector, first, path, by_key, all_slots)
+      refs = []
+      selector.scan(REFERENCE) do |kind, dq, sq, bare, klass|
+        next unless kind || klass
+
+        line = first + selector[0...Regexp.last_match.begin(0)].count("\n")
+        refs << [kind || "class", klass ? klass.delete_prefix("slot-") : (dq || sq || bare), line]
+      end
+      scopes = refs.filter_map do |kind, value, line|
+        next unless kind == "slide-key"
+        next by_key[value] if by_key.key?(value)
+
+        raise BuildError.new(kind: :theme, file: path, line:, message: "unknown slide key '#{value}' in override selector",
+                             help: "known keys: #{by_key.keys.sort.join(', ')}")
+      end
+      slots = scopes.empty? ? all_slots : scopes.flatten.uniq
+      refs.each do |kind, value, line|
+        next if kind == "slide-key" || slots.include?(value)
+
+        raise BuildError.new(kind: :theme, file: path, line:, message: "unknown slot '#{value}' in override selector",
+                             help: "known slots: #{slots.sort.join(', ')}")
+      end
+    end
+  end
+end

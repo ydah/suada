@@ -1,0 +1,98 @@
+# frozen_string_literal: true
+
+require "digest"
+require "fileutils"
+require "tmpdir"
+require "pathname"
+
+module Suada
+  module Emitter
+    module Distribution
+      ASSETS = File.expand_path("../assets", __dir__)
+      Result = Data.define(:out_dir, :slide_count)
+
+      def self.write(rendered, out:)
+        path = Pathname(out)
+        manifest = Manifest.for(rendered)
+        FileUtils.mkdir_p(path.dirname)
+        Dir.mktmpdir(".suada-build-", path.dirname) do |stage|
+          FileUtils.mkdir_p(File.join(stage, "slides"))
+          manifest.fetch(:slides).zip(rendered.slides).each do |entry, slide|
+            File.write(File.join(stage, entry.fetch(:src)), slide.html)
+          end
+          rendered.assets.each do |relative, source|
+            target = File.join(stage, relative)
+            FileUtils.mkdir_p(File.dirname(target))
+            FileUtils.copy_file(source, target)
+            digest = Digest::SHA256.file(target).hexdigest[0, 16]
+            unless File.basename(relative).start_with?("#{digest}-")
+              raise BuildError.new(kind: :asset, file: source, message: "image changed during the build",
+                                   help: "build again to include the current image")
+            end
+          end
+          File.write(File.join(stage, "manifest.json"), JSON.pretty_generate(manifest) + "\n")
+          File.write(File.join(stage, "suada.css"), rendered.css)
+          FileUtils.cp(%w[index.html viewer.js].map { |f| File.join(ASSETS, f) }, stage)
+          install(stage, path)
+        end
+        Result.new(path, rendered.slides.size)
+      rescue SystemCallError => e
+        raise BuildError.new(kind: :asset, message: e.message, file: path.to_s, help: "choose a writable output directory")
+      end
+
+      def self.install(stage, path)
+        if path.symlink? || (path.exist? && !path.directory?)
+          raise UsageError, "output must be a directory: #{path}"
+        end
+        FileUtils.mkdir_p(path)
+        File.open(path, File::RDONLY) do |dir|
+          dir.flock(File::LOCK_EX)
+          replace_files(stage, path)
+        end
+      end
+
+      def self.replace_files(stage, path)
+        previous = path.join("manifest.json")
+        prior = JSON.parse(previous.read) if previous.file? && !previous.symlink?
+        owned = prior.is_a?(Hash) && prior["generator"] == "suada"
+        generated = %w[slides assets manifest.json viewer.js index.html suada.css]
+        collisions = generated.select { |name| path.join(name).exist? || path.join(name).symlink? }
+        if !owned && !collisions.empty?
+          raise UsageError, "output contains existing files: #{collisions.join(', ')}"
+        end
+        if owned
+          old_slides = Array(prior["slides"]).filter_map { |entry| entry["src"] if entry.is_a?(Hash) }
+          { "slides" => ->(f) { old_slides.include?("slides/#{f}") },
+            "assets" => ->(f) { /\A[0-9a-f]{16}-.+\z/.match?(f) } }.each do |folder, generated_name|
+            dir = path.join(folder)
+            next unless dir.directory? && !dir.symlink?
+
+            extra = dir.children.find { |child| !child.file? || !generated_name.call(child.basename.to_s) }
+            raise UsageError, "output contains an unrecognized file: #{extra}" if extra
+          end
+        end
+        Dir.mktmpdir(".suada-previous-", path.dirname) do |backup|
+          moved = []
+          installed = []
+          begin
+            collisions.each do |name|
+              File.rename(path.join(name), File.join(backup, name))
+              moved << name
+            end
+            Dir.children(stage).sort.each do |name|
+              File.rename(File.join(stage, name), path.join(name))
+              installed << name
+            end
+          rescue SystemCallError
+            installed.each { |name| File.rename(path.join(name), File.join(stage, name)) }
+            moved.each { |name| File.rename(File.join(backup, name), path.join(name)) }
+            raise
+          end
+        end
+      rescue JSON::ParserError
+        raise UsageError, "output contains an invalid manifest: #{previous}"
+      end
+      private_class_method :install, :replace_files
+    end
+  end
+end

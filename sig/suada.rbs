@@ -1,4 +1,15 @@
 module Suada
   VERSION: String
-  # See the writing guide of rbs: https://github.com/ruby/rbs#guides
+  def self.compile: (?string path) -> Deck::Rendered
+  def self.build: (?string path, ?out: string | Pathname) -> Emitter::Distribution::Result
+
+  module Emitter
+    module Distribution
+      class Result < Data
+        attr_reader out_dir: Pathname
+        attr_reader slide_count: Integer
+      end
+      def self.write: (Deck::Rendered rendered, out: string | Pathname) -> Result
+    end
+  end
 end

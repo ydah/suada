@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slides</title><style>
+*{box-sizing:border-box}body{margin:0;background:#18191b;color:white;font:1rem system-ui}#stage{position:absolute;inset:0;overflow:hidden}nav{position:fixed;bottom:.75rem;right:.75rem;background:#252629;color:white;border-radius:.5rem;padding:.25rem;display:flex;align-items:center;gap:.5rem;font:small system-ui}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:.5rem}#error{position:fixed;inset:auto 1rem 3.5rem;background:white;color:#851820;padding:1rem;white-space:pre-wrap}
+</style></head><body>
+<main id="stage" aria-label="Slide"></main><nav aria-label="Slide navigation"><button data-to="prev" aria-label="Previous slide">←</button><output id="position" aria-live="polite"></output><button data-to="next" aria-label="Next slide">→</button></nav><pre id="error" role="alert" hidden></pre>
+<script type="module">import {viewer,readJSON,showError} from "./viewer.js";readJSON("manifest.json").then(viewer).catch(showError);</script>
+</body></html>

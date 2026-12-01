@@ -1,0 +1,203 @@
+# frozen_string_literal: true
+
+require "tmpdir"
+require "fileutils"
+require "suada"
+
+RSpec.describe Suada::Pipeline do
+  around do |example|
+    Dir.mktmpdir do |dir|
+      @dir = dir
+      example.run
+    end
+  end
+
+  def write(path, content)
+    path = File.join(@dir, path)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.binwrite(path, content)
+    path
+  end
+
+  def compile(markdown)
+    Suada::Pipeline.compile(write("deck.md", markdown))
+  end
+
+  def layout(name, *slots)
+    html = slots.map do |slot, accepts, arity|
+      %(<slot name="#{slot}" accepts="#{accepts}" arity="#{arity}"></slot>)
+    end
+    write("layouts/#{name}.html", %(<section class="custom">\n#{html.join("\n")}\n</section>))
+  end
+
+  it "renders headings, external links, language markup, and the original layout classes" do
+    layout("talk", %w[title inline 1], %w[body blocks 0..*], %w[code code 0..1], %w[photo image 0..1])
+    deck = compile("# A *title*\n\n[link](https://example.org) [local](readme.html)\n\n```ruby\nputs 1\n```\n")
+    root = Nokogiri::HTML5.fragment(deck.slides.first.html).at_css("section")
+    expect(root["class"].split).to contain_exactly("custom", "suada-slide")
+    expect(root["data-empty-slots"]).to eq("photo")
+    expect(root.at_css("slot")).to be_nil
+    expect(root.at_css(".slot-title em").text).to eq("title")
+    expect(root.at_css(".highlight span")).not_to be_nil
+    expect(root.at_css('a[href^="https"]')["rel"]).to eq("noopener")
+    expect(root.at_css('a[href$=".html"]')["target"]).to be_nil
+    expect(deck.slides.first.title).to eq("A title")
+  end
+
+  it "reports the overflowing fragment and the line of missing required content" do
+    expect { compile("# Demo\n\n```\none\n```\n\n```\ntwo\n```\n") }.to raise_error(Suada::BuildError) { |e|
+      expect([e.kind, e.line, e.slide_key]).to eq([:arity, 7, "demo"])
+    }
+    expect { compile("Words\n") }.to raise_error(Suada::BuildError) { |e| expect(e.help).to include("heading") }
+  end
+
+  it "checks all accepts before arity and names the line of residual content" do
+    layout("solo", %w[title inline 1], %w[body list 0..*])
+    expect { compile("text\n") }.to raise_error(Suada::BuildError) { |e| expect(e.kind).to eq(:accepts) }
+    layout("solo", %w[title inline 1])
+    expect { compile("# Hi\n\n- lost\n") }.to raise_error(Suada::BuildError) { |e|
+      expect([e.kind, e.line]).to eq([:residual, 3])
+    }
+  end
+
+  it "picks only one compatible layout and explains rejected alternatives" do
+    layout("short", %w[title inline 1])
+    layout("long", %w[title inline 1], %w[body blocks 1..*])
+    deck = compile("# Title\n\nhello\n")
+    expect(deck.slides.first.layout).to eq("long")
+    expect(deck.traces.fetch("title")).to include("short", "long", "matched", "type-driven dispatch")
+    layout("copy", %w[title inline 1], %w[body blocks 1..*])
+    expect { compile("# Title\n\nhello\n") }.to raise_error(Suada::BuildError, /copy.*long/m)
+    expect { compile("hello\n") }.to raise_error(Suada::BuildError, /copy.*long.*short/m)
+    expect(compile("<!-- {\"layout\":\"copy\"} -->\n\n# Title\n\nhello\n").slides.first.layout).to eq("copy")
+  end
+
+  it "places explicit slots and refuses unknown slots even when the group is empty" do
+    layout("columns", %w[title inline 1], %w[left blocks 0..*], %w[right blocks 0..*])
+    slide = compile("# Both\n\n::: {slot=left}\nalpha\n:::\n\n::: {slot=right}\nbeta\n:::\n").slides.first
+    root = Nokogiri::HTML5.fragment(slide.html)
+    expect(root.at_css(".slot-left").text.strip).to eq("alpha")
+    expect(root.at_css(".slot-right").text.strip).to eq("beta")
+    expect { compile("# Both\n\n::: {slot=missing}\n:::\n") }.to raise_error(Suada::BuildError, /missing/)
+  end
+
+  it "validates selectors inside media rules and preserves line numbers and quoted strings" do
+    write("css/base.css", "/* .slot-nope */\n@media screen {\n[data-slide-key='intro'] .slot-title {content: '\"{};.slot-nope\"'}\n}")
+    expect(compile("# Intro").css).to include(".slot-title")
+    write("css/base.css", "/* \n */\n@media screen {\n[data-slide-key='typo'] .slot-title {}\n}")
+    expect { compile("# Intro") }.to raise_error(Suada::BuildError) { |e|
+      expect([e.kind, e.line, e.help]).to eq([:theme, 4, "known keys: intro"])
+    }
+  end
+
+  it "rejects a keyed slot reference from a different layout" do
+    layout("short", %w[title inline 1])
+    layout("long", %w[title inline 1], %w[body blocks 1..*])
+    write("css/theme.css", "[data-slide-key='hi'] .slot-body { color: red }")
+    expect { compile("# Hi") }.to raise_error(Suada::BuildError, /body/)
+  end
+
+  it "packages and deduplicates local images and rejects external paths" do
+    layout("photo", %w[title inline 1], %w[photo image 1..*])
+    write("images/test.png", "example")
+    result = compile("# Photo\n\n![alt](images/test.png)\n\n![alt again](images/test.png)\n")
+    expect(result.assets.keys).to eq(["assets/50d858e0985ecc7f-test.png"])
+    expect(Nokogiri::HTML5.fragment(result.slides.first.html).css("img").map { |img| img["alt"] })
+      .to eq(["alt", "alt again"])
+    expect(result.inputs).to include(File.join(@dir, "images/test.png"))
+    %w[https://example.org/p.png ../outside.png /absolute.png missing.png bad.txt].each do |path|
+      expect { compile("# Photo\n\n![alt](#{path})\n") }.to raise_error(Suada::BuildError) { |e| expect(e.kind).to eq(:asset) }
+    end
+  end
+
+  it "rejects SVGs without an absolute size and allows an SVG with explicit dimensions" do
+    layout("photo", %w[photo image 1])
+    write("drawing.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="20" />')
+    expect { compile("![alt](drawing.svg)") }.to raise_error(Suada::BuildError, /width/)
+    write("drawing.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10" />')
+    expect(compile("![alt](drawing.svg)").assets.size).to eq(1)
+  end
+
+  it "reports layout contracts at their original line and resolves explicit paths strictly" do
+    layout("broken", %w[title inline 1], %w[body garbage 1])
+    expect { compile("# Hi") }.to raise_error(Suada::BuildError) { |e| expect([e.kind, e.line]).to eq([:layout, 3]) }
+    expect { compile("---\nlayouts: missing\n---\n# Hi") }.to raise_error(Suada::BuildError) { |e|
+      expect([e.kind, e.line]).to eq([:asset, 2])
+    }
+  end
+
+  it "rejects the deck itself as a stylesheet or layout at the setting's line" do
+    %w[css layouts].each do |setting|
+      markdown = "---\nlang: en\n#{setting}: deck.md\n---\n# Talk\n\n<!-- private note -->"
+      expect { compile(markdown) }.to raise_error(Suada::BuildError) { |error|
+        expect([error.kind, error.file, error.line]).to eq([:asset, File.join(@dir, "deck.md"), 3])
+      }
+    end
+  end
+
+  it "rejects an asset link that points at the source Markdown" do
+    File.symlink("deck.md", File.join(@dir, "theme.css"))
+    expect { compile("---\ncss: theme.css\n---\n# Title") }.to raise_error(Suada::BuildError) { |error|
+      expect([error.kind, error.line]).to eq([:asset, 2])
+    }
+  end
+
+  it "rejects the source deck masquerading as an image" do
+    layout("photo", %w[photo image 1])
+    File.symlink("deck.md", File.join(@dir, "photo.png"))
+    expect { compile("![alt](photo.png)\n\n<!-- private note -->") }.to raise_error(Suada::BuildError) { |error|
+      expect([error.kind, error.line]).to eq([:asset, 1])
+    }
+  end
+
+  it "leaves the previous build intact when an image changes after compilation" do
+    layout("photo", %w[photo image 1])
+    source = "![alt](picture.png)"
+    write("picture.png", "first image")
+    rendered = compile(source)
+    out = File.join(@dir, "dist")
+    Suada::Emitter::Distribution.write(rendered, out:)
+    expected = File.join(out, rendered.assets.keys.fetch(0))
+
+    write("picture.png", "updated image")
+    expect { Suada::Emitter::Distribution.write(rendered, out:) }.to raise_error(Suada::BuildError) { |error|
+      expect(error.kind).to eq(:asset)
+    }
+    expect(File.binread(expected)).to eq("first image")
+  end
+
+  it "reports the earliest slide's contract violation before a later layout error" do
+    markdown = "No title\n\n---\n\n<!-- {\"layout\":\"absent\"} -->\n# Two\n"
+    expect { compile(markdown) }.to raise_error(Suada::BuildError) { |error|
+      expect([error.kind, error.slide_number]).to eq([:arity, 1])
+    }
+  end
+
+  it "preserves all blocks for repeated code and image slots" do
+    layout("code", %w[code code 1..*])
+    doc = compile("```\n<one>\n```\n\n```\ntwo\n```")
+    blocks = Nokogiri::HTML5.fragment(doc.slides.first.html).css(".slot-code code").map { |node| node.text.strip }
+    expect(blocks).to eq(["<one>", "two"])
+  end
+
+  it "rejects images that resolve through symlinks outside the deck" do
+    Dir.mktmpdir do |outside|
+      secret = File.join(outside, "photo.png")
+      File.write(secret, "private")
+      File.symlink(secret, File.join(@dir, "photo.png"))
+      layout("photo", %w[image image 1])
+      expect { compile("![alt](photo.png)") }.to raise_error(Suada::BuildError, /inside the deck/)
+    end
+  end
+
+  it "exposes checked and rendered slides through their phase factories" do
+    deck = compile("# Heading")
+    expect { deck.with(slides: []) }.to raise_error(NoMethodError)
+  end
+
+  it "requires a checked deck to construct the rendered phase" do
+    expect { Suada::Deck::Checked.new }.to raise_error(NoMethodError)
+    parsed = Suada::Parser.parse(write("deck.md", "# Title"))
+    expect { Suada::Renderer.render(parsed) }.to raise_error(NoMatchingPatternError)
+  end
+end
