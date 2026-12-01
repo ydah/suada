@@ -4,6 +4,19 @@ require "tmpdir"
 require "suada/browser_output"
 
 RSpec.describe "print and lint" do
+  it "checks measured markers and callouts on the step where they overflow" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, "# Check\n\n+++ {carry}\n\n[Total]{k=sum mark=a}\n\n::: {call=sum tone=a below}\nAnswer\n:::\n")
+      Dir.mkdir(File.join(dir, "css"))
+      File.write(File.join(dir, "css", "print.css"), ".suada-mark, .suada-call { transform: translateX(1500px) }")
+      issues = Suada::BrowserOutput.lint(Suada.compile(path), path)
+      expect(issues).to contain_exactly(/step 2: suada-mark overflows/, /step 2: suada-call overflows/)
+    end
+  end
+
   it "prints one page per slide and measures overflowing slots in the browser" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

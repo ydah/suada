@@ -1,0 +1,8 @@
+<section class="suada-slide">
+  <small data-k="brand" style="position:absolute;bottom:24px;left:48px">Field notes</small>
+  <h1><slot name="title" accepts="inline" arity="1"></slot></h1>
+  <div style="display:grid;justify-items:start;row-gap:48px">
+    <div><slot name="input" accepts="code" arity="1"></slot></div>
+    <div><slot name="output" accepts="code" arity="0..1"></slot></div>
+  </div>
+</section>

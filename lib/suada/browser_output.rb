@@ -5,7 +5,7 @@ require "webrick"
 module Suada
   module BrowserOutput
     def self.pdf(deck, path, target, steps: "last")
-      with_page(deck, path, steps) do |page, width, height|
+      with_page(deck, path, steps, print: true) do |page, width, height|
         page.pdf(path: target, paper_width: width / 96.0, paper_height: height / 96.0,
                  margin_top: 0, margin_right: 0, margin_bottom: 0, margin_left: 0,
                  prefer_css_page_size: true, print_background: true)
@@ -19,7 +19,7 @@ module Suada
             const frame = slide.getBoundingClientRect();
             const issues = [];
             for (const slot of slide.querySelectorAll('[class]')) {
-              const name = Array.from(slot.classList).find(c => c.startsWith('slot-'));
+              const name = Array.from(slot.classList).find(c => c.startsWith('slot-') || c === 'suada-mark' || c === 'suada-call');
               if (!name || !slot.getClientRects().length) continue;
               const box = slot.getBoundingClientRect();
               const excess = Math.max(frame.left - box.left, frame.top - box.top,
@@ -34,7 +34,7 @@ module Suada
       end
     end
 
-    def self.with_page(deck, path, mode)
+    def self.with_page(deck, path, mode, print: false)
       manifest = Manifest.for(deck)
       width = manifest.fetch(:canvasWidth)
       height = manifest.fetch(:canvasHeight)
@@ -56,7 +56,7 @@ module Suada
             html, body { margin: 0; padding: 0 }
             .suada-page { width: #{width}px; height: #{height}px; overflow: hidden; break-after: page; }
             .suada-page:last-child { break-after: auto }
-            .suada-page > .suada-slide { box-sizing: border-box; width: 100%; height: 100%; }
+            .suada-page > .suada-slide { position: relative; box-sizing: border-box; width: 100%; height: 100%; }
           </style>
           <body>#{steps.map { |step| %(<div class="suada-page">#{step.html}</div>) }.join}</body>
         HTML
@@ -68,7 +68,15 @@ module Suada
           browser = launch_browser(width, height)
           page = browser.create_page
           page.go_to("http://127.0.0.1:#{server.config.fetch(:Port)}/pdf.html")
-          page.evaluate("Promise.all([document.fonts.ready, ...Array.from(document.images, img => img.decode())]).then(() => true)")
+          page.command("Emulation.setEmulatedMedia", media: "print") if print
+          page.evaluate(<<~JS)
+            (async () => {
+              await Promise.all([document.fonts.ready, ...Array.from(document.images, img => img.decode())]);
+              const {decorate} = await import('./motion.js');
+              await Promise.all(Array.from(document.querySelectorAll('.suada-slide'), slide => decorate(slide)));
+              return true;
+            })()
+          JS
           yield page, width, height
         ensure
           browser&.quit

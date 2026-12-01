@@ -1,0 +1,122 @@
+{
+  "version": 2,
+  "generator": "suada",
+  "generatorVersion": "0.1.0",
+  "title": "A notebook of sums",
+  "lang": "en",
+  "slideCount": 12,
+  "aspectRatio": "16:9",
+  "canvasWidth": 1280,
+  "canvasHeight": 720,
+  "sections": [],
+  "slides": [
+    {
+      "index": 0,
+      "key": "heading",
+      "src": "slides/000-heading.html",
+      "steps": 2,
+      "transition": "cut",
+      "hasNotes": false,
+      "skip": false
+    },
+    {
+      "index": 1,
+      "key": "list",
+      "src": "slides/001-list.html",
+      "steps": 2,
+      "transition": "cut",
+      "hasNotes": false,
+      "skip": false
+    },
+    {
+      "index": 2,
+      "key": "simplify",
+      "src": "slides/002-simplify.html",
+      "steps": 2,
+      "transition": "cut",
+      "hasNotes": false,
+      "skip": false
+    },
+    {
+      "index": 3,
+      "key": "derive",
+      "src": "slides/003-derive.html",
+      "steps": 2,
+      "transition": "cut",
+      "hasNotes": false,
+      "skip": false
+    },
+    {
+      "index": 4,
+      "key": "promote",
+      "src": "slides/004-promote.html",
+      "steps": 2,
+      "transition": "cut",
+      "hasNotes": false,
+      "skip": false
+    },
+    {
+      "index": 5,
+      "key": "plate",
+      "src": "slides/005-plate.html",
+      "steps": 2,
+      "transition": "cut",
+      "hasNotes": false,
+      "skip": false
+    },
+    {
+      "index": 6,
+      "key": "marker",
+      "src": "slides/006-marker.html",
+      "steps": 2,
+      "transition": "cut",
+      "hasNotes": false,
+      "skip": false
+    },
+    {
+      "index": 7,
+      "key": "callout",
+      "src": "slides/007-callout.html",
+      "steps": 2,
+      "transition": "cut",
+      "hasNotes": false,
+      "skip": false
+    },
+    {
+      "index": 8,
+      "key": "replace",
+      "src": "slides/008-replace.html",
+      "steps": 2,
+      "transition": "cut",
+      "hasNotes": false,
+      "skip": false
+    },
+    {
+      "index": 9,
+      "key": "auto",
+      "src": "slides/009-auto.html",
+      "steps": 3,
+      "transition": "cut",
+      "hasNotes": false,
+      "skip": false
+    },
+    {
+      "index": 10,
+      "key": "persistent",
+      "src": "slides/010-persistent.html",
+      "steps": 1,
+      "transition": "morph",
+      "hasNotes": false,
+      "skip": false
+    },
+    {
+      "index": 11,
+      "key": "reduced",
+      "src": "slides/011-reduced.html",
+      "steps": 1,
+      "transition": "morph",
+      "hasNotes": false,
+      "skip": false
+    }
+  ]
+}
