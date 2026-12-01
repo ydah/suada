@@ -80,17 +80,19 @@ module Suada
 
       def automatic_units(root)
         candidates = root.css("h1,h2,h3,h4,h5,h6,p,li,blockquote,table,pre,img,span[class],[data-suada-line]")
-        candidates.select do |node|
-          next false if node.key?("data-suada-glyphs") || node.classes.include?("suada-g")
-          next false if node.ancestors.any? { |parent| parent.element? && parent.key?("data-suada-glyphs") }
-          next false if node["data-k"] || node.ancestors.any? { |parent| parent.element? && parent["data-k"] }
-          next false if node.at_css("[data-k], [data-suada-line]")
-          next false if node.ancestors.any? { |parent| %w[blockquote table].include?(parent.name) }
-          next true if node["data-suada-line"]
-          next false if node.name == "span" && !slot?(node)
+        # The candidates arrive in document order. Once selected, an outer item moves its entire subtree.
+        # @type var selected: Set[_Node]
+        selected = Set.new
+        candidates.each do |node|
+          next if node.key?("data-k") || node.key?("data-suada-glyphs") || node.classes.include?("suada-g")
+          ancestors = node.ancestors
+          next if ancestors.any? { |parent| selected.include?(parent) || (parent.element? && (parent.key?("data-k") || parent.key?("data-suada-glyphs"))) }
+          next if node.at_css("[data-k], [data-suada-line]")
+          next if node.name == "span" && !slot?(node) && !node.key?("data-suada-line")
 
-          slot?(node) || node.ancestors.any? { |parent| slot?(parent) }
+          selected << node if node.key?("data-suada-line") || slot?(node) || ancestors.any? { |parent| slot?(parent) }
         end
+        selected.to_a
       end
 
       def slot?(node)
