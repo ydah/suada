@@ -3,6 +3,7 @@
 require "cgi/escape"
 require "rouge"
 require_relative "image_resolver"
+require_relative "motion/glyphs"
 
 module Suada
   module Renderer
@@ -53,6 +54,16 @@ module Suada
           node.replace(render_slot(slide.layout.slots.fetch(name), items, slide, path, images))
         end
       end
+      slide.step.callouts.each do |call|
+        node = Nokogiri::XML::Node.new("div", section.document)
+        node["class"] = "suada-call"
+        node["data-on"] = call.targets.join(" ")
+        node["data-tone"] = call.tone if call.tone
+        node["data-below"] = "" if call.below
+        node["data-suada-line"] = call.line.to_s
+        node.inner_html = call.inline_html
+        section.add_child(node)
+      end
       section.css("a[href]").each do |link|
         next unless link["href"].match?(%r{\Ahttps?:}i)
 
@@ -75,20 +86,28 @@ module Suada
         end
         %(<div class="#{css_class}">#{tags.join}</div>)
       in :code
-        items.map do |part|
-          if part.lang.to_s.empty?
-            %(<pre class="#{css_class}"><code>#{CGI.escapeHTML(part.source)}</code></pre>)
-          else
-            lexer = Rouge::Lexer.find(part.lang)
-            unless lexer
-              Checker.fail_slide!(slide, path, :parse, part.line, "unknown code language '#{part.lang}'",
-                                  "choose a Rouge language or omit the language tag")
-            end
-            html = Rouge::Formatters::HTML.new.format(lexer.lex(part.source))
-            %(<pre class="#{css_class}"><code class="language-#{CGI.escapeHTML(part.lang)} highlight">#{html}</code></pre>)
-          end
-        end.join
+        items.map { |part| render_code(part, css_class, slide, path) }.join
       end
+    end
+
+    def render_code(part, css_class, slide, path)
+      lexer = Rouge::Lexer.find(part.lang) unless part.lang.to_s.empty?
+      if part.lang && !lexer
+        Checker.fail_slide!(slide, path, :parse, part.line, "unknown code language '#{part.lang}'",
+                            "choose a Rouge language or omit the language tag")
+      end
+      html = lexer ? Rouge::Formatters::HTML.new.format(lexer.lex(part.source)) : CGI.escapeHTML(part.source)
+      pre = Nokogiri::HTML5.fragment(%(<pre class="#{css_class}"><code>#{html}</code></pre>)).at_css("pre")
+      code = pre.at_css("code")
+      code["class"] = "language-#{part.lang} highlight" if lexer
+      part.attrs.slice(:k, :from, :in, :delay).each { |name, value| pre["data-#{name}"] = value.to_s }
+      pre["data-suada-line"] = part.line.to_s unless part.attrs.empty?
+      if part.attrs[:glyphs]
+        pre["data-suada-glyphs"] = ""
+        pre["data-suada-flow"] = "" if part.attrs[:flow]
+        Motion::Glyphs.render(code, slide, path, part)
+      end
+      pre.to_html
     end
   end
 end

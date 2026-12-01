@@ -5,11 +5,13 @@ require_relative "diff"
 module Suada
   module Motion
     class Keyer
-      attr_reader :keys
+      attr_reader :keys, :tones
 
       def initialize(path)
         @path = path
         @keys = {}
+        @tones = []
+        @previous_blocks = []
         @previous_units = []
         @previous_named = {}
         @history = {}
@@ -40,18 +42,33 @@ module Suada
         end
         units.each_with_index { |node, i| node["data-k"] ||= "~#{slide.number}.#{step.number}.#{i + 1}" }
 
+        origins = {}
         root.css("[data-from]").each do |node|
           key = node["data-from"]
-          next if @previous_named.key?(key)
-          if @history.key?(key)
-            node["data-from-step"] = @history.fetch(key).to_s
+          if @previous_named.key?(key)
+            origins[node] = @previous_named.fetch(key)
+          elsif @history.key?(key)
+            number, origins[node] = @history.fetch(key)
+            node["data-from-step"] = number.to_s
           else
             fail_at(frame, node, "from='#{key}' refers to no element in the previous step",
                     "give the source element the key '#{key}' in an earlier step, or remove from")
           end
         end
-
-        named.each_key { |key| @history[key] = step.number }
+        blocks = root.css("[data-suada-glyphs]").to_a
+        if blocks.sum { |block| block.text.size } > 5000
+          fail_at(frame, blocks.last, "step #{step.number} exceeds 5000 glyphs", "split the slide into smaller steps")
+        end
+        Glyphs.assign(blocks, transition == "morph" ? @previous_blocks : [], origins, frame, @path)
+        root.css(".suada-call").each do |call|
+          call["data-on"].split.each do |target|
+            next if named.key?(target)
+            fail_at(frame, call, "call target '#{target}' is not in this step", "use an explicit key present in this step")
+          end
+        end
+        @tones |= root.css("[data-mark],[data-tone]").flat_map { |n| [n["data-mark"], n["data-tone"]].compact }
+        named.each { |key, node| @history[key] = [step.number, node] }
+        @previous_blocks = blocks
         @previous_units = units
         @previous_named = named
         root.css("[data-suada-line]").each { |node| node.remove_attribute("data-suada-line") }
@@ -62,6 +79,8 @@ module Suada
       def automatic_units(root)
         candidates = root.css("h1,h2,h3,h4,h5,h6,p,li,blockquote,table,pre,img,span[class],[data-suada-line]")
         candidates.select do |node|
+          next false if node.key?("data-suada-glyphs") || node.classes.include?("suada-g")
+          next false if node.ancestors.any? { |parent| parent.element? && parent.key?("data-suada-glyphs") }
           next false if node["data-k"] || node.ancestors.any? { |parent| parent.element? && parent["data-k"] }
           next false if node.at_css("[data-k], [data-suada-line]")
           next false if node.ancestors.any? { |parent| %w[blockquote table].include?(parent.name) }

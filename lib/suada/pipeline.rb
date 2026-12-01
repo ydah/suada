@@ -70,7 +70,7 @@ module Suada
         slides = checked.slides.group_by(&:source).map.with_index do |(source, frames), index|
           Renderer.render_slide(source, frames, index, path, images, checked.settings, keyer)
         end
-        css = Theme.build(checked.resolver.files(:css), checked.slides, checked.layouts, keyer.keys)
+        css = Theme.build(checked.resolver.files(:css), checked.slides, checked.layouts, keyer.keys, keyer.tones)
         inputs = (checked.resolver.inputs + images.assets.values).uniq
         new(path, checked.settings, slides.freeze, css.freeze, images.assets.freeze, inputs.freeze, checked.layouts, checked.traces, keyer.keys.freeze)
       end
