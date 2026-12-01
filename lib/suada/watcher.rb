@@ -28,10 +28,18 @@ module Suada
         before = fingerprint(inputs)
         if before != previous || (retry_at && Process.clock_gettime(Process::CLOCK_MONOTONIC) >= retry_at)
           begin
+            started = Time.now
             result = yield
             inputs = ([File.expand_path(path)] + Array(result.respond_to?(:inputs) ? result.inputs : result)).uniq
             # Preserve the pre-build stamp so edits during compilation trigger another build.
-            previous = before.slice(*inputs)
+            discovered = inputs - before.keys
+            previous = before.slice(*inputs).merge(fingerprint(discovered))
+            discovered.each do |file|
+              # Recheck a newly discovered input if it changed while it was being read.
+              previous.delete(file) if File.exist?(file) && File.stat(file).ctime >= started
+            rescue Errno::ENOENT, Errno::ENOTDIR
+              previous.delete(file)
+            end
             last_error = nil
             retry_at = nil
           rescue BuildError => e

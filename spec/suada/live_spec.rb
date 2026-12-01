@@ -22,6 +22,28 @@ RSpec.describe Suada::Watcher do
     end
   end
 
+  it "does not reload an unchanged deck when it discovers its initial inputs" do
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      css = File.join(dir, "theme.css")
+      File.write(deck, "# First")
+      File.write(css, "p {}")
+      builds = 0
+      polls = 0
+      allow(described_class).to receive(:sleep) do
+        polls += 1
+        throw :finished if polls == 3
+      end
+      catch(:finished) do
+        described_class.watch(deck) do
+          builds += 1
+          [deck, css]
+        end
+      end
+      expect(builds).to eq(1)
+    end
+  end
+
   it "replaces the watched input set after each build" do
     Dir.mktmpdir do |dir|
       deck = File.join(dir, "deck.md")
