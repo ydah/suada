@@ -52,11 +52,12 @@ module Suada
   end
 
   module Theme
-    def self.build: (Array[String], Array[Mapper::Frame], Array[Layout], Hash[String, Array[String]]) -> String
+    def self.build: (Array[String], Array[Mapper::Frame], Array[Layout], Hash[String, Array[String]], Array[String]) -> String
   end
 
   module Motion
     class Keyer
+      attr_reader tones: Array[String]
       attr_reader keys: Hash[String, Array[String]]
       def initialize: (String) -> void
     end
