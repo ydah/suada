@@ -1,4 +1,9 @@
 .suada-slide {
+  --suada-morph-duration: 420ms;
+  --suada-morph-easing: cubic-bezier(.22,1,.36,1);
+  --suada-exit-duration: 150ms;
+  --suada-enter-duration: 220ms;
+  --suada-enter-lag: 110ms;
   box-sizing: border-box;
   width: 100%;
   height: 100%;

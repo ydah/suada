@@ -15,6 +15,7 @@ RSpec.describe "step navigation in the browser" do
   around do |example|
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     Dir.mktmpdir do |dir|
+      @dir = dir
       FileUtils.cp_r(Dir[File.expand_path("../../lib/suada/assets/*", __dir__)], dir)
       File.write(File.join(dir, "suada.css"), ".suada-slide { margin:0; width:100%; height:100%; position:relative }")
       File.write(File.join(dir, "notes.json"), '{"notes":{}}')
@@ -59,6 +60,65 @@ RSpec.describe "step navigation in the browser" do
     expect(@page.evaluate("steps")).to eq([1, 2, 1])
     expect(@page.evaluate("slides")).to eq(%w[outro intro])
     expect(@page.evaluate("performance.getEntriesByName(location.origin+'/intro.html').length")).to eq(1)
+  end
+
+  def motion_fixture(auto: false)
+    File.write(File.join(@dir, "intro.html"), <<~HTML)
+      <section class="suada-slide" data-step="1" data-transition="cut">
+        <div data-k="same" style="margin-left:5px">First</div>
+        <div data-k="origin">Origin</div>
+      </section>
+      <section class="suada-slide" data-step="2" data-transition="morph" #{'data-auto="110"' if auto}
+               style="--suada-morph-duration:2100ms">
+        <div data-k="same" style="margin-left:70px">Second</div>
+        <div data-k="new" data-from="origin" style="margin-left:50px">Result</div>
+      </section>
+    HTML
+  end
+
+  it "morphs matched and derived items at the theme's speed and settles rapid navigation" do
+    motion_fixture
+    @page.go_to("#{@url}/")
+    wait_for { @page.evaluate("location.hash") == "#intro" }
+    @page.keyboard.type(:right)
+    @page.evaluate("window.root = document.querySelector('#stage .suada-host').shadowRoot")
+    wait_for { @page.evaluate(%q{root.querySelector('[data-step="2"] [data-k=same]')?.getAnimations().length}) == 1 }
+    result = @page.evaluate(<<~JS)
+      Array.from(root.querySelectorAll('[data-step="2"] [data-k]'), el => {
+        const effect = el.getAnimations()[0].effect;
+        return [effect.getTiming().duration, effect.getKeyframes()[0].transform];
+      })
+    JS
+    expect(result.map(&:first)).to eq([2100, 2100])
+    expect(result.first.last).to start_with("translate(-65px")
+    @page.keyboard.type(:right)
+    wait_for { @page.evaluate("location.hash") == "#outro" }
+    expect(@page.evaluate("root.querySelectorAll('.suada-slide').length")).to eq(1)
+    expect(@page.evaluate("root.getAnimations().length")).to eq(0)
+  end
+
+  it "uses static steps when the browser requests reduced motion" do
+    motion_fixture
+    @page.command("Emulation.setEmulatedMedia", features: [{name: "prefers-reduced-motion", value: "reduce"}])
+    @page.go_to("#{@url}/")
+    wait_for { @page.evaluate("location.hash") == "#intro" }
+    @page.keyboard.type(:right)
+    wait_for { @page.evaluate("location.hash") == "#intro/2" }
+    expect(@page.evaluate("document.querySelector('.suada-host').shadowRoot.getAnimations().length")).to eq(0)
+  end
+
+  it "advances timed steps, skips them on return and cancels a pending advance" do
+    motion_fixture(auto: true)
+    @page.go_to("#{@url}/")
+    wait_for { @page.evaluate("location.hash") == "#intro/2" }
+    @page.keyboard.type(:right)
+    wait_for { @page.evaluate("location.hash") == "#outro" }
+    @page.keyboard.type(:left)
+    wait_for { @page.evaluate("location.hash") == "#intro" }
+    sleep 0.25
+    expect(@page.evaluate("location.hash")).to eq("#intro")
+    @page.keyboard.type(:end)
+    wait_for { @page.evaluate("location.hash") == "#outro/2" }
   end
 
   it "synchronizes the step within a slide and previews the following step" do
