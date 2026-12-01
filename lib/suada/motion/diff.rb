@@ -8,9 +8,11 @@ module Suada
         return [] if a.empty? || b.empty? || !a.intersect?(b)
 
         frontier = [0]
+        # @type var history: Array[String]
         history = []
-        (0..(a.size + b.size)).each do |d|
-          next_frontier = Array.new(d + 1)
+        d = 0
+        loop do
+          next_frontier = Array.new(d + 1, 0)
           (0..d).each do |i|
             k = (2 * i) - d
             x = if i.zero? || (i < d && frontier[i - 1] < frontier[i])
@@ -28,13 +30,15 @@ module Suada
           end
           history << next_frontier.pack("L*")
           frontier = next_frontier
+          d += 1
         end
       end
 
       def self.backtrack(history, x, y)
+        # @type var pairs: pairs
         pairs = []
         history.size.downto(1) do |d|
-          frontier = history[d - 1].unpack("L*")
+          frontier = history[d - 1].unpack("L*") #: Array[Integer]
           i = (x - y + d) / 2
           down = i.zero? || (i < d && frontier[i - 1] < frontier[i])
           previous_x = down ? frontier[i] : frontier[i - 1]
