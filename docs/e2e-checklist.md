@@ -10,3 +10,5 @@ Use a three-slide deck with two sections, a skipped middle slide, and speaker no
 - Press Space to start the clock, cross a section boundary, and pause it. Check that the section totals and clock stop while paused and resume together.
 - Focus the audience window and press F. Check full-screen presentation on the target display. End the presentation and confirm the local server stops.
 - Serve the output of `suada build` with a static HTTP server. Open a slide by its URL hash, then navigate using arrow keys, Page Up, and Page Down.
+
+For a multi-step deck, open a URL ending in `#sum/2`. Go back to step 1, advance into the following slide, then go back to the last step of the preceding slide. Check that preview reloads keep the hash and that the presenter and audience show the same step. Export with `--steps all` and compare the page count with the total number of steps.

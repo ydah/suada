@@ -28,6 +28,20 @@ RSpec.describe "suada CLI" do
     end
   end
 
+  it "writes manifest v2 and explains individual steps" do
+    deck = File.expand_path("../fixtures/decks/steps/deck.md", __dir__)
+    expect(cli("build", deck).last.exitstatus).to eq(0)
+    manifest = JSON.parse(File.read(File.join(@dir, "dist/manifest.json")))
+    expect(manifest.fetch("version")).to eq(2)
+    expect(manifest.fetch("slides").first).to include("steps" => 2, "transition" => "cut")
+    expect(cli("layouts", deck, "--explain", "sum").first).to include("sum/1", "sum/2")
+    out, _, status = cli("layouts", deck, "--explain", "sum/2")
+    expect(status.exitstatus).to eq(0)
+    expect(out).to include("sum/2")
+    expect(out).not_to include("sum/1")
+    expect(cli("layouts", deck, "--explain", "sum/3").last.exitstatus).to eq(2)
+  end
+
   it "reports invalid commands and missing inputs with distinct exit codes" do
     expect(cli("unknown").last.exitstatus).to eq(2)
     expect(cli("build", "missing.md").last.exitstatus).to eq(1)

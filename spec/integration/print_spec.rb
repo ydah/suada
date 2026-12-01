@@ -10,16 +10,18 @@ RSpec.describe "print and lint" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
       pdf = File.join(dir, "talk.pdf")
-      File.write(path, "# First\n\nBody\n\n---\n\n# Next\n")
+      File.write(path, "# First\n\nBody\n\n+++\n\n# More\n\n---\n\n# Next\n")
       rendered = Suada.compile(path)
       Suada::BrowserOutput.pdf(rendered, path, pdf)
       data = File.binread(pdf)
       expect(data).to start_with("%PDF")
       expect(data.scan(%r{/Type\s*/Page\b}).size).to eq(2)
+      Suada::BrowserOutput.pdf(rendered, path, pdf, steps: "all")
+      expect(File.binread(pdf).scan(%r{/Type\s*/Page\b}).size).to eq(3)
       expect(Suada::BrowserOutput.lint(rendered, path)).to be_empty
       Dir.mkdir(File.join(dir, "css"))
       File.write(File.join(dir, "css", "overrides.css"), ".slot-title { position: absolute; left: 1400px; }")
-      expect(Suada::BrowserOutput.lint(Suada.compile(path), path).join("\n")).to include("first", "slot-title")
+      expect(Suada::BrowserOutput.lint(Suada.compile(path), path).join("\n")).to include("first", "step 2", "slot-title")
     end
   end
 end

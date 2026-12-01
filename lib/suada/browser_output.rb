@@ -4,8 +4,8 @@ require "webrick"
 
 module Suada
   module BrowserOutput
-    def self.pdf(deck, path, target)
-      with_page(deck, path) do |page, width, height|
+    def self.pdf(deck, path, target, steps: "last")
+      with_page(deck, path, steps) do |page, width, height|
         page.pdf(path: target, paper_width: width / 96.0, paper_height: height / 96.0,
                  margin_top: 0, margin_right: 0, margin_bottom: 0, margin_left: 0,
                  prefer_css_page_size: true, print_background: true)
@@ -13,9 +13,9 @@ module Suada
     end
 
     def self.lint(deck, path)
-      with_page(deck, path) do |page, _, _|
+      with_page(deck, path, "all") do |page, _, _|
         page.evaluate(<<~JS)
-          Array.from(document.querySelectorAll('.suada-slide')).flatMap((slide, index) => {
+          Array.from(document.querySelectorAll('.suada-slide')).flatMap(slide => {
             const frame = slide.getBoundingClientRect();
             const issues = [];
             for (const slot of slide.querySelectorAll('[class]')) {
@@ -25,7 +25,7 @@ module Suada
               const excess = Math.max(frame.left - box.left, frame.top - box.top,
                 box.right - frame.right, box.bottom - frame.bottom);
               if (excess > 1) {
-                issues.push(`slide ${index + 1} ('${slide.dataset.slideKey}'): ${name} overflows by ${Math.ceil(excess)}px`);
+                issues.push(`slide ${Number(slide.dataset.slideIndex) + 1} ('${slide.dataset.slideKey}'), step ${slide.dataset.step}: ${name} overflows by ${Math.ceil(excess)}px`);
               }
             }
             return issues;
@@ -34,10 +34,15 @@ module Suada
       end
     end
 
-    def self.with_page(deck, path)
+    def self.with_page(deck, path, mode)
       manifest = Manifest.for(deck)
       width = manifest.fetch(:canvasWidth)
       height = manifest.fetch(:canvasHeight)
+      steps = case mode
+              when "last" then deck.slides.map { |slide| slide.steps.last }
+              when "all" then deck.slides.flat_map(&:steps)
+              else raise UsageError, "steps must be last or all"
+              end
       parent = File.join(File.dirname(File.expand_path(path)), ".suada", "pdf-work")
       FileUtils.mkdir_p(parent)
       Dir.mktmpdir("print-", parent) do |dir|
@@ -53,7 +58,7 @@ module Suada
             .suada-page:last-child { break-after: auto }
             .suada-page > .suada-slide { box-sizing: border-box; width: 100%; height: 100%; }
           </style>
-          <body>#{deck.slides.map { |slide| %(<div class="suada-page">#{slide.html}</div>) }.join}</body>
+          <body>#{steps.map { |step| %(<div class="suada-page">#{step.html}</div>) }.join}</body>
         HTML
         File.write(File.join(dir, "pdf.html"), html)
         server = WEBrick::HTTPServer.new(BindAddress: "127.0.0.1", Port: 0, DocumentRoot: dir,
