@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "generator": "suada",
+  "generatorVersion": "0.1.0",
+  "title": "Add two terms",
+  "lang": "en",
+  "slideCount": 1,
+  "aspectRatio": "16:9",
+  "canvasWidth": 1280,
+  "canvasHeight": 720,
+  "sections": [],
+  "slides": [
+    {
+      "index": 0,
+      "key": "sum",
+      "src": "slides/000-sum.html",
+      "steps": 2,
+      "transition": "cut",
+      "hasNotes": false,
+      "skip": false
+    }
+  ]
+}

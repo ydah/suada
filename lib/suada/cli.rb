@@ -9,9 +9,9 @@ require_relative "server"
 module Suada
   module CLI
     COMMANDS = {
-      "build" => "[DECK] [-o DIR] [--watch]", "layouts" => "[DECK] [--explain KEY]",
+      "build" => "[DECK] [-o DIR] [--watch]", "layouts" => "[DECK] [--explain KEY[/STEP]]",
       "new" => "NAME [--theme light|dark]", "preview" => "[DECK] [--port N] [--no-open]",
-      "present" => "[DECK] [--port N] [--no-open]", "export" => "pdf [DECK] -o FILE",
+      "present" => "[DECK] [--port N] [--no-open]", "export" => "pdf [DECK] -o FILE [--steps last|all]",
       "lint" => "[DECK]", "publish" => "[DECK] [--dir DIR] -- COMMAND [ARG...]",
       "version" => "", "help" => "[COMMAND]"
     }.freeze
@@ -69,6 +69,7 @@ module Suada
     def self.parser(cmd, opts)
       OptionParser.new do |p|
         p.on("-o PATH", "--out PATH") { |v| opts[:out] = v } if %w[build export].include?(cmd)
+        p.on("--steps MODE", %w[last all]) { |v| opts[:steps] = v } if cmd == "export"
         p.on("--watch") { opts[:watch] = true } if cmd == "build"
         p.on("--theme THEME") { |v| opts[:theme] = v } if cmd == "new"
         p.on("--explain KEY") { |v| opts[:explain] = v } if cmd == "layouts"
@@ -98,7 +99,10 @@ module Suada
       when "layouts"
         deck = Suada.compile(path)
         if (key = opts[:explain])
-          puts deck.traces.fetch(key) { raise UsageError, "unknown slide key: #{key}" }
+          matches = deck.traces.select { |position, _| position == key || position.start_with?("#{key}/") }
+          raise UsageError, "unknown slide or step: #{key}" if matches.empty?
+
+          matches.each { |position, trace| puts "#{position}\n#{trace}" }
         else
           deck.layouts.each do |layout|
             puts layout.name
@@ -112,7 +116,7 @@ module Suada
         return Publisher.run(Suada.compile(path), opts.fetch(:dir), delegated)
       when "export"
         out = opts.fetch(:out) { raise UsageError, "export pdf requires -o FILE" }
-        BrowserOutput.pdf(Suada.compile(path), path, out)
+        BrowserOutput.pdf(Suada.compile(path), path, out, steps: opts.fetch(:steps, "last"))
       when "lint"
         warnings = BrowserOutput.lint(Suada.compile(path), path)
         warnings.each { |warning| warn warning }

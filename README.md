@@ -39,6 +39,23 @@ puts "Hello"
 
 Set deck-wide options in YAML frontmatter. Supported keys are `layouts`, `css`, `aspect_ratio`, `time`, `breaks` and `lang`. A slide can specify `layout`, `skip` (jump over it during presentation) or `draft` (omit it from the output). Pair each section name with a duration. Sections start on the first slide and their durations must add up to the deck's planned time when supplied.
 
+## Show a slide in steps
+
+A line containing `+++` starts another state of the same slide. Each state is checked against its layout. Use `carry` to keep slots that you did not replace. For example, the second step below keeps the title and changes the body.
+
+```markdown
+<!-- {"key":"sum"} -->
+# Add two terms
+
+Start with 2.
+
++++ {carry}
+
+Add 3. The result is 5.
+```
+
+Open `#sum/2` to link directly to the second step. Arrow keys navigate steps before moving to another slide. Speaker notes belong to the whole slide. Run `suada layouts --explain sum/2` to inspect that step's layout. PDF export prints the last step of each slide by default. Pass `--steps all` to print every state.
+
 ## Check a layout
 
 Place layouts in `layouts/*.html` next to the deck. Each layout contains one section. Each slot declares a name, the kind of content it accepts and the number of items allowed.
