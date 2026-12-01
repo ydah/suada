@@ -30,6 +30,14 @@ RSpec.describe "motion identities" do
     expect(compile(md).slides).to eq(compile(md).slides)
   end
 
+  it "moves loose and nested lists once per outer item" do
+    root = sections("# Lists\n\n- First paragraph\n\n  Second paragraph\n\n  - Nested item\n\n- Last item").first
+    items = root.css(".slot-body > ul > li")
+    expect(items.size).to eq(2)
+    expect(items.map { |li| li["data-k"] }).to all(start_with("~"))
+    expect(items.flat_map { |li| li.xpath(".//*[@data-k]").to_a }).to be_empty
+  end
+
   it "uses explicit identity inside an inline slot and traces derivation to an earlier step" do
     roots = sections("# [First]{k=seed}\n+++\n# Middle\n+++\n# [New]{from=seed}")
     expect(roots.first.at_css(".slot-title")["data-k"]).to be_nil
