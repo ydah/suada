@@ -97,6 +97,31 @@ RSpec.describe "step navigation in the browser" do
     expect(@page.evaluate("root.getAnimations().length")).to eq(0)
   end
 
+  it "measures an earlier origin at the viewport scale and restores inline layout after settling" do
+    manifest_path = File.join(@dir, "manifest.json")
+    manifest = JSON.parse(File.read(manifest_path))
+    manifest.fetch("slides").first["steps"] = 3
+    File.write(manifest_path, JSON.generate(manifest))
+    File.write(File.join(@dir, "intro.html"), <<~HTML)
+      <section class="suada-slide" data-step="1"><span data-k="origin" style="margin-left:120px">one</span></section>
+      <section class="suada-slide" data-step="2" data-transition="morph"><span data-k="other" data-in="rise">two</span></section>
+      <section class="suada-slide" data-step="3" data-transition="morph" style="--suada-morph-duration:2000ms">
+        <span data-k="result" data-from="origin" data-from-step="1" style="margin-left:20px">three</span>
+      </section>
+    HTML
+    @page.go_to("#{@url}/#intro/2")
+    wait_for { @page.evaluate("!!document.querySelector('.suada-host')?.shadowRoot?.querySelector('[data-k=other]')") }
+    @page.keyboard.type(:right)
+    @page.evaluate("window.frame = document.querySelector('.suada-host').shadowRoot.querySelector('.suada-frame')")
+    wait_for { @page.evaluate("frame.querySelector('[data-k=result]')?.getAnimations().length") == 1 }
+    expect(@page.evaluate("frame.querySelector('[data-k=result]').getAnimations()[0].effect.getKeyframes()[0].transform")).to start_with("translate(100px")
+    @page.evaluate("import('./motion.js').then(m => m.settle(frame))")
+    expect(@page.evaluate("getComputedStyle(frame.querySelector('[data-k=result]')).display")).to eq("inline")
+    @page.keyboard.type(:left)
+    wait_for { @page.evaluate("location.hash") == "#intro/2" }
+    expect(@page.evaluate("frame.lastElementChild.querySelector('[data-k=other]').getAnimations()[0].effect.getKeyframes()[0].transform")).to be_nil
+  end
+
   it "uses static steps when the browser requests reduced motion" do
     motion_fixture
     @page.command("Emulation.setEmulatedMedia", features: [{name: "prefers-reduced-motion", value: "reduce"}])
