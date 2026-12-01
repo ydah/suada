@@ -87,7 +87,7 @@ module Suada
         publish_present(Suada.compile(@path))
       else
         File.write(File.join(@cache, "index.html"), preview_html(0))
-        copy_assets(@cache, %w[viewer.js preview.js])
+        copy_assets(@cache, %w[viewer.js motion.js preview.js])
         worker = Thread.new { Watcher.watch(@path, on_error: @state.method(:failure)) { publish_preview(Suada.compile(@path)) } }
         @state.wait(0, 0) # First success or build error.
       end
@@ -160,7 +160,7 @@ module Suada
             req.script_name = "/__suada/gen/#{gen}"
             req.path_info = match[2]
             root = File.join(@cache, "gen-#{gen}")
-          elsif %w[/ /index.html /preview.js /viewer.js].include?(req.path)
+          elsif %w[/ /index.html /preview.js /viewer.js /motion.js].include?(req.path)
             root = File.join(@cache, "gen-#{generation}") if generation.positive?
           else
             return res.status = 404

@@ -56,6 +56,12 @@ Add 3. The result is 5.
 
 Open `#sum/2` to link directly to the second step. Arrow keys navigate steps before moving to another slide. Speaker notes belong to the whole slide. Run `suada layouts --explain sum/2` to inspect that step's layout. PDF export prints the last step of each slide by default. Pass `--steps all` to print every state.
 
+### Animate a change
+
+Give content a stable name with `[text]{k=name}`. On a morph transition, a matching name moves between its old and new positions. Use `from=name` for a new element that starts at another element's previous position. Ordinary paragraphs and list items with unchanged text match automatically.
+
+Set `transition` to `cut`, `fade` or `morph` on a step or slide. By default, steps morph and slide boundaries cut. A separator such as `+++ {auto=800}` advances to that step after 800 ms. Use `in=rise`, `in=draw`, `in=fade` or `in=none` to choose an entrance, and `delay=200` to delay it by 200 ms. Direct links and reduced-motion preferences display the final state immediately.
+
 ## Check a layout
 
 Place layouts in `layouts/*.html` next to the deck. Each layout contains one section. Each slot declares a name, the kind of content it accepts and the number of items allowed.
