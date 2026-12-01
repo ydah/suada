@@ -12,3 +12,5 @@ Use a three-slide deck with two sections, a skipped middle slide, and speaker no
 - Serve the output of `suada build` with a static HTTP server. Open a slide by its URL hash, then navigate using arrow keys, Page Up, and Page Down.
 
 For a multi-step deck, open a URL ending in `#sum/2`. Go back to step 1, advance into the following slide, then go back to the last step of the preceding slide. Check that preview reloads keep the hash and that the presenter and audience show the same step. Export with `--steps all` and compare the page count with the total number of steps.
+
+Play the [motion catalog](motion-catalog.md) from `#heading` to `#reduced`. Compare the marker and callout in the browser with their printed positions. Switch the operating system or browser to reduced motion, reopen `#marker/2` and confirm that the finished marker is visible immediately.
