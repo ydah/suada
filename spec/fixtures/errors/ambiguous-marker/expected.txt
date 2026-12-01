@@ -1,0 +1,2 @@
+error: deck.md:3, slide 1 ('demo'), step 1: mark-a '日' occurs 2 times (at 1:1, 1:3)
+ help: specify a unique substring or a line:column range

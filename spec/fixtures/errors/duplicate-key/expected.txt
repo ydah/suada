@@ -1,0 +1,2 @@
+error: deck.md:5, slide 1 ('demo'), step 1: duplicate key 'item' in step 1
+ help: use a unique key for each element
