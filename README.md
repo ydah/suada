@@ -2,6 +2,8 @@
 
 Write a presentation in Markdown, give it an HTML layout, and use CSS to style it. Suada checks that each slide fits the slots in its layout and reports the line and a suggested fix when it doesn't.
 
+[Try an interactive slide](https://ydah.github.io/suada/).
+
 ## Start a talk
 
 Install Ruby 3.4 or later, then run:

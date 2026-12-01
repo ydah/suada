@@ -1,0 +1,32 @@
+.suada-slide {
+  --suada-morph-duration: 850ms;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #243fc0;
+  color: #fff;
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+}
+.suada-slide h2, .suada-slide p {
+  position: absolute;
+  left: 64px;
+  margin: 0;
+}
+.suada-slide h2 { top: 46px; font-size: 64px; font-weight: 600; letter-spacing: -.015em; }
+.suada-slide p { bottom: 42px; font-size: 48px; }
+.sun, .moon {
+  position: absolute;
+  top: 152px;
+  width: 408px;
+  height: 408px;
+  border-radius: 50%;
+}
+.sun {
+  left: 436px;
+  background: #ffda83;
+  box-shadow: 0 0 0 2px #ffda83, 0 0 0 17px #ffda8326, 0 0 0 34px #ffda8312;
+}
+.moon { left: 165px; background: #131d59; }
+[data-step="2"] .moon { left: 436px; }
+[data-step="3"] .moon { left: 762px; }
