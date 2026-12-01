@@ -1,7 +1,7 @@
 {
   "version": 2,
   "generator": "suada",
-  "generatorVersion": "0.1.0",
+  "generatorVersion": "0.2.0",
   "title": "A notebook of sums",
   "lang": "en",
   "slideCount": 12,
