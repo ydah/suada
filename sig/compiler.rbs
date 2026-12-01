@@ -48,19 +48,12 @@ module Suada
   end
 
   module Checker
+    def self.fail_slide!: (Mapper::Frame, String, Symbol, Integer, String, String) -> bot
     def self.check_slide!: (Mapper::Frame, String) -> Mapper::Frame
   end
 
   module Theme
     def self.build: (Array[String], Array[Mapper::Frame], Array[Layout], Hash[String, Array[String]], Array[String]) -> String
-  end
-
-  module Motion
-    class Keyer
-      attr_reader tones: Array[String]
-      attr_reader keys: Hash[String, Array[String]]
-      def initialize: (String) -> void
-    end
   end
 
   module Renderer

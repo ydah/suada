@@ -23,6 +23,7 @@ module Suada
           @history.clear
           @previous_named.clear unless transition == "morph"
         end
+        # @type var named: Hash[String, _Node]
         named = {}
         ([root] + root.css("[data-k]").to_a).each do |node|
           key = node["data-k"]
@@ -37,14 +38,15 @@ module Suada
         units = automatic_units(root)
         if transition == "morph"
           Diff.pairs(@previous_units.map { |n| signature(n) }, units.map { |n| signature(n) }).each do |a, b|
-            units[b]["data-k"] = @previous_units[a]["data-k"]
+            units[b]["data-k"] = @previous_units[a]["data-k"].to_s
           end
         end
         units.each_with_index { |node, i| node["data-k"] ||= "~#{slide.number}.#{step.number}.#{i + 1}" }
 
+        # @type var origins: Hash[_Node, _Node]
         origins = {}
         root.css("[data-from]").each do |node|
-          key = node["data-from"]
+          key = node["data-from"].to_s
           if @previous_named.key?(key)
             origins[node] = @previous_named.fetch(key)
           elsif @history.key?(key)
@@ -61,7 +63,7 @@ module Suada
         end
         Glyphs.assign(blocks, transition == "morph" ? @previous_blocks : [], origins, frame, @path)
         root.css(".suada-call").each do |call|
-          call["data-on"].split.each do |target|
+          call["data-on"].to_s.split.each do |target|
             next if named.key?(target)
             fail_at(frame, call, "call target '#{target}' is not in this step", "use an explicit key present in this step")
           end

@@ -1,0 +1,56 @@
+module Suada
+  module Motion
+    interface _Node
+      include ::Hash::_Key
+      def []: (String) -> String?
+      def []=: (String, String) -> String
+      def key?: (String) -> bool
+      def name: () -> String
+      def text: () -> String
+      def classes: () -> Array[String]
+      def css: (String) -> Enumerable[_Node]
+      def at_css: (String) -> _Node?
+      def xpath: (String) -> Enumerable[_Node]
+      def ancestors: () -> Enumerable[_Node]
+      def element?: () -> bool
+      def remove_attribute: (String) -> void
+      def replace: (String) -> void
+    end
+
+    type pairs = Array[[Integer, Integer]]
+    type indices = Hash[Integer, Integer]
+
+    module Diff
+      def self.pairs: [T < Object] (Array[T], Array[T]) -> pairs
+      def self.backtrack: (Array[String], Integer, Integer) -> pairs
+    end
+
+    module Glyphs
+      COLUMNS: Regexp
+      def self?.render: (_Node, Mapper::Frame, String, Fragment::Code) -> void
+      def self?.positions: (String, String) -> (Array[Integer] | Range[Integer])
+      def self?.assign: (Array[_Node], Array[_Node], Hash[_Node, _Node], Mapper::Frame, String) -> void
+      def self?.replacements: (indices, Integer, Integer) -> indices
+      def self?.align: (_Node, _Node) -> indices
+      def self?.glyph_keys: (_Node?) -> Hash[Integer, String]
+      def self?.block_group: (_Node, Symbol) -> String?
+    end
+
+    class Keyer
+      @path: String
+      @previous_blocks: Array[_Node]
+      @previous_units: Array[_Node]
+      @previous_named: Hash[String, _Node]
+      @history: Hash[String, [Integer, _Node]]
+      attr_reader tones: Array[String]
+      attr_reader keys: Hash[String, Array[String]]
+      def initialize: (String) -> void
+      def apply: (_Node, Mapper::Frame, String) -> void
+      private
+      def automatic_units: (_Node) -> Array[_Node]
+      def slot?: (_Node) -> bool
+      def signature: (_Node) -> [String, String, String?]
+      def fail_at: (Mapper::Frame, _Node, String, String) -> bot
+    end
+  end
+end
