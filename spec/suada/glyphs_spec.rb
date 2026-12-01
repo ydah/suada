@@ -52,6 +52,26 @@ RSpec.describe "glyph motion" do
     expect(c.css(".slot-input .suada-g").map { |g| g["data-k"] }).to eq(result.map { |g| g["data-k"] })
   end
 
+  it "uses the explicit origin when another block has the same text and slot" do
+    first = block("input", "glyphs k=want", "ABC") + block("output", "glyphs k=other", "XYZ")
+    second = block("output", "glyphs k=new from=want flow", "XYZ")
+    old, current = sections(first + "\n+++ {carry}\n" + second)
+    source_keys = old.css(".slot-input .suada-g").map { |node| node["data-k"] }
+    previous_keys = old.css(".slot-output .suada-g").map { |node| node["data-k"] }
+    result = current.css(".slot-output .suada-g")
+    expect(result.map { |node| node["data-from"] }).to eq(source_keys)
+    expect(result.map { |node| node["data-k"] } & previous_keys).to be_empty
+  end
+
+  it "keeps an existing block's named identity and derives only its new characters" do
+    first = block("input", "glyphs k=want", "ABC") + block("output", "glyphs k=result", "XY")
+    second = block("output", "glyphs k=result from=want", "XC")
+    old, current = sections(first + "\n+++ {carry}\n" + second)
+    x, c = current.css(".slot-output .suada-g").to_a
+    expect(x["data-k"]).to eq(old.at_css(".slot-output .suada-g")["data-k"])
+    expect(c["data-from"]).to eq(old.css(".slot-input .suada-g").last["data-k"])
+  end
+
   it "keeps matching characters through insertion, reuses unnamed plate keys and derives replacements" do
     first, second = sections(block("input", "glyphs", "abc") + "\n+++\n" + block("input", "glyphs flow", "axcy"))
     old = first.css(".suada-g").map { |g| g["data-k"] }
