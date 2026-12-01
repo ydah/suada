@@ -129,6 +129,7 @@ module Suada
       attr_reader fragments: Array[Fragment::block | Fragment::SlotGroup]
       attr_reader attrs: Hash[Symbol, untyped]
       attr_reader callouts: Array[Fragment::Callout]
+      def carried: () -> Array[Fragment::block | Fragment::SlotGroup]
     end
 
     class Slide < Data

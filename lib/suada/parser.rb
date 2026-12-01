@@ -19,7 +19,9 @@ module Suada
   end
 
   class Parser
-    Step = Data.define(:number, :line, :fragments, :callouts, :attrs)
+    Step = Data.define(:number, :line, :fragments, :callouts, :attrs) do
+      def carried = fragments.take_while { |part| part.line < line }
+    end
     Slide = Data.define(:key, :number, :line, :steps, :notes, :settings) do
       def fragments = steps.first.fragments
     end
@@ -85,13 +87,7 @@ module Suada
         fragments = []
         callouts = []
         parse_step(chunk, start, protected_lines, n, fragments, page, notes, callouts)
-        if attrs[:carry]
-          old = steps.last.fragments
-          title = Fragment.title(fragments)
-          replaced = fragments.map { |part| Fragment.destination(part, title) }
-          old_title = Fragment.title(old)
-          fragments = old.reject { |part| replaced.include?(Fragment.destination(part, old_title)) } + fragments
-        end
+        fragments = carry(steps.last.fragments, fragments) if attrs[:carry]
         steps << Step.new(n, start + chunk.index { |item| !item.strip.empty? }, fragments, callouts, attrs)
       end
       key = page[:key] || inferred_key(steps.first.fragments, number)
@@ -99,6 +95,20 @@ module Suada
     rescue BuildError => e
       key = page[:key] || inferred_key(steps.first&.fragments || fragments, number)
       raise e.with_slide(number, key, e.step_number || (step_number if step_number.to_i > 1))
+    end
+
+    def carry(previous, fresh)
+      title = Fragment.title(fresh)
+      replaced = fresh.map { |part| Fragment.destination(part, title) }.to_set
+      old_title = Fragment.title(previous)
+      inherited = previous.filter_map do |part|
+        slot = Fragment.destination(part, old_title)
+        next if replaced.include?(slot)
+
+        # The next step's heading hierarchy must not promote an inherited body heading to title.
+        part.kind == :heading && slot == "body" ? Fragment::SlotGroup.new(part.line, slot, [part]) : part
+      end
+      inherited + fresh
     end
 
     def parse_step(lines, first, protected_lines, number, fragments, page, notes, callouts)
