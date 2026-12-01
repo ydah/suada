@@ -122,6 +122,57 @@ RSpec.describe "step navigation in the browser" do
     expect(@page.evaluate("frame.lastElementChild.querySelector('[data-k=other]').getAnimations()[0].effect.getKeyframes()[0].transform")).to be_nil
   end
 
+  it "waits for the theme and pending fonts before measuring a rapidly requested morph" do
+    theme, font = Queue.new, Queue.new
+    theme_requested, font_requested = Queue.new, Queue.new
+    @server.mount_proc("/suada.css") do |_request, response|
+      theme_requested << true
+      theme.pop
+      response["Content-Type"] = "text/css"
+      response.body = ".suada-slide { font: 40px Delayed, monospace; --suada-morph-duration: 3000ms }"
+    end
+    @server.mount_proc("/delayed.woff2") do |_request, response|
+      font_requested << true
+      font.pop
+      response.status = 404
+    end
+    index = File.join(@dir, "index.html")
+    face = "<style>@font-face { font-family: Delayed; src: url('/delayed.woff2'), local('Arial'), local('DejaVu Sans'); size-adjust: 150% }</style>"
+    File.write(index, File.read(index).sub("</head>", "#{face}</head>"))
+    File.write(File.join(@dir, "intro.html"), <<~HTML)
+      <section class="suada-slide" data-step="1">WWW<span data-k="same">same</span></section>
+      <section class="suada-slide" data-step="2" data-transition="morph">W<span data-k="same">same</span></section>
+    HTML
+    @page.command("Page.navigate", url: "#{@url}/")
+    wait_for { !theme_requested.empty? }
+    @page.evaluate("window.frame = document.querySelector('.suada-host').shadowRoot.querySelector('.suada-frame')")
+    expect(@page.evaluate("frame.childElementCount")).to eq(0)
+    theme << true
+    wait_for { !font_requested.empty? && @page.evaluate("location.hash") == "#intro" }
+    @page.keyboard.type(:right)
+    wait_for { @page.evaluate("location.hash") == "#intro/2" }
+    expect(@page.evaluate("document.fonts.status")).to eq("loading")
+    expect(@page.evaluate("getComputedStyle(frame.lastElementChild).opacity")).to eq("0")
+    expect(@page.evaluate("frame.lastElementChild.querySelector('[data-k]').getAnimations().length")).to eq(0)
+    font << true
+    wait_for { @page.evaluate("frame.lastElementChild.querySelector('[data-k]').getAnimations().length") == 1 }
+    result = @page.evaluate(<<~JS)
+      (() => {
+        const current = frame.lastElementChild, item = current.querySelector('[data-k]');
+        const range = document.createRange();
+        range.selectNodeContents(current.firstChild);
+        const scale = current.getBoundingClientRect().width / current.offsetWidth;
+        const expected = 2 * range.getBoundingClientRect().width / scale;
+        const first = item.getAnimations()[0].effect.getKeyframes()[0];
+        return [parseFloat(first.transform.slice('translate('.length)), expected];
+      })()
+    JS
+    expect(result.first).to be_within(0.1).of(result.last)
+  ensure
+    theme << true
+    font << true
+  end
+
   it "uses static steps when the browser requests reduced motion" do
     motion_fixture
     @page.command("Emulation.setEmulatedMedia", features: [{name: "prefers-reduced-motion", value: "reduce"}])
