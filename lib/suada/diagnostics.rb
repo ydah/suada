@@ -14,7 +14,7 @@ module Suada
         slide = "slide #{error.slide_number}"
         slide += " ('#{error.slide_key}')" if error.slide_key
       end
-      prefix = [location, slide].compact.join(", ")
+      prefix = [location, slide, ("step #{error.step_number}" if error.step_number)].compact.join(", ")
       message = [prefix, error.message].reject(&:empty?).join(": ")
       label = color ? "\e[31merror:\e[0m" : "error:"
       hint = color ? "\e[36mhelp:\e[0m" : "help:"

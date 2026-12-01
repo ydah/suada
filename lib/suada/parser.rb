@@ -3,6 +3,7 @@
 require_relative "frontmatter"
 require_relative "parser/block_classifier"
 require_relative "parser/slot_fence"
+require_relative "parser/step_splitter"
 
 module Suada
   module Deck
@@ -18,7 +19,10 @@ module Suada
   end
 
   class Parser
-    Slide = Data.define(:key, :number, :line, :fragments, :notes, :settings)
+    Step = Data.define(:number, :line, :fragments, :callouts, :attrs)
+    Slide = Data.define(:key, :number, :line, :steps, :notes, :settings) do
+      def fragments = steps.first.fragments
+    end
     EXTENSIONS = { header_ids: nil, table: true, autolink: true, strikethrough: true, footnotes: true }.freeze
 
     def self.parse(path = "deck.md") = Deck::Parsed.parse(Source.read(path))
@@ -65,10 +69,36 @@ module Suada
     end
 
     def parse_slide(lines, first, number, protected_lines)
-      fragments = []
+      steps = []
       notes = []
-      page = nil
+      page = {}
       line = first + lines.index { |item| !item.strip.empty? }
+      step_number = nil
+      fragments = []
+      StepSplitter.each(lines, first, protected_lines, @source.path) do |chunk, start, n, attrs|
+        step_number = n
+        if chunk.all? { |item| item.strip.empty? }
+          fail_at(n == 1 ? start : start - 1, "empty step", "add content or remove the +++ separator")
+        end
+        fragments = []
+        parse_step(chunk, start, protected_lines, n, fragments, page, notes)
+        if attrs[:carry]
+          old = steps.last.fragments
+          title = Fragment.title(fragments)
+          replaced = fragments.map { |part| Fragment.destination(part, title) }
+          old_title = Fragment.title(old)
+          fragments = old.reject { |part| replaced.include?(Fragment.destination(part, old_title)) } + fragments
+        end
+        steps << Step.new(n, start + chunk.index { |item| !item.strip.empty? }, fragments, [], attrs)
+      end
+      key = page[:key] || inferred_key(steps.first.fragments, number)
+      Slide.new(key, number, line, steps, notes.join("\n\n"), page)
+    rescue BuildError => e
+      key = page[:key] || inferred_key(steps.first&.fragments || fragments, number)
+      raise e.with_slide(number, key, e.step_number || (step_number if step_number.to_i > 1))
+    end
+
+    def parse_step(lines, first, protected_lines, number, fragments, page, notes)
       SlotFence.split(lines, first, protected_lines, @source.path).each do |segment|
         children = segment.slot ? [] : fragments
         Commonmarker.parse(segment.text, options: @options).each do |node|
@@ -77,23 +107,17 @@ module Suada
           when Hash
             position = segment.line + node.source_position[:start_line] - 1
             fail_at(position, "page settings inside a slot group", "move the page settings outside the slot group") if segment.slot
-            fail_at(position, "duplicate page settings", "combine the settings in a single comment") if page
-            page = value.merge(line: position)
+            fail_at(position, "page settings outside the first step", "move the settings to the first step") unless number == 1
+            fail_at(position, "duplicate page settings", "combine the settings in a single comment") unless page.empty?
+            page.merge!(value, line: position)
           when String
             notes << value unless value.empty?
           else
             children << value
           end
         end
-        if segment.slot
-          fragments << Fragment::SlotGroup.new(segment.line - 1, segment.slot, children)
-        end
+        fragments << Fragment::SlotGroup.new(segment.line - 1, segment.slot, children) if segment.slot
       end
-      page ||= {}
-      key = page[:key] || inferred_key(fragments, number)
-      Slide.new(key, number, line, fragments, notes.join("\n\n"), page)
-    rescue BuildError => e
-      raise e.with_slide(number, page&.[](:key) || inferred_key(fragments, number))
     end
 
     def inferred_key(fragments, number)

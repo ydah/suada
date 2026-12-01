@@ -1,0 +1,56 @@
+# frozen_string_literal: true
+
+require "strscan"
+require_relative "errors"
+
+module Suada
+  module Attributes
+    KEY = /\A[a-z0-9-]+\z/
+    NAME = /[a-z][a-z0-9-]*/
+    DOUBLE = /"((?:\\.|[^"\\])*)"/
+    SINGLE = /'([^']*)'/
+    BARE = /[^\s"'{}]+/
+
+    def self.parse(text, allowed:, file:, line:)
+      scanner = StringScanner.new(text.strip)
+      attrs = {}
+      fail_at(file, line, "empty attributes") if scanner.eos?
+      until scanner.eos?
+        name = scanner.scan(NAME)&.to_sym
+        fail_at(file, line, "expected an attribute name") unless name
+        fail_at(file, line, "duplicate attribute '#{name}'") if attrs.key?(name)
+        type = allowed[name]
+        fail_at(file, line, "unsupported attribute '#{name}'") unless type
+        value = if !scanner.scan(/=/) then true
+                elsif scanner.scan(DOUBLE) then scanner[1].gsub(/\\(["\\])/, '\1')
+                elsif scanner.scan(SINGLE) then scanner[1]
+                elsif scanner.scan(BARE) then scanner.matched
+                else fail_at(file, line, "expected a value for '#{name}'")
+                end
+        attrs[name] = coerce(name, value, type, file, line)
+        fail_at(file, line, "expected a space after '#{name}'") unless scanner.eos? || scanner.skip(/\s+/)
+      end
+      attrs
+    end
+
+    def self.coerce(name, value, type, file, line)
+      case type
+      when :flag then return true if value == true
+      when :string then return value if value.is_a?(String) && !value.strip.empty?
+      when :key then return value if value.is_a?(String) && KEY.match?(value)
+      when Array then return value if type.include?(value)
+      when Range
+        if value.is_a?(String) && /\A\d+\z/.match?(value)
+          integer = value.to_i
+          return integer if type.cover?(integer)
+        end
+      end
+      fail_at(file, line, "invalid value for '#{name}'")
+    end
+
+    def self.fail_at(file, line, message)
+      raise BuildError.new(kind: :parse, file:, line:, message:, help: "use supported space-separated attributes inside braces")
+    end
+    private_class_method :coerce, :fail_at
+  end
+end

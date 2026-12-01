@@ -6,14 +6,15 @@ module Suada
   end
 
   class BuildError < Error
+    attr_reader step_number: Integer?
     attr_reader kind: Symbol
     attr_reader help: String
     attr_reader file: String?
     attr_reader line: Integer?
     attr_reader slide_number: Integer?
     attr_reader slide_key: String?
-    def initialize: (kind: Symbol, message: String, help: String, ?file: String?, ?line: Integer?, ?slide_number: Integer?, ?slide_key: String?) -> void
-    def with_slide: (Integer number, String? key) -> BuildError
+    def initialize: (kind: Symbol, message: String, help: String, ?file: String?, ?line: Integer?, ?slide_number: Integer?, ?slide_key: String?, ?step_number: Integer?) -> void
+    def with_slide: (Integer? number, String? key, ?Integer? step_number) -> BuildError
   end
 
   module Diagnostics
@@ -37,6 +38,8 @@ module Suada
   end
 
   module Fragment
+    def self.title: (Array[block | SlotGroup]) -> Heading?
+    def self.destination: (block | SlotGroup, Heading?) -> (String | :image)
     class Heading < Data
       attr_reader line: Integer
       attr_reader level: Integer
@@ -107,7 +110,16 @@ module Suada
   end
 
   class Parser
+    class Step < Data
+      attr_reader number: Integer
+      attr_reader line: Integer
+      attr_reader fragments: Array[Fragment::block | Fragment::SlotGroup]
+      attr_reader attrs: Hash[Symbol, untyped]
+      attr_reader callouts: Array[untyped]
+    end
+
     class Slide < Data
+      attr_reader steps: Array[Step]
       attr_reader key: String
       attr_reader number: Integer
       attr_reader line: Integer

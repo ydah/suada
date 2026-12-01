@@ -2,6 +2,21 @@
 
 module Suada
   module Fragment
+    def self.title(parts)
+      parts.select { |part| part.kind == :heading }.min_by(&:level)
+    end
+
+    def self.destination(part, title)
+      return "title" if part.equal?(title)
+
+      case part.kind
+      in :slot_group then part.slot
+      in :code then "code"
+      in :image then :image
+      in :paragraph | :heading | :list | :blockquote | :table then "body"
+      end
+    end
+
     Heading = Data.define(:line, :level, :inline_html, :text) do
       def kind = :heading
       def html = "<h#{level}>#{inline_html}</h#{level}>\n"
