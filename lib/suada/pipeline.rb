@@ -5,6 +5,7 @@ require_relative "asset_resolver"
 require_relative "mapper"
 require_relative "renderer"
 require_relative "theme"
+require_relative "motion/keyer"
 
 module Suada
   module Deck
@@ -57,7 +58,7 @@ module Suada
       def settings = parsed.settings
     end
 
-    class Rendered < Data.define(:path, :settings, :slides, :css, :assets, :inputs, :layouts, :traces)
+    class Rendered < Data.define(:path, :settings, :slides, :css, :assets, :inputs, :layouts, :traces, :keys)
       private_class_method :new, :[]
       private :with
 
@@ -65,12 +66,13 @@ module Suada
         checked => Checked
         path = checked.parsed.path
         images = ImageResolver.new(path)
+        keyer = Motion::Keyer.new(path)
         slides = checked.slides.group_by(&:source).map.with_index do |(source, frames), index|
-          Renderer.render_slide(source, frames, index, path, images, checked.settings)
+          Renderer.render_slide(source, frames, index, path, images, checked.settings, keyer)
         end
-        css = Theme.build(checked.resolver.files(:css), checked.slides, checked.layouts)
+        css = Theme.build(checked.resolver.files(:css), checked.slides, checked.layouts, keyer.keys)
         inputs = (checked.resolver.inputs + images.assets.values).uniq
-        new(path, checked.settings, slides.freeze, css.freeze, images.assets.freeze, inputs.freeze, checked.layouts, checked.traces)
+        new(path, checked.settings, slides.freeze, css.freeze, images.assets.freeze, inputs.freeze, checked.layouts, checked.traces, keyer.keys.freeze)
       end
     end
   end

@@ -1,0 +1,88 @@
+# frozen_string_literal: true
+
+require_relative "diff"
+
+module Suada
+  module Motion
+    class Keyer
+      attr_reader :keys
+
+      def initialize(path)
+        @path = path
+        @keys = {}
+        @previous_units = []
+        @previous_named = {}
+        @history = {}
+      end
+
+      def apply(root, frame, transition)
+        slide, step = frame.source, frame.step
+        if step.number == 1
+          @history.clear
+          @previous_named.clear unless transition == "morph"
+        end
+        named = {}
+        ([root] + root.css("[data-k]").to_a).each do |node|
+          key = node["data-k"]
+          next unless key
+          if named.key?(key)
+            fail_at(frame, node, "duplicate key '#{key}' in step #{step.number}", "use a unique key for each element")
+          end
+          named[key] = node
+        end
+        @keys[slide.key] = @keys.fetch(slide.key, []) | named.keys
+
+        units = automatic_units(root)
+        if transition == "morph"
+          Diff.pairs(@previous_units.map { |n| signature(n) }, units.map { |n| signature(n) }).each do |a, b|
+            units[b]["data-k"] = @previous_units[a]["data-k"]
+          end
+        end
+        units.each_with_index { |node, i| node["data-k"] ||= "~#{slide.number}.#{step.number}.#{i + 1}" }
+
+        root.css("[data-from]").each do |node|
+          key = node["data-from"]
+          next if @previous_named.key?(key)
+          if @history.key?(key)
+            node["data-from-step"] = @history.fetch(key).to_s
+          else
+            fail_at(frame, node, "from='#{key}' refers to no element in the previous step",
+                    "give the source element the key '#{key}' in an earlier step, or remove from")
+          end
+        end
+
+        named.each_key { |key| @history[key] = step.number }
+        @previous_units = units
+        @previous_named = named
+        root.css("[data-suada-line]").each { |node| node.remove_attribute("data-suada-line") }
+      end
+
+      private
+
+      def automatic_units(root)
+        candidates = root.css("h1,h2,h3,h4,h5,h6,p,li,blockquote,table,pre,img,span[class],[data-suada-line]")
+        candidates.select do |node|
+          next false if node["data-k"] || node.ancestors.any? { |parent| parent.element? && parent["data-k"] }
+          next false if node.at_css("[data-k], [data-suada-line]")
+          next false if node.ancestors.any? { |parent| %w[blockquote table].include?(parent.name) }
+          next true if node["data-suada-line"]
+          next false if node.name == "span" && !slot?(node)
+
+          slot?(node) || node.ancestors.any? { |parent| slot?(parent) }
+        end
+      end
+
+      def slot?(node)
+        node.element? && node.classes.any? { |name| name.start_with?("slot-") }
+      end
+
+      def signature(node)
+        [node.name, node.text.split.join(" "), node["src"]]
+      end
+
+      def fail_at(frame, node, message, help)
+        Checker.fail_slide!(frame, @path, :motion, (node["data-suada-line"] || frame.step.line).to_i, message, help)
+      end
+    end
+  end
+end

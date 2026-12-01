@@ -3,15 +3,15 @@
 module Suada
   module Theme
     TOKEN = %r{/\*[\s\S]*?(?:\*/|\z)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^/"'{};,]+|.}m
-    REFERENCE = /\[\s*data-(slide-key|empty-slots|step)\s*(?:=|~=)\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+))\s*\]|\.(slot-[a-z0-9-]+)|\[(?:[^\]"']|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')*\]/
+    REFERENCE = /\[\s*data-(slide-key|empty-slots|step|k)\s*(?:=|~=)\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+))\s*\]|\.(slot-[a-z0-9-]+)|\[(?:[^\]"']|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')*\]/
     module_function
 
-    def build(paths, slides, layouts)
+    def build(paths, slides, layouts, keys)
       by_key = slides.group_by { |frame| frame.source.key }
       all_slots = layouts.flat_map { |layout| layout.slots.keys }.uniq
       paths.map do |path|
         css = AssetResolver.read(path)
-        each_selector(css) { |selector, line| validate(selector, line, path, by_key, all_slots) }
+        each_selector(css) { |selector, line| validate(selector, line, path, by_key, all_slots, keys) }
         css
       end.join("\n")
     end
@@ -39,7 +39,7 @@ module Suada
       end
     end
 
-    def validate(selector, first, path, by_key, all_slots)
+    def validate(selector, first, path, by_key, all_slots, keys)
       refs = []
       selector.scan(REFERENCE) do |kind, dq, sq, bare, klass|
         next unless kind || klass
@@ -57,6 +57,14 @@ module Suada
       frames = scopes.empty? ? by_key.values.flatten : scopes.flatten
       slots = scopes.empty? ? all_slots : frames.flat_map { |frame| frame.layout.slots.keys }.uniq
       refs.each do |kind, value, line|
+        if kind == "k"
+          raise BuildError.new(kind: :theme, file: path, line:, message: "selector refers to an automatic key '#{value}'",
+                               help: "give the element an explicit key") if value.start_with?("~")
+          next if frames.any? { |frame| keys.fetch(frame.source.key).include?(value) }
+
+          raise BuildError.new(kind: :theme, file: path, line:, message: "unknown element key '#{value}'",
+                               help: "use an explicit key present in the selected slides")
+        end
         if kind == "step"
           next if /\A[1-9]\d*\z/.match?(value) && frames.any? { |frame| frame.step.number == value.to_i }
 

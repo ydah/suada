@@ -15,5 +15,5 @@ module Suada
   end
 
   SlotContract = Data.define(:name, :accepts, :arity, :line)
-  Layout = Data.define(:name, :html, :slots, :file)
+  Layout = Data.define(:name, :html, :slots, :file, :keys)
 end
