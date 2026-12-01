@@ -57,9 +57,14 @@ module Suada
         owned = prior.is_a?(Hash) && prior["generator"] == "suada"
         generated = %w[slides assets manifest.json viewer.js motion.js index.html suada.css]
         collisions = generated.select { |name| path.join(name).exist? || path.join(name).symlink? }
-        if !owned && !collisions.empty?
-          raise UsageError, "output contains existing files: #{collisions.join(', ')}"
-        end
+        unowned = if !owned
+                    collisions
+                  elsif prior["version"] != 2
+                    collisions & ["motion.js"]
+                  else
+                    []
+                  end
+        raise UsageError, "output contains existing files: #{unowned.join(', ')}" unless unowned.empty?
         if owned
           old_slides = Array(prior["slides"]).filter_map { |entry| entry["src"] if entry.is_a?(Hash) }
           { "slides" => ->(f) { old_slides.include?("slides/#{f}") },

@@ -17,4 +17,4 @@ The public presentation [正規表現で電卓を作る](https://cp-20.github.io
 | Persistent label | A label present in multiple layouts continues across a slide boundary. | Its key stays the same on a morph transition. |
 | Reduced motion | The same final content and annotations appear immediately. | Emulate reduced motion; the slide should have no active transitions. |
 
-Run `bundle exec suada preview spec/fixtures/decks/motion/deck.md` from the repository to try the [example deck](../spec/fixtures/decks/motion/deck.md). Go back from the last state, press the arrow key several times quickly and open a middle state directly. Only the destination state should stay on screen. The presentation's timing is a visual reference; Suada's theme defines its own durations.
+Run `bundle exec exe/suada preview spec/fixtures/decks/motion/deck.md` from the repository to try the [example deck](../spec/fixtures/decks/motion/deck.md). Go back from the last state, press the arrow key several times quickly and open a middle state directly. Only the destination state should stay on screen. The presentation's timing is a visual reference; Suada's theme defines its own durations.
