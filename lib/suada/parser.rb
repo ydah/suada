@@ -94,7 +94,7 @@ module Suada
       Slide.new(key, number, line, steps, notes.join("\n\n"), page)
     rescue BuildError => e
       key = page[:key] || inferred_key(steps.first&.fragments || fragments, number)
-      raise e.with_slide(number, key, e.step_number || (step_number if step_number.to_i > 1))
+      raise e.with_slide(number, key, e.step_number || (step_number if step_number.to_i > 1 || e.kind == :motion))
     end
 
     def carry(previous, fresh)

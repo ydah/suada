@@ -25,6 +25,14 @@ RSpec.describe "Motion annotations" do
     expect(heading.inline_html).to include('data-mark="a"', 'data-mark-in="wipe"', 'data-suada-line="1"')
   end
 
+  it "identifies semantic motion errors on their source step" do
+    ["# Title\n\n[word]{wipe}", "# Title\n+++\n~~~text {flow}\none\n~~~"].each_with_index do |input, index|
+      expect { step(input) }.to raise_error(Suada::BuildError) do |error|
+        expect([error.kind, error.slide_key, error.step_number, error.line]).to eq([:motion, "title", index + 1, 3])
+      end
+    end
+  end
+
   it "parses one paragraph of inline Markdown as a separate callout" do
     result = step("# Demo\n\n::: {call='expr answer' tone=b below}\nExplain *this*.\n:::\n")
     expect(result.fragments.map(&:kind)).to eq([:heading])
