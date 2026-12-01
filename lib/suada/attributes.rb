@@ -5,6 +5,7 @@ require_relative "errors"
 
 module Suada
   module Attributes
+    TRANSITIONS = %w[cut fade morph].freeze
     KEY = /\A[a-z0-9-]+\z/
     NAME = /[a-z][a-z0-9-]*/
     DOUBLE = /"((?:\\.|[^"\\])*)"/

@@ -29,6 +29,10 @@ module Suada
     def self.read: (string path) -> Source
   end
 
+  module Attributes
+    def self.parse: (String text, allowed: Hash[Symbol, untyped], file: String, line: Integer) -> Hash[Symbol, untyped]
+  end
+
   module PlannedTime
     def self.parse: (untyped value) -> Integer?
   end
