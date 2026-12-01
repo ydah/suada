@@ -28,4 +28,19 @@ RSpec.describe Suada::Emitter::Distribution do
     expect(File.read(extra)).to eq("keep this")
     expect(Dir.children(File.join(@out, "slides"))).to include("000-one.html")
   end
+
+  it "upgrades a v1 distribution without taking ownership of a user's motion.js" do
+    Suada.build(@path, out: @out)
+    manifest_path = File.join(@out, "manifest.json")
+    manifest = JSON.parse(File.read(manifest_path)).merge("version" => 1)
+    File.write(manifest_path, JSON.generate(manifest))
+    motion = File.join(@out, "motion.js")
+    File.write(motion, "user script")
+    expect { Suada.build(@path, out: @out) }.to raise_error(Suada::UsageError, /motion\.js/)
+    expect(File.read(motion)).to eq("user script")
+    File.unlink(motion)
+    Suada.build(@path, out: @out)
+    expect(JSON.parse(File.read(manifest_path)).fetch("version")).to eq(2)
+    expect(File.read(motion)).to include("export async function transition")
+  end
 end
