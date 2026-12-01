@@ -47,6 +47,14 @@ RSpec.describe "step navigation in the browser" do
     @page.evaluate("document.querySelector('#stage .suada-host')?.shadowRoot?.querySelector('h1')?.textContent")
   end
 
+  def open_audience(hash)
+    wait_for { @page.evaluate("!!document.querySelector('#audience')?.onclick") }
+    @page.at_css("#audience").click
+    audience = nil
+    wait_for { audience = @chrome.default_context.pages.find { |page| page.url.end_with?("/present.html#{hash}") } }
+    audience
+  end
+
   it "opens a step by its hash, navigates across slides and fetches each fragment once" do
     @page.go_to("#{@url}/#intro/2")
     wait_for { current_title == "intro 2" }
@@ -240,10 +248,7 @@ RSpec.describe "step navigation in the browser" do
     File.open(File.join(@dir, "intro.html"), "a") { |file| file.puts('<section class="suada-slide" data-step="3">Three</section>') }
 
     @page.go_to("#{@url}/presenter.html#intro/3")
-    wait_for { @page.evaluate("!!document.querySelector('#audience')?.onclick") }
-    @page.at_css("#audience").click
-    audience = nil
-    wait_for { audience = @chrome.default_context.pages.find { |page| page.url.end_with?("/present.html#intro/3") } }
+    audience = open_audience("#intro/3")
     audience.keyboard.type(:left)
     wait_for { [@page, audience].all? { |page| page.evaluate("location.hash") == "#intro" } }
     sleep 0.35
@@ -252,14 +257,38 @@ RSpec.describe "step navigation in the browser" do
     wait_for { [@page, audience].all? { |page| page.evaluate("location.hash") == "#intro/2" } }
   end
 
+  it "honors a return to the current slide while the audience is loading a later slide" do
+    @page.go_to("#{@url}/presenter.html")
+    audience = open_audience("#intro")
+    audience.evaluate(<<~JS)
+      (() => {
+        const fetchSlide = window.fetch;
+        window.fetch = async (...args) => {
+          if (args[0] === "outro.html") {
+            const body = await (await fetchSlide(...args)).text();
+            await new Promise(resolve => window.releaseSlide = resolve);
+            return new Response(body);
+          }
+          return fetchSlide(...args);
+        };
+        const observer = new BroadcastChannel("suada-sync");
+        observer.onmessage = ({data}) => {
+          if (data.type === "state" && data.key === "intro" && window.releaseSlide) window.receivedReturn = true;
+        };
+      })()
+    JS
+    @page.keyboard.type(:end)
+    wait_for { audience.evaluate("!!window.releaseSlide") }
+    @page.keyboard.type(:home)
+    wait_for { audience.evaluate("!!window.receivedReturn") }
+    audience.evaluate("releaseSlide(); new Promise(resolve => setTimeout(resolve, 50))")
+    expect([@page, audience].map { |page| page.evaluate("location.hash") }).to eq(%w[#intro #intro])
+  end
+
   it "synchronizes the step within a slide and previews the following step" do
     @page.go_to("#{@url}/presenter.html")
     wait_for { @page.evaluate("document.querySelector('#next .suada-host')?.shadowRoot?.querySelector('h1')?.textContent") == "intro 2" }
-    @page.at_css("#audience").click
-    audience = nil
-    wait_for do
-      audience = @chrome.default_context.pages.find { |page| page.url.end_with?("/present.html#intro") }
-    end
+    audience = open_audience("#intro")
     @page.keyboard.type(:right)
     wait_for { audience.evaluate("location.hash") == "#intro/2" }
     expect(@page.at_css("#position").text).to include("2 / 2")
