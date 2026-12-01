@@ -7,24 +7,31 @@ module Suada
     Frame = Data.define(:source, :step, :layout, :assigned, :unassigned)
     module_function
 
-    def assign(source, step, layout, path)
-      assigned = layout.slots.transform_values { [] }
+    def assign(source, step, layout, path, previous)
+      assigned = layout.slots.transform_values { nil }
+      fragments = step.fragments
+      inherited = {}
+      if step.attrs[:carry] && previous
+        # Only the preceding assignment knows the name of an implicitly mapped image slot.
+        inherited = previous.assigned
+        fragments = fragments.drop(step.carried.size)
+      end
       unassigned = []
       slide = Frame.new(source:, step:, layout:, assigned:, unassigned:)
-      title = Fragment.title(step.fragments)
-      step.fragments.each do |part|
+      title = Fragment.title(fragments)
+      fragments.each do |part|
         if part.kind == :slot_group
           unless assigned.key?(part.slot)
             Checker.fail_slide!(slide, path, :layout, part.line, "unknown slot '#{part.slot}' in layout '#{layout.name}'",
                                 "use one of these slots: #{assigned.keys.join(', ')}")
           end
-          assigned.fetch(part.slot).concat(part.children)
+          (assigned[part.slot] ||= []).concat(part.children)
         else
           name = destination(part, title, slide, path)
-          assigned.key?(name) ? assigned.fetch(name) << part : unassigned << [name, part]
+          assigned.key?(name) ? (assigned[name] ||= []) << part : unassigned << [name, part]
         end
       end
-      assigned.each_value(&:freeze)
+      assigned.each { |name, items| assigned[name] = (items || inherited.fetch(name, [])).freeze }
       assigned.freeze
       unassigned.freeze
       slide
@@ -42,7 +49,7 @@ module Suada
       names.first || :unassigned_image
     end
 
-    def select(source, step, layouts, path)
+    def select(source, step, layouts, path, previous = nil)
       request = step.attrs[:layout] || source.settings[:layout]
       header = "slide #{source.number} ('#{source.key}'), step #{step.number}, #{File.basename(path)}:#{step.line}"
       if request || layouts.one?
@@ -52,12 +59,12 @@ module Suada
                                slide_key: source.key, step_number: step.number, message: "unknown layout '#{request}'",
                                help: "choose one of: #{layouts.map(&:name).join(', ')}")
         end
-        return [assign(source, step, selected, path), "#{header}\n=> #{selected.name} (#{request ? 'explicit' : 'only layout'})"]
+        return [assign(source, step, selected, path, previous), "#{header}\n=> #{selected.name} (#{request ? 'explicit' : 'only layout'})"]
       end
 
       matches = []
       rows = layouts.map do |layout|
-        slide = assign(source, step, layout, path)
+        slide = assign(source, step, layout, path, previous)
         Checker.check_slide!(slide, path)
         matches << slide
         "  #{layout.name}  matched"

@@ -44,7 +44,7 @@ module Suada
       attr_reader source: Parser::Slide
       attr_reader layout: Layout
     end
-    def self.select: (Parser::Slide, Parser::Step, Array[Layout], String) -> [Frame, String]
+    def self.select: (Parser::Slide, Parser::Step, Array[Layout], String, ?Frame?) -> [Frame, String]
   end
 
   module Checker
