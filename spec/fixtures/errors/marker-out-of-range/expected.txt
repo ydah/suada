@@ -1,0 +1,2 @@
+error: deck.md:3, slide 1 ('demo'), step 1: mark-b '2:2' is out of range
+ help: specify a unique substring or a line:column range

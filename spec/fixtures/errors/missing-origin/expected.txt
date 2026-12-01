@@ -1,0 +1,2 @@
+error: deck.md:5, slide 1 ('demo'), step 2: from='expr' refers to no element in the previous step
+ help: give the source element the key 'expr' in an earlier step, or remove from

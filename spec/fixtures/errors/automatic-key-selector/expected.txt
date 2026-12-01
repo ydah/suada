@@ -1,0 +1,2 @@
+error: theme.css:2: selector refers to an automatic key '~1.1.1'
+ help: give the element an explicit key
