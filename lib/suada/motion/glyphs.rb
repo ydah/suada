@@ -83,6 +83,7 @@ module Suada
         [:key, :text, :slot].each do |group|
           blocks.each do |block|
             next if matched.key?(block)
+            next if group != :key && origins.key?(block)
             signature = block_group(block, group)
             next unless signature
             i = available.index { |old| block_group(old, group) == signature }
