@@ -36,6 +36,16 @@ RSpec.describe "Markdown steps" do
     expect(parts.last.children).to be_empty
   end
 
+  it "keeps inherited body headings in their original slot" do
+    slide = parse("# Title\n\n## Body\n+++ {carry}\n### Next title").slides.first
+    step = slide.steps.last
+    title = Suada::Fragment.title(step.fragments)
+    expect(title.text).to eq("Next title")
+    body = step.carried.find { |part| part.kind == :slot_group && part.slot == "body" }
+    expect(body.children.first.text).to eq("Body")
+    expect(body.line).to eq(3)
+  end
+
   [
     ["# Hi\n+++\n<!-- {} -->\n# Bad", 3, /page settings/],
     ["# Hi\n+++\n+++", 2, /empty step/],
