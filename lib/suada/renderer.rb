@@ -15,7 +15,7 @@ module Suada
       Deck::Rendered.render(checked)
     end
 
-    def render_slide(source, frames, index, path, images, settings)
+    def render_slide(source, frames, index, path, images, settings, keyer)
       title = nil
       steps = frames.map do |frame|
         step = frame.step
@@ -27,6 +27,7 @@ module Suada
         root["data-steps"] = frames.size.to_s
         root["data-transition"] = transition
         root["data-auto"] = step.attrs[:auto].to_s if step.attrs[:auto]
+        keyer.apply(root, frame, transition)
         title ||= root.at_css(".slot-title")&.text.to_s
         Step.new(step.number, root.to_html, step.attrs[:auto], transition, nil, frame.layout.name)
       end

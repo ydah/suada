@@ -19,6 +19,7 @@ module Suada
     attr_reader html: String
     attr_reader slots: Hash[String, SlotContract]
     attr_reader file: String
+    attr_reader keys: Array[String]
   end
 
   module LayoutParser
@@ -51,7 +52,14 @@ module Suada
   end
 
   module Theme
-    def self.build: (Array[String], Array[Mapper::Frame], Array[Layout]) -> String
+    def self.build: (Array[String], Array[Mapper::Frame], Array[Layout], Hash[String, Array[String]]) -> String
+  end
+
+  module Motion
+    class Keyer
+      attr_reader keys: Hash[String, Array[String]]
+      def initialize: (String) -> void
+    end
   end
 
   module Renderer
@@ -82,7 +90,7 @@ module Suada
       def to_html: () -> String
     end
 
-    def self.render_slide: (Parser::Slide, Array[Mapper::Frame], Integer, String, ImageResolver, Hash[Symbol, untyped]) -> Slide
+    def self.render_slide: (Parser::Slide, Array[Mapper::Frame], Integer, String, ImageResolver, Hash[Symbol, untyped], Motion::Keyer) -> Slide
     def self.slide_html: (Mapper::Frame, Integer, String, ImageResolver) -> _Element
     def self.render: (Deck::Checked) -> Deck::Rendered
   end
@@ -122,6 +130,7 @@ module Suada
       attr_reader slides: Array[Renderer::Slide]
       attr_reader css: String
       attr_reader assets: Hash[String, String]
+      attr_reader keys: Hash[String, Array[String]]
       attr_reader inputs: Array[String]
       attr_reader layouts: Array[Layout]
       attr_reader traces: Hash[String, String]
@@ -129,7 +138,7 @@ module Suada
 
       private
       def with: (**untyped) -> instance
-      def self?.new: (String, Hash[Symbol, untyped], Array[Renderer::Slide], String, Hash[String, String], Array[String], Array[Layout], Hash[String, String]) -> Rendered
+      def self?.new: (String, Hash[Symbol, untyped], Array[Renderer::Slide], String, Hash[String, String], Array[String], Array[Layout], Hash[String, String], Hash[String, Array[String]]) -> Rendered
     end
   end
 

@@ -2,6 +2,7 @@
 
 require "nokogiri"
 require_relative "slot_contract"
+require_relative "attributes"
 
 module Suada
   module LayoutParser
@@ -25,7 +26,17 @@ module Suada
         end
         slots[slot.name] = slot
       end
-      Layout.new(name:, html: html.freeze, slots: slots.freeze, file:)
+      keys = []
+      doc.css("[data-k]").each do |node|
+        key = node["data-k"]
+        unless Attributes::KEY.match?(key) && !keys.include?(key) && node.name != "slot" &&
+               node.ancestors.none? { |parent| parent.name == "slot" }
+          raise BuildError.new(kind: :layout, file:, line: node.line, message: "invalid or duplicate layout key '#{key}'",
+                               help: "use unique lowercase keys on elements outside slots")
+        end
+        keys << key
+      end
+      Layout.new(name:, html: html.freeze, slots: slots.freeze, file:, keys: keys.freeze)
     end
 
     def contract(node, file)
