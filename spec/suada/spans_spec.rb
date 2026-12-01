@@ -30,6 +30,22 @@ RSpec.describe "Motion markup" do
     expect(html.text).to include("[literal]", "[lit]{k=y}")
   end
 
+  it "reports reserved characters in decoded Markdown text and link metadata" do
+    ["A &#xF0003; B", '[link](/path "title &#xF0001;")', "[link](/path/&#983042;)",
+     '![figure](/photo.png "title &#983043;")'].each do |input|
+      expect { parse("# Title\n+++\n#{input}") }.to raise_error(Suada::BuildError, /reserved motion marker/) do |error|
+        expect([error.kind, error.slide_key, error.step_number, error.line]).to eq([:parse, "title", 2, 3])
+      end
+    end
+  end
+
+  it "preserves numeric references and motion-like markup verbatim in code spans and image descriptions" do
+    slide = parse("# [*Hi* `&#xF0003;`]{k=greeting}\n\n![[example]{k=photo}](photo.png)").slides.first
+    fragment = Nokogiri::HTML5.fragment(slide.fragments.first.inline_html)
+    expect(fragment.at_css('[data-k="greeting"] code').text).to eq("&#xF0003;")
+    expect(slide.fragments.last.alt).to eq("[example]{k=photo}")
+  end
+
   it "reads transitions from the deck, slide and step" do
     deck = parse("---\ntransition: fade\n---\n<!-- {\"transition\":\"cut\"} -->\n# One\n+++ {transition=morph}\n# Two")
     expect(deck.settings[:transition]).to eq("fade")
@@ -40,7 +56,7 @@ RSpec.describe "Motion markup" do
   [
     ["[a *b]{k=x} c*", /opening bracket/], ["[x]{unknown=bad}", /unknown|unsupported/],
     ["[x]{k=unfinished", /closing brace/], ["[x](https://example.com){k=x}", /link or image/],
-    ["x\u{f0001}", /reserved/]
+    ["![figure](photo.png){k=photo}", /link or image/], ["x\u{f0001}", /reserved/]
   ].each do |input, message|
     it "reports invalid markup #{input} on its source line" do
       expect { parse("# Title\n\n#{input}") }.to raise_error(Suada::BuildError, message) do |error|

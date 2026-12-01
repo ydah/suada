@@ -9,6 +9,7 @@ module Suada
       OPEN = "\u{F0001}"
       MID = "\u{F0002}"
       CLOSE = "\u{F0003}"
+      RESERVED = /[\u{F0001}-\u{F0003}]/
       MARKERS = /#{OPEN}(\d+)#{MID}|#{CLOSE}/
       OPTIONS = { k: :key, from: :key, in: %w[fade rise draw none], delay: 0..5000, mark: :key, wipe: :flag }.freeze
       BODY = /\{((?:[^{}"']|"(?:\\.|[^"\\])*"|'[^']*')*)\}/
@@ -17,6 +18,11 @@ module Suada
         @file = file
         @offset = offset
         @tags = []
+        node.walk do |child|
+          if reserved?(child)
+            error(@offset + child.source_position[:start_line], "reserved motion marker in source", "remove the private-use character")
+          end
+        end
         mark(node)
       end
 
@@ -30,6 +36,13 @@ module Suada
 
       private
 
+      def reserved?(node)
+        case node.type
+        when :text, :code then RESERVED.match?(node.string_content)
+        when :image, :link then RESERVED.match?(node.url) || RESERVED.match?(node.title)
+        end
+      end
+
       def mark(parent)
         stack = []
         buffers = []
@@ -38,14 +51,11 @@ module Suada
           if child.type == :text
             input = child.string_content
             line = @offset + child.source_position[:start_line]
-            if input.match?(/[\u{F0001}-\u{F0003}]/)
-              error(line, "reserved motion marker in source", "remove the private-use character")
-            end
             if %i[link image].include?(last_type) && input.match?(/\A\{\s*[a-z][a-z0-9-]*(?:[=\s}])/)
               error(line, "attributes after a link or image", "wrap the entire link: [[label](url)]{k=name}")
             end
             buffers << [child, scan(input, stack, line)]
-          elsif !%i[code html_inline escaped].include?(child.type)
+          elsif !%i[code html_inline escaped image].include?(child.type)
             mark(child)
           end
           last_type = child.type
