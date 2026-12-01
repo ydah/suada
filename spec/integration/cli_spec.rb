@@ -21,7 +21,7 @@ RSpec.describe "suada CLI" do
     manifest = JSON.parse(File.read(File.join(@dir, "first/manifest.json")))
     expect(manifest.fetch("slideCount")).to eq(manifest.fetch("slides").size)
     files = Dir.glob("**/*", base: File.join(@dir, "first")).reject { |f| File.directory?(File.join(@dir, "first", f)) }
-    expect(files).to include("index.html", "viewer.js", manifest.fetch("slides").first.fetch("src"))
+    expect(files).to include("index.html", "viewer.js", "motion.js", manifest.fetch("slides").first.fetch("src"))
     expect(files).not_to include("notes.json")
     files.each do |f|
       expect(File.binread(File.join(@dir, "first", f))).to eq(File.binread(File.join(@dir, "second", f)))

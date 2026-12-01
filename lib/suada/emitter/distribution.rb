@@ -32,7 +32,7 @@ module Suada
           end
           File.write(File.join(stage, "manifest.json"), JSON.pretty_generate(manifest) + "\n")
           File.write(File.join(stage, "suada.css"), rendered.css)
-          FileUtils.cp(%w[index.html viewer.js].map { |f| File.join(ASSETS, f) }, stage)
+          FileUtils.cp(%w[index.html viewer.js motion.js].map { |f| File.join(ASSETS, f) }, stage)
           install(stage, path)
         end
         Result.new(path, rendered.slides.size)
@@ -55,7 +55,7 @@ module Suada
         previous = path.join("manifest.json")
         prior = JSON.parse(previous.read) if previous.file? && !previous.symlink?
         owned = prior.is_a?(Hash) && prior["generator"] == "suada"
-        generated = %w[slides assets manifest.json viewer.js index.html suada.css]
+        generated = %w[slides assets manifest.json viewer.js motion.js index.html suada.css]
         collisions = generated.select { |name| path.join(name).exist? || path.join(name).symlink? }
         if !owned && !collisions.empty?
           raise UsageError, "output contains existing files: #{collisions.join(', ')}"
