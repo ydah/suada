@@ -22,3 +22,20 @@
 .highlight .s, .highlight .s1, .highlight .s2 { color: #14705a; }
 .highlight .mi, .highlight .mf { color: #735817; }
 .highlight .c, .highlight .c1 { color: #637067; font-style: italic; }
+
+.suada-slide { --suada-call-wait: .45; --suada-mark-padding: .14; }
+.suada-g { display: inline-block; white-space: pre; }
+.suada-plate { background: #ebeef0; border: 1px solid #cdd3d7; border-radius: .25em; }
+.suada-mark { background: #ffdb71; border-radius: .12em; }
+.suada-mark.suada-tone-b { background: #94d9cc; }
+.suada-call {
+  --call-color: #ffdb71;
+  width: max-content; padding: .25em .65em; border-radius: .3em;
+  background: var(--call-color); color: #20241f; font-size: .75em;
+}
+.suada-call.suada-tone-b { --call-color: #94d9cc; }
+.suada-call::after {
+  content: ""; position: absolute; left: var(--suada-call-tail); top: 100%;
+  border: .3em solid transparent; border-top-color: var(--call-color); transform: translateX(-50%);
+}
+.suada-call[data-below]::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--call-color); }

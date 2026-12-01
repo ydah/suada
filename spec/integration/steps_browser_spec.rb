@@ -121,6 +121,40 @@ RSpec.describe "step navigation in the browser" do
     wait_for { @page.evaluate("location.hash") == "#outro/2" }
   end
 
+  it "redraws adjacent glyphs as one marker, wraps span markers and positions callouts" do
+    glyphs = "abc".chars.map.with_index do |char, i|
+      %(<span class="suada-g" data-i="#{i}" data-k="g#{i}" data-mark="a">#{char}</span>)
+    end.join
+    File.write(File.join(@dir, "intro.html"), <<~HTML)
+      <section class="suada-slide" data-step="1"><div data-k="target" style="width:30px">old</div></section>
+      <section class="suada-slide" data-step="2" data-transition="morph" style="--suada-morph-duration:2000ms">
+        <pre data-suada-glyphs data-k="block"><code>#{glyphs}</code></pre>
+        <p style="width:4em;font:20px monospace"><span data-k="phrase" data-mark="b">aaaa bbbb</span></p>
+        <div data-k="target" style="margin-left:760px;width:30px">new</div>
+        <div class="suada-call" data-on="target" data-tone="b" style="width:150px">a label</div>
+      </section>
+    HTML
+    @page.go_to("#{@url}/")
+    wait_for { @page.evaluate("location.hash") == "#intro" }
+    @page.keyboard.type(:right)
+    @page.evaluate("window.root = document.querySelector('#stage .suada-host').shadowRoot")
+    wait_for { @page.evaluate("root.querySelector('.suada-call')?.getAnimations()[0]?.effect.getTiming().delay") == 900 }
+    expect(@page.evaluate("root.querySelectorAll('.suada-plate').length")).to eq(1)
+    expect(@page.evaluate("root.querySelectorAll('.suada-mark[data-tone=a]').length")).to eq(1)
+    expect(@page.evaluate("root.querySelectorAll('.suada-mark[data-tone=b]').length")).to eq(2)
+    @page.evaluate(<<~JS)
+      import('./motion.js').then(async ({decorate, settle}) => {
+        const frame = root.querySelector('.suada-frame');
+        settle(frame);
+        const s = frame.lastElementChild;
+        await decorate(s, {scale: s.getBoundingClientRect().width / s.offsetWidth});
+        return true;
+      })
+    JS
+    expect(@page.evaluate("root.querySelectorAll('.suada-mark').length")).to eq(3)
+    expect(@page.evaluate("root.querySelector('.suada-call').getBoundingClientRect().right <= root.host.getBoundingClientRect().right")).to be(true)
+  end
+
   it "synchronizes the step within a slide and previews the following step" do
     @page.go_to("#{@url}/presenter.html")
     wait_for { @page.evaluate("document.querySelector('#next .suada-host')?.shadowRoot?.querySelector('h1')?.textContent") == "intro 2" }
