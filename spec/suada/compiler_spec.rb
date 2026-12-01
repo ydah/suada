@@ -44,6 +44,30 @@ RSpec.describe Suada::Pipeline do
     expect(deck.slides.first.title).to eq("A title")
   end
 
+  it "replaces and clears the actual image slot across consecutive carry steps" do
+    layout("photo", %w[hero image 0..1], %w[title inline 0..1])
+    layout("framed", %w[hero image 0..1], %w[title inline 0..1])
+    write("one.png", "one")
+    write("two.png", "two")
+    deck = compile(<<~MARKDOWN)
+      <!-- {"layout":"photo"} -->
+      ::: {slot=hero}
+      ![First](one.png)
+      :::
+      +++ {carry layout=framed}
+      ![Second](two.png)
+      +++ {carry}
+      # Caption
+      +++ {carry}
+      ::: {slot=hero}
+      :::
+      +++ {carry}
+      # Still clear
+    MARKDOWN
+    steps = Nokogiri::HTML5.fragment(deck.slides.first.html).css("section")
+    expect(steps.map { |section| section.css("img").map { |img| img["alt"] } }).to eq([["First"], ["Second"], ["Second"], [], []])
+  end
+
   it "reports the overflowing fragment and the line of missing required content" do
     expect { compile("# Demo\n\n```\none\n```\n\n```\ntwo\n```\n") }.to raise_error(Suada::BuildError) { |e|
       expect([e.kind, e.line, e.slide_key]).to eq([:arity, 7, "demo"])

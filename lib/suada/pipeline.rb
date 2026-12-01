@@ -21,9 +21,12 @@ module Suada
       def each_mapping
         # Checking one slide before selecting the next layout keeps errors in source order.
         parsed.slides.each do |source|
+          # @type var previous: Mapper::Frame?
+          previous = nil
           source.steps.each do |step|
-            frame, trace = Mapper.select(source, step, layouts, parsed.path)
+            frame, trace = Mapper.select(source, step, layouts, parsed.path, previous)
             yield frame, trace
+            previous = frame
           end
         end
       end
