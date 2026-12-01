@@ -19,9 +19,15 @@ module Suada
         allowed.default_proc = ->(_, key) { :string if /\Amark-[a-z0-9-]+\z/.match?(key) }
         attrs = Attributes.parse(body, allowed:, file: path, line:)
         required = attrs.keys.find { |name| name.to_s.start_with?("mark-") || %i[from flow].include?(name) }
-        error(path, line, "#{required} needs the glyphs attribute") if required && !attrs[:glyphs]
+        if required && !attrs[:glyphs]
+          raise BuildError.new(kind: :motion, file: path, line:, message: "#{required} needs the glyphs attribute",
+                               help: "add glyphs to the code fence or remove #{required}")
+        end
         attrs.fetch(:wipe, "").split.each do |tone|
-          error(path, line, "wipe needs a mark-#{tone} attribute") unless attrs.key?(:"mark-#{tone}")
+          next if attrs.key?(:"mark-#{tone}")
+
+          raise BuildError.new(kind: :motion, file: path, line:, message: "wipe needs a mark-#{tone} attribute",
+                               help: "add mark-#{tone} to the code fence or remove the tone from wipe")
         end
         [language, attrs]
       end

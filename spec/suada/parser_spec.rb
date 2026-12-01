@@ -116,14 +116,6 @@ RSpec.describe Suada::Parser do
       .to raise_error(Suada::BuildError, /total/)
   end
 
-  it "formats source errors with the original slide key and line" do
-    path = File.expand_path("../fixtures/errors/inline-html/deck.md", __dir__)
-    expect { described_class.parse(path) }.to raise_error(Suada::BuildError) do |error|
-      dir = File.dirname(path)
-      expect(Suada::Diagnostics.format(error, base_dir: dir)).to eq(File.read(File.join(dir, "expected.txt")))
-    end
-  end
-
   it "preserves file, line and message when adding slide context" do
     error = Suada::BuildError.new(kind: :parse, file: "/talk/deck.md", line: 7, message: "bad input", help: "fix it")
     text = Suada::Diagnostics.format(error.with_slide(2, "intro"), base_dir: "/talk", color: false)

@@ -1,0 +1,2 @@
+error: deck.md:3, slide 1 ('title'), step 2: flow needs the glyphs attribute
+ help: add glyphs to the code fence or remove flow

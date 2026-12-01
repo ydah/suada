@@ -84,7 +84,10 @@ module Suada
       def open_tag(body, line, opening_line)
         attrs = Attributes.parse(body, allowed: OPTIONS, file: @file, line:)
         if attrs.delete(:wipe)
-          error(line, "wipe needs a mark on this span", "add a mark tone or remove wipe") unless attrs[:mark]
+          unless attrs[:mark]
+            raise BuildError.new(kind: :motion, file: @file, line:, message: "wipe needs a mark on this span",
+                                 help: "add a mark tone or remove wipe")
+          end
           attrs["mark-in"] = "wipe"
         end
         values = attrs.merge("suada-line" => opening_line)

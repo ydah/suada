@@ -1,0 +1,2 @@
+error: deck.md:3, slide 1 ('title'), step 1: wipe needs a mark on this span
+ help: add a mark tone or remove wipe
