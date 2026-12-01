@@ -1,0 +1,123 @@
+module Suada
+  class Error < StandardError
+  end
+
+  class UsageError < Error
+  end
+
+  class BuildError < Error
+    attr_reader kind: Symbol
+    attr_reader help: String
+    attr_reader file: String?
+    attr_reader line: Integer?
+    attr_reader slide_number: Integer?
+    attr_reader slide_key: String?
+    def initialize: (kind: Symbol, message: String, help: String, ?file: String?, ?line: Integer?, ?slide_number: Integer?, ?slide_key: String?) -> void
+    def with_slide: (Integer number, String? key) -> BuildError
+  end
+
+  module Diagnostics
+    def self.format: (BuildError error, ?color: bool, ?base_dir: string) -> String
+  end
+
+  class Source < Data
+    attr_reader path: String
+    attr_reader dir: String
+    attr_reader text: String
+    attr_reader lines: Array[String]
+    def self.read: (string path) -> Source
+  end
+
+  module PlannedTime
+    def self.parse: (untyped value) -> Integer?
+  end
+
+  module Frontmatter
+    def self.parse: (Source source) -> Hash[Symbol, untyped]
+  end
+
+  module Fragment
+    class Heading < Data
+      attr_reader line: Integer
+      attr_reader level: Integer
+      attr_reader inline_html: String
+      attr_reader text: String
+      def html: () -> String
+      def kind: () -> :heading
+    end
+
+    class Paragraph < Data
+      attr_reader line: Integer
+      attr_reader html: String
+      def kind: () -> :paragraph
+    end
+
+    class List < Data
+      attr_reader line: Integer
+      attr_reader html: String
+      def kind: () -> :list
+    end
+
+    class Blockquote < Data
+      attr_reader line: Integer
+      attr_reader html: String
+      def kind: () -> :blockquote
+    end
+
+    class Table < Data
+      attr_reader line: Integer
+      attr_reader html: String
+      def kind: () -> :table
+    end
+
+    class Code < Data
+      attr_reader line: Integer
+      attr_reader lang: String?
+      attr_reader source: String
+      def html: () -> nil
+      def kind: () -> :code
+    end
+
+    class Image < Data
+      attr_reader line: Integer
+      attr_reader alt: String
+      attr_reader src: String
+      def html: () -> nil
+      def kind: () -> :image
+    end
+
+    type block = Heading | Paragraph | List | Blockquote | Table | Code | Image
+
+    class SlotGroup < Data
+      attr_reader line: Integer
+      attr_reader slot: String
+      attr_reader children: Array[block]
+      def html: () -> nil
+      def kind: () -> :slot_group
+    end
+  end
+
+  module Deck
+    class Parsed < Data
+      attr_reader path: String
+      attr_reader settings: Hash[Symbol, untyped]
+      attr_reader slides: Array[Parser::Slide]
+      def self.parse: (Source source, ?Hash[Symbol, untyped] settings) -> Parsed
+    end
+  end
+
+  class Parser
+    class Slide < Data
+      attr_reader key: String
+      attr_reader number: Integer
+      attr_reader line: Integer
+      attr_reader fragments: Array[Fragment::block | Fragment::SlotGroup]
+      attr_reader notes: String
+      attr_reader settings: Hash[Symbol, untyped]
+    end
+
+    def self.parse: (?string path) -> Deck::Parsed
+    def initialize: (Source source, Hash[Symbol, untyped] settings) -> void
+    def slides: () -> Array[Slide]
+  end
+end

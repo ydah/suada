@@ -1,0 +1,42 @@
+# frozen_string_literal: true
+
+require "json"
+
+module Suada
+  class Parser
+    module PageSettings
+      KEYS = %w[key layout section time skip draft].freeze
+
+      def self.parse(comment, file, line)
+        fields = JSON.parse(comment)
+        invalid = fields.keys - KEYS
+        error(file, line, "unknown page setting '#{invalid.first}'") unless invalid.empty?
+        fields.each do |name, value|
+          valid = case name
+                  when "key" then value.is_a?(String) && /\A[a-z0-9-]+\z/.match?(value)
+                  when "section", "layout" then value.is_a?(String) && !value.strip.empty?
+                  when "skip", "draft" then [true, false].include?(value)
+                  when "time" then !PlannedTime.parse(value).nil?
+                  else raise ArgumentError, "unhandled setting #{name}"
+                  end
+          error(file, line, "invalid value for '#{name}'") unless valid
+        end
+        if fields.key?("section") != fields.key?("time")
+          error(file, line, "section and time must appear together")
+        end
+        if fields["draft"] && (fields["skip"] || fields.key?("section"))
+          error(file, line, "a draft slide cannot be skipped or start a section")
+        end
+        fields["time"] = PlannedTime.parse(fields["time"]) if fields.key?("time")
+        fields.transform_keys(&:to_sym)
+      rescue JSON::ParserError
+        error(file, line, "invalid JSON in page settings")
+      end
+
+      def self.error(file, line, message)
+        raise BuildError.new(kind: :parse, file:, line:, message:, help: "write one JSON object in a standalone HTML comment")
+      end
+      private_class_method :error
+    end
+  end
+end

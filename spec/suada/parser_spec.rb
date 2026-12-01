@@ -1,0 +1,134 @@
+# frozen_string_literal: true
+
+require "suada/parser"
+require "suada/diagnostics"
+require "tmpdir"
+
+RSpec.describe Suada::Parser do
+  def parse(text)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.binwrite(path, text)
+      described_class.parse(path)
+    end
+  end
+
+  it "tracks original lines, keys, breaks, notes and section times" do
+    deck = parse(<<~MARKDOWN.gsub("\n", "\r\n").prepend("\uFEFF"))
+      ---
+      lang: ja
+      breaks: true
+      time: 90s
+      ---
+      <!-- {"section":"導入","time":"1m"} -->
+      # 日本語
+      一行
+      二行
+
+      <!-- 一 -->
+
+      <!-- 二 -->
+
+      ***
+
+      <!-- {"draft":true} -->
+      # Draft
+
+      ---
+
+      <!-- {"section":"結末","time":"30s","skip":true} -->
+      ## *Last* `slide`
+    MARKDOWN
+    expect(deck.slides.map(&:key)).to eq(%w[slide-1 last-slide])
+    expect(deck.slides.map(&:number)).to eq([1, 3])
+    expect(deck.slides.first.fragments.first.line).to eq(7)
+    expect(deck.slides.first.fragments.last.html).to include("<br")
+    expect(deck.slides.first.notes).to eq("一\n\n二")
+    expect(deck.settings.fetch(:sections)).to eq([
+      { "name" => "導入", "plannedMs" => 60_000, "start" => 0, "end" => 0 },
+      { "name" => "結末", "plannedMs" => 30_000, "start" => 1, "end" => 1 }
+    ])
+  end
+
+  it "uses CommonMark block boundaries and keeps code intact in explicit slots" do
+    deck = parse(<<~MARKDOWN)
+      Setext
+      ---
+
+      > quote
+      >
+      > ---
+
+      ::: {slot=left}
+      ```ruby
+      :::
+      puts 1
+      ```
+      <!-- secret -->
+      :::
+
+      ![Fig](a.png)
+    MARKDOWN
+    slide = deck.slides.fetch(0)
+    expect(slide.fragments.map(&:kind)).to eq(%i[heading blockquote slot_group image])
+    group = slide.fragments[2]
+    expect(group.slot).to eq("left")
+    expect(group.children.first.source).to eq(":::\nputs 1\n")
+    expect(slide.notes).to eq("secret")
+    expect(slide.fragments.last.src).to eq("a.png")
+  end
+
+  it "classifies each supported block and preserves inline markup" do
+    slide = parse("# *A* B\n\nparagraph\n\n- item\n\n| col |\n| --- |\n| cell |\n").slides.first
+    expect(slide.fragments.map(&:kind)).to eq(%i[heading paragraph list table])
+    expect(slide.fragments.first.inline_html).to include("<em>A</em> B")
+  end
+
+  {
+    "frontmatter with a typo" => ["---\nunknown: setting\n---\n# Hi", 2],
+    "a repeated YAML setting" => ["---\nlang: en\nlang: ja\n---\n# Hi", 3],
+    "nested frontmatter" => ["---\ncss: [base.css]\n---\n# Hi", 2],
+    "invalid encoding" => ["# A\n\xFF".b, 2],
+    "a URL inside mixed image content" => ["# A\n\nimage: ![figure](a.png)", 3],
+    "raw HTML in a list" => ["# A\n\n- <b>x</b>", 3],
+    "raw HTML in a quote" => ["# A\n\n> <div>test</div>", 3],
+    "an unsupported code decoration" => ["# A\n\n```ruby {2}\nputs 2\n```", 3],
+    "an unknown language" => ["# A\n\n```xyz-linguistic\nq\n```", 3],
+    "an unsupported fence" => ["# A\n\n::: {reveal}", 3],
+    "nested slot fences" => ["::: {slot=a}\n::: {slot=b}\n", 2],
+    "a setting within a slot" => ["::: {slot=a}\n<!-- {} -->\n:::", 2],
+    "a second page setting" => ["<!-- {} -->\n<!-- {} -->\n# A", 2],
+    "a broken page setting" => ["<!-- {bad -->\n# A", 1],
+    "section missing time" => ['<!-- {"section":"x"} -->', 1],
+    "draft with skip" => ['<!-- {"draft":true,"skip":true} -->', 1],
+    "all drafts" => ['<!-- {"draft":true} -->', 1],
+    "duplicate keys" => ["# Same\n\n---\n\n# Same", 5]
+  }.each do |description, (input, line)|
+    it "rejects #{description} on its source line" do
+      expect { parse(input) }.to raise_error(Suada::BuildError) { |error| expect(error.line).to eq(line) }
+    end
+  end
+
+  it "rejects inconsistent section markers and totals" do
+    expect { parse("# One\n\n---\n\n<!-- {\"section\":\"two\",\"time\":1} -->\n# Two") }
+      .to raise_error(Suada::BuildError, /first slide/)
+    expect { parse("---\ntime: 2\n---\n<!-- {\"section\":\"one\",\"time\":1} -->\n# One") }
+      .to raise_error(Suada::BuildError, /total/)
+  end
+
+  it "formats source errors with the original slide key and line" do
+    path = File.expand_path("../fixtures/errors/inline-html/deck.md", __dir__)
+    expect { described_class.parse(path) }.to raise_error(Suada::BuildError) do |error|
+      dir = File.dirname(path)
+      expect(Suada::Diagnostics.format(error, base_dir: dir)).to eq(File.read(File.join(dir, "expected.txt")))
+    end
+  end
+
+  it "preserves file, line and message when adding slide context" do
+    error = Suada::BuildError.new(kind: :parse, file: "/talk/deck.md", line: 7, message: "bad input", help: "fix it")
+    text = Suada::Diagnostics.format(error.with_slide(2, "intro"), base_dir: "/talk", color: false)
+    expect(text).to eq("error: deck.md:7, slide 2 ('intro'): bad input\n help: fix it\n")
+    expect(error.slide_number).to be_nil
+    expect(Suada::Diagnostics.format(error, color: true)).to include("\e[")
+  end
+end
