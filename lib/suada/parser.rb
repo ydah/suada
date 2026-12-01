@@ -31,7 +31,7 @@ module Suada
       @source = source
       @settings = settings
       @options = { extension: EXTENSIONS, render: { hardbreaks: settings.fetch(:breaks), unsafe: false } }
-      @classifier = BlockClassifier.new(source.path, @options)
+      @classifier = BlockClassifier.new(source, @options)
     end
 
     def slides
@@ -83,7 +83,8 @@ module Suada
           fail_at(n == 1 ? start : start - 1, "empty step", "add content or remove the +++ separator")
         end
         fragments = []
-        parse_step(chunk, start, protected_lines, n, fragments, page, notes)
+        callouts = []
+        parse_step(chunk, start, protected_lines, n, fragments, page, notes, callouts)
         if attrs[:carry]
           old = steps.last.fragments
           title = Fragment.title(fragments)
@@ -91,7 +92,7 @@ module Suada
           old_title = Fragment.title(old)
           fragments = old.reject { |part| replaced.include?(Fragment.destination(part, old_title)) } + fragments
         end
-        steps << Step.new(n, start + chunk.index { |item| !item.strip.empty? }, fragments, [], attrs)
+        steps << Step.new(n, start + chunk.index { |item| !item.strip.empty? }, fragments, callouts, attrs)
       end
       key = page[:key] || inferred_key(steps.first.fragments, number)
       Slide.new(key, number, line, steps, notes.join("\n\n"), page)
@@ -100,10 +101,15 @@ module Suada
       raise e.with_slide(number, key, e.step_number || (step_number if step_number.to_i > 1))
     end
 
-    def parse_step(lines, first, protected_lines, number, fragments, page, notes)
+    def parse_step(lines, first, protected_lines, number, fragments, page, notes, callouts)
       SlotFence.split(lines, first, protected_lines, @source.path).each do |segment|
+        nodes = Commonmarker.parse(segment.text, options: @options)
+        if segment.attrs.key?(:call)
+          callouts << parse_callout(segment, nodes)
+          next
+        end
         children = segment.slot ? [] : fragments
-        Commonmarker.parse(segment.text, options: @options).each do |node|
+        nodes.each do |node|
           value = @classifier.classify(node, segment.line - 1)
           case value
           when Hash
@@ -120,6 +126,18 @@ module Suada
         end
         fragments << Fragment::SlotGroup.new(segment.line - 1, segment.slot, children) if segment.slot
       end
+    end
+
+    def parse_callout(segment, nodes)
+      line = segment.line - 1
+      if nodes.one? && nodes.first.type == :paragraph
+        part = @classifier.classify(nodes.first, line)
+        if part.kind == :paragraph
+          html = part.html.delete_prefix("<p>").delete_suffix("</p>\n")
+          return Fragment::Callout.new(line, segment.attrs.fetch(:call), segment.attrs[:tone], segment.attrs.fetch(:below, false), html)
+        end
+      end
+      fail_at(line, "a callout requires one paragraph", "write a single paragraph between the callout fences")
     end
 
     def inferred_key(fragments, number)

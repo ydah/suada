@@ -5,6 +5,7 @@ require "rouge"
 require_relative "../fragment"
 require_relative "page_settings"
 require_relative "inline_spans"
+require_relative "code_attributes"
 
 module Suada
   class Parser
@@ -13,8 +14,9 @@ module Suada
                  table: Fragment::Table }.freeze
       RAW_HELP = "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks"
 
-      def initialize(path, options)
-        @path = path
+      def initialize(source, options)
+        @source = source
+        @path = source.path
         @options = options
       end
 
@@ -35,12 +37,11 @@ module Suada
           inline = children.map { |child| child.to_html(options: @options) }.join
           Fragment::Heading.new(line, node.header_level, spans.html(inline), spans.text(plain_text(node)))
         when :code_block
-          language, extra = node.fence_info.to_s.split
-          error(line, "unsupported code fence options", "write a single language name after the fence") if extra
+          language, attrs = node.fenced? ? CodeAttributes.parse(@source.lines.fetch(line - 1), @path, line) : [nil, {}]
           if language && !Rouge::Lexer.find(language)
             error(line, "unknown code language '#{language}'", "use a Rouge language name or omit it")
           end
-          Fragment::Code.new(line, language, node.string_content)
+          Fragment::Code.new(line, language, node.string_content, attrs)
         else
           klass = BLOCKS[node.type]
           error(line, "unsupported Markdown construct '#{node.type}'", RAW_HELP) unless klass
