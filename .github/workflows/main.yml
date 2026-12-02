@@ -25,4 +25,5 @@ jobs:
       - run: bundle exec rake
         env:
           SUADA_BROWSER_TEST: '1'
+          FERRUM_PROCESS_TIMEOUT: '60'
       - run: bundle exec rake build
