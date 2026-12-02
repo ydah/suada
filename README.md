@@ -1,72 +1,80 @@
-# Suada
+<h1 align="center">
+  <a href="https://ydah.github.io/suada/"><img src="docs/images/suada-header.svg" width="840" alt="Suada"></a>
+</h1>
 
-Write a presentation in Markdown, give it an HTML layout, and use CSS to style it. Suada checks that each slide fits the slots in its layout and reports the line and a suggested fix when it doesn't.
+<p align="center"><strong>Write slides in Markdown, shape them with HTML and CSS, and reveal them one step at a time.</strong></p>
 
-[Try an interactive slide](https://ydah.github.io/suada/).
+<p align="center">
+  <a href="https://rubygems.org/gems/suada"><img src="https://img.shields.io/gem/v/suada.svg?color=243fc0" alt="Gem version"></a>
+  <a href="suada.gemspec"><img src="https://img.shields.io/badge/Ruby-3.4%2B-9b2535" alt="Requires Ruby 3.4 or later"></a>
+  <a href="https://github.com/ydah/suada/actions/workflows/main.yml"><img src="https://github.com/ydah/suada/actions/workflows/main.yml/badge.svg?branch=main" alt="Ruby CI status on main"></a>
+  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-515666" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <a href="https://ydah.github.io/suada/">Try the live demo</a> ·
+  <a href="#start-a-talk">Quick start</a> ·
+  <a href="#write-slides">Slide syntax</a> ·
+  <a href="#present-and-distribute">CLI</a> ·
+  <a href="#ruby-api">Ruby API</a>
+</p>
 
 ## Start a talk
 
-Install Ruby 3.4 or later, then run:
+With Ruby 3.4 or later installed, run these commands to open your first deck in the browser.
 
 ```sh
 gem install suada
-suada new talk --theme light
+suada new talk
 cd talk
 suada preview
 ```
 
-Edit `deck.md` while the preview is open. Use the arrow keys to move. Build a static copy with `suada build` and serve the resulting `dist/` directory over HTTP.
+Edit `deck.md` and save to see your changes. Use the arrow keys to advance. Suada checks each slide against its HTML layout and points to the source line when something doesn't fit.
 
 ## Write slides
 
-Separate slides with a horizontal rule surrounded by blank lines. Give a slide an explicit key to keep its URL and CSS selectors stable as you edit. An independent HTML comment holds private speaker notes.
+<a name="show-a-slide-in-steps"></a>
 
-````markdown
-<!-- {"key":"welcome","section":"Introduction","time":"2m"} -->
-# Welcome
-
-- Write content in Markdown.
-- Review layout changes in HTML and CSS.
-
-<!-- Explain the example before moving on. -->
-
----
-
-# Example
-
-```ruby
-puts "Hello"
-```
-````
-
-Set deck-wide options in YAML frontmatter. Supported keys are `layouts`, `css`, `aspect_ratio`, `time`, `breaks`, `lang` and `transition`. A slide can specify `layout`, `skip` (jump over it during presentation) or `draft` (omit it from the output). Pair each section name with a duration. Sections start on the first slide and their durations must add up to the deck's planned time when supplied.
-
-## Show a slide in steps
-
-A line containing `+++` starts another state of the same slide. Each state is checked against its layout. Use `carry` to keep slots that you did not replace. For example, the second step below keeps the title and changes the body.
+The [eclipse demo](https://ydah.github.io/suada/) uses one slide with three steps. Here are the first two steps of its [Markdown source](site/eclipse/deck.md).
 
 ```markdown
-<!-- {"key":"sum"} -->
-# Add two terms
+<!-- {"key":"eclipse"} -->
+# Solar eclipse
 
-Start with 2.
+The Moon moves in front of the Sun.
 
 +++ {carry}
 
-Add 3. The result is 5.
+The Moon covers the Sun.
 ```
 
-Open `#sum/2` to link directly to the second step. Arrow keys navigate steps before moving to another slide. Speaker notes belong to the whole slide. Run `suada layouts --explain sum/2` to inspect that step's layout. PDF export prints the last step of each slide by default. Pass `--steps all` to print every state.
+| In your Markdown | What it does |
+| --- | --- |
+| `---` on its own line, with blank lines around it | Starts a new slide. |
+| `+++` on its own line | Starts a new step within the slide. |
+| `+++ {carry}` | Keeps the previous step's slots unless you replace their content. |
+| `<!-- {"key":"eclipse"} -->` | Gives the slide a stable URL. Link directly to step two with `#eclipse/2`. |
+| `<!-- Pause for questions. -->` | Adds a private speaker note for the whole slide. |
+
+The demo's [HTML layout](site/eclipse/layouts/eclipse.html) names the Sun and Moon. Its [CSS](site/eclipse/css/eclipse.css) positions the Moon at each step, and Suada animates the move.
+
+<details>
+<summary>Deck settings and timed sections</summary>
+
+Set `layouts`, `css`, `aspect_ratio`, `time`, `breaks`, `lang`, and `transition` in YAML frontmatter. A slide's JSON comment can select a `layout`, mark the slide as `skip` during presentation, or omit it from the build with `draft`.
+
+To plan a timed talk, start the first section on slide one and pair each section name with a duration, as in `<!-- {"key":"welcome","section":"Introduction","time":"2m"} -->`. If you set a total deck time, the section durations must add up to it.
+
+</details>
 
 ### Animate a change
 
-Give content a stable name with `[text]{k=name}`. On a morph transition, a matching name moves between its old and new positions. Use `from=name` for a new element that starts at another element's previous position. Ordinary paragraphs and list items with unchanged text match automatically.
-
-Set `transition` to `cut`, `fade` or `morph` on a step or slide. By default, steps morph and slide boundaries cut. A separator such as `+++ {auto=800}` advances to that step after 800 ms. Use `in=rise`, `in=draw`, `in=fade` or `in=none` to choose an entrance, and `delay=200` to delay it by 200 ms. Direct links and reduced-motion preferences display the final state immediately.
+Use `[text]{k=name}` to track an element as it moves. A matching key moves from its previous position on a `morph` transition. Unchanged paragraphs and list items match automatically.
 
 ### Follow a calculation
 
-Add `glyphs` to a code fence to track individual characters through an edit. Keep the block's `k` to move the same expression. Use `from` and `flow` on a new block to show which characters produced its result.
+To follow an edit character by character, add `glyphs` to a code fence. In this example, the result moves out of the expression that produced it.
 
 ````markdown
 # Add the terms
@@ -86,11 +94,22 @@ The sum of both terms.
 :::
 ````
 
-A marker can select a unique literal or a one-based line and column range such as `mark-a='2:1-4'`. In prose, use `[a phrase]{k=term mark=a wipe}`. A callout points to a named element in the current step. CSS can style `.suada-plate`, `.suada-mark[data-tone="a"]` and `.suada-call[data-tone="b"]`. Set `--suada-morph-duration` or `--suada-enter-lag` on a slide to change its timing. The [motion catalog](docs/motion-catalog.md) includes a 12-slide example.
+The [motion catalog](docs/motion-catalog.md) walks through 12 examples, including changes to a list, code moving between slots, and reduced motion.
+
+<details>
+<summary>Transitions, markers, and timing</summary>
+
+- **Transitions.** Choose `morph`, `fade`, or `cut` on a slide or step. Steps morph by default. Slide boundaries cut. Direct links and reduced-motion preferences display the final state immediately.
+- **Origins.** Give a new element `from=name` to start it at a named element's previous position. Add `flow` to a code fence to trace replacement characters back to their source.
+- **Timing.** A separator such as `+++ {auto=800}` advances to that step after 800 ms. Use `in=rise`, `in=draw`, `in=fade`, or `in=none` for an entrance, and `delay=200` to delay it by 200 ms.
+- **Markers.** Select a unique literal with `mark-a='3 + 4'`, a one-based line and column range with `mark-a='2:1-4'`, or prose with `[a phrase]{k=term mark=a wipe}`. Callouts point to named elements in the current step.
+- **CSS.** Style `.suada-plate`, `.suada-mark[data-tone="a"]`, and `.suada-call[data-tone="b"]`. Set `--suada-morph-duration` or `--suada-enter-lag` on a slide to change its timing.
+
+</details>
 
 ## Check a layout
 
-Place layouts in `layouts/*.html` next to the deck. Each layout contains one section. Each slot declares a name, the kind of content it accepts and the number of items allowed.
+Each file in `layouts/` defines one slide layout. A slot declares what content it accepts and how many items it holds. This layout requires a title and accepts any number of body blocks.
 
 ```html
 <section class="suada-slide">
@@ -99,27 +118,38 @@ Place layouts in `layouts/*.html` next to the deck. Each layout contains one sec
 </section>
 ```
 
-Suada sends the shallowest heading to `title`, code blocks to `code`, and other blocks to `body`. A standalone Markdown image needs a slot with `accepts="image"`. Use a local PNG, JPEG, GIF, WebP or SVG file. Give an SVG explicit dimensions. For a custom slot such as `left`, wrap the Markdown in `::: {slot=left}` and close it with `:::` on its own line.
+From this repository, run `suada layouts site/eclipse/deck.md --explain eclipse` to see which slots each step fills. Use `--explain eclipse/2` to inspect only its second step.
 
-Slot types are `inline`, `blocks`, `list`, `code`, `image`, and the reserved `text`. Cardinalities are `1`, `0..1`, `1..*` and `0..*`. With multiple layouts, exactly one must fit, or the slide must select one explicitly. Run `suada layouts --explain welcome` to see the match.
+<details>
+<summary>Slot types, images, and CSS selectors</summary>
 
-CSS files in `css/` are combined in filename order. Use selectors such as `[data-slide-key="welcome"] .slot-title` to adjust one slide. Suada checks slide and slot references. Syntax highlighting uses Rouge for fenced code with a language name.
+Suada sends the shallowest heading to `title`, code blocks to `code`, and other blocks to `body`. To fill a custom slot such as `left`, wrap the content in `::: {slot=left}` and close it with `:::` on its own line.
+
+Slot types are `inline`, `blocks`, `list`, `code`, `image`, and the reserved `text`. Cardinalities are `1`, `0..1`, `1..*`, and `0..*`. If several layouts fit, select one explicitly on the slide. Standalone Markdown images need an `image` slot. Use a local PNG, JPEG, GIF, WebP, or SVG file and give SVGs explicit dimensions.
+
+Suada combines files in `css/` in filename order and checks slide and slot references. Target one slide with a selector such as `[data-slide-key="eclipse"] .slot-title`. Fenced code blocks with a language name use Rouge syntax highlighting.
+
+</details>
 
 ## Present and distribute
 
 | Command | Result |
 | --- | --- |
-| `suada build [-o DIR]` | Write HTML slides, viewer, CSS, images and a manifest. |
-| `suada build --watch` | Rebuild on edits to the deck or its resources. |
-| `suada preview [--no-open]` | Open a live preview on localhost. |
-| `suada present` | Open the presenter view with notes, agenda and timer. Open the audience window from there. |
-| `suada export pdf -o talk.pdf` | Print one page per slide using Chrome. |
-| `suada lint` | Identify overflowing slots, markers and callouts on each step. |
-| `suada publish -- COMMAND [ARG...]` | Check the distribution for speaker notes and presenter files, then run the deployment command. |
+| `suada preview` | Open a live preview on localhost. Add `--no-open` to print the URL without opening a browser. |
+| `suada present` | Open the presenter view with notes, agenda, and timer. Launch the synchronized audience window from there. |
+| `suada build` | Write a static deck to `dist/`. Use `-o DIR` to choose a directory or `--watch` to rebuild on edits. |
+| `suada export pdf -o talk.pdf` | Print the last step of each slide. Add `--steps all` to print every step. |
+| `suada lint` | Find slots, markers, and callouts that overflow a slide. |
+| `suada publish -- COMMAND [ARG...]` | Check the distribution for private notes and presenter files, then run your deployment command. |
 
-PDF export and lint require Chrome or Chromium and the optional `ferrum` gem (`gem install ferrum`). Under Bundler, add `ferrum` to your application's Gemfile. Speaker notes stay in local preview and presenter caches. Serve only the distribution directory.
+Serve `dist/` over HTTP. Speaker notes stay in the local preview and presenter caches. PDF export and lint require Chrome or Chromium and the `ferrum` gem. Install it with `gem install ferrum`, or add it to your Gemfile when using Bundler.
 
-Build and usage errors write diagnostics to standard error. Build errors and layout warnings exit with 1, invalid command options with 2, and unexpected errors with 3. A delegated deployment returns its own exit status.
+<details>
+<summary>CLI exit codes</summary>
+
+Build errors and layout warnings exit with 1, invalid options with 2, and unexpected errors with 3. Diagnostics go to standard error. A delegated deployment returns its own exit status.
+
+</details>
 
 ## Ruby API
 
@@ -128,14 +158,15 @@ require "suada"
 
 deck = Suada.compile("deck.md")
 puts deck.slides.first.html
+
 result = Suada.build("deck.md", out: "dist")
 puts result.slide_count
 ```
 
-`slide.steps` contains the rendered states in order. `slide.html` contains all their sections, as does the slide's HTML file in a distribution. Manifest version 2 records the number of steps and the entrance transition for each slide.
+Use `slide.steps` for individual rendered states. Both `slide.html` and the distributed slide file contain one section per step. Manifest version 2 records each slide's step count and entrance transition.
 
 ## Development
 
-Run `bundle install` and `bundle exec rake`. Set `SUADA_BROWSER_TEST=1` to include Chrome checks.
+Run `bundle install` and `bundle exec rake`. Set `SUADA_BROWSER_TEST=1` to include the Chrome checks.
 
-MIT license.
+[MIT license](LICENSE.txt)

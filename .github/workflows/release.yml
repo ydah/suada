@@ -25,6 +25,7 @@ jobs:
       - run: bundle exec rake
         env:
           SUADA_BROWSER_TEST: '1'
+          FERRUM_PROCESS_TIMEOUT: '60'
       - uses: rubygems/release-gem@v1
         with:
           owner: '112159'
