@@ -65,10 +65,13 @@ module Suada
           relationships(zip, "ppt", "presentation.xml", links)
           relationships(zip, "", "", [["officeDocument", "ppt/presentation.xml"]])
           overrides = parts.map { |name, kind| %(<Override PartName="/ppt/#{name}.xml" ContentType="#{CONTENT}#{kind}+xml"/>) }
+          (1..(notes ? 2 : 1)).each do |n|
+            overrides << %(<Override PartName="/ppt/theme/theme#{n}.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>)
+          end
           add(zip, "[Content_Types].xml", <<~XML)
             <Types xmlns="#{PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
             <Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>
-            <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>#{overrides.join}</Types>
+            #{overrides.join}</Types>
           XML
         end
       end
@@ -117,12 +120,14 @@ module Suada
       add(zip, "ppt/slideLayouts/slideLayout1.xml", page("sldLayout", "", "", 'type="blank" preserve="1"'))
       relationships(zip, "ppt/slideMasters", "slideMaster1.xml", [["slideLayout", "../slideLayouts/slideLayout1.xml"], ["theme", "../theme/theme1.xml"]])
       relationships(zip, "ppt/slideLayouts", "slideLayout1.xml", [["slideMaster", "../slideMasters/slideMaster1.xml"]])
-      add(zip, "ppt/theme/theme1.xml", File.read(File.join(__dir__ || raise, "assets", "powerpoint-theme.xml")))
+      theme = File.read(File.join(__dir__ || raise, "assets", "powerpoint-theme.xml"))
+      add(zip, "ppt/theme/theme1.xml", theme)
       return unless notes
 
+      add(zip, "ppt/theme/theme2.xml", theme)
       parts["notesMasters/notesMaster1"] = "notesMaster"
       add(zip, "ppt/notesMasters/notesMaster1.xml", page("notesMaster", note_shape(""), COLOR_MAP))
-      relationships(zip, "ppt/notesMasters", "notesMaster1.xml", [["theme", "../theme/theme1.xml"]])
+      relationships(zip, "ppt/notesMasters", "notesMaster1.xml", [["theme", "../theme/theme2.xml"]])
     end
 
     def self.picture(width, height, title)

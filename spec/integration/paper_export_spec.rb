@@ -163,6 +163,8 @@ RSpec.describe "document exports" do
     Zip::File.open(path) do |archive|
       rels = archive.entries.select { |entry| entry.name.end_with?(".rels") }
       expect(rels.map(&:name)).to include("_rels/.rels", "ppt/_rels/presentation.xml.rels")
+      expect(archive.read("ppt/slideMasters/_rels/slideMaster1.xml.rels")).to include('../theme/theme1.xml')
+      expect(archive.read("ppt/notesMasters/_rels/notesMaster1.xml.rels")).to include('../theme/theme2.xml')
       rels.each do |entry|
         folder = File.dirname(File.dirname(entry.name))
         xml = Nokogiri::XML(entry.get_input_stream.read) { |config| config.strict.nonet }
