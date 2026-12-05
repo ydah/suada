@@ -28,6 +28,7 @@ RSpec.describe Suada::Watcher do
       css = File.join(dir, "theme.css")
       File.write(deck, "# First")
       File.write(css, "p {}")
+      allow(Time).to receive(:now).and_return(File.ctime(css) + 1)
       builds = 0
       polls = 0
       allow(described_class).to receive(:sleep) do
