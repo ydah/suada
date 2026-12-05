@@ -38,6 +38,29 @@ RSpec.describe Suada::Pipeline do
     expect(root["data-empty-slots"]).to eq("body code")
   end
 
+  it "retains matching text graphemes across a staggered step with per-element exits" do
+    deck = compile("# [👩‍💻*ab*]{k=t morph=text out=sink}\n+++ {stagger=40}\n# [👩‍💻*xb*]{k=t morph=text}")
+    first, last = Nokogiri::HTML5.fragment(deck.slides.first.html).css("section").to_a
+    expect(last["data-stagger"]).to eq("40")
+    expect(first.at_css("[data-k=t]")["data-out"]).to eq("sink")
+    before, after = [first, last].map { |root| root.css("[data-k=t] .suada-g").to_h { |g| [g.text, g["data-k"]] } }
+    expect(before.keys).to eq(["👩‍💻", "a", "b"])
+    expect(after.keys).to eq(["👩‍💻", "x", "b"])
+    expect(after.values_at("👩‍💻", "b")).to eq(before.values_at("👩‍💻", "b"))
+    expect(last.at_css("em .suada-g").text).to eq("x")
+  end
+
+  it "keeps nested text morphs independently keyed and a cluster whole across formatting" do
+    md = "# [a[bc]{k=inner morph=text}d]{k=outer morph=text}\n" \
+         "+++\n# [a[xbc]{k=inner morph=text}d]{k=outer morph=text}\n" \
+         "+++\n# [*a*&#x301;b]{k=accent morph=text}"
+    a, b, c = Nokogiri::HTML5.fragment(compile(md).slides.first.html).css("section").to_a
+    before, after = [a, b].map { |root| root.css(".suada-g").to_h { |g| [g.text, g["data-k"]] } }
+    expect(before.keys).to eq(%w[a b c d])
+    expect(after.slice(*before.keys)).to eq(before)
+    expect(c.css(".suada-g").map(&:text)).to eq(["a\u0301", "b"])
+  end
+
   it "renders headings, external links, language markup, and the original layout classes" do
     layout("talk", %w[title inline 1], %w[body blocks 0..*], %w[code code 0..1], %w[photo image 0..1])
     deck = compile("# A *title*\n\n[link](https://example.org) [local](readme.html)\n\n```ruby\nputs 1\n```\n")
@@ -112,6 +135,80 @@ RSpec.describe Suada::Pipeline do
     }
   end
 
+  it "assigns lists and tables to a shared slot with a bounded arity" do
+    layout("tables", %w[title inline 1], ["body", "list table", "2..3"])
+    markdown = "# Mixed\n\n- one\n\n| heading |\n| --- |\n| cell |\n"
+    deck = compile(markdown)
+    root = Nokogiri::HTML5.fragment(deck.slides.first.html)
+
+    expect(root.css(".slot-body > ul, .slot-body > table").map(&:name)).to eq(%w[ul table])
+    expect { compile("# Mixed\n\n- one\n") }.to raise_error(Suada::BuildError) { |error| expect(error.kind).to eq(:arity) }
+  end
+
+  it "reports an invalid range at the layout declaration" do
+    layout("invalid", %w[title inline 3..2])
+
+    expect { compile("# Title\n") }.to raise_error(Suada::BuildError) do |error|
+      expect([error.code, error.line]).to eq(["SU0301", 2])
+    end
+  end
+
+  it "sets portrait and custom canvas dimensions and exposes a slide variant" do
+    deck = compile("---\naspect_ratio: 9:16\n---\n<!-- {\"variant\":\"dark\"} -->\n# Portrait\n")
+    expect(Suada::Manifest.for(deck)).to include(canvasWidth: 720, canvasHeight: 1280, aspectRatio: "9:16")
+    expect(Nokogiri::HTML5.fragment(deck.slides.first.html).at_css("section")["data-variant"]).to eq("dark")
+
+    custom = compile("---\ncanvas: 900x600\n---\n# Custom\n")
+    expect(Suada::Manifest.for(custom)).to include(canvasWidth: 900, canvasHeight: 600, aspectRatio: "3:2")
+  end
+
+  it "expands local layout partials and tracks them as build inputs" do
+    path = write("layouts/partials/footer.html", "<footer>Local footer</footer>")
+    write("layouts/talk.html", <<~HTML)
+      <section>
+        <slot name="title" accepts="inline" arity="1"></slot>
+        <suada-include src="partials/footer.html"></suada-include>
+      </section>
+    HTML
+    deck = compile("# Talk\n")
+
+    expect(deck.slides.first.html).to include("<footer>Local footer</footer>")
+    expect(deck.inputs).to include(File.realpath(path))
+    File.write(path, '<suada-include src="footer.html"></suada-include>')
+    expect { compile("# Talk\n") }.to raise_error(Suada::BuildError, /circular layout partial/)
+  end
+
+  it "binds deck, slide, and section values as escaped text" do
+    write("layouts/talk.html", <<~HTML)
+      <section>
+        <slot name="title" accepts="inline" arity="1"></slot>
+        <footer>
+          <span data-bind="deck-title"></span>
+          <span data-bind="title"></span>
+          <span data-bind="section"></span>
+          <span data-bind="date"></span>
+          <span data-bind="page"></span>/<span data-bind="total"></span>
+        </footer>
+      </section>
+    HTML
+    deck = compile(<<~MARKDOWN)
+      ---
+      date: 2026-12-05
+      ---
+      <!-- {"section":"Intro","time":"1m"} -->
+      # First & last
+
+      ---
+
+      <!-- {"section":"<Details>","time":"1m"} -->
+      # Second
+    MARKDOWN
+    root = Nokogiri::HTML5.fragment(deck.slides.fetch(1).html)
+
+    expect(root.css("footer span").map(&:text)).to eq(["First & last", "Second", "<Details>", "2026-12-05", "2", "2"])
+    expect(root.at_css("footer details")).to be_nil
+  end
+
   it "picks only one compatible layout and explains rejected alternatives" do
     layout("short", %w[title inline 1])
     layout("long", %w[title inline 1], %w[body blocks 1..*])
@@ -181,6 +278,61 @@ RSpec.describe Suada::Pipeline do
     expect(result.inputs).to include(File.join(@dir, "images/test.png"))
     %w[https://example.org/p.png ../outside.png /absolute.png missing.png bad.txt].each do |path|
       expect { compile("# Photo\n\n![alt](#{path})\n") }.to raise_error(Suada::BuildError) { |e| expect(e.kind).to eq(:asset) }
+    end
+  end
+
+  it "packages sized images, backgrounds and local media with native playback controls" do
+    write("diagram.png", "diagram")
+    write("sample.mp4", "video")
+    write("sample.mp3", "audio")
+    deck = compile(<<~MARKDOWN)
+      <!-- {"background":"diagram.png"} -->
+      # Demo
+
+      ![A & B](diagram.png){width=40% fit=contain}
+
+      ![Demo](sample.mp4){play}
+
+      ![Listen](sample.mp3)
+    MARKDOWN
+    section = Nokogiri::HTML5.fragment(deck.slides.first.html).at_css("section")
+    image = section.at_css("img")
+    expect(image["alt"]).to eq("A & B")
+    expect(image["style"]).to include("width:40%", "object-fit:contain")
+    expect(section["style"]).to include(image["src"])
+    expect(section.at_css('video[controls][data-play]')["aria-label"]).to eq("Demo")
+    expect(section.at_css('audio[controls]:not([data-play])')["aria-label"]).to eq("Listen")
+    expect(deck.assets.values.map { |path| File.basename(path) }).to contain_exactly("diagram.png", "sample.mp4", "sample.mp3")
+  end
+
+  it "maps only referenced footnotes to each step, including across explicit slot fences" do
+    deck = compile(<<~MARKDOWN)
+      # First
+      ::: {slot=body}
+      First[^one] again[^one], then second[^two].
+      :::
+
+      +++ {carry}
+
+      Second only[^two].
+
+      [^two]: *Second* note.
+      [^one]: First note.
+    MARKDOWN
+    steps = Nokogiri::HTML5.fragment(deck.slides.first.html).css("section.suada-slide")
+    expect(steps.map { |step| step.css(".slot-footnotes li").map { |li| li.text.strip } })
+      .to match([[a_string_including("First note."), a_string_including("Second note.")], [a_string_including("Second note.")]])
+    expect(steps.last.at_css(".slot-footnotes em").text).to eq("Second")
+    ids = steps.flat_map { |step| step.css("[id]").map { |node| node["id"] } }
+    expect(ids.uniq).to eq(ids)
+    steps.each do |step|
+      step.css("a[href^='#']").each { |link| expect(step.css("[id]").map { |node| node["id"] }).to include(link["href"][1..]) }
+    end
+  end
+
+  it "rejects out-of-deck media and backgrounds at the author line" do
+    ["![Demo](https://example.org/demo.mp4)", '<!-- {"background":"https://example.org/slide.png"} -->'].each do |line|
+      expect { compile("# A\n\n#{line}") }.to raise_error(Suada::BuildError) { |error| expect([error.kind, error.line]).to eq([:asset, 3]) }
     end
   end
 

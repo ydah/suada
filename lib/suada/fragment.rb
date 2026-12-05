@@ -12,8 +12,9 @@ module Suada
       case part.kind
       in :slot_group then part.slot
       in :code then "code"
+      in :media then "media"
       in :image then :image
-      in :paragraph | :heading | :list | :blockquote | :table then "body"
+      in :paragraph | :heading | :list | :blockquote | :table | :component then "body"
       end
     end
 
@@ -40,12 +41,31 @@ module Suada
       def html = nil
     end
 
-    class Image < Data.define(:line, :alt, :src)
+    class Image < Data.define(:line, :alt, :src, :attrs)
       def kind = :image
       def html = nil
     end
 
+    class Media < Data.define(:line, :alt, :src, :element, :play)
+      VIDEO = %w[.mp4 .webm .ogv].freeze
+      AUDIO = %w[.mp3 .m4a .ogg .wav].freeze
+
+      def self.element(src)
+        extension = File.extname(src).downcase
+        return "video" if VIDEO.include?(extension)
+        return "audio" if AUDIO.include?(extension)
+      end
+
+      def kind = :media
+      def html = nil
+    end
+
     Callout = Data.define(:line, :targets, :tone, :below, :inline_html)
+
+    class Component < Data.define(:line, :name, :key, :children)
+      def kind = :component
+      def html = nil
+    end
 
     class SlotGroup < Data.define(:line, :slot, :children)
       def kind = :slot_group

@@ -6,6 +6,7 @@ require "webrick"
 require "timeout"
 require "fileutils"
 require "json"
+require "suada"
 
 RSpec.describe "step navigation in the browser" do
   def wait_for(&block)
@@ -70,6 +71,27 @@ RSpec.describe "step navigation in the browser" do
     expect(@page.evaluate("performance.getEntriesByName(location.origin+'/intro.html').length")).to eq(1)
   end
 
+  it "follows footnotes without leaving a slide and plays media only on its active step" do
+    source = File.expand_path("../fixtures/decks/content/deck.md", __dir__)
+    Suada.build(source, out: File.join(@dir, "content"))
+    @page.go_to("#{@url}/content/#local-content/2")
+    wait_for { current_title == "Video" }
+    @page.evaluate("window.root = document.querySelector('.suada-host').shadowRoot")
+    expect(@page.evaluate("root.querySelector('video').paused")).to be(true)
+    @page.keyboard.type(:left)
+    wait_for { current_title == "Local content" }
+    wait_for { @page.evaluate("root.querySelector('audio')?.currentTime > 0") }
+    @page.evaluate("root.querySelector('[data-footnote-ref]').click()")
+    expect(@page.evaluate("root.activeElement.textContent")).to include("440 Hz")
+    expect(@page.evaluate("location.hash")).to eq("#local-content")
+    @page.evaluate("root.querySelector('[data-footnote-backref]').click()")
+    expect(@page.evaluate("root.activeElement.hasAttribute('data-footnote-ref')")).to be(true)
+    @page.evaluate("window.audio = root.querySelector('audio'); audio.loop = true; audio.play()")
+    @page.keyboard.type(:right)
+    wait_for { current_title == "Video" }
+    expect(@page.evaluate("audio.paused")).to be(true)
+  end
+
   def motion_fixture(auto: false)
     File.write(File.join(@dir, "intro.html"), <<~HTML)
       <section class="suada-slide" data-step="1" data-transition="cut">
@@ -82,6 +104,43 @@ RSpec.describe "step navigation in the browser" do
         <div data-k="new" data-from="origin" style="margin-left:50px">Result</div>
       </section>
     HTML
+  end
+
+  it "seeks a frozen stagger and its exits in either direction, then resumes keyboard navigation" do
+    File.write(File.join(@dir, "intro.html"), <<~HTML)
+      <section class="suada-slide" data-step="1">
+        <span data-k="sink" data-out="sink">sink</span><span data-k="gone" data-out="none">gone</span>
+      </section>
+      <section class="suada-slide" data-step="2" data-transition="morph" data-stagger="100">
+        <span data-k="one">one</span><span data-k="two">two</span>
+      </section>
+    HTML
+    @page.go_to("#{@url}/")
+    wait_for { @page.evaluate("!!window.suadaTimeline") }
+    expect(@page.evaluate("suadaTimeline.show(0, 2, 1)")).to eq(430)
+    @page.evaluate("window.frame = document.querySelector('.suada-host').shadowRoot.querySelector('.suada-frame')")
+    sample = <<~JS
+      (() => {
+        const [old, next] = frame.children;
+        const one = next.querySelector('[data-k=one]'), two = next.querySelector('[data-k=two]');
+        return [getComputedStyle(one).opacity, getComputedStyle(two).opacity,
+                old.querySelector('[data-k=sink]').getAnimations()[0].effect.getKeyframes()[1].transform,
+                getComputedStyle(old.querySelector('[data-k=gone]')).visibility];
+      })()
+    JS
+    @page.evaluate("suadaTimeline.seek(180)")
+    midway = @page.evaluate(sample)
+    expect(midway[0].to_f).to be_between(0, 1).exclusive
+    expect(midway[1]).to eq("0")
+    expect(midway[2]).to match(/translateY\(0?\.6em\)/)
+    expect(midway[3]).to eq("hidden")
+    @page.evaluate("suadaTimeline.seek(500)")
+    expect(@page.evaluate(sample)[0..1]).to eq(%w[1 1])
+    @page.evaluate("suadaTimeline.seek(180)")
+    expect(@page.evaluate(sample)).to eq(midway)
+    @page.keyboard.type(:right)
+    wait_for { @page.evaluate("location.hash") == "#outro" }
+    expect(@page.evaluate("frame.childElementCount")).to eq(1)
   end
 
   it "morphs matched and derived items at the theme's speed and settles rapid navigation" do

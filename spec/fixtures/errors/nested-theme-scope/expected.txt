@@ -1,0 +1,2 @@
+error: css/theme.css:3: unknown element key 'word'
+ help: use an explicit key present in the selected slides

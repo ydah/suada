@@ -1,0 +1,2 @@
+error: deck.md:5, slide 1 ('demo'): raw HTML is not allowed
+ help: rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks

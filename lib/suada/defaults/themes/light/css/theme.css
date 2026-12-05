@@ -1,0 +1,7 @@
+.suada-slide {
+  --suada-background: #faf9f5;
+  --suada-foreground: #20241f;
+  font-size: var(--suada-font-size, 32px);
+  padding: var(--suada-padding, 64px 80px);
+}
+.suada-slide h1 { font-size: var(--suada-heading-size, 64px); }

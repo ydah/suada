@@ -5,53 +5,69 @@ require_relative "../attributes"
 module Suada
   class Parser
     class SlotFence
-      class Segment < Data.define(:attrs, :line, :text)
-        def slot = attrs[:slot]
-      end
-      OPTIONS = { slot: :key, call: :string, tone: :key, below: :flag }.freeze
+      Segment = Data.define(:attrs, :line, :text, :children)
+      OPTIONS = { slot: :key, call: :string, tone: :key, below: :flag, use: :key, k: :key }.freeze
 
       def self.split(lines, first, protected_lines, file)
-        segments = [] #: Array[Segment]
-        attrs = {} #: settings
+        root = Segment.new({}, first, +"", [])
+        stack = [root]
         start = first
         buffer = +""
         lines.each_with_index do |raw, i|
           number = first + i
           text = raw.chomp
-          if !text.start_with?(":::") || protected_lines.include?(number)
+          unless text.start_with?(":::") && !protected_lines.include?(number)
             buffer << raw
             next
           end
 
-          segments << Segment.new(attrs, start, buffer) unless attrs.empty? && buffer.empty?
+          parent = stack.fetch(-1)
+          parent.children << Segment.new({}, start, buffer, []) unless buffer.empty?
           buffer = +""
           if text.strip == ":::"
-            fail_at(file, number, "closing ::: without an open group") if attrs.empty?
-            attrs = {}
+            fail_at(file, number, "closing ::: without an open group") if stack.one?
+            stack.pop
           elsif (match = /\A:::\s*\{(.*)\}\s*\z/.match(text))
-            fail_at(file, number, "nested slot or callout group") unless attrs.empty?
-            attrs = Attributes.parse(match[1], allowed: OPTIONS, file:, line: number)
-            if attrs.key?(:call) && !attrs.key?(:slot)
-              targets = attrs[:call].split
-              fail_at(file, number, "invalid call target") unless targets.all? { |target| Attributes::KEY.match?(target) }
-              attrs[:call] = targets
-            elsif attrs.keys != [:slot]
-              fail_at(file, number, "expected one slot or call group")
+            attrs = attributes(match[1], file, number)
+            if !stack.one? && (!attrs[:use] || parent.attrs[:call])
+              fail_at(file, number, "nested slot or callout group")
             end
+            if attrs[:use] && stack.count { |group| group.attrs[:use] } >= 3
+              fail_at(file, number, "component nesting exceeds 3 levels")
+            end
+            group = Segment.new(attrs, number, "", [])
+            parent.children << group
+            stack << group
           else
             fail_at(file, number, "unsupported fence '#{text}'")
           end
           start = number + 1
         end
-        fail_at(file, start - 1, "unclosed #{attrs[:call] ? 'callout' : 'slot'} group") unless attrs.empty?
-        segments << Segment.new({}, start, buffer) unless buffer.empty?
-        segments
+        unless stack.one?
+          group = stack.fetch(-1)
+          kind = group.attrs[:use] ? "component" : (group.attrs[:call] ? "callout" : "slot")
+          fail_at(file, group.line, "unclosed #{kind} group")
+        end
+        root.children << Segment.new({}, start, buffer, []) unless buffer.empty?
+        root.children
+      end
+
+      def self.attributes(text, file, number)
+        attrs = Attributes.parse(text, allowed: OPTIONS, file:, line: number)
+        if attrs[:call] && (attrs.keys - %i[call tone below]).empty?
+          targets = attrs[:call].split
+          fail_at(file, number, "invalid call target") unless targets.all? { |target| Attributes::KEY.match?(target) }
+          attrs[:call] = targets
+        elsif attrs.keys != [:slot] && !(attrs[:use] && (attrs.keys - %i[use k]).empty?)
+          fail_at(file, number, "expected one slot, component, or call group")
+        end
+        attrs
       end
 
       def self.fail_at(file, line, message)
         raise BuildError.new(kind: :parse, file:, line:, message:, help: "pair an opening fence with ::: within the same step")
       end
-      private_class_method :fail_at
+      private_class_method :attributes, :fail_at
     end
   end
 end

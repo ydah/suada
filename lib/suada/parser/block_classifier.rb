@@ -13,6 +13,9 @@ module Suada
       BLOCKS = { paragraph: Fragment::Paragraph, list: Fragment::List, block_quote: Fragment::Blockquote,
                  table: Fragment::Table }.freeze
       NO_HIGHLIGHTER = { syntax_highlighter: nil }.freeze
+      IMAGE_OPTIONS = { width: :string, height: :string, fit: %w[contain cover fill none scale-down] }.freeze
+      MEDIA_OPTIONS = { play: :flag }.freeze
+      SIZE = /\A(?:0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:%|px))\z/
       RAW_HELP = "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks"
 
       def initialize(source, options)
@@ -25,20 +28,21 @@ module Suada
         line = node.source_position[:start_line] + offset
         return comment(node.literal, line) if node.type == :html_block
 
-        spans = InlineSpans.new(node, @path, offset)
         children = node.to_a
-        if node.type == :paragraph && children.size == 1 && children.first.type == :image
-          image = children.first
-          validate_tree(image, offset, single_image: true)
-          return Fragment::Image.new(line, plain_text(image), image.url)
+        if node.type == :paragraph && children.first&.type == :image
+          suffix = children[1]
+          attrs = /\A\{(.*)\}\z/.match(suffix.string_content) if children.size == 2 && suffix&.type == :text
+          return embed(children.fetch(0), attrs&.[](1), line, offset) if children.one? || attrs
         end
+        spans = InlineSpans.new(node, @path, offset)
         validate_tree(node, offset)
         case node.type
         when :heading
           inline = children.map { |child| child.to_html(options: @options, plugins: NO_HIGHLIGHTER) }.join
           Fragment::Heading.new(line, node.header_level, spans.html(inline), spans.text(plain_text(node)))
         when :code_block
-          language, attrs = node.fenced? ? CodeAttributes.parse(@source.lines.fetch(line - 1), @path, line) : [nil, {}]
+          attrs = {} #: settings
+          language, attrs = CodeAttributes.parse(@source.lines.fetch(line - 1), @path, line) if node.fenced?
           if language && !Rouge::Lexer.find(language)
             error(line, "unknown code language '#{language}'", "use a Rouge language name or omit it")
           end
@@ -55,7 +59,31 @@ module Suada
         end
       end
 
+      def footnote(node, offset)
+        validate_tree(node, offset)
+        spans = InlineSpans.new(node, @path, offset)
+        item = Nokogiri::HTML5.fragment(node.to_html(options: @options, plugins: NO_HIGHLIGHTER)).at_css("li") || raise
+        content = node.map { |child| child.to_html(options: @options, plugins: NO_HIGHLIGHTER) }.join
+        [item["id"] || raise, [offset + node.source_position[:start_line], spans.html(content)]]
+      end
+
       private
+
+      def embed(image, attributes, line, offset)
+        InlineSpans.new(image, @path, offset)
+        validate_tree(image, offset, single_image: true)
+        src = image.url
+        element = Fragment::Media.element(src)
+        options = element ? MEDIA_OPTIONS : IMAGE_OPTIONS
+        attrs = attributes ? Attributes.parse(attributes, allowed: options, file: @path, line:) : {} #: settings
+        alt = plain_text(image)
+        return Fragment::Media.new(line, alt, src, element, attrs.fetch(:play, false)) if element
+
+        attrs.slice(:width, :height).each do |name, size|
+          error(line, "invalid image #{name} '#{size}'", "use a percentage or a length in pixels") unless SIZE.match?(size)
+        end
+        Fragment::Image.new(line, alt, src, attrs)
+      end
 
       def validate_tree(node, offset, single_image: false)
         node.walk do |child|
@@ -66,8 +94,6 @@ module Suada
             error(line, "raw HTML is not allowed", hint, code: "SU0210")
           when :image
             error(line, "an image must occupy its own paragraph", "place the image in a separate paragraph") unless single_image
-          when :footnote_reference, :footnote_definition
-            error(line, "footnotes are not supported", "write the footnote as regular slide content")
           end
         end
       end

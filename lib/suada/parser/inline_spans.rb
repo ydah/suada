@@ -11,7 +11,8 @@ module Suada
       CLOSE = "\u{F0003}"
       RESERVED = /[\u{F0001}-\u{F0003}]/
       MARKERS = /#{OPEN}(\d+)#{MID}|#{CLOSE}/
-      OPTIONS = { k: :key, from: :key, in: %w[fade rise draw none], delay: 0..5000, mark: :key, wipe: :flag }.freeze
+      OPTIONS = { k: :key, from: :key, in: %w[fade rise draw none], out: %w[fade sink none], morph: %w[text],
+                  delay: 0..5000, mark: :key, wipe: :flag }.freeze
       BODY = /\{((?:[^{}"']|"(?:\\.|[^"\\])*"|'[^']*')*)\}/
 
       def initialize(node, file, offset)
@@ -23,7 +24,7 @@ module Suada
             error(@offset + child.source_position[:start_line], "reserved motion marker in source", "remove the private-use character")
           end
         end
-        mark(node)
+        mark(node) unless node.type == :image
       end
 
       def html(value)
@@ -93,6 +94,9 @@ module Suada
 
       def open_tag(body, line, opening_line)
         attrs = Attributes.parse(body, allowed: OPTIONS, file: @file, line:)
+        if attrs[:morph] && !attrs[:k]
+          error(line, "morph=text needs a key", "give this span the same key in both steps")
+        end
         if attrs.delete(:wipe)
           unless attrs[:mark]
             raise BuildError.new(kind: :motion, file: @file, line:, message: "wipe needs a mark on this span",

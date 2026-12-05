@@ -1,0 +1,23 @@
+{
+  "version": 2,
+  "generator": "suada",
+  "generatorVersion": "0.2.0",
+  "title": "Night",
+  "lang": "en",
+  "slideCount": 1,
+  "aspectRatio": "16:9",
+  "canvasWidth": 1280,
+  "canvasHeight": 720,
+  "sections": [],
+  "slides": [
+    {
+      "index": 0,
+      "key": "night",
+      "src": "slides/000-night.html",
+      "steps": 1,
+      "transition": "cut",
+      "hasNotes": false,
+      "skip": false
+    }
+  ]
+}

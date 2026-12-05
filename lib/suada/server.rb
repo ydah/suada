@@ -3,29 +3,32 @@
 require "fileutils"
 require "json"
 require "tmpdir"
+require "shellwords"
 require "webrick"
 require_relative "watcher"
 
 module Suada
   class Server
     ASSETS = File.expand_path("assets", __dir__ || raise)
+    PREVIEW_ASSETS = %w[preview.html preview.js viewer.js motion.js].map { |name| File.join(ASSETS, name) }.freeze
+
     class PreviewState
       def initialize
         @lock = Mutex.new
         @changed = ConditionVariable.new
-        @status = { gen: 0, revision: 0, error: nil }.freeze
+        @status = { gen: 0, revision: 0, runtime_generation: 0, error: nil }.freeze
       end
 
       def status
         @lock.synchronize { @status }
       end
 
-      def success(gen)
-        update(gen:, error: nil)
+      def success(gen, changed = nil, runtime_generation: status.fetch(:runtime_generation))
+        update(gen:, error: nil, diagnostics: [], changed:, runtime_generation:)
       end
 
-      def failure(message)
-        update(error: message)
+      def failure(message, diagnostics = [])
+        update(error: message, diagnostics:)
       end
 
       def wait(gen, revision, seconds = 30)
@@ -51,13 +54,15 @@ module Suada
       end
     end
 
-    def self.run(path, mode:, port: 0, open_browser: true)
-      new(path, mode).run(port, open_browser)
+    def self.run(path, mode:, port: 0, open_browser: true, editor: nil)
+      new(path, mode, editor:).run(port, open_browser)
     end
 
-    def initialize(path, mode)
+    def initialize(path, mode, editor: nil)
       @path = File.expand_path(path)
       @mode = mode
+      @editor = editor
+      @runtime_cache = {}
       @state = PreviewState.new
     end
 
@@ -88,7 +93,7 @@ module Suada
       else
         File.write(File.join(@cache, "index.html"), preview_html(0))
         copy_assets(@cache, %w[viewer.js motion.js preview.js])
-        worker = Thread.new { Watcher.watch(@path, on_error: @state.method(:failure)) { publish_preview(Suada.compile(@path)) } }
+        worker = Thread.new { watch_preview }
         @state.wait(0, 0) # First success or build error.
       end
       @http.mount_proc("/") { |request, response| serve(request, response) }
@@ -104,6 +109,20 @@ module Suada
       @http&.listeners&.each(&:close)
     end
 
+    def watch_preview
+      compiler = Pipeline::Session.new(@path, preview: true)
+      diagnostics = [] #: Array[untyped]
+      formatter = lambda do |error|
+        errors = error.is_a?(BuildErrors) ? error.errors : [error]
+        base_dir = File.dirname(@path)
+        diagnostics = JSON.parse(Diagnostics.json(errors, base_dir:)).fetch("diagnostics")
+        errors.map { |entry| Diagnostics.format(entry, base_dir:) }.join
+      end
+      Watcher.watch(@path, interval: 0.05, format_error: formatter, on_error: ->(message) { @state.failure(message, diagnostics) }) do
+        publish_preview(compiler.compile).inputs + PREVIEW_ASSETS
+      end
+    end
+
     def publish_preview(rendered)
       next_gen = @state.status.fetch(:gen) + 1
       target = File.join(@cache, "gen-#{next_gen}")
@@ -111,7 +130,15 @@ module Suada
       File.write(File.join(target, "index.html"), preview_html(next_gen))
       copy_assets(target, %w[preview.js])
       write_notes(rendered, target)
-      @state.success(next_gen)
+      slide_html = rendered.slides.to_h { |slide| [slide.key, slide.html] }
+      manifest = Manifest.for(rendered)
+      changed = { slides: slide_html.keys.select { |key| @slide_html&.[](key) != slide_html[key] },
+                  css: @css != rendered.css, manifest: @manifest != manifest } #: PreviewState::changes
+      @slide_html, @css, @manifest = slide_html, rendered.css, manifest
+      runtime = Watcher.fingerprint(PREVIEW_ASSETS, cache: @runtime_cache)
+      runtime_generation = @runtime && runtime != @runtime ? next_gen : @state.status.fetch(:runtime_generation)
+      @runtime = runtime
+      @state.success(next_gen, changed, runtime_generation:)
       FileUtils.remove_entry_secure(File.join(@cache, "gen-#{next_gen - 2}")) if next_gen > 2
       rendered
     end
@@ -143,9 +170,12 @@ module Suada
       when "/__suada/wait"
         status = @state.wait(Integer(req.query.fetch("gen", "-1")), req.query["rev"]&.then { |v| Integer(v) })
         status ? json(res, status) : res.status = 204
+      when "/__suada/source"
+        return res.status = 403 unless @mode == :preview && local_post?(req)
+
+        open_source(req.query["line"], res)
       when "/__suada/close"
-        return res.status = 403 unless @mode == :present && req.request_method == "POST" &&
-                                       req["origin"] == "http://127.0.0.1:#{@http.config[:Port]}"
+        return res.status = 403 unless @mode == :present && local_post?(req)
 
         res.status = 204
         @http.shutdown
@@ -170,6 +200,37 @@ module Suada
       end
     rescue ArgumentError
       res.status = 400
+    end
+
+    def local_post?(req)
+      req.request_method == "POST" && req["origin"] == "http://127.0.0.1:#{@http.config[:Port]}"
+    end
+
+    def open_source(line, res)
+      return res.status = 400 unless line && /\A[1-9]\d{0,8}\z/.match?(line)
+      return res.status = 400 unless File.foreach(@path).each_with_index.any? { |_, i| i + 1 == line.to_i }
+
+      editor = @editor
+      command = editor ? [editor] : Shellwords.split(ENV.fetch("EDITOR", ""))
+      program = command.shift
+      unless program
+        res.status = 422
+        res.body = "Choose an editor with --editor or set EDITOR."
+        return
+      end
+      args = case File.basename(program)
+             when "vscode", "code", "cursor"
+               program = "code" if program == "vscode"
+               ["--goto", "#{@path}:#{line}"]
+             when "zed" then ["#{@path}:#{line}"]
+             when "idea" then ["--line", line, @path]
+             else ["+#{line}", @path]
+             end
+      Process.detach(Process.spawn(program, *command, *args, out: File::NULL, err: File::NULL))
+      res.status = 204
+    rescue SystemCallError, ArgumentError
+      res.status = 422
+      res.body = "Could not open the deck. Check your editor command."
     end
 
     def json(res, value)

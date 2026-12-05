@@ -3,31 +3,33 @@
 require_relative "layout_parser"
 require_relative "asset_resolver"
 require_relative "mapper"
+require_relative "components"
 require_relative "renderer"
 require_relative "theme"
 require_relative "motion/keyer"
 
 module Suada
   module Deck
-    class Mapped < Data.define(:parsed, :layouts, :resolver)
+    class Mapped < Data.define(:parsed, :layouts, :resolver, :components)
       private_class_method :new, :[]
       private :with
 
-      def self.map(parsed, layouts, resolver = AssetResolver.new(parsed))
+      def self.map(parsed, layouts, resolver = AssetResolver.new(parsed), components = Components.new(parsed.path))
         parsed => Parsed
-        new(parsed, layouts, resolver)
+        new(parsed, layouts, resolver, components)
       end
 
       def each_mapping
-        # Checking one slide before selecting the next layout keeps errors in source order.
-        parsed.slides.each do |source|
-          # @type var previous: Mapper::Frame?
-          previous = nil
-          source.steps.each do |step|
-            frame, trace = Mapper.select(source, step, layouts, parsed.path, previous)
-            yield frame, trace
-            previous = frame
-          end
+        parsed.slides.each { |source| each_step(source) { |frame, trace| yield frame, trace } }
+      end
+
+      def each_step(source)
+        previous = nil #: Mapper::Frame?
+        source.steps.each do |step|
+          frame, trace = Mapper.select(source, step, layouts, parsed.path, previous, dispatch: settings.fetch(:dispatch, "strict"))
+          components.assign(frame)
+          yield frame, trace
+          previous = frame
         end
       end
 
@@ -45,16 +47,29 @@ module Suada
       private_class_method :new, :[]
       private :with
 
-      def self.check(mapped)
+      def self.check(mapped, cache: nil, errors: nil)
         mapped => Mapped
-        # @type var traces: Hash[String, String]
-        traces = {}
-        # @type var slides: Array[Mapper::Frame]
-        slides = []
-        mapped.each_mapping do |slide, trace|
-          traces["#{slide.source.key}/#{slide.step.number}"] = trace
-          slides << Checker.check_slide!(slide, mapped.parsed.path)
+        traces = {} #: Hash[String, String]
+        slides = [] #: Array[Mapper::Frame]
+        next_cache = {} #: Pipeline::mapping_cache
+        next_cache.compare_by_identity
+
+        mapped.parsed.slides.each do |source|
+          rows = cache && cache[source]
+          unless rows
+            rows = [] #: Array[[Mapper::Frame, String]]
+            mapped.each_step(source) { |frame, trace| rows << [Checker.check_slide!(frame, mapped.parsed.path), trace] }
+          end
+          next_cache[source] = rows if cache
+          rows.each do |frame, trace|
+            traces["#{source.key}/#{frame.step.number}"] = trace
+            slides << frame
+          end
+        rescue BuildError => error
+          raise unless errors
+          errors.add(error)
         end
+        cache&.replace(next_cache)
         new(mapped.parsed, mapped.layouts, mapped.resolver, slides.freeze, traces.freeze)
       end
 
@@ -65,27 +80,155 @@ module Suada
       private_class_method :new, :[]
       private :with
 
-      def self.render(checked)
+      def self.render(checked, cache: nil, preview: false, errors: nil, moved: nil)
         checked => Checked
         path = checked.parsed.path
-        images = ImageResolver.new(path)
-        keyer = Motion::Keyer.new(path)
-        slides = checked.slides.group_by(&:source).map.with_index do |(source, frames), index|
-          Renderer.render_slide(source, frames, index, path, images, checked.settings, keyer)
+        frames = {} #: Hash[Parser::Slide, Array[Mapper::Frame]]
+        frames.compare_by_identity
+        checked.slides.each { |frame| (frames[frame.source] ||= []) << frame }
+        bindings = Renderer.deck_bindings(checked)
+        keys = {} #: Hash[String, Array[String]]
+        assets = {} #: Hash[String, String]
+        tones = Set.new #: Set[String]
+        slides = [] #: Array[Renderer::Slide]
+        previous = nil #: Motion::Keyer?
+        next_cache = {} #: Pipeline::render_cache
+        invalid = errors ? errors.errors.filter_map(&:slide_number).to_set : Set.new #: Set[Integer]
+        last_number = 0
+        missing = false
+
+        checked.parsed.slides.each_with_index do |source, index|
+          missing ||= ((last_number + 1)...source.number).any? { |number| invalid.include?(number) }
+          last_number = source.number
+          group = frames[source]
+          unless group
+            previous = nil
+            missing = true
+            next
+          end
+          morph = source.settings.fetch(:transition, checked.settings.fetch(:transition)) == "morph"
+          incomplete = morph && missing
+          prior = previous if morph && !missing
+          incoming = prior&.continuity if cache
+          slide_bindings = bindings if bindings && group.any? { |frame| frame.layout.binds_values? }
+          if cache && !incomplete
+            entry = cache[source.number]&.reuse(source, index, incoming, moved && moved[source.number], preview, slide_bindings)
+          end
+          unless entry
+            keyer = Motion::Keyer.new(path, previous: prior, preview:, missing_previous: incomplete)
+            images = ImageResolver.new(path, track: !cache.nil?)
+            slide = Renderer.render_slide(source, group, index, path, images, checked.settings, keyer, preview:, bindings: slide_bindings)
+            entry = Pipeline::Entry.new(source, slide, incoming, keyer, images, slide_bindings)
+          end
+          previous = entry.keyer
+          missing = false
+          next_cache[source.number] = entry if cache && !incomplete
+          slides << entry.slide
+          assets.merge!(entry.images.assets)
+          keys.merge!(entry.keyer.keys)
+          tones.merge(entry.keyer.tones)
+        rescue BuildError => error
+          raise unless errors
+          errors.add(error)
+          previous = nil
+          missing = true
         end
-        css = Theme.build(checked.resolver.files(:css), checked.slides, checked.layouts, keyer.keys, keyer.tones)
-        inputs = (checked.resolver.inputs + images.assets.values).uniq
-        new(path, checked.settings, slides.freeze, css.freeze, images.assets.freeze, inputs.freeze, checked.layouts, checked.traces, keyer.keys.freeze)
+        cache&.replace(next_cache)
+        raise BuildErrors.new(errors.errors) if errors && !errors.errors.empty?
+        stylesheets = checked.resolver.files(:css)
+        css = Theme.build(stylesheets, checked.slides, checked.layouts, keys, tones.to_a, fonts: checked.resolver.font_urls)
+        assets.merge!(checked.resolver.font_assets)
+        layout_partials = checked.layouts.flat_map { |layout| layout.partials.keys }
+        components = checked.slides.flat_map(&:component_layouts).map(&:file)
+        inputs = (checked.resolver.inputs + layout_partials + components + assets.values).uniq
+        new(path, checked.settings, slides.freeze, css.freeze, assets.freeze, inputs.freeze, checked.layouts, checked.traces, keys.freeze)
       end
     end
   end
 
   module Pipeline
+    class Entry < Data.define(:source, :slide, :incoming, :keyer, :images, :bindings)
+      def reuse(current, index, dependency, moved, preview, current_bindings)
+        return unless slide.index == index && incoming == dependency && bindings == current_bindings
+        return unless source.equal?(current) || source.equal?(moved)
+        return unless images.stamps.all? { |file, stamp| stamp && ImageResolver.stamp(file) == stamp }
+        return self if source.equal?(current)
+
+        steps = slide.steps
+        html = slide.html
+        if preview
+          delta = current.line - source.line
+          steps = steps.map { |step| step.with(html: Parser::SourceLines.html(step.html, delta)) }.freeze
+          html = steps.map(&:html).join
+        end
+        with(source: current, slide: slide.with(steps:, html:, settings: current.settings, speaker_notes: current.speaker_notes))
+      end
+    end
+
+    class Session
+      def initialize(path, preview: false)
+        @path = File.expand_path(path)
+        @preview = preview
+        @parsed = {}
+        @mappings = {}
+        @mappings.compare_by_identity
+        @renders = {}
+        @layouts = []
+        @components = Components.new(@path)
+      end
+
+      def compile
+        errors = Diagnostics::Collection.new(@path)
+        source = Source.read(@path)
+        settings = Frontmatter.parse(source)
+        @parsed.clear unless settings == @settings
+        @settings = settings.dup
+        moved = {} #: Hash[Integer, Parser::Slide]
+        parsed = Deck::Parsed.parse(source, settings, cache: @parsed, errors:, moved:)
+        resolver = AssetResolver.new(parsed)
+        files = resolver.files(:layouts)
+        layouts = files.filter_map do |file|
+          errors.recover do
+            html = AssetResolver.read(file)
+            @layouts.find { |layout| layout.file == file && layout.html == html && Pipeline.current_partials?(layout) } ||
+              Pipeline.parse_layout(file, html)
+          end
+        end
+        raise BuildErrors.new(errors.errors) if layouts.size != files.size
+        if @components.invalidate! || layouts.size != @layouts.size || layouts.zip(@layouts).any? { |layout, old| !layout.equal?(old) }
+          @mappings.clear
+          @renders.clear
+        end
+        @layouts = layouts.freeze
+        mapped = Deck::Mapped.map(parsed, @layouts, resolver, @components)
+        checked = Deck::Checked.check(mapped, cache: @mappings, errors:)
+        Deck::Rendered.render(checked, cache: @renders, preview: @preview, errors:, moved:)
+      rescue BuildErrors
+        raise
+      rescue BuildError => error
+        raise unless errors
+        errors.add(error)
+        raise BuildErrors.new(errors.errors)
+      end
+    end
+
+    def self.parse_layout(file, html)
+      LayoutParser.parse(name: File.basename(file, File.extname(file)), html:, file:)
+    end
+
+    def self.current_partials?(layout)
+      layout.partials.all? do |requested, (resolved, html)|
+        File.realpath(requested) == resolved && AssetResolver.read(resolved) == html
+      end
+    rescue BuildError, SystemCallError
+      false
+    end
+
     def self.compile(path)
       parsed = Parser.parse(path)
       resolver = AssetResolver.new(parsed)
       layouts = resolver.files(:layouts).map do |file|
-        LayoutParser.parse(name: File.basename(file, File.extname(file)), html: AssetResolver.read(file), file:)
+        parse_layout(file, AssetResolver.read(file))
       end
       mapped = Deck::Mapped.map(parsed, layouts.freeze, resolver)
       Deck::Rendered.render(Deck::Checked.check(mapped))

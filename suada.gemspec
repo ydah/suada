@@ -14,10 +14,11 @@ Gem::Specification.new do |spec|
   spec.required_ruby_version = ">= 3.4"
   spec.metadata["source_code_uri"] = spec.homepage
   spec.metadata["rubygems_mfa_required"] = "true"
-  spec.files = Dir["lib/**/*", "exe/*", "sig/**/*.rbs", "README.md", "LICENSE.txt", "docs/syntax.md"].select { |f| File.file?(f) }.sort
+  spec.files = Dir["lib/**/*", "exe/*", "sig/**/*.rbs", "README.md", "LICENSE.txt"].select { |f| File.file?(f) }.sort
   spec.bindir = "exe"
   spec.executables = ["suada"]
   spec.add_dependency "commonmarker", "~> 2.10"
+  spec.add_dependency "crass", "~> 1.0", ">= 1.0.8"
   spec.add_dependency "nokogiri", "~> 1.19"
   spec.add_dependency "rouge", "~> 5.1"
   spec.add_dependency "webrick", "~> 1.9"

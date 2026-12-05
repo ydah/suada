@@ -2,11 +2,73 @@
 
 require "pathname"
 require "json"
+require "uri"
 require_relative "errors"
 
 module Suada
   module Diagnostics
     VERSION = "suada.diagnostics/1"
+    FORMATS = %w[human json sarif github].freeze
+    EXPLANATIONS = {
+      "SU0000" => "Unclassified diagnostic. Read the message and help for the failing operation.",
+      "SU0100" => "Suada could not read the source. Check that the deck path is readable and that the file is UTF-8.",
+      "SU0101" => "Invalid frontmatter. Put flat key: value settings between the opening and closing --- lines.",
+      "SU0102" => "Unknown frontmatter setting. Remove the key or use a supported spelling from the diagnostic help.",
+      "SU0200" => "Invalid deck syntax. Check the reported Markdown block, attributes, or step boundary.",
+      "SU0210" => "Raw HTML is not allowed. Use Markdown or move the HTML into a layout. Put speaker comments on their own line.",
+      "SU0300" => "Invalid layout. Use a single section root and declare unique slots that accept the intended content.",
+      "SU0301" => "Invalid slot contract. Use a valid name and one of the supported accepts and arity values.",
+      "SU0400" => "Could not select a layout. Run suada layouts to see the available layouts and their contracts.",
+      "SU0401" => "Unknown layout. Set the layout name to the basename of a file listed by suada layouts.",
+      "SU0402" => 'Multiple layouts match. Set a layout with <!-- {"layout":"name"} --> or make the slot contracts distinct.',
+      "SU0403" => "No layout matches. Review the listed failures and make the slide satisfy one layout's slots.",
+      "SU0404" => "Wrong slot content. Move the block to a slot that accepts its kind or update the layout's accepts value.",
+      "SU0405" => "Wrong number of items in a slot. Add or remove content or adjust the slot's arity.",
+      "SU0406" => "Unassigned content. Add a matching slot to the layout or place the block in an explicit slot group.",
+      "SU0500" => "Invalid motion markup. Check that keys, markers, and relative step references match the elements in the deck.",
+      "SU0503" => "Missing origin element. Give the intended source its explicit key in an earlier step or remove from.",
+      "SU0600" => "Invalid theme selector. Check that the selector refers to keys and slots that the deck actually contains.",
+      "SU0601" => "Unknown slide key in a CSS selector. Use the slide's current key or remove the override.",
+      "SU0700" => "Asset failure. Use readable local files and a writable output directory.",
+      "SU0704" => "The SVG dimensions are missing or invalid. Set positive absolute width and height on the SVG root.",
+      "SU0800" => "A lint check failed. Read the reported finding and inspect the corresponding slide.",
+      "SU0900" => "Publish verification failed. Build a fresh distribution before running the publish command.",
+      "SU0901" => "A private speaker note appears in the distribution. Remove the copied text before publishing.",
+      "SU0902" => "The distribution or publish command is unsafe or unreadable. Rebuild into a clean directory and check the command."
+    }.freeze
+
+    def self.report(errors, format: "human", color: false, base_dir: Dir.pwd)
+      case format
+      when "json" then json(errors, base_dir:)
+      when "sarif" then sarif(errors, base_dir:)
+      when "github" then errors.map { |error| github(error, base_dir:) }.join("\n")
+      else errors.map { |error| self.format(error, color:, base_dir:) }.join
+      end
+    end
+
+    class Collection
+      LIMIT = 50
+      attr_reader :errors
+
+      def initialize(path)
+        @path = path
+        @errors = []
+      end
+
+      def add(error)
+        # The parser and checker visit slides in separate passes. Keep the first 50 across both.
+        @errors << error
+        @errors.sort_by! { |e| [e.file == @path ? 0 : 1, e.file.to_s, e.line || 0, e.slide_number || 0] }
+        @errors.pop if @errors.size > LIMIT
+      end
+
+      def recover
+        yield
+      rescue BuildError => error
+        add(error)
+        nil
+      end
+    end
 
     def self.json(errors, base_dir: Dir.pwd)
       diagnostics = errors.map do |error|
@@ -30,11 +92,54 @@ module Suada
       "#{label} #{message}\n #{hint} #{error.help}\n"
     end
 
+    def self.github(error, base_dir:)
+      span = error.diagnostic.span
+      properties = { title: error.code, file: relative_file(error, base_dir)&.to_s, line: span.line, col: span.column,
+                     endLine: span.end_line, endColumn: span.end_column }.compact.map do |name, value|
+        "#{name}=#{github_escape(value.to_s).gsub(':', '%3A').gsub(',', '%2C')}"
+      end
+      "::error #{properties.join(',')}::#{github_escape("#{error.message}\n#{error.help}")}"
+    end
+
+    def self.github_escape(value) = value.gsub("%", "%25").gsub("\r", "%0D").gsub("\n", "%0A")
+
+    def self.sarif(errors, base_dir:)
+      rules = errors.map(&:code).uniq.map do |code|
+        { id: code, shortDescription: { text: EXPLANATIONS.fetch(code, "Suada build diagnostic") } }
+      end
+      results = errors.map do |error|
+        result = { ruleId: error.code, level: "error", message: { text: "#{error.message}\n#{error.help}" } } #: Hash[Symbol, untyped]
+        file = relative_file(error, base_dir)
+        if file
+          span = error.diagnostic.span
+          location = { artifactLocation: { uri: uri_path(file.to_s), uriBaseId: "%SRCROOT%" } } #: Hash[Symbol, untyped]
+          region = { startLine: span.line, startColumn: span.column, endLine: span.end_line, endColumn: span.end_column }.compact
+          location[:region] = region if span.line
+          result[:locations] = [{ physicalLocation: location }]
+        end
+        result
+      end
+      root = uri_path(File.expand_path(base_dir))
+      root = "/#{root.sub(/\A([A-Za-z])%3A/, '\1:')}" unless root.start_with?("/")
+      root += "/" unless root.end_with?("/")
+      JSON.generate(
+        "$schema" => "https://json.schemastore.org/sarif-2.1.0.json",
+        "version" => "2.1.0",
+        "runs" => [{
+          tool: { driver: { name: "Suada", informationUri: "https://github.com/ydah/suada", rules: } },
+          originalUriBaseIds: { "%SRCROOT%" => { uri: "file://#{root}" } },
+          results:
+        }]
+      )
+    end
+
+    def self.uri_path(path) = URI.encode_uri_component(path).gsub("%2F", "/")
+
     def self.relative_file(error, base_dir)
       return unless error.file
 
       Pathname(File.expand_path(error.file, base_dir)).relative_path_from(Pathname(File.expand_path(base_dir)))
     end
-    private_class_method :relative_file
+    private_class_method :relative_file, :github, :github_escape, :sarif, :uri_path
   end
 end

@@ -3,6 +3,7 @@
 require "nokogiri"
 require_relative "slot_contract"
 require_relative "attributes"
+require_relative "asset_resolver"
 
 module Suada
   module LayoutParser
@@ -10,6 +11,13 @@ module Suada
 
     def parse(name:, html:, file:)
       doc = Nokogiri::HTML5.fragment(html)
+      partials = {} #: Layout::partials
+      if doc.at_css("suada-include")
+        origin = File.realpath(file)
+        root = File.dirname(origin)
+        partials[File.expand_path(file)] = [origin, html]
+        expand_partials(doc, origin, root, [origin], partials)
+      end
       roots = doc.children.reject { |node| node.comment? || (node.text? && node.text.strip.empty?) }
       section = roots.first
       unless roots.one? && section && section.name == "section" && doc.css("section").one?
@@ -17,9 +25,24 @@ module Suada
                              message: "layout must have exactly one section at its root",
                              help: "wrap the layout in a single <section> element")
       end
+      priority = section["data-priority"]
+      if priority && !/\A-?[0-9]+\z/.match?(priority)
+        raise BuildError.new(kind: :layout, file:, line: section.line, message: "layout priority must be an integer",
+                             help: "remove data-priority or give it an integer value")
+      end
+      doc.css("[data-bind]").each do |node|
+        next if Layout::BINDINGS.include?(node["data-bind"].to_s) && node != section && node.name != "slot" && !node.at_css("slot")
 
+        raise BuildError.new(kind: :layout, file:, line: node.line, message: "invalid value binding '#{node['data-bind']}'",
+                             help: "bind #{Layout::BINDINGS.join(', ')} on an element outside the slide root and slots")
+      end
+
+      template(name, html, file, section, partials)
+    end
+
+    def template(name, html, file, section, partials = Layout::EMPTY_PARTIALS)
       slots = {} #: Hash[String, SlotContract]
-      doc.css("slot").each do |node|
+      section.css("slot").each do |node|
         slot = contract(node, file)
         if slots.key?(slot.name) || node.ancestors.any? { |parent| parent.name == "slot" }
           raise BuildError.new(kind: :layout, file:, line: node.line, message: "duplicate or nested slot '#{slot.name}'",
@@ -28,7 +51,8 @@ module Suada
         slots[slot.name] = slot
       end
       keys = [] #: Array[String]
-      doc.css("[data-k]").each do |node|
+      ([section] + section.css("[data-k]").to_a).each do |node|
+        next unless node.key?("data-k")
         key = node["data-k"]
         unless key && Attributes::KEY.match?(key) && !keys.include?(key) && node.name != "slot" &&
                node.ancestors.none? { |parent| parent.name == "slot" }
@@ -37,18 +61,52 @@ module Suada
         end
         keys << key
       end
-      Layout.new(name:, html: html.freeze, slots: slots.freeze, file:, keys: keys.freeze, section:)
+      Layout.new(name:, html: html.freeze, slots: slots.freeze, file:, keys: keys.freeze, section:, partials: partials.freeze)
+    end
+
+    def expand_partials(doc, file, root, chain, partials)
+      doc.css("suada-include").each do |node|
+        src = node["src"].to_s
+        requested = File.expand_path(src, File.dirname(file))
+        resolved = resolve_partial(requested, root, file, node.line)
+        if chain.include?(resolved)
+          raise BuildError.new(kind: :layout, file:, line: node.line, message: "circular layout partial '#{src}'",
+                               help: "remove the include cycle")
+        end
+
+        html = AssetResolver.read(resolved).freeze
+        partials[requested] = [resolved, html]
+        fragment = Nokogiri::HTML5.fragment(html)
+        expand_partials(fragment, resolved, root, [*chain, resolved], partials)
+        node.replace(fragment.to_html)
+      end
+    end
+
+    def resolve_partial(requested, root, file, line)
+      prefix = root.end_with?(File::SEPARATOR) ? root : root + File::SEPARATOR
+      if requested.start_with?(prefix) && File.extname(requested).downcase == ".html"
+        resolved = File.realpath(requested)
+        return resolved if resolved.start_with?(prefix) && File.extname(resolved).downcase == ".html" && File.file?(resolved)
+      end
+      raise BuildError.new(kind: :layout, file:, line:, message: "layout partial is outside the layout directory or is not HTML",
+                           help: "include an HTML file inside the layout directory")
+    rescue SystemCallError => e
+      raise BuildError.new(kind: :layout, file: requested, message: e.message, help: "check the layout partial path")
     end
 
     def contract(node, file)
-      name, accepts, arity = %w[name accepts arity].map { |attr| node[attr] }
-      kind = ACCEPTS.keys.find { |candidate| candidate.to_s == accepts }
-      unless name && Attributes::KEY.match?(name) && kind && arity && Arity::RANGES.key?(arity)
-        raise BuildError.new(kind: :layout, file:, line: node.line,
-                             message: "invalid slot contract (name=#{name.inspect}, accepts=#{accepts.inspect}, arity=#{arity.inspect})",
-                             help: "use a name matching [a-z0-9-]+, accepts: #{ACCEPTS.keys.join(', ')}, arity: #{Arity::RANGES.keys.join(', ')}")
+      name, accepts, raw_arity = %w[name accepts arity].map { |attr| node[attr] }
+      names = accepts.to_s.split
+      types = names.filter_map { |type| ACCEPTS.keys.find { |candidate| candidate.to_s == type } }
+      arity = Arity.parse(raw_arity.to_s)
+      unless name && Attributes::KEY.match?(name) && !types.empty? && types.size == names.size && arity
+        raise BuildError.new(kind: :layout, code: "SU0301", file:, line: node.line,
+                             message: "invalid slot contract (name=#{name.inspect}, accepts=#{accepts.inspect}, arity=#{raw_arity.inspect})",
+                             help: "use a name matching [a-z0-9-]+, one or more types (#{ACCEPTS.keys.join(', ')}), and arity n, n..m, or n..* between 0 and 99")
       end
-      SlotContract.new(name:, accepts: kind, arity: Arity.parse(arity), line: node.line)
+
+      types.uniq!
+      SlotContract.new(name:, accepts: types.one? ? types.fetch(0) : types.freeze, arity:, line: node.line)
     end
   end
 end

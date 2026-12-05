@@ -1,0 +1,120 @@
+# frozen_string_literal: true
+
+require "fileutils"
+require "tmpdir"
+require "suada"
+
+RSpec.describe "typed components" do
+  around do |example|
+    Dir.mktmpdir do |dir|
+      @dir = File.realpath(dir)
+      @deck = File.join(@dir, "deck.md")
+      @card = File.join(@dir, "components/card.html")
+      FileUtils.mkdir_p(File.dirname(@card))
+      File.write(@card, <<~HTML)
+        <template data-component="card">
+          <article class="card">
+            <h3><slot name="title" accepts="inline" arity="1"></slot></h3>
+            <slot name="body" accepts="blocks" arity="0..*"></slot>
+          </article>
+        </template>
+      HTML
+      example.run
+    end
+  end
+
+  def compile(markdown)
+    File.write(@deck, markdown)
+    Suada.compile(@deck)
+  end
+
+  it "maps and checks nested components, preserving motion keys on cards and their contents" do
+    deck = compile(<<~MARKDOWN)
+      # Deck
+      ::: {slot=body}
+      ::: {use=card k=outer}
+      ## Outer
+      ::: {use=card}
+      ## Middle
+      ::: {use=card k=inner}
+      ## Inner
+      [content]{k=word}
+      :::
+      :::
+      :::
+      :::
+    MARKDOWN
+    root = Nokogiri::HTML5.fragment(deck.slides.first.html)
+    expect(root.css("article h3").map(&:text)).to eq(%w[Outer Middle Inner])
+    expect(root.at_css('[data-k="outer"] [data-k="inner"] [data-k="word"]').text).to eq("content")
+    expect(deck.inputs).to include(@card)
+    expect(deck.keys.fetch("deck")).to include("inner", "outer", "word")
+  end
+
+  it "accepts a component-only body and reports errors inside it at the Markdown source line" do
+    FileUtils.mkdir_p(File.join(@dir, "layouts"))
+    File.write(File.join(@dir, "layouts/cards.html"), '<section><slot name="body" accepts="component" arity="1"></slot></section>')
+    expect(compile("::: {use=card}\n# Good\n:::\n").slides.first.html).to include("Good")
+    expect { compile("::: {use=card}\ntext\n:::\n") }.to raise_error(Suada::BuildError) { |e|
+      expect([e.kind, e.line, e.file]).to eq([:arity, 1, @deck])
+    }
+  end
+
+  it "rejects a fourth nested component and preserves existing fence restrictions" do
+    expect { compile(("::: {use=card}\n" * 4) + (":::\n" * 4)) }.to raise_error(Suada::BuildError) { |e|
+      expect([e.kind, e.line, e.message]).to match([:parse, 4, /3/])
+    }
+    expect { compile("::: {use=card}\n::: {slot=body}\n:::\n:::\n") }.to raise_error(Suada::BuildError, /nested/)
+  end
+
+  it "refreshes checked contracts and HTML when a component changes in a preview session" do
+    File.write(@deck, "# Page\n::: {use=card}\n## One\n:::\n")
+    session = Suada::Pipeline::Session.new(@deck, preview: true)
+    expect(session.compile.slides.first.html).to include("One")
+    File.write(@card, File.read(@card).sub('class="card"', 'class="new"'))
+    expect(session.compile.slides.first.html).to include('class="new"')
+    File.write(@card, File.read(@card).sub('arity="1"', 'arity="2"'))
+    expect { session.compile }.to raise_error(Suada::BuildError, /allows 2/)
+  end
+
+  it "checks slide-scoped CSS and exports assets referenced inside a component" do
+    File.write(@card, <<~HTML)
+      <template data-component="card"><figure>
+        <slot name="thumbnail" accepts="image" arity="1"></slot>
+      </figure></template>
+    HTML
+    FileUtils.mkdir_p(File.join(@dir, "css"))
+    File.write(File.join(@dir, "css/site.css"), '[data-slide-key="page"] .slot-thumbnail {width: 20px}')
+    File.binwrite(File.join(@dir, "thumb.png"), "thumbnail")
+    deck = compile("# Page\n::: {use=card}\n![Icon](thumb.png)\n:::\n")
+    src = Nokogiri::HTML5.fragment(deck.slides.first.html).at_css(".slot-thumbnail img")["src"]
+    expect(deck.assets.fetch(src)).to eq(File.join(@dir, "thumb.png"))
+  end
+
+  it "keeps component titles out of the slide title and preserves cards on carry" do
+    FileUtils.mkdir_p(File.join(@dir, "layouts"))
+    File.write(File.join(@dir, "layouts/body-first.html"), <<~HTML)
+      <section><slot name="body" accepts="component list" arity="1"></slot>
+      <slot name="title" accepts="inline" arity="1"></slot></section>
+    HTML
+    deck = compile("# Page\n::: {use=card}\n## Component\n:::\n+++ {carry}\n# Next\n")
+    expect(deck.slides.first.title).to eq("Page")
+    expect(deck.slides.first.steps.map { |step| Nokogiri::HTML5.fragment(step.html).at_css(".card h3").text })
+      .to eq(%w[Component Component])
+  end
+
+  it "requires a matching passive template and confines symlink resolution to components" do
+    markdown = "# Page\n::: {use=card}\n## One\n:::\n"
+    Dir.mktmpdir do |outside|
+      target = File.join(outside, "outside.html")
+      File.rename(@card, target)
+      File.symlink(target, @card)
+      expect { compile(markdown) }.to raise_error(Suada::BuildError, /inside/)
+      File.unlink(@card)
+      File.write(@card, '<template data-component="other"><aside></aside></template>')
+      expect { compile(markdown) }.to raise_error(Suada::BuildError, /template/)
+      File.write(@card, '<template data-component="card"><img src=x onerror="alert(1)"></template>')
+      expect { compile(markdown) }.to raise_error(Suada::BuildError, /component/)
+    end
+  end
+end

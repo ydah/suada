@@ -1,0 +1,5 @@
+@layer deck {
+  [data-slide-key=second] {
+    &:where(.plain, [data-k=word]) { color: navy; }
+  }
+}
