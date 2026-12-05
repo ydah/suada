@@ -6,4 +6,7 @@
   <figure class="code">
     <slot name="code" accepts="code" arity="0..1"></slot>
   </figure>
-</section>
+<slot name="image" accepts="image" arity="0..*"
+      data-omit-empty></slot><slot name="media" accepts="media" arity="0..*"
+      data-omit-empty></slot><slot name="footnotes" accepts="list" arity="0..1"
+      data-omit-empty></slot></section>

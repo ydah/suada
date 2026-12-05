@@ -48,15 +48,35 @@ module Suada
     def with_slide: (Integer? number, String? key, ?Integer? step_number) -> BuildError
   end
 
+  class BuildErrors < BuildError
+    attr_reader errors: Array[BuildError]
+    def initialize: (Array[BuildError]) -> void
+  end
+
   module Diagnostics
+    class Collection
+      LIMIT: Integer
+      @path: String
+      attr_reader errors: Array[BuildError]
+      def initialize: (String) -> void
+      def add: (BuildError) -> void
+      def recover: [T] () { () -> T } -> T?
+    end
     VERSION: String
+    EXPLANATIONS: Hash[String, String]
+    FORMATS: Array[String]
 
     def self.format: (BuildError error, ?color: bool, ?base_dir: string) -> String
     def self.json: (Array[BuildError] errors, ?base_dir: string) -> String
+    def self.report: (Array[BuildError], ?format: String, ?color: bool, ?base_dir: string) -> String
 
     private
 
     def self.relative_file: (BuildError, string) -> Pathname?
+    def self.github: (BuildError, base_dir: string) -> String
+    def self.github_escape: (String) -> String
+    def self.sarif: (Array[BuildError], base_dir: string) -> String
+    def self.uri_path: (String) -> String
   end
 
   class Source < Data
@@ -91,15 +111,16 @@ module Suada
   end
 
   module Frontmatter
-    DEFAULTS: { aspect_ratio: String, breaks: bool, lang: String, transition: String }
+    DEFAULTS: { aspect_ratio: String, breaks: bool, lang: String, transition: String, notes: String }
     KEYS: Array[String]
+    CANVASES: Hash[String, [Integer, Integer]]
     LANGUAGE_TAG: Regexp
 
     def self.parse: (Source source) -> settings
 
     private
 
-    def self.value_for: (Symbol, String, Source, Integer) -> (String | Integer | bool)
+    def self.value_for: (Symbol, String, Source, Integer) -> (String | Integer | bool | [Integer, Integer])
     def self.fail_at: (Source, Integer, String, ?String, ?code: String) -> bot
   end
 
@@ -155,7 +176,8 @@ module Suada
     end
 
     class Image < Data
-      def self.new: (Integer, String, String) -> Image
+      def self.new: (Integer, String, String, settings) -> Image
+      attr_reader attrs: settings
       attr_reader line: Integer
       attr_reader alt: String
       attr_reader src: String
@@ -163,9 +185,33 @@ module Suada
       def kind: () -> :image
     end
 
-    type block = Heading | Paragraph | List | Blockquote | Table | Code | Image
+    class Component < Data
+      def self.new: (Integer, String, String?, Array[block]) -> Component
+      attr_reader line: Integer
+      attr_reader name: String
+      attr_reader key: String?
+      attr_reader children: Array[block]
+      def html: () -> nil
+      def kind: () -> :component
+    end
+
+    class Media < Data
+      VIDEO: Array[String]
+      AUDIO: Array[String]
+      def self.element: (String) -> String?
+      def self.new: (Integer, String, String, String, bool) -> Media
+      attr_reader line: Integer
+      attr_reader alt: String
+      attr_reader src: String
+      attr_reader element: String
+      attr_reader play: bool
+      def html: () -> nil
+      def kind: () -> :media
+    end
+
+    type block = Heading | Paragraph | List | Blockquote | Table | Code | Image | Component | Media
     type part = block | SlotGroup
-    type kind = :heading | :paragraph | :list | :blockquote | :table | :code | :image
+    type kind = :heading | :paragraph | :list | :blockquote | :table | :code | :image | :component | :media
 
     class Callout < Data
       def self.new: (Integer, Array[String], String?, bool, String) -> Callout
@@ -192,11 +238,12 @@ module Suada
       attr_reader path: String
       attr_reader settings: Hash[Symbol, untyped]
       attr_reader slides: Array[Parser::Slide]
-      def self.parse: (Source source, ?Hash[Symbol, untyped] settings) -> Parsed
+      def self.parse: (Source source, ?Hash[Symbol, untyped] settings, ?cache: Parser::cache?, ?errors: Diagnostics::Collection?, ?moved: Hash[Integer, Parser::Slide]?) -> Parsed
     end
   end
 
   class Parser
+    type cache = Hash[Integer, [Integer, String, Slide]]
     EXTENSIONS: Hash[Symbol, bool | nil]
     @source: Source
     @settings: settings
@@ -216,12 +263,16 @@ module Suada
     class Note < Data
       attr_reader body: String
       attr_reader line: Integer
+      attr_reader step: Integer
+      def initialize: (body: String, line: Integer, ?step: Integer) -> void
       def text: () -> String
-      def self.new: (String, Integer) -> Note
+      def self.new: (String, Integer, ?Integer) -> Note
+      def with: (?line: Integer, ?step: Integer) -> Note
     end
 
     class Slide < Data
-      def self.new: (String, Integer, Integer, Array[Step], Array[Note], settings) -> Slide
+      def self.new: (String, Integer, Integer, Array[Step], Array[Note], settings, Footnotes::definitions) -> Slide
+      attr_reader footnotes: Footnotes::definitions
       attr_reader steps: Array[Step]
       attr_reader key: String
       attr_reader number: Integer
@@ -234,22 +285,48 @@ module Suada
 
     def self.parse: (?string path) -> Deck::Parsed
     def initialize: (Source source, Hash[Symbol, untyped] settings) -> void
-    def slides: () -> Array[Slide]
+    def slides: (?cache: cache?, ?errors: Diagnostics::Collection?, ?moved: Hash[Integer, Slide]?) -> Array[Slide]
 
     private
 
     def protected_markdown: (Commonmarker::Node, Integer) -> Set[Integer]
     def parse_slide: (Array[String], Integer, Integer, Set[Integer]) -> Slide
     def carry: (Array[Fragment::part], Array[Fragment::part]) -> Array[Fragment::part]
-    def parse_step: (Array[String], Integer, Set[Integer], Integer, Array[Fragment::part], settings,
-                     Array[Note], Array[Fragment::Callout]) -> void
-    def parse_callout: (SlotFence::Segment, Commonmarker::Node) -> Fragment::Callout
+    def parse_segments: (Array[SlotFence::Segment], Integer, Array[Fragment::part], settings,
+                         Array[Note], Array[Fragment::Callout], Footnotes::blocks?, Integer, Footnotes::definitions, ?grouped: bool) -> void
+    def segment_nodes: (SlotFence::Segment, Footnotes::blocks?, Integer) -> [Array[Commonmarker::Node], Integer]
+    def parse_callout: (SlotFence::Segment, Array[Commonmarker::Node], Integer) -> Fragment::Callout
     def inferred_key: (Array[Fragment::part], Integer) -> String
-    def validate_keys: (Array[Slide]) -> void
+    def validate_keys: (Array[Slide], Diagnostics::Collection?) -> void
     def sections: (Array[Slide]) -> void
     def fail_at: (Integer, String, String, ?Slide?) -> bot
 
+    module SourceLines
+      ATTRIBUTE: Regexp
+      def self?.html: (String, Integer) -> String
+      def self?.slide: (Slide, Integer) -> Slide
+      def self?.part: (Fragment::block, Integer) -> Fragment::block
+                    | (Fragment::part, Integer) -> Fragment::part
+    end
+
+    module Footnotes
+      type blocks = Hash[Integer, Array[Commonmarker::Node]]
+      type definitions = Hash[String, [Integer, String]]
+
+      class List < Fragment::List
+        def self.new: (Integer, String) -> List
+      end
+
+      def self.parse: (Array[String], Integer, Set[Integer], Commonmarker::options) -> blocks?
+      def self.list: (definitions, Array[Fragment::block], Array[Fragment::Callout]) -> List?
+      private def self.links: (String) -> Array[Nokogiri::XML::Node]
+      private def self.fragment_html: (Array[Fragment::block]) -> String
+    end
+
     class BlockClassifier
+      IMAGE_OPTIONS: Hash[Symbol, Attributes::rule]
+      MEDIA_OPTIONS: Hash[Symbol, Attributes::rule]
+      SIZE: Regexp
       BLOCKS: Hash[Symbol, singleton(Fragment::Paragraph) | singleton(Fragment::List) |
                           singleton(Fragment::Blockquote) | singleton(Fragment::Table)]
       NO_HIGHLIGHTER: Commonmarker::plugins
@@ -260,10 +337,12 @@ module Suada
       @options: Commonmarker::options
 
       def initialize: (Source, Commonmarker::options) -> void
+      def footnote: (Commonmarker::Node, Integer) -> [String, [Integer, String]]
       def classify: (Commonmarker::Node, Integer) -> (Fragment::block | Note | settings)
 
       private
 
+      def embed: (Commonmarker::Node, String?, Integer, Integer) -> (Fragment::Image | Fragment::Media)
       def validate_tree: (Commonmarker::Node, Integer, ?single_image: bool) -> void
       def plain_text: (Commonmarker::Node) -> String
       def comment: (String, Integer) -> (Note | settings)
@@ -323,10 +402,11 @@ module Suada
         attr_reader attrs: settings
         attr_reader line: Integer
         attr_reader text: String
-        def self.new: (settings, Integer, String) -> Segment
-        def slot: () -> String?
+        attr_reader children: Array[Segment]
+        def self.new: (settings, Integer, String, Array[Segment]) -> Segment
       end
 
+      def self.attributes: (String, String, Integer) -> settings
       def self.split: (Array[String], Integer, Set[Integer], String) -> Array[Segment]
 
       private

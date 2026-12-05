@@ -27,8 +27,8 @@ module Suada
             FileUtils.copy_file(source, target)
             digest = Digest::SHA256.file(target).hexdigest[0, 16]
             unless File.basename(relative).start_with?("#{digest}-")
-              raise BuildError.new(kind: :asset, file: source, message: "image changed during the build",
-                                   help: "build again to include the current image")
+              raise BuildError.new(kind: :asset, file: source, message: "asset changed during the build",
+                                   help: "build again to include the current file")
             end
           end
           File.write(File.join(stage, "manifest.json"), JSON.pretty_generate(manifest) + "\n")

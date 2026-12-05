@@ -102,4 +102,57 @@ RSpec.describe "preview and presentation in Chrome" do
       end
     end
   end
+
+  it "shows the current step's private Markdown notes in the presenter" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, <<~MARKDOWN)
+        ---
+        notes: step
+        ---
+        # Opening
+
+        <!-- **Shared speaker reminder** -->
+
+        +++
+        # Middle
+
+        <!-- - Middle cue -->
+
+        +++
+        # Closing
+      MARKDOWN
+      chrome = Ferrum::Browser.new(timeout: 8)
+      begin
+        presenter = chrome.create_page
+        with_server("present", path) do |url|
+          presenter.go_to(url)
+          eventually { presenter.evaluate("document.querySelector('#notes strong')?.textContent") == "Shared speaker reminder" }
+          expect(presenter.evaluate("document.querySelector('#step-notes').hidden")).to be(true)
+
+          presenter.at_css('[data-to="next"]').click
+          eventually { presenter.evaluate("document.querySelector('#step-notes li')?.textContent") == "Middle cue" }
+          expect(presenter.evaluate("document.querySelector('#notes strong').textContent")).to eq("Shared speaker reminder")
+
+          presenter.at_css("#audience").click
+          audience = nil
+          eventually do
+            audience = chrome.default_context.pages.find { |page| page.evaluate("location.pathname") == "/present.html" }
+            audience && audience.evaluate("location.hash") == "#opening/2"
+          end
+          expect(audience.evaluate("document.body.textContent")).not_to include("Shared speaker reminder", "Middle cue")
+          fetched_notes = audience.evaluate("performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname === '/notes.json')")
+          expect(fetched_notes).to be(false)
+
+          audience.keyboard.type(:right)
+          eventually { presenter.evaluate("document.querySelector('#step-notes').hidden && !document.querySelector('#step-notes').textContent") }
+          expect(presenter.evaluate("document.querySelector('#notes strong').textContent")).to eq("Shared speaker reminder")
+        end
+      ensure
+        chrome.quit
+      end
+    end
+  end
 end

@@ -3,16 +3,18 @@
 require_relative "frontmatter"
 require_relative "parser/block_classifier"
 require_relative "parser/slot_fence"
+require_relative "parser/footnotes"
 require_relative "parser/step_splitter"
+require_relative "parser/source_lines"
 
 module Suada
   module Deck
     class Parsed < Data.define(:path, :settings, :slides)
       private_class_method :new, :[]
 
-      def self.parse(source, settings = Frontmatter.parse(source))
+      def self.parse(source, settings = Frontmatter.parse(source), cache: nil, errors: nil, moved: nil)
         parser = Parser.new(source, settings)
-        slides = parser.slides
+        slides = parser.slides(cache:, errors:, moved:)
         new(source.path, settings, slides)
       end
     end
@@ -22,10 +24,12 @@ module Suada
     class Step < Data.define(:number, :line, :fragments, :callouts, :attrs)
       def carried = fragments.take_while { |part| part.line < line }
     end
-    class Note < Data.define(:body, :line)
+    class Note < Data.define(:body, :line, :step)
+      def initialize(body:, line:, step: 1) = super
+
       def text = body.strip
     end
-    class Slide < Data.define(:key, :number, :line, :steps, :speaker_notes, :settings)
+    class Slide < Data.define(:key, :number, :line, :steps, :speaker_notes, :settings, :footnotes)
       def fragments = steps.first.fragments
       def notes = speaker_notes.map(&:text).join("\n\n")
     end
@@ -40,9 +44,9 @@ module Suada
       @classifier = BlockClassifier.new(source, @options)
     end
 
-    def slides
+    def slides(cache: nil, errors: nil, moved: nil)
       marker = @source.lines.index { |line| line.match?(InlineSpans::RESERVED) }
-      fail_at(marker + 1, "reserved motion marker in source", "remove the private-use character") if marker
+      fail_at(marker + 1, "reserved motion marker in source", "remove the private-use character") if marker && (!errors || marker + 1 < @settings.fetch(:body_start_line))
       first = @settings.fetch(:body_start_line)
       lines = @source.lines.drop(first - 1)
       fail_at(first, "deck has no visible slides", "add a slide or remove its draft setting") if lines.empty?
@@ -51,18 +55,47 @@ module Suada
       protected_lines = protected_markdown(doc, first)
       boundaries = doc.filter_map { |node| node.source_position[:start_line] - 1 if node.type == :thematic_break }
       result = [] #: Array[Slide]
-      start = 0
+      start = number = 0
       [*boundaries, lines.length].each do |finish|
         range = lines[start...finish].to_a
         unless range.all? { |line| line.strip.empty? }
-          result << parse_slide(range, first + start, result.size + 1, protected_lines)
+          number += 1
+          offset = first + start
+          text = range.join if cache
+          saved = cache[number] if cache
+          begin
+            if errors && (reserved = range.index { |line| line.match?(InlineSpans::RESERVED) })
+              raise BuildError.new(kind: :parse, file: @source.path, line: offset + reserved, slide_number: number,
+                                   message: "reserved motion marker in source", help: "remove the private-use character")
+            end
+            if saved && saved[1] == text
+              slide = saved[2]
+              if offset != saved[0]
+                moved[number] = slide if moved
+                slide = SourceLines.slide(slide, offset - saved[0])
+              end
+            else
+              slide = parse_slide(range, offset, number, protected_lines)
+            end
+            cache[number] = [offset, text, slide] if cache && text
+            result << slide
+          rescue BuildError => error
+            raise unless errors
+            errors.add(error)
+            break if errors.errors.size >= Diagnostics::Collection::LIMIT
+          end
         end
         start = finish + 1
       end
+      cache&.delete_if { |index, _| index > number }
       result.reject! { |slide| slide.settings[:draft] }
-      fail_at(first, "deck has no visible slides", "add a slide or remove its draft setting") if result.empty?
-      validate_keys(result)
-      sections(result)
+      fail_at(first, "deck has no visible slides", "add a slide or remove its draft setting") if result.empty? && (!errors || errors.errors.empty?)
+      validate_keys(result, errors)
+      if errors
+        errors.recover { sections(result) } unless result.empty?
+      else
+        sections(result)
+      end
       result
     end
 
@@ -87,6 +120,8 @@ module Suada
       line = first + (lines.index { |item| !item.strip.empty? } || raise)
       step_number = nil
       fragments = [] #: Array[Fragment::part]
+      footnotes = {} #: Footnotes::definitions
+      blocks = Footnotes.parse(lines, first, protected_lines, @options) if lines.any? { |item| item.include?("[^") }
       StepSplitter.each(lines, first, protected_lines, @source.path) do |chunk, start, n, attrs|
         step_number = n
         if chunk.all? { |item| item.strip.empty? }
@@ -94,12 +129,13 @@ module Suada
         end
         fragments = []
         callouts = [] #: Array[Fragment::Callout]
-        parse_step(chunk, start, protected_lines, n, fragments, page, notes, callouts)
+        segments = SlotFence.split(chunk, start, protected_lines, @source.path)
+        parse_segments(segments, n, fragments, page, notes, callouts, blocks, first - 1, footnotes)
         fragments = carry(steps.fetch(-1).fragments, fragments) if attrs[:carry]
         steps << Step.new(n, start + (chunk.index { |item| !item.strip.empty? } || raise), fragments, callouts, attrs)
       end
       key = page[:key] || inferred_key(steps.first.fragments, number)
-      Slide.new(key, number, line, steps, notes.freeze, page)
+      Slide.new(key, number, line, steps, notes.freeze, page, footnotes.freeze)
     rescue BuildError => e
       key = page&.[](:key) || inferred_key(steps&.first&.fragments || fragments.to_a, number)
       raise e.with_slide(number, key, e.step_number || (step_number if step_number.to_i > 1 || e.kind == :motion))
@@ -119,39 +155,65 @@ module Suada
       inherited + fresh
     end
 
-    def parse_step(lines, first, protected_lines, number, fragments, page, notes, callouts)
-      SlotFence.split(lines, first, protected_lines, @source.path).each do |segment|
-        nodes = Commonmarker.parse(segment.text, options: @options)
-        if segment.attrs.key?(:call)
-          callouts << parse_callout(segment, nodes)
+    def parse_segments(segments, number, fragments, page, notes, callouts, blocks, slide_offset, footnotes, grouped: false)
+      segments.each do |segment|
+        attrs = segment.attrs
+        if attrs[:call]
+          child = segment.children.first
+          nodes, offset = child ? segment_nodes(child, blocks, slide_offset) : [[], segment.line]
+          callouts << parse_callout(segment, nodes, offset)
           next
         end
-        slot = segment.slot
-        children = [] #: Array[Fragment::block]
+        if attrs[:use] || attrs[:slot]
+          parts = [] #: Array[Fragment::part]
+          parse_segments(segment.children, number, parts, page, notes, callouts, blocks, slide_offset, footnotes, grouped: true)
+          children = parts.map do |part|
+            raise "nested slot group" if part.is_a?(Fragment::SlotGroup)
+            part
+          end
+          fragments << if attrs[:use]
+                         Fragment::Component.new(segment.line, attrs.fetch(:use), attrs[:k], children)
+                       else
+                         Fragment::SlotGroup.new(segment.line, attrs.fetch(:slot), children)
+                       end
+          next
+        end
+        nodes, offset = segment_nodes(segment, blocks, slide_offset)
         nodes.each do |node|
-          value = @classifier.classify(node, segment.line - 1)
+          if node.type == :footnote_definition
+            id, definition = @classifier.footnote(node, offset)
+            footnotes[id] = definition
+            next
+          end
+          value = @classifier.classify(node, offset)
           case value
           when Hash
-            position = segment.line + node.source_position[:start_line] - 1
-            fail_at(position, "page settings inside a slot group", "move the page settings outside the slot group") if segment.slot
+            position = offset + node.source_position[:start_line]
+            fail_at(position, "page settings inside a slot group", "move the page settings outside the slot group") if grouped
             fail_at(position, "page settings outside the first step", "move the settings to the first step") unless number == 1
             fail_at(position, "duplicate page settings", "combine the settings in a single comment") unless page.empty?
             page.merge!(value, line: position)
           when Note
-            notes << value unless value.text.empty?
+            notes << value.with(step: number) unless value.text.empty?
           else
-            slot ? children << value : fragments << value
+            fragments << value
           end
         end
-        fragments << Fragment::SlotGroup.new(segment.line - 1, slot, children) if slot
       end
     end
 
-    def parse_callout(segment, nodes)
-      line = segment.line - 1
+    def segment_nodes(segment, blocks, slide_offset)
+      return [Commonmarker.parse(segment.text, options: @options).to_a, segment.line - 1] unless blocks
+
+      lines = segment.line...(segment.line + segment.text.lines.size)
+      [lines.flat_map { |line| blocks.fetch(line, []) }, slide_offset]
+    end
+
+    def parse_callout(segment, nodes, offset)
+      line = segment.line
       first = nodes.first
       if nodes.one? && first && first.type == :paragraph
-        part = @classifier.classify(first, line)
+        part = @classifier.classify(first, offset)
         if part.is_a?(Fragment::Paragraph)
           html = part.html.delete_prefix("<p>").delete_suffix("</p>\n")
           return Fragment::Callout.new(line, segment.attrs.fetch(:call), segment.attrs[:tone], segment.attrs.fetch(:below, false), html)
@@ -167,14 +229,17 @@ module Suada
       slug.empty? ? "slide-#{number}" : slug
     end
 
-    def validate_keys(slides)
+    def validate_keys(slides, errors)
       seen = Set.new
       slides.each do |slide|
         next if seen.add?(slide.key)
 
         help = slide.settings[:key] ? "give the slide a unique key" : "set a unique explicit key on this slide"
         line = slide.settings[:line] || slide.line
-        fail_at(line, "duplicate slide key '#{slide.key}'", help, slide)
+        error = BuildError.new(kind: :parse, file: @source.path, line:, slide_number: slide.number, slide_key: slide.key,
+                               message: "duplicate slide key '#{slide.key}'", help:)
+        raise error unless errors
+        errors.add(error)
       end
     end
 

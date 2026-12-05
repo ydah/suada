@@ -25,10 +25,30 @@ module Suada
         rescue ArgumentError => e
           Checker.fail_slide!(frame, path, :motion, part.line, "#{name} #{e.message}", "specify a unique substring or a line:column range")
         end
-        render_tokens(code, clusters, marks, part.attrs.fetch(:wipe, "").split)
+        render_tokens(code, clusters, marks, part.attrs.fetch(:wipe, "").split, part.attrs.keys.intersect?(%i[focus lines diff]))
       end
 
-      def render_tokens(code, clusters, marks, wipe)
+      def render_text(span)
+        # A cluster can cross inline formatting. Emit it where it starts and consume the continuation.
+        clusters = span.text.grapheme_clusters
+        index = consumed = 0
+        nested = span.css("[data-k]").any?
+        span.xpath(".//text()").each do |node|
+          owned = !nested || node.ancestors.find { |parent| parent.key?("data-k") }&.[]("data-k") == span["data-k"]
+          length = node.text.bytesize
+          body = +""
+          while consumed < length
+            cluster = clusters.fetch(index)
+            body << %(<span class="suada-g" data-i="#{index}">#{CGI.escapeHTML(cluster)}</span>) if owned
+            consumed += cluster.bytesize
+            index += 1
+          end
+          consumed -= length
+          node.replace(body) if owned
+        end
+      end
+
+      def render_tokens(code, clusters, marks, wipe, linewise)
         # @type var tokens: Array[[String?, Integer]]
         tokens = code.children.filter_map do |node|
           length = node.text.bytesize
@@ -63,6 +83,7 @@ module Suada
             mark += ' data-mark-in="wipe"' if wipe.include?(tone)
             body = %(<span class="suada-g" data-i="#{index}"#{mark}>#{body}</span>)
           end
+          group = nil if linewise && cluster == "\n"
           [group, body]
         end
         code.inner_html = pieces.chunk_while { |left, right| left.first == right.first }.map do |run|
@@ -139,7 +160,7 @@ module Suada
           # @type var inherited: indices
           inherited = previous_clusters ? align(previous_clusters, clusters) : {}
           from = origins[block]
-          if from && !from.key?("data-suada-glyphs")
+          if from && !from.key?("data-suada-glyphs") && !(block["data-morph"] == "text" && from["data-morph"] == "text")
             Checker.fail_slide!(frame, path, :motion, block["data-suada-line"].to_i,
                                 "from='#{block["data-from"]}' does not name a glyph block", "choose a code block with the glyphs attribute")
           end
@@ -153,7 +174,7 @@ module Suada
           source_keys = from ? glyph_keys(from) : old_keys
           prefix = "#{frame.source.number}.#{frame.step.number}.#{index + 1}"
           block["data-plate-key"] = previous_block&.[]("data-plate-key") || "~p#{prefix}" unless block["data-k"]
-          block.css(".suada-g").each do |node|
+          glyph_nodes(block).each do |node|
             i = node["data-i"].to_i
             keep = old_keys[inherited[i]]
             node["data-k"] = keep || "~g#{prefix}.#{i}"
@@ -187,10 +208,17 @@ module Suada
 
       def glyph_keys(block)
         return {} unless block
-        block.css(".suada-g").to_h { |g| [g["data-i"].to_i, g["data-k"].to_s] }
+        glyph_nodes(block).to_h { |g| [g["data-i"].to_i, g["data-k"].to_s] }
+      end
+
+      def glyph_nodes(block)
+        glyphs = block.css(".suada-g")
+        return glyphs unless block["data-morph"] == "text" && block.at_css("[data-k]:not(.suada-g)")
+        glyphs.select { |g| g.ancestors.find { |parent| parent.key?("data-k") }&.[]("data-k") == block["data-k"] }
       end
 
       def block_group(block, group)
+        return if group != :key && block["data-morph"] == "text"
         case group
         when :key then block["data-k"]
         when :text then block.text

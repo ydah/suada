@@ -1,0 +1,7 @@
+@layer talk {
+  [data-slide-key=night] {
+    @container (width > 400px) {
+      &:is(.slot-title, [data-k=heading]) { color: gold; }
+    }
+  }
+}

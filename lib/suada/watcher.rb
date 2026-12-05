@@ -9,16 +9,17 @@ module Suada
 
     def fingerprint(paths, cache: {})
       paths.to_h do |path|
-        stat = File.stat(path)
+        target = File.realpath(path)
+        stat = File.stat(target)
         value = if stat.directory?
-                  Dir.children(path).sort
+                  [target, *Dir.children(target).sort]
                 else
-                  stamp = [stat.dev, stat.ino, stat.size, stat.mtime, stat.ctime] #: stamp
+                  stamp = [target, stat.dev, stat.ino, stat.size, stat.mtime, stat.ctime] #: stamp
                   saved_stamp, saved_value = cache[path]
                   if stamp == saved_stamp
                     saved_value
                   else
-                    current = [stat.size, Digest::SHA256.file(path).hexdigest] #: file_fingerprint
+                    current = [target, stat.size, Digest::SHA256.file(path).hexdigest] #: file_fingerprint
                     cache[path] = [stamp, current]
                     current
                   end

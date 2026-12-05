@@ -6,12 +6,12 @@ module Suada
 
     def check_slide!(slide, path)
       slide.layout.slots.each_value do |slot|
-        wrong = slide.assigned.fetch(slot.name).find { |part| !ACCEPTS.fetch(slot.accepts).include?(part.kind) }
+        wrong = slide.assigned.fetch(slot.name).find { |part| !slot.accepts_kind?(part.kind) }
         next unless wrong
 
         target = ACCEPTS.find { |_name, kinds| kinds.include?(wrong.kind) }&.first
         fail_slide!(slide, path, :accepts, wrong.line,
-                    "slot '#{slot.name}' accepts #{slot.accepts}, but got #{wrong.kind}",
+                    "slot '#{slot.name}' accepts #{slot.accepts_label}, but got #{wrong.kind}",
                     "change the layout accepts to '#{target}' or move this content to a #{target} slot")
       end
       slide.layout.slots.each_value do |slot|

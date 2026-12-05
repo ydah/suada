@@ -1,0 +1,92 @@
+# frozen_string_literal: true
+
+require "ferrum"
+require "tmpdir"
+require "shellwords"
+require "timeout"
+
+RSpec.describe "live preview updates in Chrome" do
+  def wait_for(&)
+    Timeout.timeout(12) { sleep 0.01 until yield }
+  end
+
+  it "keeps the page, step, and overview through edits and restores the nearest slide after deletion" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      Dir.mkdir(File.join(dir, "css"))
+      css = File.join(dir, "css", "test.css")
+      File.write(css, "h1 {color: red}")
+      first = "<!-- {\"key\":\"one\"} -->\n# One"
+      second = "<!-- {\"key\":\"two\"} -->\n# [Two]{k=title mark=a}\n\n+++ {carry}\n\nDifferent"
+      tail = (3..300).map { |n| "<!-- {\"key\":\"slide-#{n}\"} -->\n# Slide #{n}" }
+      write_slides = ->(*slides) { File.write(path, slides.join("\n\n---\n\n")) }
+      write_slides.call(first, second, *tail)
+      editor = File.join(dir, "editor.rb")
+      opened = File.join(dir, "opened")
+      File.write(editor, 'File.write(ARGV.shift, ARGV.join("\n"))')
+      env = { "EDITOR" => Shellwords.join([RbConfig.ruby, editor, opened]) }
+      reader, writer = IO.pipe
+      child = Process.spawn(env, RbConfig.ruby, File.expand_path("../../exe/suada", __dir__), "preview", path, "--no-open", out: writer)
+      writer.close
+      url = Timeout.timeout(10) { reader.gets }.to_s.strip
+      chrome = Ferrum::Browser.new(timeout: 8)
+      page = chrome.create_page
+      page.go_to("#{url}#two/2")
+      root = "document.querySelector('#stage .suada-host')?.shadowRoot"
+      wait_for { page.evaluate("#{root}?.querySelector('h1')?.textContent") == "Two" }
+      page.execute("window.originalDocument = document; window.originalSlide = #{root}.querySelector('section')")
+      node = "#{root}.querySelector('.slot-title')"
+      page.execute("#{node}.dispatchEvent(new MouseEvent('click', {altKey: true, bubbles: true, composed: true}))")
+      wait_for { File.exist?(opened) }
+      line = File.readlines(path).index { |text| text.start_with?("# [Two]") } + 1
+      expect(File.read(opened)).to eq("+#{line}\n#{path}")
+      expect(page.evaluate("document.querySelectorAll('#overview .suada-host').length")).to eq(0)
+      page.keyboard.type("o")
+      wait_for { page.evaluate("document.querySelectorAll('#overview .suada-host').length") > 0 }
+      expect(page.evaluate("document.querySelectorAll('#overview .suada-host').length")).to be < 300
+      markup = "#{root}.querySelector('.suada-mark').getBoundingClientRect().top"
+      old_mark = page.evaluate(markup)
+      File.write(css, "h1 {color: blue; margin-top: 120px}")
+      wait_for { page.evaluate("getComputedStyle(#{root}.querySelector('h1')).color") == "rgb(0, 0, 255)" }
+      wait_for { page.evaluate(markup) > old_mark + 10 }
+      expect(page.evaluate("originalSlide === #{root}.querySelector('section')")).to be(true)
+      expect(page.evaluate("document.querySelector('#overview').hidden")).to be(false)
+
+      second = second.sub("Different", "Updated body")
+      saved = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+      write_slides.call(first, second, *tail)
+      wait_for { page.evaluate("#{root}.textContent.includes('Updated body')") }
+      if ENV["SUADA_PREVIEW_E2E_BUDGET_MS"]
+        elapsed = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - saved) * 1000
+        puts "Preview save to visible update, 300 slides: #{elapsed.round(1)} ms"
+        expect(elapsed).to be <= Float(ENV.fetch("SUADA_PREVIEW_E2E_BUDGET_MS"))
+      end
+      expect(page.evaluate("location.hash")).to eq("#two/2")
+      expect(page.evaluate("#{root}.querySelector('[data-suada-line]') !== null")).to be(true)
+      write_slides.call(second, first, *tail)
+      wait_for { page.evaluate("document.querySelector('#position').textContent.startsWith('1 /')") }
+      expect(page.evaluate("location.hash")).to eq("#two/2")
+      expect(page.evaluate("document.querySelector('#overview').hidden")).to be(false)
+
+      write_slides.call("<b>invalid</b>", "<i>another invalid slide</i>")
+      wait_for { page.evaluate("document.querySelector('#error').textContent.split('SU0210').length") == 3 }
+      expect(page.evaluate("#{root}.textContent.includes('Updated body')")).to be(true)
+      write_slides.call(first, *tail)
+      wait_for { page.evaluate("location.hash") == "#one" && page.evaluate("document.querySelector('#error').hidden") }
+      expect(page.evaluate("window.originalDocument === document")).to be(true)
+      page.keyboard.type(:escape)
+      page.keyboard.type(:right)
+      wait_for { page.evaluate("location.hash") == "#slide-3" }
+    ensure
+      chrome&.quit
+      reader&.close
+      writer&.close unless writer&.closed?
+      if child && !Process.waitpid(child, Process::WNOHANG)
+        Process.kill("KILL", child)
+        Process.wait(child)
+      end
+    end
+  end
+end

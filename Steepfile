@@ -2,5 +2,5 @@ target :suada do
   signature "sig"
   check "lib"
   library "cgi-escape", "digest", "ferrum", "fileutils", "find", "json", "logger",
-          "net-http", "openssl", "optparse", "pathname", "psych", "socket", "strscan", "tmpdir", "uri", "webrick"
+          "net-http", "open3", "openssl", "optparse", "pathname", "psych", "shellwords", "socket", "strscan", "tempfile", "tmpdir", "uri", "webrick"
 end
