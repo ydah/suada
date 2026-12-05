@@ -6,6 +6,14 @@ require "timeout"
 require "uri"
 require "suada/lsp"
 
+RSpec.describe Suada::LSP, ".uri" do
+  it "encodes Windows drive paths as local file URIs" do
+    uri = described_class.uri("C:/Talk folder/deck #1.md")
+    expect(uri).to eq("file:///C:/Talk%20folder/deck%20%231.md")
+    expect(URI.parse(uri).host).to eq("")
+  end
+end
+
 RSpec.describe "suada lsp" do
   around do |example|
     Dir.mktmpdir do |dir|
@@ -49,12 +57,6 @@ RSpec.describe "suada lsp" do
 
   def pos(line, character) = { line:, character: }
   def point(line, character, uri = @uri) = { textDocument: { uri: }, position: pos(line, character) }
-
-  it "encodes Windows drive paths as local file URIs" do
-    uri = Suada::LSP.uri("C:/Talk folder/deck #1.md")
-    expect(uri).to eq("file:///C:/Talk%20folder/deck%20%231.md")
-    expect(URI.parse(uri).host).to eq("")
-  end
 
   it "recovers from invalid JSON and rejects split UTF-16 edits without losing the buffer" do
     @input.write("Content-Length: 1\r\n\r\n{")
