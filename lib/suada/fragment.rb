@@ -3,7 +3,7 @@
 module Suada
   module Fragment
     def self.title(parts)
-      parts.select { |part| part.kind == :heading }.min_by(&:level)
+      parts.filter_map { |part| part if part.is_a?(Heading) }.min_by(&:level)
     end
 
     def self.destination(part, title)
@@ -17,29 +17,37 @@ module Suada
       end
     end
 
-    Heading = Data.define(:line, :level, :inline_html, :text) do
+    class Heading < Data.define(:line, :level, :inline_html, :text)
       def kind = :heading
       def html = "<h#{level}>#{inline_html}</h#{level}>\n"
     end
 
-    Paragraph = Data.define(:line, :html) { def kind = :paragraph }
-    List = Data.define(:line, :html) { def kind = :list }
-    Blockquote = Data.define(:line, :html) { def kind = :blockquote }
-    Table = Data.define(:line, :html) { def kind = :table }
+    class Paragraph < Data.define(:line, :html)
+      def kind = :paragraph
+    end
+    class List < Data.define(:line, :html)
+      def kind = :list
+    end
+    class Blockquote < Data.define(:line, :html)
+      def kind = :blockquote
+    end
+    class Table < Data.define(:line, :html)
+      def kind = :table
+    end
 
-    Code = Data.define(:line, :lang, :source, :attrs) do
+    class Code < Data.define(:line, :lang, :source, :attrs)
       def kind = :code
       def html = nil
     end
 
-    Image = Data.define(:line, :alt, :src) do
+    class Image < Data.define(:line, :alt, :src)
       def kind = :image
       def html = nil
     end
 
     Callout = Data.define(:line, :targets, :tone, :below, :inline_html)
 
-    SlotGroup = Data.define(:line, :slot, :children) do
+    class SlotGroup < Data.define(:line, :slot, :children)
       def kind = :slot_group
       def html = nil
     end

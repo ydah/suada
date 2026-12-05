@@ -58,7 +58,7 @@ module Suada
           end
         end
         blocks = root.css("[data-suada-glyphs]").to_a
-        if blocks.sum { |block| block.text.size } > 5000
+        if blocks.sum { |block| block.text.each_grapheme_cluster.count } > 5000
           fail_at(frame, blocks.last, "step #{step.number} exceeds 5000 glyphs", "split the slide into smaller steps")
         end
         Glyphs.assign(blocks, transition == "morph" ? @previous_blocks : [], origins, frame, @path)

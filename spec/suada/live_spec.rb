@@ -28,6 +28,7 @@ RSpec.describe Suada::Watcher do
       css = File.join(dir, "theme.css")
       File.write(deck, "# First")
       File.write(css, "p {}")
+      allow(Time).to receive(:now).and_return(File.ctime(css) + 1)
       builds = 0
       polls = 0
       allow(described_class).to receive(:sleep) do
@@ -41,6 +42,33 @@ RSpec.describe Suada::Watcher do
         end
       end
       expect(builds).to eq(1)
+    end
+  end
+
+  it "hashes unchanged files once and rehashes a same-size edit with a restored mtime" do
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      File.write(deck, "one")
+      stamp = File.mtime(deck)
+      allow(Digest::SHA256).to receive(:file).with(deck).and_call_original
+      polls = 0
+      allow(described_class).to receive(:sleep) do
+        polls += 1
+        if polls == 3
+          File.write(deck, "two")
+          File.utime(stamp, stamp, deck)
+        end
+        throw :finished if polls == 5
+      end
+      contents = []
+      catch(:finished) do
+        described_class.watch(deck) do
+          contents << File.read(deck)
+          [deck]
+        end
+      end
+      expect(contents).to eq(%w[one two])
+      expect(Digest::SHA256).to have_received(:file).with(deck).twice
     end
   end
 

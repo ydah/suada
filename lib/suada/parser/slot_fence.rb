@@ -5,14 +5,14 @@ require_relative "../attributes"
 module Suada
   class Parser
     class SlotFence
-      Segment = Data.define(:attrs, :line, :text) do
+      class Segment < Data.define(:attrs, :line, :text)
         def slot = attrs[:slot]
       end
       OPTIONS = { slot: :key, call: :string, tone: :key, below: :flag }.freeze
 
       def self.split(lines, first, protected_lines, file)
-        segments = []
-        attrs = {}
+        segments = [] #: Array[Segment]
+        attrs = {} #: settings
         start = first
         buffer = +""
         lines.each_with_index do |raw, i|

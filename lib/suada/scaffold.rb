@@ -4,7 +4,7 @@ require "fileutils"
 
 module Suada
   module Scaffold
-    DEFAULTS = File.expand_path("defaults", __dir__)
+    DEFAULTS = File.expand_path("defaults", __dir__ || raise)
 
     def self.create(path, theme:)
       raise UsageError, "theme must be light or dark" unless %w[light dark].include?(theme)

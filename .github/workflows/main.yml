@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
         with:
           ruby-version: ${{ matrix.ruby }}
@@ -28,3 +29,16 @@ jobs:
           SUADA_BROWSER_TEST: '1'
           FERRUM_PROCESS_TIMEOUT: '60'
       - run: bundle exec rake build
+      - name: Check compile budget
+        if: matrix.ruby == '3.4'
+        shell: bash
+        env:
+          SUADA_EVENT: ${{ github.event_name }}
+        run: |
+          if [[ "$SUADA_EVENT" == pull_request ]]; then
+            baseline="$(mktemp -d)"
+            git archive HEAD^1 lib | tar -x -C "$baseline"
+            bundle exec ruby spec/bench/compile.rb "$baseline/lib"
+          else
+            bundle exec ruby spec/bench/compile.rb
+          fi

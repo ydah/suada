@@ -1,8 +1,6 @@
 target :suada do
   signature "sig"
-  check "lib/suada.rb"
-  check "lib/suada/pipeline.rb"
-  check "lib/suada/motion"
-  library "pathname"
-  library "cgi-escape"
+  check "lib"
+  library "cgi-escape", "digest", "ferrum", "fileutils", "find", "json", "logger",
+          "net-http", "openssl", "optparse", "pathname", "psych", "socket", "strscan", "tmpdir", "uri", "webrick"
 end

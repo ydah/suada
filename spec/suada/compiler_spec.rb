@@ -30,6 +30,14 @@ RSpec.describe Suada::Pipeline do
     write("layouts/#{name}.html", %(<section class="custom">\n#{html.join("\n")}\n</section>))
   end
 
+  it "lists empty slots in layout order when a slot is explicitly cleared" do
+    layout("talk", %w[title inline 1], %w[body blocks 0..*], %w[code code 0..1])
+    deck = compile("# Order\n\n::: {slot=code}\n:::\n")
+    root = Nokogiri::HTML5.fragment(deck.slides.first.html).at_css("section")
+
+    expect(root["data-empty-slots"]).to eq("body code")
+  end
+
   it "renders headings, external links, language markup, and the original layout classes" do
     layout("talk", %w[title inline 1], %w[body blocks 0..*], %w[code code 0..1], %w[photo image 0..1])
     deck = compile("# A *title*\n\n[link](https://example.org) [local](readme.html)\n\n```ruby\nputs 1\n```\n")
@@ -42,6 +50,26 @@ RSpec.describe Suada::Pipeline do
     expect(root.at_css('a[href^="https"]')["rel"]).to eq("noopener")
     expect(root.at_css('a[href$=".html"]')["target"]).to be_nil
     expect(deck.slides.first.title).to eq("A title")
+  end
+
+  it "preserves syntax highlighting inside lists and quotes" do
+    deck = compile(<<~MARKDOWN)
+      # Nested code
+
+      - List item
+
+        ```ruby
+        puts 1
+        ```
+
+      > ```ruby
+      > puts 2
+      > ```
+    MARKDOWN
+    root = Nokogiri::HTML5.fragment(deck.slides.first.html)
+
+    expect(root.css("li pre code span[style]")).not_to be_empty
+    expect(root.css("blockquote pre code span[style]")).not_to be_empty
   end
 
   it "replaces and clears the actual image slot across consecutive carry steps" do

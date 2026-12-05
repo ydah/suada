@@ -14,7 +14,7 @@ module Suada
 
     def self.parse(text, allowed:, file:, line:)
       scanner = StringScanner.new(text.strip)
-      attrs = {}
+      attrs = {} #: settings
       fail_at(file, line, "empty attributes") if scanner.eos?
       until scanner.eos?
         name = scanner.scan(NAME)&.to_sym
@@ -23,9 +23,9 @@ module Suada
         type = allowed[name]
         fail_at(file, line, "unsupported attribute '#{name}'") unless type
         value = if !scanner.scan(/=/) then true
-                elsif scanner.scan(DOUBLE) then scanner[1].gsub(/\\(["\\])/, '\1')
-                elsif scanner.scan(SINGLE) then scanner[1]
-                elsif scanner.scan(BARE) then scanner.matched
+                elsif scanner.scan(DOUBLE) then (scanner[1] || raise).gsub(/\\(["\\])/, '\1')
+                elsif scanner.scan(SINGLE) then scanner[1] || raise
+                elsif scanner.scan(BARE) then scanner.matched || raise
                 else fail_at(file, line, "expected a value for '#{name}'")
                 end
         attrs[name] = coerce(name, value, type, file, line)
@@ -39,7 +39,7 @@ module Suada
       when :flag then return true if value == true
       when :string then return value if value.is_a?(String) && !value.strip.empty?
       when :key then return value if value.is_a?(String) && KEY.match?(value)
-      when Array then return value if type.include?(value)
+      when Array then return value if value.is_a?(String) && type.include?(value)
       when Range
         if value.is_a?(String) && /\A\d+\z/.match?(value)
           integer = value.to_i

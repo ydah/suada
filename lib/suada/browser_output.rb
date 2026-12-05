@@ -39,7 +39,7 @@ module Suada
       width = manifest.fetch(:canvasWidth)
       height = manifest.fetch(:canvasHeight)
       steps = case mode
-              when "last" then deck.slides.map { |slide| slide.steps.last }
+              when "last" then deck.slides.map { |slide| slide.steps.fetch(-1) }
               when "all" then deck.slides.flat_map(&:steps)
               else raise UsageError, "steps must be last or all"
               end

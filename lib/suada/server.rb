@@ -8,7 +8,7 @@ require_relative "watcher"
 
 module Suada
   class Server
-    ASSETS = File.expand_path("assets", __dir__)
+    ASSETS = File.expand_path("assets", __dir__ || raise)
     class PreviewState
       def initialize
         @lock = Mutex.new
