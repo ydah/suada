@@ -12,7 +12,7 @@ module Suada
     CODES = {
       source: "SU0100", frontmatter: "SU0101", parse: "SU0200", layout: "SU0300",
       dispatch: "SU0400", accepts: "SU0404", arity: "SU0405", residual: "SU0406",
-      motion: "SU0500", theme: "SU0600", asset: "SU0700", lint: "SU0800", publish: "SU0900"
+      motion: "SU0500", theme: "SU0600", asset: "SU0700", lint: "SU0800", publish: "SU0900", plugin: "SU1000"
     }.freeze
 
     attr_reader :kind, :diagnostic
@@ -39,6 +39,33 @@ module Suada
 
     def with_slide(number, key, step = step_number)
       self.class.new(kind:, code:, severity:, message:, help:, file:, line:, slide_number: number, slide_key: key, step_number: step)
+    end
+  end
+
+  class UnknownLayout < BuildError
+    def initialize(name, choices, path, slide, step)
+      @name = name
+      @choices = choices
+      @step_override = !!step.attrs[:layout]
+      super(kind: :dispatch, code: "SU0401", file: path, line: @step_override ? step.line : slide.settings.fetch(:line),
+            slide_number: slide.number, slide_key: slide.key, step_number: step.number, message: "unknown layout '#{name}'",
+            help: "choose one of: #{choices.join(', ')}")
+    end
+
+    def locate(lines)
+      index = (line || 1) - 1
+      if @step_override
+        index -= 1 while index.positive? && (index == line.to_i - 1 || lines.fetch(index).strip.empty?)
+        pattern = /(?:\{|\s)layout=["']?(#{Regexp.escape(@name)})(?=["'}\s])/
+      else
+        pattern = /"layout"\s*:\s*"(#{Regexp.escape(@name)})"/
+      end
+      match = pattern.match(lines.fetch(index, ""))
+      return unless match
+      span = Span.new(file:, line: index + 1, column: (match.begin(1) || raise) + 1, end_line: index + 1, end_column: (match.end(1) || raise) + 1)
+      choices = @choices.one? ? @choices : DidYouMean::SpellChecker.new(dictionary: @choices).correct(@name)
+      fixes = choices.take(3).map { |name| { title: "Use layout '#{name}'", edits: [{ span: span.to_h, text: name }] } }
+      @diagnostic = diagnostic.with(span:, fixes:)
     end
   end
 

@@ -57,7 +57,7 @@ module Suada
       name = Fragment.destination(part, title)
       return name unless name == :image
 
-      names = slide.layout.slots.values.select { |slot| slot.accepts_kind?(:image) }.map(&:name)
+      names = slide.layout.slots.values.select { |slot| part.is_a?(Fragment::Image) && slot.accepts_part?(part, path) }.map(&:name)
       if names.size > 1
         Checker.fail_slide!(slide, path, :layout, part.line, "multiple image slots in layout '#{slide.layout.name}'",
                             "use an explicit slot group to choose one of: #{names.join(', ')}")
@@ -71,9 +71,7 @@ module Suada
       if request || layouts.one?
         selected = request ? layouts.find { |layout| layout.name == request } : layouts.first
         unless selected
-          raise BuildError.new(kind: :dispatch, code: "SU0401", file: path, line: step.line, slide_number: source.number,
-                               slide_key: source.key, step_number: step.number, message: "unknown layout '#{request}'",
-                               help: "choose one of: #{layouts.map(&:name).join(', ')}")
+          raise UnknownLayout.new(request, layouts.map(&:name), path, source, step)
         end
         return [assign(source, step, selected, path, previous), "#{header}\n=> #{selected.name} (#{request ? 'explicit' : 'only layout'})"]
       end

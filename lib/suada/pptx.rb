@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "browser_output"
+require_relative "editable_pptx"
 
 module Suada
   module Pptx
@@ -15,7 +16,7 @@ module Suada
     COLOR_MAP = %(<p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" tx1="dk1" tx2="dk2" hlink="hlink" folHlink="folHlink"/>)
     CONTENT = "application/vnd.openxmlformats-officedocument.presentationml."
 
-    def self.write(deck, path, target, steps: "all", notes: false)
+    def self.write(deck, path, target, steps: "all", notes: false, editable: false)
       begin
         require "zip"
       rescue LoadError
@@ -29,13 +30,16 @@ module Suada
           zip.comment = Manifest::PRIVATE_NOTES_MARKER if notes
           parts = {} #: Hash[String, String]
           count = 0
-          BrowserOutput.each_image(deck, path, steps:) do |slide, step, png|
+          each_slide(deck, path, steps, editable, width, height) do |slide, step, xml, png|
             count += 1
             n = count
-            add(zip, "ppt/media/image#{n}.png", png)
             parts["slides/slide#{n}"] = "slide"
-            add(zip, "ppt/slides/slide#{n}.xml", page("sld", picture(width, height, slide.title)))
-            links = [["slideLayout", "../slideLayouts/slideLayout1.xml"], ["image", "../media/image#{n}.png"]]
+            add(zip, "ppt/slides/slide#{n}.xml", xml)
+            links = [["slideLayout", "../slideLayouts/slideLayout1.xml"]]
+            if png
+              add(zip, "ppt/media/image#{n}.png", png)
+              links << ["image", "../media/image#{n}.png"]
+            end
             if notes
               parts["notesSlides/notesSlide#{n}"] = "notesSlide"
               add(zip, "ppt/notesSlides/notesSlide#{n}.xml", page("notes", note_shape(BrowserOutput.notes_for(deck, slide, step))))
@@ -73,6 +77,27 @@ module Suada
       end
     end
 
+    def self.each_slide(deck, path, steps, editable, width, height)
+      unless editable
+        BrowserOutput.each_image(deck, path, steps:) do |slide, step, png|
+          yield slide, step, page("sld", picture(width, height, slide.title)), png
+        end
+        return
+      end
+
+      model = Model.from_rendered(deck)
+      BrowserOutput.with_page(deck, path, steps) do |browser, _, _|
+        BrowserOutput.selected_steps(deck, steps).each_with_index do |(slide, step), index|
+          model_slide = model.slides.fetch(slide.index)
+          source = model_slide.steps.fetch(step.number - 1)
+          background, shapes = EditablePptx.measure(browser, index, source)
+          incoming = steps == "last" ? model_slide.steps.fetch(0) : source
+          transition = EditablePptx::MORPH if index.positive? && incoming.transition == "morph"
+          yield slide, step, page("sld", shapes, transition.to_s, "", background), nil
+        end
+      end
+    end
+
     def self.add(zip, name, data)
       zip.put_next_entry(name)
       zip.write(data)
@@ -83,8 +108,8 @@ module Suada
       add(zip, [dir, "_rels", "#{file}.rels"].reject(&:empty?).join("/"), %(<Relationships xmlns="#{PACKAGE}/relationships">#{xml}</Relationships>))
     end
 
-    def self.page(type, shapes, extra = "", attributes = "")
-      %(<p:#{type} #{NS} #{attributes}><p:cSld><p:spTree>#{GROUP}#{shapes}</p:spTree></p:cSld>#{extra}</p:#{type}>)
+    def self.page(type, shapes, extra = "", attributes = "", background = "")
+      %(<p:#{type} #{NS} #{attributes}><p:cSld>#{background}<p:spTree>#{GROUP}#{shapes}</p:spTree></p:cSld>#{extra}</p:#{type}>)
     end
 
     def self.masters(zip, parts, notes)
@@ -120,6 +145,6 @@ module Suada
         <p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>#{paragraphs.empty? ? "<a:p/>" : paragraphs}</p:txBody></p:sp>
       XML
     end
-    private_class_method :add, :relationships, :page, :masters, :picture, :note_shape
+    private_class_method :each_slide, :add, :relationships, :page, :masters, :picture, :note_shape
   end
 end

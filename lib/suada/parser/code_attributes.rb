@@ -8,7 +8,7 @@ module Suada
       OPTIONS = { glyphs: :flag, k: :key, from: :key, flow: :flag, wipe: :string,
                   focus: :string, lines: :flag, diff: :flag, out: %w[fade sink none], in: %w[fade rise draw none], delay: 0..5000 }.freeze
 
-      def self.parse(raw, path, line)
+      def self.parse(raw, path, line, fences = [])
         info = raw.sub(/\A {0,3}(?:\x60{3,}|~{3,})[ \t]*/, "").strip
         match = /\A([^\s{}]+)?\s*(?:\{(.*)\})?\z/.match(info)
         error(path, line, "unsupported code fence options") unless match
@@ -16,6 +16,10 @@ module Suada
         return [language, {}] unless body
 
         allowed = OPTIONS.dup
+        if language && fences.include?(language)
+          allowed[:alt] = :string
+          allowed[:run] = :flag if language == "ruby"
+        end
         allowed.default_proc = ->(_, key) { :string if /\Amark-[a-z0-9-]+\z/.match?(key) }
         attrs = Attributes.parse(body, allowed:, file: path, line:)
         required = attrs.keys.find { |name| name.to_s.start_with?("mark-") || %i[from flow].include?(name) }

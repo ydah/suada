@@ -6,7 +6,7 @@ module Suada
 
     def check_slide!(slide, path)
       slide.layout.slots.each_value do |slot|
-        wrong = slide.assigned.fetch(slot.name).find { |part| !slot.accepts_kind?(part.kind) }
+        wrong = slide.assigned.fetch(slot.name).find { |part| !slot.accepts_part?(part, path) }
         next unless wrong
 
         target = ACCEPTS.find { |_name, kinds| kinds.include?(wrong.kind) }&.first

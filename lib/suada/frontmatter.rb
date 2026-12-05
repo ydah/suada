@@ -2,6 +2,7 @@
 
 require "psych"
 require_relative "source"
+require_relative "plugins"
 require_relative "attributes"
 
 module Suada
@@ -21,7 +22,7 @@ module Suada
 
   module Frontmatter
     DEFAULTS = { aspect_ratio: "16:9", breaks: false, lang: "en", transition: "cut", notes: "legacy" }.freeze
-    KEYS = %w[layouts css theme time aspect_ratio canvas breaks lang transition notes dispatch date syntax_version].freeze
+    KEYS = %w[layouts css theme time aspect_ratio canvas breaks lang transition notes dispatch date syntax_version plugins trusted_html].freeze
     CANVASES = {
       "16:9" => [1280, 720].freeze, "4:3" => [960, 720].freeze,
       "9:16" => [720, 1280].freeze, "1:1" => [720, 720].freeze, "a4" => [595, 842].freeze
@@ -62,6 +63,9 @@ module Suada
         setting_lines[name] = line
         settings[name] = value_for(name, node.value, source, line)
       end
+      if settings.fetch(:plugins, []).empty? && !Attributes::TRANSITIONS.include?(settings.fetch(:transition))
+        fail_at(source, setting_lines.fetch(:transition), "invalid value for 'transition': #{settings.fetch(:transition)}")
+      end
       settings
     rescue Psych::SyntaxError => e
       fail_at(source, e.line.to_i + 1, "invalid frontmatter: #{e.problem}")
@@ -69,10 +73,14 @@ module Suada
 
     def self.value_for(name, raw, source, line)
       case name
+      when :plugins, :trusted_html
+        names = raw.split
+        fail_at(source, line, "invalid or duplicate plugin name") unless names.uniq == names && names.all? { |name| Plugins::NAME.match?(name) }
+        return names.freeze
       when :time
         return PlannedTime.parse(raw) || fail_at(source, line, "invalid time '#{raw}'", "use minutes or a duration such as 1h30m")
       when :transition
-        return raw if Attributes::TRANSITIONS.include?(raw)
+        return raw if Plugins::NAME.match?(raw)
       when :aspect_ratio
         return raw if CANVASES.key?(raw)
       when :canvas

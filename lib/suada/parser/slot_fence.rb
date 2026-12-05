@@ -8,7 +8,7 @@ module Suada
       Segment = Data.define(:attrs, :line, :text, :children)
       OPTIONS = { slot: :key, call: :string, tone: :key, below: :flag, use: :key, k: :key }.freeze
 
-      def self.split(lines, first, protected_lines, file)
+      def self.split(lines, first, protected_lines, file, directives = [])
         root = Segment.new({}, first, +"", [])
         stack = [root]
         start = first
@@ -28,8 +28,8 @@ module Suada
             fail_at(file, number, "closing ::: without an open group") if stack.one?
             stack.pop
           elsif (match = /\A:::\s*\{(.*)\}\s*\z/.match(text))
-            attrs = attributes(match[1], file, number)
-            if !stack.one? && (!attrs[:use] || parent.attrs[:call])
+            attrs = attributes(match[1], file, number, directives)
+            if !stack.one? && (!attrs[:use] || parent.attrs[:call] || parent.attrs[:plugin_directive])
               fail_at(file, number, "nested slot or callout group")
             end
             if attrs[:use] && stack.count { |group| group.attrs[:use] } >= 3
@@ -52,8 +52,12 @@ module Suada
         root.children
       end
 
-      def self.attributes(text, file, number)
-        attrs = Attributes.parse(text, allowed: OPTIONS, file:, line: number)
+      def self.attributes(text, file, number, directives)
+        allowed = OPTIONS.dup
+        directives.each { |name| allowed[name.to_sym] = :string }
+        attrs = Attributes.parse(text, allowed:, file:, line: number)
+        first = attrs.keys.first
+        return { plugin_directive: first.to_s, value: attrs[first] } if attrs.one? && directives.include?(first.to_s)
         if attrs[:call] && (attrs.keys - %i[call tone below]).empty?
           targets = attrs[:call].split
           fail_at(file, number, "invalid call target") unless targets.all? { |target| Attributes::KEY.match?(target) }

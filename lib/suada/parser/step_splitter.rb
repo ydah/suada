@@ -7,7 +7,7 @@ module Suada
     module StepSplitter
       OPTIONS = { carry: :flag, auto: 0..60_000, stagger: 0..5000, layout: :string, transition: Attributes::TRANSITIONS }.freeze
 
-      def self.each(lines, first, protected_lines, file)
+      def self.each(lines, first, protected_lines, file, transitions = Attributes::TRANSITIONS)
         start = 0
         number = 1
         attrs = {} #: settings
@@ -20,7 +20,7 @@ module Suada
           match = /\A\+\+\+[ \t]*(?:\{(.*)\})?[ \t]*\z/.match(raw.chomp)
           raise_error(file, first + i, number, "invalid step separator") unless match
           begin
-            attrs = match[1] ? Attributes.parse(match[1], allowed: OPTIONS, file:, line: first + i) : {}
+            attrs = match[1] ? Attributes.parse(match[1], allowed: OPTIONS.merge(transition: transitions), file:, line: first + i) : {}
           rescue BuildError => e
             raise e.with_slide(nil, nil, number)
           end

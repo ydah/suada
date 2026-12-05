@@ -1,0 +1,39 @@
+# frozen_string_literal: true
+
+module Suada
+  module EditablePptx
+    MEASURE = File.read(File.join(__dir__ || raise, "assets", "editable-pptx.js"))
+    MORPH = <<~XML
+      <mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main">
+        <mc:Choice Requires="p159"><p:transition><p159:morph option="byObject"/></p:transition></mc:Choice>
+        <mc:Fallback><p:transition><p:fade/></p:transition></mc:Fallback>
+      </mc:AlternateContent>
+    XML
+
+    def self.measure(browser, index, step)
+      keys = step.plan.persist + step.plan.enter.map { |entry| entry.fetch(:key) }
+      drawing = browser.evaluate(MEASURE, index, step.slots.keys, keys) #: drawing
+      bg = %(<p:bg><p:bgPr><a:solidFill><a:srgbClr val="#{drawing.fetch("background")}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>)
+      shapes = drawing.fetch("shapes").each_with_index.map { |box, i| shape(box, i + 2) }
+      [bg, shapes.join]
+    end
+
+    def self.shape(box, id)
+      x, y, width, height = [box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height")].map { |px| (px * 9525).round }
+      runs = box.fetch("runs").map do |run|
+        props = %(sz="#{run.fetch("size").clamp(100, 400_000)}" b="#{run.fetch("bold") ? 1 : 0}" i="#{run.fetch("italic") ? 1 : 0}")
+        props << ' u="sng"' if run.fetch("underline")
+        font = CGI.escapeHTML(run.fetch("font"))
+        rpr = %(<a:rPr #{props}><a:solidFill><a:srgbClr val="#{run.fetch("color")}"/></a:solidFill><a:latin typeface="#{font}"/><a:ea typeface="#{font}"/><a:cs typeface="#{font}"/></a:rPr>)
+        run.fetch("text").split("\n", -1).map { |line| "<a:r>#{rpr}<a:t>#{CGI.escapeHTML(line)}</a:t></a:r>" }.join("<a:br/>")
+      end
+      <<~XML
+        <p:sp><p:nvSpPr><p:cNvPr id="#{id}" name="#{CGI.escapeHTML(box.fetch("name"))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+        <p:spPr><a:xfrm><a:off x="#{x}" y="#{y}"/><a:ext cx="#{width}" cy="#{height}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
+        <p:txBody><a:bodyPr lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/><a:p>#{runs.join}</a:p></p:txBody></p:sp>
+      XML
+    end
+    private_class_method :shape
+  end
+end

@@ -14,7 +14,7 @@ module Suada
       private_class_method :new, :[]
       private :with
 
-      def self.map(parsed, layouts, resolver = AssetResolver.new(parsed), components = Components.new(parsed.path))
+      def self.map(parsed, layouts, resolver = AssetResolver.new(parsed), components = Components.new(parsed.path, parsed.plugins.slots))
         parsed => Parsed
         new(parsed, layouts, resolver, components)
       end
@@ -76,11 +76,11 @@ module Suada
       def settings = parsed.settings
     end
 
-    class Rendered < Data.define(:path, :settings, :slides, :css, :assets, :inputs, :layouts, :traces, :keys)
+    class Rendered < Data.define(:path, :settings, :slides, :css, :assets, :inputs, :layouts, :traces, :keys, :plugins)
       private_class_method :new, :[]
       private :with
 
-      def self.render(checked, cache: nil, preview: false, errors: nil, moved: nil)
+      def self.render(checked, cache: nil, preview: false, errors: nil, moved: nil, stylesheets: {})
         checked => Checked
         path = checked.parsed.path
         frames = {} #: Hash[Parser::Slide, Array[Mapper::Frame]]
@@ -135,13 +135,14 @@ module Suada
         end
         cache&.replace(next_cache)
         raise BuildErrors.new(errors.errors) if errors && !errors.errors.empty?
-        stylesheets = checked.resolver.files(:css)
-        css = Theme.build(stylesheets, checked.slides, checked.layouts, keys, tones.to_a, fonts: checked.resolver.font_urls)
+        css_files = checked.resolver.files(:css)
+        css = Theme.build(css_files, checked.slides, checked.layouts, keys, tones.to_a, fonts: checked.resolver.font_urls, stylesheets:)
         assets.merge!(checked.resolver.font_assets)
+        assets.merge!(checked.parsed.plugins.assets)
         layout_partials = checked.layouts.flat_map { |layout| layout.partials.keys }
         components = checked.slides.flat_map(&:component_layouts).map(&:file)
         inputs = (checked.resolver.inputs + layout_partials + components + assets.values).uniq
-        new(path, checked.settings, slides.freeze, css.freeze, assets.freeze, inputs.freeze, checked.layouts, checked.traces, keys.freeze)
+        new(path, checked.settings, slides.freeze, css.freeze, assets.freeze, inputs.freeze, checked.layouts, checked.traces, keys.freeze, checked.parsed.plugins)
       end
     end
   end
@@ -166,6 +167,8 @@ module Suada
     end
 
     class Session
+      attr_reader :parsed_deck, :layouts
+
       def initialize(path, preview: false)
         @path = File.expand_path(path)
         @preview = preview
@@ -174,36 +177,44 @@ module Suada
         @mappings.compare_by_identity
         @renders = {}
         @layouts = []
-        @components = Components.new(@path)
+        @components = nil
       end
 
-      def compile
+      def compile(text: nil, stylesheets: {})
+        @parsed_deck = nil
         errors = Diagnostics::Collection.new(@path)
-        source = Source.read(@path)
+        source = text ? Source.from_text(@path, text) : Source.read(@path)
         settings = Frontmatter.parse(source)
-        @parsed.clear unless settings == @settings
+        if settings != @settings || !settings.fetch(:plugins, []).empty?
+          @parsed.clear
+          @layouts = []
+          @components = nil
+        end
         @settings = settings.dup
         moved = {} #: Hash[Integer, Parser::Slide]
         parsed = Deck::Parsed.parse(source, settings, cache: @parsed, errors:, moved:)
+        @parsed_deck = parsed
+        components = @components ||= Components.new(@path, parsed.plugins.slots)
         resolver = AssetResolver.new(parsed)
         files = resolver.files(:layouts)
         layouts = files.filter_map do |file|
           errors.recover do
             html = AssetResolver.read(file)
             @layouts.find { |layout| layout.file == file && layout.html == html && Pipeline.current_partials?(layout) } ||
-              Pipeline.parse_layout(file, html)
+              Pipeline.parse_layout(file, html, parsed.plugins.slots)
           end
         end
         raise BuildErrors.new(errors.errors) if layouts.size != files.size
-        if @components.invalidate! || layouts.size != @layouts.size || layouts.zip(@layouts).any? { |layout, old| !layout.equal?(old) }
+        if components.invalidate! || layouts.size != @layouts.size || layouts.zip(@layouts).any? { |layout, old| !layout.equal?(old) }
           @mappings.clear
           @renders.clear
         end
         @layouts = layouts.freeze
-        mapped = Deck::Mapped.map(parsed, @layouts, resolver, @components)
+        mapped = Deck::Mapped.map(parsed, @layouts, resolver, components)
         checked = Deck::Checked.check(mapped, cache: @mappings, errors:)
-        Deck::Rendered.render(checked, cache: @renders, preview: @preview, errors:, moved:)
-      rescue BuildErrors
+        Deck::Rendered.render(checked, cache: @renders, preview: @preview, errors:, moved:, stylesheets:)
+      rescue BuildErrors => failure
+        failure.errors.each { |error| error.locate(source.lines) if source && error.is_a?(UnknownLayout) }
         raise
       rescue BuildError => error
         raise unless errors
@@ -212,8 +223,8 @@ module Suada
       end
     end
 
-    def self.parse_layout(file, html)
-      LayoutParser.parse(name: File.basename(file, File.extname(file)), html:, file:)
+    def self.parse_layout(file, html, slots = {})
+      LayoutParser.parse(name: File.basename(file, File.extname(file)), html:, file:, aliases: slots)
     end
 
     def self.current_partials?(layout)
@@ -228,7 +239,7 @@ module Suada
       parsed = Parser.parse(path)
       resolver = AssetResolver.new(parsed)
       layouts = resolver.files(:layouts).map do |file|
-        parse_layout(file, AssetResolver.read(file))
+        parse_layout(file, AssetResolver.read(file), parsed.plugins.slots)
       end
       mapped = Deck::Mapped.map(parsed, layouts.freeze, resolver)
       Deck::Rendered.render(Deck::Checked.check(mapped))

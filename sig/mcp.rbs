@@ -1,0 +1,26 @@
+module Suada
+  class MCP
+    PROTOCOL: String
+    SYNTAX: String
+    type parameter = { type: String, description: String, ?minimum: Integer }
+    EMPTY: Hash[String, parameter]
+    PATH: parameter
+    KEY: parameter
+    STEP: parameter
+    POSITION: Hash[String, parameter]
+    TOOLS: Hash[String, [String, Hash[String, parameter]]]
+    @root: String
+    @state: :new | :initializing | :ready
+    def initialize: (String) -> void
+    def run: () -> void
+
+    private
+    type reply = Hash[Symbol, untyped]
+    def response: (String) -> reply?
+    def error: (String | Integer | nil, Integer, String) -> reply
+    def list: () -> Array[reply]
+    def deck_path: (String) -> String
+    def invoke: (String, untyped) -> reply
+    def text: (String) -> reply
+  end
+end

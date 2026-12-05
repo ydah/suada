@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Suada public manifest v3",
+  "type": "object",
+  "required": ["version", "generator", "generatorVersion", "title", "lang", "slideCount", "aspectRatio", "canvasWidth", "canvasHeight", "sections", "slides", "plans", "notesVersion", "plugins"],
+  "properties": {
+    "version": { "const": 3 },
+    "generator": { "const": "suada" },
+    "generatorVersion": { "type": "string" },
+    "title": { "type": "string" },
+    "lang": { "type": "string" },
+    "slideCount": { "type": "integer", "minimum": 0 },
+    "aspectRatio": { "type": "string" },
+    "canvasWidth": { "type": "integer", "minimum": 1 },
+    "canvasHeight": { "type": "integer", "minimum": 1 },
+    "plannedDurationMs": { "type": "integer", "minimum": 0 },
+    "sections": { "type": "array", "items": { "type": "object" } },
+    "slides": { "type": "array", "items": { "$ref": "#/$defs/slide" } },
+    "plans": {
+      "type": "object",
+      "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/plan" } }
+    },
+    "notesVersion": { "enum": [1, 2] },
+    "plugins": { "type": "array", "items": { "$ref": "#/$defs/runtime" } }
+  },
+  "$defs": {
+    "slide": {
+      "type": "object",
+      "required": ["index", "key", "src", "steps", "transition", "hasNotes", "skip"],
+      "properties": {
+        "index": { "type": "integer", "minimum": 0 },
+        "key": { "type": "string" },
+        "src": { "type": "string" },
+        "steps": { "type": "integer", "minimum": 1 },
+        "transition": { "type": "string" },
+        "hasNotes": { "type": "boolean" },
+        "skip": { "type": "boolean" }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "required": ["src", "integrity"],
+      "properties": {
+        "src": { "type": "string" },
+        "integrity": { "type": "string", "pattern": "^sha256-[A-Za-z0-9+/]{43}=$" }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "required": ["persist", "enter", "exit", "derive"],
+      "properties": {
+        "persist": { "type": "array", "items": { "type": "string" } },
+        "exit": { "type": "array", "items": { "type": "string" } },
+        "enter": { "type": "array", "items": { "$ref": "#/$defs/entry" } },
+        "derive": { "type": "array", "items": { "$ref": "#/$defs/derivation" } }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "required": ["key", "in", "delay"],
+      "properties": {
+        "key": { "type": "string" },
+        "in": { "type": "string" },
+        "delay": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "derivation": {
+      "type": "object",
+      "required": ["key", "from", "fromStep"],
+      "properties": {
+        "key": { "type": "string" },
+        "from": { "type": "string" },
+        "fromStep": { "type": ["integer", "null"], "minimum": 1 }
+      }
+    }
+  }
+}
