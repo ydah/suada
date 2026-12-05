@@ -9,13 +9,13 @@ require_relative "parser/source_lines"
 
 module Suada
   module Deck
-    class Parsed < Data.define(:path, :settings, :slides)
+    class Parsed < Data.define(:path, :settings, :slides, :plugins)
       private_class_method :new, :[]
 
       def self.parse(source, settings = Frontmatter.parse(source), cache: nil, errors: nil, moved: nil)
         parser = Parser.new(source, settings)
         slides = parser.slides(cache:, errors:, moved:)
-        new(source.path, settings, slides)
+        new(source.path, settings, slides, parser.plugins)
       end
     end
   end
@@ -37,11 +37,17 @@ module Suada
 
     def self.parse(path = "deck.md") = Deck::Parsed.parse(Source.read(path))
 
+    attr_reader :plugins
+
     def initialize(source, settings)
       @source = source
       @settings = settings
       @options = { extension: EXTENSIONS, render: { hardbreaks: settings.fetch(:breaks), unsafe: false } }
-      @classifier = BlockClassifier.new(source, @options)
+      @plugins = Plugins.for(source.path, settings)
+      unless @plugins.transitions.include?(settings.fetch(:transition))
+        Plugins.fail!(source.path, settings.dig(:lines, :transition), "unknown transition '#{settings.fetch(:transition)}'")
+      end
+      @classifier = BlockClassifier.new(source, @options, @plugins)
     end
 
     def slides(cache: nil, errors: nil, moved: nil)
@@ -122,14 +128,14 @@ module Suada
       fragments = [] #: Array[Fragment::part]
       footnotes = {} #: Footnotes::definitions
       blocks = Footnotes.parse(lines, first, protected_lines, @options) if lines.any? { |item| item.include?("[^") }
-      StepSplitter.each(lines, first, protected_lines, @source.path) do |chunk, start, n, attrs|
+      StepSplitter.each(lines, first, protected_lines, @source.path, @plugins.transitions) do |chunk, start, n, attrs|
         step_number = n
         if chunk.all? { |item| item.strip.empty? }
           fail_at(n == 1 ? start : start - 1, "empty step", "add content or remove the +++ separator")
         end
         fragments = []
         callouts = [] #: Array[Fragment::Callout]
-        segments = SlotFence.split(chunk, start, protected_lines, @source.path)
+        segments = SlotFence.split(chunk, start, protected_lines, @source.path, @plugins.hooks.fetch(:directive).keys)
         parse_segments(segments, n, fragments, page, notes, callouts, blocks, first - 1, footnotes)
         fragments = carry(steps.fetch(-1).fragments, fragments) if attrs[:carry]
         steps << Step.new(n, start + (chunk.index { |item| !item.strip.empty? } || raise), fragments, callouts, attrs)
@@ -158,6 +164,12 @@ module Suada
     def parse_segments(segments, number, fragments, page, notes, callouts, blocks, slide_offset, footnotes, grouped: false)
       segments.each do |segment|
         attrs = segment.attrs
+        if (name = attrs[:plugin_directive])
+          source = segment.children.map(&:text).join
+          input = Plugins::Input.new(source, { value: attrs.fetch(:value) }, segment.line)
+          fragments << @plugins.run(:directive, name, input, segment.line)
+          next
+        end
         if attrs[:call]
           child = segment.children.first
           nodes, offset = child ? segment_nodes(child, blocks, slide_offset) : [[], segment.line]

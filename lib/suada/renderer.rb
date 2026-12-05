@@ -112,7 +112,11 @@ module Suada
         name = node["name"]
         items = slide.assigned.fetch(name)
         if items.empty?
-          node.remove
+          if name == "output" && slide.assigned.values.flatten.any? { |part| part.is_a?(Fragment::Code) && part.attrs[:ruby_wasm] }
+            node.replace('<output class="slot-output" aria-live="polite"></output>')
+          else
+            node.remove
+          end
         else
           node.replace(render_slot(slide.layout.slots.fetch(name), items, slide, path, images, preview:))
         end
@@ -230,6 +234,11 @@ module Suada
       code = pre.at_css("code") || raise
       code["class"] = "language-#{part.lang} highlight" if lexer
       part.attrs.slice(:k, :from, :in, :out, :delay).each { |name, value| pre["data-#{name}"] = value.to_s }
+      if (wasm = part.attrs[:ruby_wasm])
+        pre["data-ruby-wasm"] = wasm
+        pre["data-ruby-worker"] = part.attrs.fetch(:ruby_worker)
+        pre["data-ruby-source"] = part.source
+      end
       pre["data-suada-line"] = part.line.to_s unless part.attrs.empty?
       if part.attrs[:glyphs]
         pre["data-suada-glyphs"] = ""

@@ -1,0 +1,4 @@
+{
+  "scopeName": "text.html.markdown.suada",
+  "patterns": [{ "include": "text.html.markdown" }]
+}

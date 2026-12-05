@@ -8,14 +8,14 @@ module Suada
     module PageSettings
       KEYS = %w[key layout section time skip draft transition variant background].freeze
 
-      def self.parse(comment, file, line)
+      def self.parse(comment, file, line, transitions = Attributes::TRANSITIONS)
         fields = JSON.parse(comment)
         invalid = fields.keys - KEYS
         error(file, line, "unknown page setting '#{invalid.first}'") unless invalid.empty?
         fields.each do |name, value|
           valid = case name
                   when "key", "variant" then value.is_a?(String) && Attributes::KEY.match?(value)
-                  when "transition" then Attributes::TRANSITIONS.include?(value)
+                  when "transition" then transitions.include?(value)
                   when "section", "layout", "background" then value.is_a?(String) && !value.strip.empty?
                   when "skip", "draft" then [true, false].include?(value)
                   when "time" then !PlannedTime.parse(value).nil?

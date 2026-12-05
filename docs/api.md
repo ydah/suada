@@ -1,0 +1,56 @@
+# API reference
+
+## Ruby
+
+`Suada.compile(path)` returns a compiled deck and raises a `Suada::BuildError` on failure. `Suada.diagnostics(path)` returns the `BuildError` instances that can be recovered during one validation pass. Each exposes a `diagnostic` with a stable `SU` code, a message and an optional source span. See the [diagnostic schema](../lib/suada/schemas/diagnostics.json).
+
+`Suada.model(path)` returns the versioned `suada.model/1` representation. Use `suada model deck.md` to inspect the same data as JSON. The model includes private notes, source locations and slot contents. Use it within a trusted workspace.
+
+## Manifest
+
+`suada build deck.md --manifest-version 3` writes the public v3 manifest. The default is v2. Both versions include canvas dimensions, slide keys, step counts and fragment paths. V3 also includes each step's `persist`, `enter`, `exit` and `derive` lists in `plans`, alongside `notesVersion` and `plugins`. `hasNotes` indicates that a slide has notes. The manifest contains no note text.
+
+The [manifest v3 schema](../lib/suada/schemas/manifest-v3.json) defines its fields. The first entry of `plans[slideKey]` describes step 1. Plan delays are in milliseconds. Treat generated motion keys as opaque strings.
+
+## Browser
+
+The interactive deck's main viewer installs the frozen `window.Suada` API. Slide indexes start at zero and step numbers start at one.
+
+```js
+const stop = window.Suada.on("step", position => console.log(position.key, position.step));
+await window.Suada.navigate({key: "total", step: 1});
+window.Suada.state();
+stop();
+```
+
+`navigate` also accepts `next`, `prev`, `first`, `last` or `{index, step}`. `on` accepts `slide`, `step` and `mount` and returns an unsubscribe function. `version` is the Suada version that generated the deck.
+
+For recording, await `window.suadaTimeline.show(index, step, direction)` to pause the transition at its start. Pass `1` for forward, `-1` for backward and `0` to cut. `seek(milliseconds)` displays the transition at that time, clamped to its duration.
+
+## Experimental plugins
+
+Select plugins in frontmatter with `plugins: qr mermaid ruby-wasm`. Activate only the ones the deck uses. Third-party Ruby gems also require operator permission in `SUADA_TRUSTED_PLUGINS`, a space-separated list of names.
+
+| Bundled plugin | Use |
+| --- | --- |
+| `qr` | Put the value in a `qr` code fence and set an `alt` description. |
+| `mermaid` | Set `SUADA_MERMAID_JS` to a local standalone Mermaid build. Put the diagram in a `mermaid` code fence with an `alt` description. Suada renders it to SVG using Chrome. |
+| `ruby-wasm` | Set `SUADA_RUBY_WASM` to a local Ruby WASI reactor. Add `{run}` to a `ruby` code fence to show a **Run Ruby** button. The runtime is copied into the build. |
+
+An installed `suada-plugin-NAME` gem registers itself in `lib/suada-plugin-NAME.rb`. For example, a gem called `suada-plugin-caption` can add a fence named `caption`.
+
+```ruby
+Suada.plugin "caption" do |plugin|
+  plugin.fence "caption" do |input, context|
+    context.paragraph(input.source)
+  end
+end
+```
+
+The registry supports `fence`, `directive`, `slot_type`, `lint`, `transform`, `backend` and `runtime`. Return a supported Suada fragment from a fence or directive. `transform` receives a deck model and can return an updated model for `suada model`, v3 planning and custom exports. Register a browser runtime with `plugin.runtime("lib/runtime.js", transitions: ["example"])`. The runtime is a standalone ES module whose default export receives `window.Suada`. Use `on` for events and `registerTransition` for declared transition names. Suada includes an integrity digest when it packages the module.
+
+See the [example plugin gem](../spec/fixtures/plugins/suada-plugin-cards) for slot predicates, a custom output backend, a lint rule and a browser runtime.
+
+## Compatibility defaults
+
+New builds default to strict layout dispatch and legacy notes. Set `dispatch: ranked` or `notes: step` on a deck to opt in. Set `--manifest-version 3` when your consumer reads the additional fields.

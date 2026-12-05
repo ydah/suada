@@ -11,10 +11,16 @@ Frontmatter starts and ends with a line containing `---`. The opening delimiter 
 | `layouts` | An HTML file or a directory of HTML files, inside the deck or selected theme. | The `layouts/` directory next to the deck, or the built-in layout when the directory is absent. |
 | `css` | A CSS file or a directory of CSS files, inside the deck or selected theme. | The `css/` directory next to the deck, or the built-in stylesheet when the directory is absent. |
 | `theme` | A bundled theme (`light`, `dark`, `talk`) or the suffix of an installed `suada-theme-NAME` gem. | The built-in layout and CSS when the deck supplies none. |
-| `aspect_ratio` | `16:9` or `4:3`. | `16:9`. |
+| `aspect_ratio` | `16:9`, `4:3`, `9:16`, `1:1`, or `a4`. | `16:9`. |
+| `canvas` | Explicit `WIDTHxHEIGHT` in pixels. Takes precedence over `aspect_ratio`. | The dimensions of `aspect_ratio`. |
 | `lang` | A language tag such as `ja` or `en-GB`. | `en`. |
 | `breaks` | `true` renders soft line breaks as HTML line breaks. | `false`. |
 | `notes` | `legacy` combines notes as plain text. `step` renders Markdown notes for each step. | `legacy`. |
+| `dispatch` | `strict` requires a unique match. `ranked` uses layout priorities and slot use. | `strict`. |
+| `date` | An ISO calendar date such as `2026-12-05` for `data-bind="date"`. | Empty. |
+| `syntax_version` | `1` identifies a deck whose mark ranges already count graphemes. | Unversioned. |
+| `plugins` | Space-separated plugin names. See the [plugin API](api.md#experimental-plugins). | Empty. |
+| `trusted_html` | Selected plugins allowed to return raw HTML, which Suada sanitizes. | Empty. |
 | `time` | Planned duration in whole minutes or a duration such as `1h30m` or `45s`. | The sum of timed sections when present. |
 | `transition` | The default entrance transition for a slide. One of `cut`, `fade`, or `morph`. | `cut`. |
 
@@ -33,6 +39,7 @@ Use one standalone HTML comment containing a JSON object to configure a slide. P
 | `background` | A local image path. Suada centers the image and scales it to cover every step on the slide. |
 | `skip` | `true` skips the slide during presentation. The slide stays in the build. |
 | `draft` | `true` omits the slide from the build. A draft cannot start a section or also have `skip: true`. |
+| `variant` | A name that styles a particular slide variant. Matches `data-variant` on the slide section. |
 
 An ordinary standalone HTML comment is a private speaker note. In the default `legacy` mode, the presenter sees all notes on the slide as plain text. If a note follows a step separator, Suada's presenter shows how to opt in to step notes or keep the current behavior.
 
@@ -46,6 +53,7 @@ A line beginning with `+++` introduces the next step of the slide. A slide can h
 | `layout=name` | Uses a named layout for this step. Overrides the slide layout. |
 | `transition=morph`, `transition=fade`, or `transition=cut` | Sets the transition into this step. Later steps default to `morph`. |
 | `auto=800` | Advances to this step after 800 milliseconds on the preceding step. Accepts whole milliseconds from 0 through 60,000. |
+| `stagger=60` | Adds 60 milliseconds to the entry delay for each successive arriving element. |
 
 The following is the complete [steps fixture](../spec/fixtures/decks/steps/deck.md). The two steps have addresses `#sum` and `#sum/2`.
 
@@ -65,6 +73,8 @@ The following is the complete [steps fixture](../spec/fixtures/decks/steps/deck.
 
 A layout file has a single root `<section>`. Each `<slot>` declares a unique `name`, an `accepts` value, and an `arity`. Slot names use lowercase ASCII letters, digits, and hyphens. Slots cannot nest.
 
+Layout templates and partials contain passive HTML. Keep scripts, event handlers and embedded browsing contexts out of them. Use the browser plugin API for interactive behavior.
+
 | `accepts` | Content |
 | --- | --- |
 | `inline` | The inline contents of a Markdown heading. |
@@ -72,6 +82,8 @@ A layout file has a single root `<section>`. Each `<slot>` declares a unique `na
 | `list` | Lists. |
 | `code` | Code blocks. |
 | `image` | Standalone images. |
+| `table` | Markdown tables. |
+| `quote` | Block quotes. |
 | `component` | Typed component instances. |
 | `media` | Local video or audio. |
 | `text` | Reserved. Accepts no content. |
@@ -82,6 +94,7 @@ A layout file has a single root `<section>`. Each `<slot>` declares a unique `na
 | `0..1` | Zero or one. |
 | `1..*` | One or more. |
 | `0..*` | Any number. |
+| `2` or `2..4` | An exact count or inclusive range up to 99. |
 
 Suada sends the shallowest heading to `title`, code blocks to `code`, and other blocks to `body`. A standalone image goes to the layout's only image slot. Use an explicit group when the layout has several image slots. An image must occupy its own Markdown paragraph. Supported files are PNG, JPEG, GIF, WebP, and SVG. Images must stay inside the deck directory. SVGs need positive, absolute width and height.
 
@@ -99,7 +112,11 @@ Write a footnote reference as `Claim[^source]` and its definition as `[^source]:
 
 Use `::: {slot=name}` and a closing `:::` to assign blocks to a slot. An empty slot group clears carried content if the slot accepts zero items. Groups stay within one step. Only a component can open inside a slot group or another component.
 
-The step layout takes precedence over the slide layout. With neither specified, Suada chooses the only layout in the deck or the only layout whose contracts fit. Select a layout explicitly if several fit. View the choices for a step with `suada layouts DECK --explain KEY/STEP`. The [steps fixture layout](../spec/fixtures/decks/steps/layouts/basic.html) uses `title` and `body` slots. The [motion fixture](../spec/fixtures/decks/motion/deck.md) uses custom code slots and layout changes.
+Separate accepted types with spaces, as in `accepts="table quote"`. The step layout takes precedence over the slide layout. When neither is specified, `strict` requires a single match. `ranked` prefers higher `data-priority` on the layout root, fewer empty slots, then fewer declared slots. On a tie, set a priority or choose a layout explicitly. View the choices for a step with `suada layouts DECK --explain KEY/STEP`. Compare dispatch decisions before and after changing a layout with `suada layouts DECK --snapshot` and `suada layouts DECK --diff`.
+
+To insert a computed value, add `data-bind` to a leaf element outside the slots. Valid bindings are `page`, `total`, `section`, `title`, `deck-title`, and `date`. To reuse markup in layout files, use `<suada-include src="partials/footer.html"></suada-include>` with a path relative to the containing HTML file.
+
+The [steps fixture layout](../spec/fixtures/decks/steps/layouts/basic.html) uses `title` and `body` slots. The [motion fixture](../spec/fixtures/decks/motion/deck.md) uses custom code slots and layout changes.
 
 ## Typed components
 
@@ -136,6 +153,8 @@ Use `[text]{k=name}` to identify an inline span across steps. An explicit key mu
 | `k=name` | Gives a span a key. |
 | `from=name` | Starts a span at a named element in an earlier state. |
 | `in=fade`, `in=rise`, `in=draw`, or `in=none` | Sets the entrance style. |
+| `out=fade`, `out=sink`, or `out=none` | Sets the exit style. |
+| `morph=text` | Moves surviving graphemes when a keyed span's text changes. |
 | `delay=200` | Delays the entrance by 200 milliseconds. Accepts whole milliseconds from 0 through 5,000. |
 | `mark=a` | Highlights a span with tone `a`. |
 | `wipe` | Draws the highlight across the span. Requires `mark`. |
@@ -150,6 +169,9 @@ A code fence can declare a Rouge language followed by an attribute group. Fences
 | `mark-a='11 + 5'` | Marks a unique literal substring in tone `a`. Requires `glyphs`. |
 | `mark-a='2:1-4'` | Marks an inclusive range on line 2. Lines and columns start at 1. Columns count grapheme clusters. Separate multiple ranges with spaces. |
 | `wipe=a` | Draws the highlight for tone `a`. For multiple tones, quote a space-separated list. Each tone needs a corresponding `mark-TONE` attribute. |
+| `lines` | Displays source line numbers. |
+| `focus=2-3` | Emphasizes the given line or inclusive range. |
+| `diff` | Marks lines beginning with `+` or `-` as additions or deletions. |
 
 A callout is one Markdown paragraph inside `::: {call=target}` and a closing `:::`. Targets must have explicit keys in the current step. Quote a space-separated list to target multiple elements. Use `tone=b` to choose a tone and `below` to place the callout below its targets.
 
@@ -195,3 +217,5 @@ Set `--suada-morph-duration` or `--suada-enter-lag` on a slide to adjust its tim
 Build errors and layout warnings exit with status 1. Invalid options exit with 2. Unexpected errors exit with 3. A publisher returns the delegated deployment's exit status after the distribution passes validation.
 
 `suada build DECK --format json` writes a versioned diagnostic object to standard error on a build failure. Each diagnostic has an `SU` code with four digits, the message, a source span when available, and a hint for correcting the error. The default `human` format prints a source location and a hint. See the [JSON diagnostic schema](../lib/suada/schemas/diagnostics.json).
+
+Use `suada check DECK --format sarif` for a SARIF file or `--format github` for workflow annotations. Run `suada explain SU0210` to read the cause and correction for a code. Use `suada migrate DECK --dry-run` to preview mark migration, and add `--notes step` to opt in to step notes during migration.

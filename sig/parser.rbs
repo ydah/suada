@@ -49,6 +49,14 @@ module Suada
     def with_slide: (Integer? number, String? key, ?Integer? step_number) -> BuildError
   end
 
+  class UnknownLayout < BuildError
+    @name: String
+    @choices: Array[String]
+    @step_override: bool
+    def initialize: (String, Array[String], String, Parser::Slide, Parser::Step) -> void
+    def locate: (Array[String]) -> void
+  end
+
   class BuildErrors < BuildError
     attr_reader errors: Array[BuildError]
     def initialize: (Array[BuildError]) -> void
@@ -85,6 +93,7 @@ module Suada
     attr_reader dir: String
     attr_reader text: String
     attr_reader lines: Array[String]
+    def self.from_text: (string, String) -> Source
     def self.read: (string path) -> Source
     def self.new: (String, String, String, Array[String]) -> Source
   end
@@ -121,7 +130,7 @@ module Suada
 
     private
 
-    def self.value_for: (Symbol, String, Source, Integer) -> (String | Integer | bool | [Integer, Integer])
+    def self.value_for: (Symbol, String, Source, Integer) -> (String | Integer | bool | [Integer, Integer] | Array[String])
     def self.fail_at: (Source, Integer, String, ?String, ?code: String) -> bot
   end
 
@@ -235,7 +244,8 @@ module Suada
 
   module Deck
     class Parsed < Data
-      private def self.new: (String, settings, Array[Parser::Slide]) -> Parsed
+      attr_reader plugins: Plugins
+      private def self.new: (String, settings, Array[Parser::Slide], Plugins) -> Parsed
       attr_reader path: String
       attr_reader settings: Hash[Symbol, untyped]
       attr_reader slides: Array[Parser::Slide]
@@ -284,6 +294,7 @@ module Suada
       attr_reader settings: Hash[Symbol, untyped]
     end
 
+    attr_reader plugins: Plugins
     def self.parse: (?string path) -> Deck::Parsed
     def initialize: (Source source, Hash[Symbol, untyped] settings) -> void
     def slides: (?cache: cache?, ?errors: Diagnostics::Collection?, ?moved: Hash[Integer, Slide]?) -> Array[Slide]
@@ -337,7 +348,8 @@ module Suada
       @path: String
       @options: Commonmarker::options
 
-      def initialize: (Source, Commonmarker::options) -> void
+      @plugins: Plugins
+      def initialize: (Source, Commonmarker::options, Plugins) -> void
       def footnote: (Commonmarker::Node, Integer) -> [String, [Integer, String]]
       def classify: (Commonmarker::Node, Integer) -> (Fragment::block | Note | settings)
 
@@ -353,7 +365,7 @@ module Suada
     module CodeAttributes
       OPTIONS: Hash[Symbol, Attributes::rule]
 
-      def self.parse: (String, String, Integer) -> [String?, settings]
+      def self.parse: (String, String, Integer, ?Array[String]) -> [String?, settings]
 
       private
 
@@ -406,7 +418,7 @@ module Suada
     module PageSettings
       KEYS: Array[String]
 
-      def self.parse: (String, String, Integer) -> settings
+      def self.parse: (String, String, Integer, ?Array[String]) -> settings
 
       private
 
@@ -424,8 +436,8 @@ module Suada
         def self.new: (settings, Integer, String, Array[Segment]) -> Segment
       end
 
-      def self.attributes: (String, String, Integer) -> settings
-      def self.split: (Array[String], Integer, Set[Integer], String) -> Array[Segment]
+      def self.attributes: (String, String, Integer, Array[String]) -> settings
+      def self.split: (Array[String], Integer, Set[Integer], String, ?Array[String]) -> Array[Segment]
 
       private
 
@@ -435,7 +447,7 @@ module Suada
     module StepSplitter
       OPTIONS: Hash[Symbol, Attributes::rule]
 
-      def self.each: (Array[String], Integer, Set[Integer], String) { (Array[String], Integer, Integer, settings) -> void } -> void
+      def self.each: (Array[String], Integer, Set[Integer], String, ?Array[String]) { (Array[String], Integer, Integer, settings) -> void } -> void
 
       private
 

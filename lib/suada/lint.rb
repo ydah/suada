@@ -17,10 +17,19 @@ module Suada
     }.freeze
 
     def self.run(deck, path)
-      severities = configuration(path)
+      plugin_rules = deck.plugins.hooks.fetch(:lint).keys
+      severities = configuration(path, plugin_rules)
       script = File.read(File.join(__dir__ || raise, "assets", "lint.js"))
       rows = BrowserOutput.with_page(deck, path, "all") do |page, width, _height|
-        page.evaluate("const width = #{width};\n#{script}")
+        builtins = page.evaluate("const width = #{width};\n#{script}")
+        plugin_rules.each do |rule|
+          findings = deck.plugins.run(:lint, rule, page)
+          unless findings.is_a?(Array) && findings.all? { |item| item.is_a?(Hash) && item["message"].is_a?(String) }
+            Plugins.fail!(path, nil, "lint '#{rule}' must return an array of findings with message strings")
+          end
+          findings.each { |finding| builtins << finding.merge("rule" => rule) }
+        end
+        builtins
       end #: Array[row]
       used = deck.slides.flat_map { |slide| slide.steps.map(&:layout) }.uniq
       deck.layouts.each do |layout|
@@ -30,7 +39,7 @@ module Suada
       end
       rows.filter_map do |row|
         rule = row.fetch("rule")
-        code, default, help = RULES.fetch(rule)
+        code, default, help = RULES.fetch(rule) { ["SU0800", "warning", "check the #{rule} plugin rule"] }
         severity = severities.fetch(rule, default)
         next if severity == "off"
 
@@ -40,7 +49,7 @@ module Suada
       end
     end
 
-    def self.configuration(path)
+    def self.configuration(path, plugin_rules = [])
       config = File.join(File.dirname(File.expand_path(path)), "suada.yml")
       result = {} #: Hash[String, String]
       return result unless File.file?(config)
@@ -52,7 +61,7 @@ module Suada
       raise UsageError, "suada.yml lint must contain a mapping" unless values.is_a?(Hash)
 
       values.each do |name, severity|
-        unless name.is_a?(String) && RULES.key?(name) && severity.is_a?(String) && %w[error warning off].include?(severity)
+        unless name.is_a?(String) && (RULES.key?(name) || plugin_rules.include?(name)) && severity.is_a?(String) && %w[error warning off].include?(severity)
           raise UsageError, "invalid lint rule or severity in suada.yml: #{name}"
         end
 

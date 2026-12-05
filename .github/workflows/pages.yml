@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - site/**
+      - docs/**
+      - spec/fixtures/decks/**
+      - llms.txt
       - lib/**
       - exe/suada
       - Gemfile
@@ -13,6 +16,9 @@ on:
   pull_request:
     paths:
       - site/**
+      - docs/**
+      - spec/fixtures/decks/**
+      - llms.txt
       - lib/**
       - exe/suada
       - Gemfile
@@ -38,10 +44,8 @@ jobs:
         with:
           ruby-version: '3.4'
           bundler-cache: true
-      - name: Build landing page and example deck
-        run: |
-          bundle exec exe/suada build site/eclipse/deck.md -o _site
-          cp -R site/public/. _site/
+      - name: Build the site and example decks
+        run: bundle exec ruby site/build.rb _site
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site

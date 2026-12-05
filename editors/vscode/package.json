@@ -1,0 +1,19 @@
+{
+  "name": "suada",
+  "displayName": "Suada",
+  "description": "Language support and slide preview for Suada Markdown decks.",
+  "version": "0.1.0",
+  "publisher": "ydah",
+  "license": "MIT",
+  "engines": { "vscode": "^1.75.0" },
+  "categories": ["Programming Languages"],
+  "main": "./extension.js",
+  "activationEvents": ["workspaceContains:**/deck.md", "workspaceContains:**/*.suada.md", "onLanguage:suada", "onCommand:suada.preview"],
+  "capabilities": { "untrustedWorkspaces": { "supported": false } },
+  "contributes": {
+    "languages": [{ "id": "suada", "aliases": ["Suada"], "extensions": [".suada.md"], "filenames": ["deck.md"] }],
+    "grammars": [{ "language": "suada", "scopeName": "text.html.markdown.suada", "path": "./markdown.tmLanguage.json" }],
+    "commands": [{ "command": "suada.preview", "title": "Suada: Open Slide Preview" }]
+  },
+  "dependencies": { "vscode-languageclient": "8.0.2" }
+}

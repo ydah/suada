@@ -4,7 +4,7 @@ module Suada
                  ?"slide" => Integer, ?"key" => String, ?"step" => Integer }
     RULES: Hash[String, [String, String, String]]
     def self.run: (Deck::Rendered, String) -> Array[BuildError]
-    private def self.configuration: (String) -> Hash[String, String]
+    private def self.configuration: (String, ?Array[String]) -> Hash[String, String]
   end
 
   module Preflight
