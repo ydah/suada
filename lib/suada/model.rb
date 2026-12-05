@@ -41,7 +41,12 @@ module Suada
         Slide.new(slide.key, slide.index, section&.fetch("name"), opening.notes, steps, opening.span)
       end
       settings = rendered.settings.reject { |key, _| %i[lines body_start_line].include?(key) }
-      Deck.new("suada.model/1", settings, slides)
+      model = Deck.new("suada.model/1", settings, slides)
+      rendered.plugins.hooks.fetch(:transform).each_key do |name|
+        model = rendered.plugins.run(:transform, name, model)
+        Plugins.fail!(rendered.path, nil, "transform '#{name}' must return a Model::Deck") unless model.is_a?(Deck)
+      end
+      model
     end
 
     def self.key_nodes(root)

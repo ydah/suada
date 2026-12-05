@@ -1,0 +1,259 @@
+# frozen_string_literal: true
+
+require "uri"
+require_relative "lsp/keys"
+require_relative "lsp/document"
+require_relative "lsp/deck"
+
+module Suada
+  class LSP
+    EMPTY_PARAMS = {} #: params
+    EMPTY_PARAMS.freeze
+    CAPABILITIES = {
+      positionEncoding: "utf-16", textDocumentSync: { openClose: true, change: 2 },
+      completionProvider: { triggerCharacters: ["=", '"', "{"] }, hoverProvider: true,
+      definitionProvider: true, renameProvider: true, codeActionProvider: true, documentSymbolProvider: true
+    }.freeze
+
+    def self.uri(path)
+      path = path.tr("\\", "/") if Gem.win_platform?
+      path = "/#{path}" if %r{\A[A-Za-z]:/}.match?(path)
+      encoded = URI.encode_uri_component(path).gsub("%2F", "/").sub(%r{\A/([A-Za-z])%3A(?=/)}, '/\1:')
+      "file://#{encoded}"
+    end
+
+    def initialize(input = $stdin, output = $stdout)
+      @input, @output = input.binmode, output.binmode
+      @documents = {}
+      @published = {}
+      @shutdown = false
+    end
+
+    def run
+      while (frame = read_frame)
+        begin
+          message = JSON.parse(frame)
+        rescue JSON::ParserError
+          write(id: nil, error: { code: -32700, message: "Invalid JSON" })
+          next
+        end
+        unless message.is_a?(Hash) && message["jsonrpc"] == "2.0" && message["method"].is_a?(String)
+          write(id: nil, error: { code: -32600, message: "Invalid request" })
+          next
+        end
+        return @shutdown ? 0 : 1 if message["method"] == "exit"
+        handle(message)
+      end
+      0
+    rescue IOError, SystemCallError, ArgumentError => e
+      warn "suada lsp: #{e.message}"
+      1
+    end
+
+    private
+
+    def read_frame
+      size = 0
+      length = nil #: Integer?
+      loop do
+        line = @input.gets("\n", 8193)
+        return if !line && size.zero?
+        raise EOFError, "incomplete header" unless line
+        size += line.bytesize
+        raise ArgumentError, "invalid header" if size > 8192 || !line.end_with?("\r\n")
+        break if line == "\r\n"
+        name, value = line.chomp.split(":", 2)
+        raise ArgumentError, "invalid header" unless value
+        next unless name.to_s.casecmp?("Content-Length")
+        raise ArgumentError, "invalid Content-Length" if length || !/\A\s*\d{1,8}\s*\z/.match?(value)
+        length = value.to_i
+      end
+      raise ArgumentError, "invalid Content-Length" unless length && length.between?(1, Document::LIMIT * 2)
+      payload = @input.read(length)
+      raise EOFError, "incomplete body" unless payload && payload.bytesize == length
+      payload
+    end
+
+    def write(fields)
+      body = JSON.generate(fields.merge(jsonrpc: "2.0"))
+      @output.write("Content-Length: #{body.bytesize}\r\n\r\n#{body}")
+      @output.flush
+    end
+
+    def handle(message)
+      id = message["id"]
+      if @shutdown
+        write(id:, error: { code: -32600, message: "Server has shut down" }) if message.key?("id")
+        return
+      end
+      params = message["params"] || EMPTY_PARAMS
+      raise ArgumentError, "expected parameter object" unless params.is_a?(Hash)
+      result = dispatch(message.fetch("method"), params)
+      write(id:, result:) if message.key?("id")
+    rescue IndexError, ArgumentError, TypeError, URI::InvalidURIError => e
+      write(id:, error: { code: -32602, message: e.message }) if message.key?("id")
+    rescue SystemCallError, EncodingError => e
+      write(id:, error: { code: -32603, message: e.message }) if message.key?("id")
+    rescue NotImplementedError
+      write(id:, error: { code: -32601, message: "Method not found" }) if message.key?("id")
+    end
+
+    def dispatch(method, params)
+      meta = params["textDocument"] || {}
+      raise ArgumentError, "invalid textDocument" unless meta.is_a?(Hash)
+      uri = meta["uri"]
+      if method.start_with?("textDocument/") || method == "suada/preview"
+        raise ArgumentError, "expected a document URI" unless uri.is_a?(String)
+      end
+      doc = @documents[uri]
+      point = params["position"]
+      if %w[textDocument/completion textDocument/hover textDocument/definition textDocument/rename suada/preview].include?(method)
+        raise ArgumentError, "invalid position" unless point.is_a?(Hash)
+        doc&.offset(point)
+      end
+      case method
+      when "initialize" then { capabilities: CAPABILITIES, serverInfo: { name: "suada", version: VERSION } }
+      when "initialized", "$/cancelRequest" then nil
+      when "shutdown" then @shutdown = true; nil
+      when "textDocument/didOpen"
+        kind = URI.parse(uri).path.to_s.downcase.end_with?(".css") ? Document : Deck
+        doc = kind.new(uri, meta.fetch("text"), meta.fetch("version"))
+        @documents[uri] = doc
+        if doc.is_a?(Deck)
+          refresh(doc)
+        else
+          owners(doc).each { |deck| refresh(deck) }
+        end
+      when "textDocument/didChange"
+        if doc && doc.change(params.fetch("contentChanges"), meta.fetch("version"))
+          doc.is_a?(Deck) ? refresh(doc) : owners(doc).each { |deck| refresh(deck) }
+        end
+      when "textDocument/didClose"
+        @documents.delete(uri)
+        if doc.is_a?(Deck)
+          publish(doc, {})
+        elsif doc
+          owners(doc).each { |deck| refresh(deck) }
+        end
+      when "textDocument/documentSymbol" then doc.is_a?(Deck) ? doc.symbols : []
+      when "textDocument/completion" then doc.is_a?(Deck) ? doc.completion(point) : []
+      when "textDocument/hover" then doc.hover(point) if doc.is_a?(Deck)
+      when "suada/preview" then doc.preview(point) if doc.is_a?(Deck)
+      when "textDocument/definition", "textDocument/rename"
+        navigation(doc, point, method, params["newName"]) if doc
+      when "textDocument/codeAction"
+        area = params.fetch("range")
+        raise ArgumentError, "invalid range" unless area.is_a?(Hash)
+        doc&.offset(area.fetch("start"))
+        doc&.offset(area.fetch("end"))
+        doc ? actions(uri, area) : []
+      else raise NotImplementedError
+      end
+    end
+
+    def document_for(path)
+      @documents.values.find { |doc| doc.path == path } || Document.new(LSP.uri(path), File.read(path, Document::LIMIT + 1, encoding: "utf-8"))
+    end
+
+    def refresh(deck)
+      stylesheets = @documents.values.select(&:css?).to_h { |css| [css.path, css.text] }
+      deck.compile(stylesheets)
+      grouped = {} #: published
+      deck.errors.each do |error|
+        value = error.diagnostic
+        doc = error.file && error.file != deck.path && File.file?(error.file) ? document_for(error.file) : deck
+        range = doc.span_range(value.span.to_h)
+        item = { range:, severity: { "warning" => 2, "info" => 3 }.fetch(value.severity, 1),
+                 code: value.code, source: "suada", message: "#{value.message}\n#{value.help}" }
+        (grouped[doc.uri] ||= []) << [item, value.fixes]
+      end
+      publish(deck, grouped.merge(deck.uri => grouped.fetch(deck.uri, [])))
+    end
+
+    def publish(deck, current)
+      old = @published.delete(deck.uri) || {}
+      @published[deck.uri] = current unless current.empty?
+      (old.keys | current.keys).each do |uri|
+        diagnostics = @published.values.flat_map { |group| group.fetch(uri, []).map(&:first) }.uniq
+        params = { uri:, diagnostics: } #: object
+        params[:version] = deck.version if uri == deck.uri
+        write(method: "textDocument/publishDiagnostics", params:)
+      end
+    end
+
+    def actions(uri, range)
+      start, finish = %w[start end].map { |k| range.fetch(k).values_at("line", "character") }
+      @published.values.flat_map do |group|
+        group.fetch(uri, []).flat_map do |diagnostic, fixes|
+          at = diagnostic.fetch(:range)
+          next [] if (at[:end].values_at(:line, :character) <=> start).negative? || (at[:start].values_at(:line, :character) <=> finish).positive?
+          fixes.map do |fix|
+            changes = {} #: Hash[String, Array[object]]
+            fix.fetch(:edits).each do |edit|
+              span = edit.fetch(:span)
+              doc = document_for(span.fetch(:file))
+              (changes[doc.uri] ||= []) << { range: doc.span_range(span), newText: edit.fetch(:text) }
+            end
+            { title: fix.fetch(:title), kind: "quickfix", diagnostics: [diagnostic], edit: { changes: } }
+          end
+        end
+      end.uniq
+    end
+
+    def owners(doc)
+      @documents.values.filter_map { |d| d if d.is_a?(Deck) && d.stylesheets.include?(doc.path) }
+    end
+
+    def neighboring_deck(doc)
+      dir = File.dirname(doc.path)
+      [dir, File.dirname(dir)].each do |folder|
+        path = File.join(folder, "deck.md")
+        next unless File.file?(path)
+        source = document_for(path)
+        deck = Deck.new(source.uri, source.text, 0)
+        deck.compile
+        return deck if deck.stylesheets.include?(doc.path)
+      end
+      nil
+    end
+
+    def navigation(doc, point, method, new_name)
+      token = doc.token_at(point)
+      return unless token
+      decks = if doc.is_a?(Deck)
+                [doc]
+              else
+                owners(doc)
+              end
+      if decks.empty? && doc.css? && (deck = neighboring_deck(doc))
+        decks << deck
+      end
+      docs = (decks + decks.flat_map(&:stylesheets).uniq.map { |file| document_for(file) }).uniq(&:uri)
+      locations = docs.flat_map do |source|
+        source.tokens.filter_map do |t|
+          next unless t.kind == token.kind && t.name == token.name
+          [t, { uri: source.uri, range: source.range(t.start, t.finish) }] #: [Keys::Token, object]
+        end
+      end
+      definitions = locations.select { |t, _| t.definition }
+      if method == "textDocument/definition"
+        if definitions.empty? && token.kind == :slide
+          return decks.filter_map do |deck|
+            slide = deck.symbols.flat_map { |s| s[:children] || [s] }.find { |s| s[:name] == token.name }
+            { uri: deck.uri, range: slide.fetch(:selectionRange) } if slide
+          end
+        end
+        definitions.sort_by! { |t, loc| [loc[:uri] == doc.uri ? 0 : 1, t.start <= token.start ? 0 : 1, (t.start - token.start).abs] }
+        return definitions.map { |_, loc| loc }
+      end
+      return if definitions.empty?
+      raise ArgumentError, "invalid explicit key" unless new_name.is_a?(String) && Attributes::KEY.match?(new_name)
+      if new_name != token.name && decks.any? { |deck| deck.tokens.any? { |t| t.definition && t.kind == token.kind && t.name == new_name } }
+        raise ArgumentError, "key '#{new_name}' already exists"
+      end
+      changes = {} #: Hash[String, Array[object]]
+      locations.each { |_, loc| (changes[loc[:uri]] ||= []) << { range: loc[:range], newText: new_name } }
+      { changes: }
+    end
+  end
+end

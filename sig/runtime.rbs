@@ -17,20 +17,35 @@ module Suada
   module BrowserOutput
     def self.pdf: (Deck::Rendered, String, String, ?steps: String, ?notes: bool) -> void
     def self.images: (Deck::Rendered, String, String, steps: String, format: String) -> void
+    def self.selected_steps: (Deck::Rendered, String) -> Array[[Renderer::Slide, Renderer::Step]]
+    def self.step_png: (Deck::Rendered, Renderer::Slide, Renderer::Step) -> String
     def self.each_image: (Deck::Rendered, String, ?steps: String, ?format: String) { (Renderer::Slide, Renderer::Step, String) -> void } -> void
     def self.notes_for: (Deck::Rendered, Renderer::Slide, Renderer::Step) -> String
     def self.save_file: (String) { (String) -> void } -> void
     def self.cover: (Deck::Rendered, String) -> bool
     def self.handout: (Deck::Rendered, String, String, ?notes: bool) -> void
     def self.with_page: [T] (Deck::Rendered, String, String, ?print: bool, ?notes: bool) { (Ferrum::Page, Integer, Integer) -> T } -> T
+    def self.launch_browser: (Integer, Integer, ?local_authority: String?) -> Ferrum::Browser
     def self.lint: (Deck::Rendered, String) -> Array[String]
 
     private
 
-    def self.selected_steps: (Deck::Rendered, String) -> Array[[Renderer::Slide, Renderer::Step]]
     def self.mark_private_pdf: (String) -> void
     def self.render_page: [T] (Deck::Rendered, String, Array[[Renderer::Slide, Renderer::Step]], ?print: bool, ?notes: bool) { (Ferrum::Page, Integer, Integer) -> T } -> T
-    def self.launch_browser: (Integer, Integer, ?local_authority: String?) -> Ferrum::Browser
+  end
+
+  module EditablePptx
+    type run = { "text" => String, "font" => String, "size" => Integer, "color" => String,
+                 "bold" => bool, "italic" => bool, "underline" => bool }
+    type pixels = Integer | Float
+    type box = { "name" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "runs" => Array[run] }
+    type drawing = { "background" => String, "shapes" => Array[box] }
+    MEASURE: String
+    MORPH: String
+
+    def self.measure: (Ferrum::Page, Integer, Model::Step) -> [String, String]
+    private
+    def self.shape: (box, Integer) -> String
   end
 
   module Pptx
@@ -41,11 +56,12 @@ module Suada
     COLOR_MAP: String
     CONTENT: String
 
-    def self.write: (Deck::Rendered, String, String, ?steps: String, ?notes: bool) -> void
+    def self.write: (Deck::Rendered, String, String, ?steps: String, ?notes: bool, ?editable: bool) -> void
     private
+    def self.each_slide: (Deck::Rendered, String, String, bool, Integer, Integer) { (Renderer::Slide, Renderer::Step, String, String?) -> void } -> void
     def self.add: (Zip::OutputStream, String, String) -> void
     def self.relationships: (Zip::OutputStream, String, String, Array[Array[String]]) -> void
-    def self.page: (String, String, ?String, ?String) -> String
+    def self.page: (String, String, ?String, ?String, ?String) -> String
     def self.masters: (Zip::OutputStream, Hash[String, String], bool) -> void
     def self.picture: (Integer, Integer, String) -> String
     def self.note_shape: (String) -> String
@@ -63,7 +79,7 @@ module Suada
 
   module CLI
     type options = { theme: String, dir: String, port: Integer, open: bool, ?out: String,
-                     ?export: String, ?notes: bool, ?fps: Integer, ?hold: Float, ?steps: String, ?single_file: String, ?manifest_version: Integer, ?watch: bool, ?format: String, ?explain: String, ?editor: String, ?remote: bool, ?snapshot: bool, ?diff: bool, ?screen: String, ?dry_run: bool, ?notes_mode: String }
+                     ?root: String, ?export: String, ?editable: bool, ?notes: bool, ?fps: Integer, ?hold: Float, ?steps: String, ?single_file: String, ?manifest_version: Integer, ?watch: bool, ?format: String, ?explain: String, ?editor: String, ?remote: bool, ?snapshot: bool, ?diff: bool, ?screen: String, ?dry_run: bool, ?notes_mode: String }
 
     COMMANDS: Hash[String, String]
     DIAGNOSTIC_COMMANDS: Array[String]

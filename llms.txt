@@ -1,0 +1,15 @@
+# Suada
+
+> Suada compiles Markdown presentations against HTML layout slot contracts. Use the checker to repair errors before building the distribution.
+
+## Authoring
+
+- [Syntax reference](https://github.com/ydah/suada/blob/main/docs/syntax.md) covers Markdown, slots, steps, themes and motion.
+- [Complete step example](https://github.com/ydah/suada/blob/main/spec/fixtures/decks/steps/deck.md) shows a keyed slide with two steps.
+- [CLI reference](https://github.com/ydah/suada/blob/main/README.md) describes installation and commands.
+
+## Feedback
+
+- Run `suada check deck.md --format json`. Read the JSON report from stderr. Each diagnostic identifies its code, source span and suggested repair.
+- Start `suada mcp --root /path/to/decks` for stdio tools. Use `syntax` for the installed version, `layouts` for the deck's contracts, `check` after editing, `explain` for layout selection and `render_step` for a PNG.
+- [Generation evaluation](https://github.com/ydah/suada/tree/main/eval) contains prompts and a reproducible one-repair evaluation.

@@ -5,10 +5,10 @@ require "uri"
 
 module Suada
   module Theme
-    def self.build(paths, slides, layouts, keys, tones, fonts: {})
+    def self.build(paths, slides, layouts, keys, tones, fonts: {}, stylesheets: {})
       by_key = slides.group_by { |frame| frame.source.key }
       slots = (layouts + slides.flat_map(&:component_layouts)).flat_map { |layout| layout.slots.keys }.uniq
-      paths.map { |path| Stylesheet.new(path, by_key, slots, keys, tones, fonts).build }.join("\n")
+      paths.map { |path| Stylesheet.new(path, by_key, slots, keys, tones, fonts).build(stylesheets[path]) }.join("\n")
     end
 
     class Stylesheet
@@ -22,8 +22,8 @@ module Suada
         @line_ends = []
       end
 
-      def build
-        original = AssetResolver.read(@path)
+      def build(original = nil)
+        original ||= AssetResolver.read(@path)
         # Crass positions count characters after CSS newline preprocessing.
         css = original.gsub(/\r\n|[\r\f]/, "\n")
         offset = 0

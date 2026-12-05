@@ -1,0 +1,48 @@
+name: Browser compatibility
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  viewer:
+    name: Viewer on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+      - run: npm ci --prefix spec/browser --ignore-scripts
+      - name: Install browsers and Linux libraries
+        if: runner.os == 'Linux'
+        run: node spec/browser/node_modules/playwright/cli.js install --with-deps --only-shell chromium firefox webkit
+      - name: Install browsers on macOS
+        if: runner.os == 'macOS'
+        run: node spec/browser/node_modules/playwright/cli.js install --only-shell chromium firefox webkit
+      - run: npm test --prefix spec/browser
+
+  windows-cli:
+    name: CLI path handling on Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+      - run: bundle exec ruby exe/suada check spec\fixtures\decks\motion\deck.md --format json
+      - run: bundle exec rspec spec/integration/lsp_spec.rb

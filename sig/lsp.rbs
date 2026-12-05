@@ -1,0 +1,85 @@
+module Suada
+  class LSP
+    type params = Hash[String, untyped]
+    type object = Hash[Symbol, untyped]
+    type point = { line: Integer, character: Integer }
+    type location_range = { start: point, end: point }
+    type published = Hash[String, Array[[object, Array[untyped]]]]
+    EMPTY_PARAMS: params
+    CAPABILITIES: object
+    @input: IO
+    @output: IO
+    @documents: Hash[String, Document]
+    @published: Hash[String, published]
+    @shutdown: bool
+    def self.uri: (String) -> String
+    def initialize: (?IO, ?IO) -> void
+    def run: () -> Integer
+    private def read_frame: () -> String?
+    private def write: (object) -> void
+    private def handle: (params) -> void
+    private def dispatch: (String, params) -> untyped
+    private def document_for: (String) -> Document
+    private def refresh: (Deck) -> void
+    private def publish: (Deck, published) -> void
+    private def actions: (String, params) -> Array[object]
+    private def neighboring_deck: (Document) -> Deck?
+    private def owners: (Document) -> Array[Deck]
+    private def navigation: (Document, params, String, String?) -> (object | Array[object])?
+
+    class Document
+      LIMIT: Integer
+      attr_reader path: String
+      attr_reader uri: String
+      attr_reader text: String
+      attr_reader lines: Array[String]
+      attr_reader version: Integer?
+      @starts: Array[Integer]
+      @tokens: Array[Keys::Token]?
+      def initialize: (String, String, ?Integer?) -> void
+      def replace: (String) -> void
+      def change: (Array[params], Integer) -> bool
+      def offset: (params) -> Integer
+      def position: (Integer) -> point
+      def range: (Integer, Integer) -> location_range
+      def line_range: (Integer, ?Integer) -> location_range
+      def span_range: (object) -> location_range
+      def css?: () -> bool
+      def tokens: () -> Array[Keys::Token]
+      def token_at: (params) -> Keys::Token?
+    end
+
+    class Deck < Document
+      @session: Pipeline::Session
+      @rendered: Suada::Deck::Rendered?
+      attr_reader errors: Array[BuildError]
+      def initialize: (String, String, Integer) -> void
+      def compile: (?Hash[String, String]) -> void
+      def stylesheets: () -> Array[String]
+      def slide_step: (params) -> [Parser::Slide, Parser::Step]?
+      def hover: (params) -> object?
+      def preview: (params) -> object?
+      def symbols: () -> Array[object]
+      def completion: (params) -> Array[object]
+    end
+
+    class Keys
+      class Token < Data
+        attr_reader kind: Symbol
+        attr_reader name: String
+        attr_reader start: Integer
+        attr_reader finish: Integer
+        attr_reader definition: bool
+        def self.new: (Symbol, String, Integer, Integer, bool) -> Token
+      end
+      ATTRS: Regexp
+      attr_reader tokens: Array[Token]
+      def initialize: (String, bool) -> void
+      private def markdown: (String) -> void
+      private def attributes: (String, Integer) -> void
+      private def css_rules: (Array[Crass::node]) -> void
+      private def css_selectors: (Array[Crass::node]) -> void
+      private def add: (Symbol, String, Integer, bool) -> void
+    end
+  end
+end

@@ -7,9 +7,12 @@ require_relative "asset_resolver"
 
 module Suada
   module LayoutParser
+    ACTIVE_ELEMENTS = "script, iframe, object, embed, link, base, meta".freeze
+    ACTIVE_URLS = %w[href src action formaction].freeze
+
     module_function
 
-    def parse(name:, html:, file:)
+    def parse(name:, html:, file:, aliases: {})
       doc = Nokogiri::HTML5.fragment(html)
       partials = {} #: Layout::partials
       if doc.at_css("suada-include")
@@ -25,6 +28,16 @@ module Suada
                              message: "layout must have exactly one section at its root",
                              help: "wrap the layout in a single <section> element")
       end
+      active_node = doc.at_css(ACTIVE_ELEMENTS) || doc.css("*").find do |node|
+        node.attribute_nodes.any? do |attr|
+          attr.name.start_with?("on", "data-ruby-") || attr.name == "srcdoc" ||
+            (ACTIVE_URLS.include?(attr.name) && attr.value.gsub(/[[:space:][:cntrl:]]+/, "").match?(/\A(?:javascript|vbscript):/i))
+        end
+      end
+      if active_node
+        raise BuildError.new(kind: :layout, file:, line: active_node.line, message: "layout contains active HTML",
+                             help: "remove scripts, handlers, embeds, executable URLs, and reserved Ruby runtime attributes")
+      end
       priority = section["data-priority"]
       if priority && !/\A-?[0-9]+\z/.match?(priority)
         raise BuildError.new(kind: :layout, file:, line: section.line, message: "layout priority must be an integer",
@@ -37,13 +50,13 @@ module Suada
                              help: "bind #{Layout::BINDINGS.join(', ')} on an element outside the slide root and slots")
       end
 
-      template(name, html, file, section, partials)
+      template(name, html, file, section, partials, aliases:)
     end
 
-    def template(name, html, file, section, partials = Layout::EMPTY_PARTIALS)
+    def template(name, html, file, section, partials = Layout::EMPTY_PARTIALS, aliases: {})
       slots = {} #: Hash[String, SlotContract]
       section.css("slot").each do |node|
-        slot = contract(node, file)
+        slot = contract(node, file, aliases)
         if slots.key?(slot.name) || node.ancestors.any? { |parent| parent.name == "slot" }
           raise BuildError.new(kind: :layout, file:, line: node.line, message: "duplicate or nested slot '#{slot.name}'",
                                help: "give each slot a unique name and place it outside other slots")
@@ -94,10 +107,10 @@ module Suada
       raise BuildError.new(kind: :layout, file: requested, message: e.message, help: "check the layout partial path")
     end
 
-    def contract(node, file)
+    def contract(node, file, aliases)
       name, accepts, raw_arity = %w[name accepts arity].map { |attr| node[attr] }
       names = accepts.to_s.split
-      types = names.filter_map { |type| ACCEPTS.keys.find { |candidate| candidate.to_s == type } }
+      types = names.filter_map { |type| aliases[type]&.base || ACCEPTS.keys.find { |candidate| candidate.to_s == type } }
       arity = Arity.parse(raw_arity.to_s)
       unless name && Attributes::KEY.match?(name) && !types.empty? && types.size == names.size && arity
         raise BuildError.new(kind: :layout, code: "SU0301", file:, line: node.line,
@@ -105,8 +118,11 @@ module Suada
                              help: "use a name matching [a-z0-9-]+, one or more types (#{ACCEPTS.keys.join(', ')}), and arity n, n..m, or n..* between 0 and 99")
       end
 
+      if names.any? { |type| aliases.key?(type) }
+        rules = names.zip(types).map { |type, base| aliases.fetch(type) { Plugins::SlotType.new(base || raise, nil) } }
+      end
       types.uniq!
-      SlotContract.new(name:, accepts: types.one? ? types.fetch(0) : types.freeze, arity:, line: node.line)
+      SlotContract.new(name:, accepts: types.one? ? types.fetch(0) : types.freeze, arity:, line: node.line, rules:, label: (names.join(" ") if rules))
     end
   end
 end
