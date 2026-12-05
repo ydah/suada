@@ -1,5 +1,7 @@
 # Browser release checks
 
+Run `SUADA_BROWSER_TEST=1 bundle exec rspec spec/integration/live_browser_spec.rb spec/integration/steps_browser_spec.rb spec/integration/preview_updates_spec.rb` for the browser checks below. Run `bundle exec rspec spec/suada/remote_session_spec.rb` for role permissions, controller-only notes, and state replay. The remote browser test uses separate Chrome contexts on loopback.
+
 Use a three-slide deck with two sections, a skipped middle slide, and speaker notes in Japanese. Run the commands from the deck directory.
 
 - Run `suada preview`. Navigate to the last slide, save a change and confirm the text updates and the URL retains its slide key.
@@ -14,3 +16,5 @@ Use a three-slide deck with two sections, a skipped middle slide, and speaker no
 For a multi-step deck, open a URL ending in `#sum/2`. Go back to step 1, advance into the following slide, then go back to the last step of the preceding slide. Check that preview reloads keep the hash and that the presenter and audience show the same step. Export with `--steps all` and compare the page count with the total number of steps.
 
 Play the [motion catalog](motion-catalog.md) from `#heading` to `#reduced`. Compare the marker and callout in the browser with their printed positions. Switch the operating system or browser to reduced motion, reopen `#marker/2` and confirm that the finished marker is visible immediately.
+
+For a venue check, run `suada present --remote` on a trusted LAN. Scan the controller QR with a phone and open the viewer QR on another device. Advance a step, draw, toggle blackout, and reconnect the viewer. Use the phone and projector together to check the 100 ms target on the venue network.

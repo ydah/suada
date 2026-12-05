@@ -33,7 +33,7 @@ module Suada
       def fragments = steps.first.fragments
       def notes = speaker_notes.map(&:text).join("\n\n")
     end
-    EXTENSIONS = { header_ids: nil, table: true, autolink: true, strikethrough: true, footnotes: true }.freeze
+    EXTENSIONS = { header_ids: nil, table: true, autolink: true, strikethrough: true, footnotes: true, math_dollars: true }.freeze
 
     def self.parse(path = "deck.md") = Deck::Parsed.parse(Source.read(path))
 
@@ -104,7 +104,7 @@ module Suada
     def protected_markdown(doc, first)
       protected_lines = Set.new
       doc.walk do |node|
-        next unless %i[code_block html_block].include?(node.type)
+        next unless %i[code_block html_block math].include?(node.type)
         position = node.source_position
         from = position.fetch(:start_line)
         to = position.fetch(:end_line)

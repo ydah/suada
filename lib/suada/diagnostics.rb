@@ -32,6 +32,17 @@ module Suada
       "SU0700" => "Asset failure. Use readable local files and a writable output directory.",
       "SU0704" => "The SVG dimensions are missing or invalid. Set positive absolute width and height on the SVG root.",
       "SU0800" => "A lint check failed. Read the reported finding and inspect the corresponding slide.",
+      "SU0801" => "Slide content overflows. Resize or move the reported element inside the canvas.",
+      "SU0802" => "Text is too small. Use at least the equivalent of 24 px at a 1280 px canvas width.",
+      "SU0803" => "Text contrast is too low. Choose a foreground and background with at least a 4.5:1 contrast ratio.",
+      "SU0804" => "An image has no alternative text. Add a Markdown image description.",
+      "SU0805" => "A step contains too many words. Move secondary details into the notes or another step.",
+      "SU0806" => "A requested font did not load. Install or bundle it and repair its CSS reference.",
+      "SU0807" => "No step selects this layout. Remove the unused layout or explicitly assign it.",
+      "SU0808" => "A step exceeds the motion budget. Split up the glyph animation or shorten the animated text.",
+      "SU0810" => "The canvas is larger than the venue screen. Select a smaller canvas or confirm the scaling.",
+      "SU0811" => "The deck has an external resource. Bundle a local copy to present without a network.",
+      "SU0812" => "The deck has no private speaker notes. Add comments wherever the presenter needs a reminder.",
       "SU0900" => "Publish verification failed. Build a fresh distribution before running the publish command.",
       "SU0901" => "A private speaker note appears in the distribution. Remove the copied text before publishing.",
       "SU0902" => "The distribution or publish command is unsafe or unreadable. Rebuild into a clean directory and check the command."
@@ -87,7 +98,8 @@ module Suada
       end
       prefix = [location, slide, ("step #{error.step_number}" if error.step_number)].compact.join(", ")
       message = [prefix, error.message].reject(&:empty?).join(": ")
-      label = color ? "\e[31merror:\e[0m" : "error:"
+      label = "#{error.severity}:"
+      label = "\e[#{error.severity == 'error' ? 31 : 33}m#{label}\e[0m" if color
       hint = color ? "\e[36mhelp:\e[0m" : "help:"
       "#{label} #{message}\n #{hint} #{error.help}\n"
     end
@@ -98,7 +110,8 @@ module Suada
                      endLine: span.end_line, endColumn: span.end_column }.compact.map do |name, value|
         "#{name}=#{github_escape(value.to_s).gsub(':', '%3A').gsub(',', '%2C')}"
       end
-      "::error #{properties.join(',')}::#{github_escape("#{error.message}\n#{error.help}")}"
+      severity = error.severity == "info" ? "notice" : error.severity
+      "::#{severity} #{properties.join(',')}::#{github_escape("#{error.message}\n#{error.help}")}"
     end
 
     def self.github_escape(value) = value.gsub("%", "%25").gsub("\r", "%0D").gsub("\n", "%0A")
@@ -108,7 +121,8 @@ module Suada
         { id: code, shortDescription: { text: EXPLANATIONS.fetch(code, "Suada build diagnostic") } }
       end
       results = errors.map do |error|
-        result = { ruleId: error.code, level: "error", message: { text: "#{error.message}\n#{error.help}" } } #: Hash[Symbol, untyped]
+        level = error.severity == "info" ? "note" : error.severity
+        result = { ruleId: error.code, level:, message: { text: "#{error.message}\n#{error.help}" } } #: Hash[Symbol, untyped]
         file = relative_file(error, base_dir)
         if file
           span = error.diagnostic.span

@@ -1,16 +1,109 @@
 # frozen_string_literal: true
 
 require "webrick"
+require "tempfile"
 
 module Suada
   module BrowserOutput
-    def self.pdf(deck, path, target, steps: "last")
-      with_page(deck, path, steps, print: true) do |page, width, height|
-        page.pdf(path: target, paper_width: width / 96.0, paper_height: height / 96.0,
-                 margin_top: 0, margin_right: 0, margin_bottom: 0, margin_left: 0,
-                 prefer_css_page_size: true, print_background: true)
+    def self.pdf(deck, path, target, steps: "last", notes: false)
+      with_page(deck, path, steps, print: true, notes:) do |page, width, height|
+        save_file(target) do |temp|
+          page.pdf(path: temp, paper_width: width / 96.0, paper_height: height / 96.0,
+                   margin_top: 0, margin_right: 0, margin_bottom: 0, margin_left: 0,
+                   prefer_css_page_size: true, print_background: true,
+                   generateTaggedPDF: true, generateDocumentOutline: true)
+          mark_private_pdf(temp) if notes
+        end
       end
     end
+
+    def self.save_file(target)
+      FileUtils.mkdir_p(File.dirname(target))
+      Tempfile.create([".suada-", File.extname(target)], File.dirname(target)) do |file|
+        file.close
+        yield file.path
+        File.rename(file.path, target)
+      end
+    end
+
+    def self.each_image(deck, path, steps: "last", format: "png")
+      with_page(deck, path, steps) do |page, width, height|
+        selected_steps(deck, steps).each_with_index do |(slide, step), index|
+          clip = { x: 0, y: index * height, width:, height:, scale: 1 }
+          image = page.command("Page.captureScreenshot", format:, clip:, captureBeyondViewport: true).fetch("data")
+          yield slide, step, image.unpack1("m0") || raise("empty screenshot")
+        end
+      end
+    end
+
+    def self.images(deck, path, target, steps:, format:)
+      raise UsageError, "image output must be a directory" if File.symlink?(target) || (File.exist?(target) && !File.directory?(target))
+
+      FileUtils.mkdir_p(target)
+      Dir.mktmpdir(".suada-images-", File.dirname(File.expand_path(target))) do |stage|
+        each_image(deck, path, steps:, format:) do |slide, step, bytes|
+          name = Kernel.format("slide-%03d-step-%03d.%s", slide.number, step.number, format)
+          File.binwrite(File.join(stage, name), bytes)
+        end
+        marker = ".suada-#{format}-images"
+        File.open(target, File::RDONLY) do |lock|
+          lock.flock(File::LOCK_EX)
+          manifest = File.join(target, marker)
+          if File.symlink?(manifest) || (File.exist?(manifest) && !File.file?(manifest))
+            raise UsageError, "invalid image manifest: #{manifest}"
+          end
+          old = File.file?(manifest) ? File.readlines(manifest, chomp: true) : [] #: Array[String]
+          unless old.all? { |name| name.match?(/\Aslide-\d+-step-\d+\.#{Regexp.escape(format)}\z/) }
+            raise UsageError, "invalid image manifest: #{manifest}"
+          end
+          names = Dir.children(stage).sort
+          conflict = (names - old).find { |name| File.exist?(File.join(target, name)) || File.symlink?(File.join(target, name)) }
+          raise UsageError, "image output already exists: #{conflict}" if conflict
+          if old.any? { |name| File.directory?(File.join(target, name)) || File.symlink?(File.join(target, name)) }
+            raise UsageError, "an exported image was replaced by a directory or symbolic link"
+          end
+          names.each { |name| File.rename(File.join(stage, name), File.join(target, name)) }
+          (old - names).each { |name| FileUtils.rm_f(File.join(target, name)) }
+          save_file(manifest) { |temp| File.write(temp, names.join("\n") + "\n") }
+        end
+      end
+    end
+
+    def self.handout(deck, path, target, notes: false)
+      ext = File.extname(target).downcase
+      raise UsageError, "handout requires an .html or .pdf file" unless %w[.html .pdf].include?(ext)
+
+      thumbnails = [] #: Array[String]
+      each_image(deck, path) { |_, _, bytes| thumbnails << "data:image/png;base64,#{[bytes].pack("m0")}" }
+      html = Emitter::Static.handout(deck, thumbnails:, notes:)
+      return Emitter::Static.save(target, html) if ext == ".html"
+
+      browser = launch_browser(1280, 720)
+      begin
+        page = browser.create_page
+        page.command("Page.setDocumentContent", frameId: page.main_frame.id, html:)
+        page.evaluate("Promise.all(Array.from(document.images, img => img.decode())).then(() => true)")
+        save_file(target) do |temp|
+          page.pdf(path: temp, format: :A4, prefer_css_page_size: true, print_background: true,
+                   generateTaggedPDF: true, generateDocumentOutline: true)
+          mark_private_pdf(temp) if notes
+        end
+      ensure
+        browser.quit
+      end
+    end
+
+    def self.mark_private_pdf(path)
+      File.open(path, "r+b") do |file|
+        start = [file.size - 128, 0].max
+        file.seek(start)
+        tail = file.read.to_s
+        marker = tail.rindex("%%EOF") || raise("PDF end marker not found")
+        file.seek(start + marker)
+        file.write("% #{Manifest::PRIVATE_NOTES_MARKER}\n#{tail.byteslice(marker..)}")
+      end
+    end
+    private_class_method :mark_private_pdf
 
     def self.lint(deck, path)
       with_page(deck, path, "all") do |page, _, _|
@@ -34,41 +127,113 @@ module Suada
       end
     end
 
-    def self.with_page(deck, path, mode, print: false)
+    def self.selected_steps(deck, mode)
+      raise UsageError, "steps must be last or all" unless %w[last all].include?(mode)
+
+      deck.slides.flat_map do |slide|
+        steps = mode == "last" ? [slide.steps.fetch(-1)] : slide.steps
+        steps.map { |step| [slide, step] }
+      end
+    end
+
+    def self.notes_for(deck, slide, step)
+      return slide.notes unless deck.settings[:notes] == "step"
+
+      slide.speaker_notes.select { |note| note.step == 1 || note.step == step.number }.map(&:text).join("\n\n")
+    end
+
+    def self.with_page(deck, _path, mode, print: false, notes: false)
+      Dir.mktmpdir("suada-export-") do |dir|
+        Emitter::Distribution.write(deck, out: dir, cover: false)
+        render_page(deck, dir, selected_steps(deck, mode), print:, notes:) do |page, width, height|
+          yield page, width, height
+        end
+      end
+    end
+
+    def self.cover(deck, stage)
+      slide = deck.slides.first
+      return false unless slide
+      begin
+        require "ferrum"
+      rescue LoadError
+        return false
+      end
+      return false unless ENV["BROWSER_PATH"] || Ferrum::Browser::Options::Chrome.options.detect_path
+
+      render_page(deck, stage, [[slide, slide.steps.fetch(0)]]) do |page, width, height|
+        page.screenshot(path: File.join(stage, "og.png"), area: { x: 0, y: 0, width:, height: })
+      end
+      true
+    rescue Ferrum::Error, SystemCallError, UsageError
+      false
+    end
+
+    def self.render_page(deck, dir, frames, print: false, notes: false)
       manifest = Manifest.for(deck)
       width = manifest.fetch(:canvasWidth)
       height = manifest.fetch(:canvasHeight)
-      steps = case mode
-              when "last" then deck.slides.map { |slide| slide.steps.fetch(-1) }
-              when "all" then deck.slides.flat_map(&:steps)
-              else raise UsageError, "steps must be last or all"
-              end
-      parent = File.join(File.dirname(File.expand_path(path)), ".suada", "pdf-work")
-      FileUtils.mkdir_p(parent)
-      Dir.mktmpdir("print-", parent) do |dir|
-        Emitter::Distribution.write(deck, out: dir)
-        html = <<~HTML
-          <!doctype html>
-          <meta charset="utf-8">
-          <link rel="stylesheet" href="suada.css">
-          <style>
-            @page { size: #{width}px #{height}px; margin: 0 }
-            html, body { margin: 0; padding: 0 }
-            .suada-page { width: #{width}px; height: #{height}px; overflow: hidden; break-after: page; }
-            .suada-page:last-child { break-after: auto }
-            .suada-page > .suada-slide { position: relative; box-sizing: border-box; width: 100%; height: 100%; }
-          </style>
-          <body>#{steps.map { |step| %(<div class="suada-page">#{step.html}</div>) }.join}</body>
-        HTML
-        File.write(File.join(dir, "pdf.html"), html)
+      sections = manifest.fetch(:sections)
+      previous = nil #: Integer?
+      pages = frames.map do |slide, step|
+        heading = +""
+        if print && previous != slide.index
+          section = sections.find { |entry| entry.fetch("start") == slide.index }
+          heading << %(<h1>#{CGI.escapeHTML(section.fetch("name"))}</h1>) if section
+          level = sections.empty? ? 1 : 2
+          heading << %(<h#{level}>#{CGI.escapeHTML(slide.title.empty? ? slide.key : slide.title)}</h#{level}>)
+        end
+        previous = slide.index
+        page = %(<div class="suada-page"><div class="suada-pdf-outline">#{heading}</div>#{step.html}</div>)
+        note = notes_for(deck, slide, step) if notes
+        if note && !note.empty?
+          page << %(<div class="suada-note-page"><strong>#{CGI.escapeHTML(slide.title)} · Step #{step.number}</strong><p>#{CGI.escapeHTML(note)}</p></div>)
+        end
+        page
+      end
+      html = <<~HTML
+        <!doctype html><html lang="#{CGI.escapeHTML(manifest.fetch(:lang))}"><head>
+        <meta charset="utf-8"><title>#{CGI.escapeHTML(manifest.fetch(:title))}</title>
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+        <link rel="stylesheet" href="suada.css">
+        <style>
+          @page { size: #{width}px #{height}px; margin: 0 }
+          html, body { margin: 0; padding: 0 }
+          .suada-page { position: relative; width: #{width}px; height: #{height}px; overflow: hidden; break-after: page;
+            background: #18191b; color: white; font: 1rem system-ui; print-color-adjust: exact; }
+          .suada-page > .suada-slide { position: absolute; inset: 0; }
+          .suada-pdf-outline { position: absolute; top: 0; left: 0; font: 1px/1 sans-serif }
+          .suada-note-page { box-sizing: border-box; padding: 4%; white-space: pre-wrap; overflow-wrap: anywhere; font: 24px/1.4 system-ui; break-after: page; }
+          body > :last-child { break-after: auto }
+        </style></head><body>#{pages.join}</body></html>
+      HTML
+      Tempfile.create(["suada-export-", ".html"], dir) do |file|
+        file.write(html)
+        file.close
         server = WEBrick::HTTPServer.new(BindAddress: "127.0.0.1", Port: 0, DocumentRoot: dir,
                                          AccessLog: [], Logger: WEBrick::Log.new(File::NULL))
         thread = Thread.new { server.start }
         begin
-          browser = launch_browser(width, height)
+          authority = "127.0.0.1:#{server.config.fetch(:Port)}"
+          origin = "http://#{authority}/"
+          browser = launch_browser(width, height, local_authority: authority)
           page = browser.create_page
-          page.go_to("http://127.0.0.1:#{server.config.fetch(:Port)}/pdf.html")
-          page.command("Emulation.setEmulatedMedia", media: "print") if print
+          page.network.intercept
+          page.on(:request) { |req| req.url.start_with?(origin, "data:", "blob:") ? req.continue : req.abort }
+          page.go_to(origin + File.basename(file.path))
+          page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false)
+          if print
+            page.command("Emulation.setEmulatedMedia", media: "print")
+            page.evaluate(<<~JS, sections.empty? ? 1 : 2)
+              level => document.querySelectorAll('.suada-slide :is(h1,h2,h3,h4,h5,h6)').forEach(heading => {
+                if (heading.matches('.slot-title') || heading.querySelector('.slot-title')) {
+                  heading.setAttribute('role', 'paragraph');
+                } else {
+                  heading.setAttribute('aria-level', Math.min(6, level + Number(heading.tagName.slice(1))));
+                }
+              })
+            JS
+          end
           page.evaluate(<<~JS)
             (async () => {
               await Promise.all([document.fonts.ready, ...Array.from(document.images, img => img.decode())]);
@@ -85,17 +250,22 @@ module Suada
         end
       end
     end
-    def self.launch_browser(width, height)
+    private_class_method :render_page, :selected_steps
+
+    def self.launch_browser(width, height, local_authority: nil)
       begin
         require "ferrum"
       rescue LoadError
-        raise UsageError, "install the ferrum gem and Chrome to print or lint a deck"
+        raise UsageError, "install the ferrum gem and Chrome to export or lint a deck"
       end
 
       begin
-        Ferrum::Browser.new(window_size: [width, height])
+        bypass = ["<-loopback>", local_authority].compact.join(";")
+        options = { "proxy-server" => "http://127.0.0.1:0", "proxy-bypass-list" => bypass,
+                    "host-resolver-rules" => "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1" }
+        Ferrum::Browser.new(window_size: [width, height], browser_options: options)
       rescue Ferrum::BinaryNotFoundError => e
-        raise UsageError, "install Chrome for printing and linting: #{e.message}"
+        raise UsageError, "install Chrome for exporting and linting: #{e.message}"
       end
     end
     private_class_method :launch_browser

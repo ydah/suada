@@ -1,0 +1,45 @@
+# frozen_string_literal: true
+
+require "tmpdir"
+require "digest"
+require "open3"
+require "suada/video_export"
+
+RSpec.describe Suada::VideoExport do
+  it "encodes the same timeline into byte-identical videos" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    skip "install ffmpeg for video tests" unless system("ffmpeg", "-version", out: File::NULL, err: File::NULL)
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, "# [First]{k=title}\n\n+++\n\n# [Second]{k=title}\n")
+      deck = Suada.compile(path)
+      outputs = %w[first second].map do |name|
+        target = File.join(dir, "#{name}.mp4")
+        described_class.write(deck, path, target, fps: 6, hold: 0.2)
+        expect(File.binread(target, 8)).to end_with("ftyp")
+        Digest::SHA256.file(target).hexdigest
+      end
+      expect(outputs.uniq.size).to eq(1)
+    end
+  end
+
+  it "uses the automatic delay for the preceding step" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    skip "install ffmpeg for video tests" unless system("ffmpeg", "-version", out: File::NULL, err: File::NULL)
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, "---\ncanvas: 320x180\n---\n# First\n\n+++ {auto=600 transition=cut}\n\n# Second\n")
+      Dir.mkdir(File.join(dir, "css"))
+      File.write(File.join(dir, "css/video.css"), ".suada-slide {background: red} [data-step='2'] {background: blue}")
+      target = File.join(dir, "talk.mp4")
+      described_class.write(Suada.compile(path), path, target, fps: 6, hold: 0.2)
+      pixels, status = Open3.capture2("ffmpeg", "-v", "error", "-i", target, "-vf", "crop=16:16:0:0,scale=1:1",
+                                     "-pix_fmt", "rgb24", "-f", "rawvideo", "-", binmode: true)
+      expect(status).to be_success
+      colors = pixels.bytes.each_slice(3).map { |red, _, blue| red > blue ? :red : :blue }
+      expect(colors).to eq(%i[red red red red blue blue])
+    end
+  end
+end

@@ -1,0 +1,5 @@
+# Algebra
+
+$$
+a + \unknown{b}
+$$
