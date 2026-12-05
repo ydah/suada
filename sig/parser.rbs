@@ -5,7 +5,38 @@ module Suada
   class UsageError < Error
   end
 
+  type settings = Hash[Symbol, untyped]
+
+  class Span < Data
+    attr_reader file: String?
+    attr_reader line: Integer?
+    attr_reader column: Integer?
+    attr_reader end_line: Integer?
+    attr_reader end_column: Integer?
+    def self.new: (file: String?, line: Integer?, column: Integer?, end_line: Integer?, end_column: Integer?) -> Span
+    def to_h: () -> Hash[Symbol, String | Integer | nil]
+  end
+
+  class Diagnostic < Data
+    attr_reader code: String
+    attr_reader severity: String
+    attr_reader span: Span
+    attr_reader message: String
+    attr_reader help: String
+    attr_reader related: Array[Span]
+    attr_reader fixes: Array[untyped]
+    attr_reader slide_number: Integer?
+    attr_reader slide_key: String?
+    attr_reader step_number: Integer?
+    def to_h: () -> { code: String, severity: String, span: Span, message: String, help: String, related: Array[Span], fixes: Array[untyped], slide_number: Integer?, slide_key: String?, step_number: Integer? }
+    def self.new: (code: String, severity: String, span: Span, message: String, help: String, related: Array[Span], fixes: Array[untyped], slide_number: Integer?, slide_key: String?, step_number: Integer?) -> Diagnostic
+  end
+
   class BuildError < Error
+    CODES: Hash[Symbol, String]
+
+    attr_reader diagnostic: Diagnostic
+    def code: () -> String
     attr_reader step_number: Integer?
     attr_reader kind: Symbol
     attr_reader help: String
@@ -13,12 +44,19 @@ module Suada
     attr_reader line: Integer?
     attr_reader slide_number: Integer?
     attr_reader slide_key: String?
-    def initialize: (kind: Symbol, message: String, help: String, ?file: String?, ?line: Integer?, ?slide_number: Integer?, ?slide_key: String?, ?step_number: Integer?) -> void
+    def initialize: (kind: Symbol, message: String, help: String, ?code: String, ?file: String?, ?line: Integer?, ?slide_number: Integer?, ?slide_key: String?, ?step_number: Integer?) -> void
     def with_slide: (Integer? number, String? key, ?Integer? step_number) -> BuildError
   end
 
   module Diagnostics
+    VERSION: String
+
     def self.format: (BuildError error, ?color: bool, ?base_dir: string) -> String
+    def self.json: (Array[BuildError] errors, ?base_dir: string) -> String
+
+    private
+
+    def self.relative_file: (BuildError, string) -> Pathname?
   end
 
   class Source < Data
@@ -27,24 +65,49 @@ module Suada
     attr_reader text: String
     attr_reader lines: Array[String]
     def self.read: (string path) -> Source
+    def self.new: (String, String, String, Array[String]) -> Source
   end
 
   module Attributes
-    def self.parse: (String text, allowed: Hash[Symbol, untyped], file: String, line: Integer) -> Hash[Symbol, untyped]
+    type rule = :flag | :string | :key | Array[String] | Range[Integer]
+
+    TRANSITIONS: Array[String]
+    KEY: Regexp
+    NAME: Regexp
+    DOUBLE: Regexp
+    SINGLE: Regexp
+    BARE: Regexp
+
+    def self.parse: (String text, allowed: Hash[Symbol, rule], file: String, line: Integer) -> settings
+
+    private
+
+    def self.coerce: (Symbol, String | bool, rule, String, Integer) -> (String | Integer | true)
+    def self.fail_at: (String, Integer, String) -> bot
   end
 
   module PlannedTime
-    def self.parse: (untyped value) -> Integer?
+    def self.parse: (Object value) -> Integer?
   end
 
   module Frontmatter
-    def self.parse: (Source source) -> Hash[Symbol, untyped]
+    DEFAULTS: { aspect_ratio: String, breaks: bool, lang: String, transition: String }
+    KEYS: Array[String]
+    LANGUAGE_TAG: Regexp
+
+    def self.parse: (Source source) -> settings
+
+    private
+
+    def self.value_for: (Symbol, String, Source, Integer) -> (String | Integer | bool)
+    def self.fail_at: (Source, Integer, String, ?String, ?code: String) -> bot
   end
 
   module Fragment
-    def self.title: (Array[block | SlotGroup]) -> Heading?
-    def self.destination: (block | SlotGroup, Heading?) -> (String | :image)
+    def self.title: (Array[part]) -> Heading?
+    def self.destination: (part, Heading?) -> (String | :image)
     class Heading < Data
+      def self.new: (Integer, Integer, String, String) -> Heading
       attr_reader line: Integer
       attr_reader level: Integer
       attr_reader inline_html: String
@@ -54,30 +117,35 @@ module Suada
     end
 
     class Paragraph < Data
+      def self.new: (Integer, String) -> Paragraph
       attr_reader line: Integer
       attr_reader html: String
       def kind: () -> :paragraph
     end
 
     class List < Data
+      def self.new: (Integer, String) -> List
       attr_reader line: Integer
       attr_reader html: String
       def kind: () -> :list
     end
 
     class Blockquote < Data
+      def self.new: (Integer, String) -> Blockquote
       attr_reader line: Integer
       attr_reader html: String
       def kind: () -> :blockquote
     end
 
     class Table < Data
+      def self.new: (Integer, String) -> Table
       attr_reader line: Integer
       attr_reader html: String
       def kind: () -> :table
     end
 
     class Code < Data
+      def self.new: (Integer, String?, String, settings) -> Code
       attr_reader line: Integer
       attr_reader lang: String?
       attr_reader source: String
@@ -87,6 +155,7 @@ module Suada
     end
 
     class Image < Data
+      def self.new: (Integer, String, String) -> Image
       attr_reader line: Integer
       attr_reader alt: String
       attr_reader src: String
@@ -95,8 +164,11 @@ module Suada
     end
 
     type block = Heading | Paragraph | List | Blockquote | Table | Code | Image
+    type part = block | SlotGroup
+    type kind = :heading | :paragraph | :list | :blockquote | :table | :code | :image
 
     class Callout < Data
+      def self.new: (Integer, Array[String], String?, bool, String) -> Callout
       attr_reader line: Integer
       attr_reader targets: Array[String]
       attr_reader tone: String?
@@ -105,6 +177,7 @@ module Suada
     end
 
     class SlotGroup < Data
+      def self.new: (Integer, String, Array[block]) -> SlotGroup
       attr_reader line: Integer
       attr_reader slot: String
       attr_reader children: Array[block]
@@ -115,6 +188,7 @@ module Suada
 
   module Deck
     class Parsed < Data
+      private def self.new: (String, settings, Array[Parser::Slide]) -> Parsed
       attr_reader path: String
       attr_reader settings: Hash[Symbol, untyped]
       attr_reader slides: Array[Parser::Slide]
@@ -123,7 +197,14 @@ module Suada
   end
 
   class Parser
+    EXTENSIONS: Hash[Symbol, bool | nil]
+    @source: Source
+    @settings: settings
+    @options: Commonmarker::options
+    @classifier: BlockClassifier
+
     class Step < Data
+      def self.new: (Integer, Integer, Array[Fragment::part], Array[Fragment::Callout], settings) -> Step
       attr_reader number: Integer
       attr_reader line: Integer
       attr_reader fragments: Array[Fragment::block | Fragment::SlotGroup]
@@ -132,18 +213,135 @@ module Suada
       def carried: () -> Array[Fragment::block | Fragment::SlotGroup]
     end
 
+    class Note < Data
+      attr_reader body: String
+      attr_reader line: Integer
+      def text: () -> String
+      def self.new: (String, Integer) -> Note
+    end
+
     class Slide < Data
+      def self.new: (String, Integer, Integer, Array[Step], Array[Note], settings) -> Slide
       attr_reader steps: Array[Step]
       attr_reader key: String
       attr_reader number: Integer
       attr_reader line: Integer
       attr_reader fragments: Array[Fragment::block | Fragment::SlotGroup]
-      attr_reader notes: String
+      attr_reader speaker_notes: Array[Note]
+      def notes: () -> String
       attr_reader settings: Hash[Symbol, untyped]
     end
 
     def self.parse: (?string path) -> Deck::Parsed
     def initialize: (Source source, Hash[Symbol, untyped] settings) -> void
     def slides: () -> Array[Slide]
+
+    private
+
+    def protected_markdown: (Commonmarker::Node, Integer) -> Set[Integer]
+    def parse_slide: (Array[String], Integer, Integer, Set[Integer]) -> Slide
+    def carry: (Array[Fragment::part], Array[Fragment::part]) -> Array[Fragment::part]
+    def parse_step: (Array[String], Integer, Set[Integer], Integer, Array[Fragment::part], settings,
+                     Array[Note], Array[Fragment::Callout]) -> void
+    def parse_callout: (SlotFence::Segment, Commonmarker::Node) -> Fragment::Callout
+    def inferred_key: (Array[Fragment::part], Integer) -> String
+    def validate_keys: (Array[Slide]) -> void
+    def sections: (Array[Slide]) -> void
+    def fail_at: (Integer, String, String, ?Slide?) -> bot
+
+    class BlockClassifier
+      BLOCKS: Hash[Symbol, singleton(Fragment::Paragraph) | singleton(Fragment::List) |
+                          singleton(Fragment::Blockquote) | singleton(Fragment::Table)]
+      NO_HIGHLIGHTER: Commonmarker::plugins
+      RAW_HELP: String
+
+      @source: Source
+      @path: String
+      @options: Commonmarker::options
+
+      def initialize: (Source, Commonmarker::options) -> void
+      def classify: (Commonmarker::Node, Integer) -> (Fragment::block | Note | settings)
+
+      private
+
+      def validate_tree: (Commonmarker::Node, Integer, ?single_image: bool) -> void
+      def plain_text: (Commonmarker::Node) -> String
+      def comment: (String, Integer) -> (Note | settings)
+      def error: (Integer, String, String, ?code: String) -> bot
+    end
+
+    module CodeAttributes
+      OPTIONS: Hash[Symbol, Attributes::rule]
+
+      def self.parse: (String, String, Integer) -> [String?, settings]
+
+      private
+
+      def self.error: (String, Integer, String) -> bot
+    end
+
+    class InlineSpans
+      OPEN: String
+      MID: String
+      CLOSE: String
+      RESERVED: Regexp
+      MARKERS: Regexp
+      OPTIONS: Hash[Symbol, Attributes::rule]
+      BODY: Regexp
+
+      @file: String
+      @offset: Integer
+      @tags: Array[String]
+
+      def initialize: (Commonmarker::Node, String, Integer) -> void
+      def html: (String) -> String
+      def text: (String) -> String
+
+      private
+
+      def reserved?: (Commonmarker::Node) -> bool?
+      def mark: (Commonmarker::Node) -> void
+      def scan: (String, Array[[String, Integer, Integer]], Integer) -> String
+      def open_tag: (String, Integer, Integer) -> String
+      def error: (Integer, String, String) -> bot
+    end
+
+    module PageSettings
+      KEYS: Array[String]
+
+      def self.parse: (String, String, Integer) -> settings
+
+      private
+
+      def self.error: (String, Integer, String) -> bot
+    end
+
+    class SlotFence
+      OPTIONS: Hash[Symbol, Attributes::rule]
+
+      class Segment < Data
+        attr_reader attrs: settings
+        attr_reader line: Integer
+        attr_reader text: String
+        def self.new: (settings, Integer, String) -> Segment
+        def slot: () -> String?
+      end
+
+      def self.split: (Array[String], Integer, Set[Integer], String) -> Array[Segment]
+
+      private
+
+      def self.fail_at: (String, Integer, String) -> bot
+    end
+
+    module StepSplitter
+      OPTIONS: Hash[Symbol, Attributes::rule]
+
+      def self.each: (Array[String], Integer, Set[Integer], String) { (Array[String], Integer, Integer, settings) -> void } -> void
+
+      private
+
+      def self.raise_error: (String, Integer, Integer, String) -> bot
+    end
   end
 end

@@ -50,8 +50,8 @@ module Suada
 
     def validate_svg(bytes, image, slide)
       root = Nokogiri::XML(bytes) { |options| options.strict.nonet }.root
-      return if root&.name == "svg" && root.namespace&.href == "http://www.w3.org/2000/svg" &&
-                %w[width height].all? { |name| root[name]&.match?(ABSOLUTE_LENGTH) && root[name].to_f.positive? }
+      return if root && root.name == "svg" && root.namespace&.href == "http://www.w3.org/2000/svg" &&
+                %w[width height].all? { |name| (length = root[name]) && length.match?(ABSOLUTE_LENGTH) && length.to_f.positive? }
 
       fail_image!(image, slide, "SVG needs its SVG namespace and positive absolute width and height")
     rescue Nokogiri::XML::SyntaxError

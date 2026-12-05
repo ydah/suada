@@ -41,6 +41,42 @@ RSpec.describe "glyph motion" do
     expect(root.at_css(".highlight span[class] .suada-g")).not_to be_nil
   end
 
+  it "keeps clusters intact across syntax tokens and uses them for marker columns" do
+    source = "👩‍👩‍👧‍👦🇯🇵\n1\u0301<\u0301x"
+    root = sections(block("input", "glyphs mark-a='1:2 2:1-2'", source, "ruby")).first
+    glyphs = root.css(".suada-g")
+    expect(root.at_css("code").text).to eq("#{source}\n")
+    expect(glyphs.map(&:text)).to eq(["👩‍👩‍👧‍👦", "🇯🇵", "1\u0301", "<\u0301", "x"])
+    expect(glyphs.map { |g| g["data-i"].to_i }).to eq([0, 1, 3, 4, 5])
+    expect(root.css("[data-mark=a]").map(&:text)).to eq(["🇯🇵", "1\u0301", "<\u0301"])
+    expect(glyphs[2].at_css(".mi").text).to eq("1")
+    expect(glyphs[2].at_css(".err").text).to eq("\u0301")
+    expect(glyphs[3].at_css(".o").text).to eq("<")
+  end
+
+  it "expands literal markers to whole clusters and reports ambiguity in grapheme columns" do
+    source = "👩‍👩‍👧‍👦🇯🇵e\u0301z"
+    root = sections(block("input", "glyphs mark-a='\u0301z'", source)).first
+    expect(root.css("[data-mark=a]").map(&:text)).to eq(["e\u0301", "z"])
+    expect { compile(block("input", "glyphs mark-a=z", "#{source}z")) }
+      .to raise_error(Suada::BuildError, /1:4, 1:5/)
+    expect { compile(block("input", "glyphs mark-a=1:5", source)) }
+      .to raise_error(Suada::BuildError, /out of range/)
+  end
+
+  it "aligns complete clusters and traces replacements at the end of a code block" do
+    unchanged = "e\u0301"
+    first = block("input", "glyphs k=src", "🇯🇵\n#{unchanged}👩‍👩‍👧‍👦")
+    second = block("input", "glyphs k=src flow", "🇯🇲\n#{unchanged}👩‍👩‍👦")
+    before, after = sections(first + "\n+++\n" + second)
+    keys = before.css(".suada-g").map { |g| g["data-k"] }
+    glyphs = after.css(".suada-g")
+    expect(glyphs.map(&:text)).to eq(["🇯🇲", unchanged, "👩‍👩‍👦"])
+    expect(glyphs[1]["data-k"]).to eq(keys[1])
+    expect(glyphs.map { |g| g["data-k"] } & keys).to eq([keys[1]])
+    expect(glyphs.map { |g| g["data-from"] }).to eq([keys[0], nil, keys[2]])
+  end
+
   it "distinguishes inheritance, explicit derivation and replacement flow" do
     source = block("input", "glyphs k=expr", "3 + 4 * 2")
     step2 = source + block("output", "glyphs k=partial from=expr flow", "3 + 8")
@@ -87,6 +123,12 @@ RSpec.describe "glyph motion" do
     expect { compile(block("input", "glyphs", "a" * 2001)) }.to raise_error(Suada::BuildError, /2000/)
     File.write(File.join(@dir, "pipeline.html"), '<section><slot name="input" accepts="code" arity="1..*"></slot></section>')
     expect { compile(block("input", "glyphs", "a" * 1900) * 3) }.to raise_error(Suada::BuildError, /5000/)
+  end
+
+  it "counts complete clusters against both glyph limits" do
+    File.write(File.join(@dir, "pipeline.html"), '<section><slot name="input" accepts="code" arity="1..*"></slot></section>')
+    root = sections(block("input", "glyphs", "e\u0301" * 1000) * 3).first
+    expect(root.css(".suada-g").size).to eq(3000)
   end
 
   it "places callouts outside slots and validates targets, tones, and glyph sources" do

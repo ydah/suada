@@ -1,0 +1,140 @@
+module Commonmarker
+  type options = Hash[Symbol, Hash[Symbol, bool | String | nil]]
+  type plugins = Hash[Symbol, nil]
+
+  def self.parse: (String, ?options: options) -> Node
+
+  class Node
+    include Enumerable[Node]
+
+    def each: () { (Node) -> void } -> void
+    def walk: () { (Node) -> void } -> void
+            | () -> Enumerator[Node, void]
+    def type: () -> Symbol
+    def source_position: () -> { start_line: Integer, start_column: Integer, end_line: Integer, end_column: Integer }
+    def literal: () -> String
+    def first: () -> Node?
+    def header_level: () -> Integer
+    def fenced?: () -> bool
+    def string_content: () -> String
+    def string_content=: (String) -> String
+    def title: () -> String
+    def url: () -> String
+    def to_html: (?options: options, ?plugins: plugins) -> String
+  end
+end
+
+module Nokogiri
+  module HTML5
+    def self.fragment: (String) -> XML::DocumentFragment
+  end
+
+  def self.XML: (String) ?{ (XML::ParseOptions) -> void } -> XML::Document
+
+  module XML
+    class SyntaxError < StandardError
+    end
+
+    class Namespace
+      def href: () -> String
+    end
+
+    class ParseOptions
+      def strict: () -> self
+      def nonet: () -> self
+    end
+
+    class NodeSet
+      include Enumerable[Node]
+
+      def each: () { (Node) -> void } -> self
+    end
+
+    class Node
+      include ::Hash::_Key
+
+      def initialize: (String, Document) -> void
+      def []: (String) -> String?
+      def []=: (String, String) -> String
+      def key?: (String) -> bool
+      def name: () -> String
+      def text: () -> String
+      def line: () -> Integer
+      def classes: () -> Array[String]
+      def children: () -> NodeSet
+      def css: (String) -> NodeSet
+      def at_css: (String) -> Node?
+      def xpath: (String) -> NodeSet
+      def ancestors: () -> NodeSet
+      def document: () -> Document
+      def namespace: () -> Namespace?
+      def element?: () -> bool
+      def comment?: () -> bool
+      def text?: () -> bool
+      def remove: () -> self
+      def remove_attribute: (String) -> void
+      def replace: (String) -> void
+      def add_class: (String) -> self
+      def add_child: (Node) -> Node
+      def inner_html=: (String) -> void
+      def dup: (?Integer, ?Document) -> self
+      def to_html: () -> String
+    end
+
+    class Document < Node
+      def root: () -> Node?
+    end
+
+    class DocumentFragment < Node
+    end
+  end
+end
+
+module Rouge
+  class Token
+  end
+
+  class Lexer
+    def self.find: (String) -> singleton(Lexer)?
+    def self.lex: (String) -> Enumerator[[Token, String], void]
+  end
+
+  module Formatters
+    class HTML
+      def format: (Enumerable[[Token, String]]) -> String
+    end
+  end
+end
+
+module Process
+  def self.spawn: (String | [String, String], *String, ?out: String, ?err: String) -> Integer
+end
+
+module Psych
+  def self.parse: (String) -> (Nodes::Document | false)
+
+  module Nodes
+    class Node
+      def start_line: () -> Integer
+    end
+
+    class Document < Node
+      def root: () -> Node?
+    end
+
+    class Mapping < Node
+      def children: () -> Array[Node]
+    end
+
+    class Scalar < Node
+      def tag: () -> String?
+      def value: () -> String
+    end
+  end
+end
+
+module Ferrum
+  class Page
+    include Evaluatable
+  end
+end

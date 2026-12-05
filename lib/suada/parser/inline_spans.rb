@@ -44,8 +44,8 @@ module Suada
       end
 
       def mark(parent)
-        stack = []
-        buffers = []
+        stack = [] #: Array[[String, Integer, Integer]]
+        buffers = [] #: Array[[Commonmarker::Node, String]]
         last_type = nil
         parent.each do |child|
           if child.type == :text
@@ -75,9 +75,9 @@ module Suada
             unless scanner.scan(BODY)
               error(line, "expected a closing brace for inline attributes", "complete the attributes or escape the closing bracket")
             end
-            body = scanner[1]
-            error(line, "no opening bracket at this nesting level", "keep both brackets within the same emphasis or link") if stack.empty?
-            opener, index, opening_line = stack.pop
+            body = scanner[1] || raise
+            error(line, "no opening bracket at this nesting level", "keep both brackets within the same emphasis or link") unless (opening = stack.pop)
+            opener, index, opening_line = opening
             opener[index, 1] = "#{OPEN}#{@tags.size}#{MID}"
             @tags << open_tag(body, line, opening_line)
             out << CLOSE
@@ -85,7 +85,7 @@ module Suada
             stack.pop
             out << "]"
           else
-            out << scanner.scan(/[^\[\]]+/)
+            out << (scanner.scan(/[^\[\]]+/) || raise)
           end
         end
         out
@@ -98,9 +98,9 @@ module Suada
             raise BuildError.new(kind: :motion, file: @file, line:, message: "wipe needs a mark on this span",
                                  help: "add a mark tone or remove wipe")
           end
-          attrs["mark-in"] = "wipe"
+          attrs[:"mark-in"] = "wipe"
         end
-        values = attrs.merge("suada-line" => opening_line)
+        values = attrs.merge(:"suada-line" => opening_line)
         "<span" + values.map { |name, value| %( data-#{name}="#{CGI.escapeHTML(value.to_s)}") }.join + ">"
       end
 

@@ -47,6 +47,30 @@ RSpec.describe "suada CLI" do
     expect(cli("build", "missing.md").last.exitstatus).to eq(1)
   end
 
+  it "reports a build error as a versioned JSON diagnostic with its slide location" do
+    File.write(File.join(@dir, "deck.md"), "# Talk\n\nRaw <b>text</b>\n")
+
+    out, error, status = cli("build", "--format", "json")
+
+    expect(status.exitstatus).to eq(1)
+    expect(out).to be_empty
+    expect(JSON.parse(error)).to eq(
+      "version" => "suada.diagnostics/1",
+      "diagnostics" => [{
+        "code" => "SU0210",
+        "severity" => "error",
+        "span" => { "file" => "deck.md", "line" => 3, "column" => nil, "end_line" => nil, "end_column" => nil },
+        "message" => "raw HTML is not allowed",
+        "help" => "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks",
+        "related" => [],
+        "fixes" => [],
+        "slide_number" => 1,
+        "slide_key" => "talk",
+        "step_number" => nil
+      }]
+    )
+  end
+
   it "explains layout selection and checks private content before running a publisher" do
     File.write(File.join(@dir, "deck.md"), "# Talk\n\n<!-- private speaker note -->\n\n<!-- remember the closing question -->\n")
     expect(cli("build").last.exitstatus).to eq(0)
@@ -56,5 +80,45 @@ RSpec.describe "suada CLI" do
     expect(cli("publish", "--", RbConfig.ruby, "-e", "exit 7").last.exitstatus).to eq(7)
     File.write(File.join(@dir, "dist/leak.txt"), "private speaker note")
     expect(cli("publish", "--", RbConfig.ruby, "-e", "exit 7").last.exitstatus).to eq(1)
+  end
+
+  it "publishes when a short speaker note also appears in slide content" do
+    File.write(File.join(@dir, "deck.md"), "# 質疑応答の時間です\n\n<!-- 質疑応答の時間です -->\n")
+    expect(cli("build").last.exitstatus).to eq(0)
+    expect(cli("publish", "--", RbConfig.ruby, "-e", "exit 7").last.exitstatus).to eq(7)
+  end
+
+  it "reports source lines for whole speaker notes and their paragraphs" do
+    File.write(File.join(@dir, "deck.md"), <<~MARKDOWN)
+      # Opening
+
+      <!-- an earlier speaker note -->
+
+      ---
+
+      # Talk
+
+      +++
+
+      # Follow-up
+
+      <!-- private briefing
+
+           for tomorrow -->
+    MARKDOWN
+    expect(cli("build").last.exitstatus).to eq(0)
+    expect(cli("publish", "--", RbConfig.ruby, "-e", "exit 7").last.exitstatus).to eq(7)
+    File.binwrite(File.join(@dir, "dist/leak.txt"), "\xFFprivate   briefing\tfor\n\ttomorrow")
+
+    _, error, status = cli("publish", "--", RbConfig.ruby, "-e", "exit 7")
+    expect(status.exitstatus).to eq(1)
+    expect(error).to include("dist/leak.txt", "deck.md:13")
+    expect(error).not_to include("private briefing", "for tomorrow")
+
+    File.write(File.join(@dir, "dist/leak.txt"), "for tomorrow")
+    _, error, status = cli("publish", "--", RbConfig.ruby, "-e", "exit 7")
+    expect(status.exitstatus).to eq(1)
+    expect(error).to include("dist/leak.txt", "deck.md:15")
+    expect(error).not_to include("for tomorrow")
   end
 end
