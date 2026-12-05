@@ -10,7 +10,8 @@ require_relative "../../lib/suada"
 
 Dir.mktmpdir("suada-motion-bench") do |dir|
   deck = File.join(dir, "deck.md")
-  code = ("x" * 50 + "\n") * 10
+  line = "x" * 50
+  code = "#{line}\n" * 10
   step = "# Move 500 glyphs\n\n```text {glyphs k=sample}\n#{code}```\n"
   File.write(deck, "#{step}\n+++\n\n#{step}")
   FileUtils.mkdir_p(File.join(dir, "css"))
