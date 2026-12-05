@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://ydah.github.io/suada/">Try the live demo</a> ·
   <a href="#start-a-talk">Quick start</a> ·
-  <a href="#write-slides">Slide syntax</a> ·
+  <a href="docs/syntax.md">Slide syntax</a> ·
   <a href="#present-and-distribute">CLI</a> ·
   <a href="#ruby-api">Ruby API</a>
 </p>
@@ -59,77 +59,11 @@ The Moon covers the Sun.
 
 The demo's [HTML layout](site/eclipse/layouts/eclipse.html) names the Sun and Moon. Its [CSS](site/eclipse/css/eclipse.css) positions the Moon at each step, and Suada animates the move.
 
-<details>
-<summary>Deck settings and timed sections</summary>
-
-Set `layouts`, `css`, `aspect_ratio`, `time`, `breaks`, `lang`, and `transition` in YAML frontmatter. A slide's JSON comment can select a `layout`, mark the slide as `skip` during presentation, or omit it from the build with `draft`.
-
-To plan a timed talk, start the first section on slide one and pair each section name with a duration, as in `<!-- {"key":"welcome","section":"Introduction","time":"2m"} -->`. If you set a total deck time, the section durations must add up to it.
-
-</details>
-
-### Animate a change
-
-Use `[text]{k=name}` to track an element as it moves. A matching key moves from its previous position on a `morph` transition. Unchanged paragraphs and list items match automatically.
-
-### Follow a calculation
-
-To follow an edit character by character, add `glyphs` to a code fence. In this example, the result moves out of the expression that produced it.
-
-````markdown
-# Add the terms
-
-```text {glyphs k=terms mark-a='3 + 4' wipe=a}
-3 + 4
-```
-
-+++ {carry}
-
-```text {glyphs k=result from=terms flow}
-7
-```
-
-::: {call=result tone=b below}
-The sum of both terms.
-:::
-````
-
-The [motion catalog](docs/motion-catalog.md) walks through 12 examples, including changes to a list, code moving between slots, and reduced motion.
-
-<details>
-<summary>Transitions, markers, and timing</summary>
-
-- **Transitions.** Choose `morph`, `fade`, or `cut` on a slide or step. Steps morph by default. Slide boundaries cut. Direct links and reduced-motion preferences display the final state immediately.
-- **Origins.** Give a new element `from=name` to start it at a named element's previous position. Add `flow` to a code fence to trace replacement characters back to their source.
-- **Timing.** A separator such as `+++ {auto=800}` advances to that step after 800 ms. Use `in=rise`, `in=draw`, `in=fade`, or `in=none` for an entrance, and `delay=200` to delay it by 200 ms.
-- **Markers.** Select a unique literal with `mark-a='3 + 4'`, a one-based line and column range with `mark-a='2:1-4'`, or prose with `[a phrase]{k=term mark=a wipe}`. Callouts point to named elements in the current step.
-- **CSS.** Style `.suada-plate`, `.suada-mark[data-tone="a"]`, and `.suada-call[data-tone="b"]`. Set `--suada-morph-duration` or `--suada-enter-lag` on a slide to change its timing.
-
-</details>
+Use explicit keys to animate text and code between steps. See the [syntax reference](docs/syntax.md) and the [motion catalog](docs/motion-catalog.md).
 
 ## Check a layout
 
-Each file in `layouts/` defines one slide layout. A slot declares what content it accepts and how many items it holds. This layout requires a title and accepts any number of body blocks.
-
-```html
-<section class="suada-slide">
-  <h1><slot name="title" accepts="inline" arity="1"></slot></h1>
-  <slot name="body" accepts="blocks" arity="0..*"></slot>
-</section>
-```
-
-From this repository, run `suada layouts site/eclipse/deck.md --explain eclipse` to see which slots each step fills. Use `--explain eclipse/2` to inspect only its second step.
-
-<details>
-<summary>Slot types, images, and CSS selectors</summary>
-
-Suada sends the shallowest heading to `title`, code blocks to `code`, and other blocks to `body`. To fill a custom slot such as `left`, wrap the content in `::: {slot=left}` and close it with `:::` on its own line.
-
-Slot types are `inline`, `blocks`, `list`, `code`, `image`, and the reserved `text`. Cardinalities are `1`, `0..1`, `1..*`, and `0..*`. If several layouts fit, select one explicitly on the slide. Standalone Markdown images need an `image` slot. Use a local PNG, JPEG, GIF, WebP, or SVG file and give SVGs explicit dimensions.
-
-Suada combines files in `css/` in filename order and checks slide and slot references. Target one slide with a selector such as `[data-slide-key="eclipse"] .slot-title`. Fenced code blocks with a language name use Rouge syntax highlighting.
-
-</details>
+Run `suada layouts site/eclipse/deck.md --explain eclipse/2` from this repository to see how Suada selects a layout for the second step. Layouts declare which content types fit each slot and how many items the slot accepts. See the [slot contracts](docs/syntax.md#layout-contracts).
 
 ## Present and distribute
 
@@ -144,12 +78,7 @@ Suada combines files in `css/` in filename order and checks slide and slot refer
 
 Serve `dist/` over HTTP. Speaker notes stay in the local preview and presenter caches. PDF export and lint require Chrome or Chromium and the `ferrum` gem. Install it with `gem install ferrum`, or add it to your Gemfile when using Bundler.
 
-<details>
-<summary>CLI exit codes</summary>
-
-Build errors and layout warnings exit with 1, invalid options with 2, and unexpected errors with 3. Diagnostics go to standard error. A delegated deployment returns its own exit status.
-
-</details>
+Build errors go to standard error. Use `--format json` to read their stable diagnostic codes in scripts. See [diagnostics](docs/syntax.md#diagnostics).
 
 ## Ruby API
 
@@ -167,6 +96,6 @@ Use `slide.steps` for individual rendered states. Both `slide.html` and the dist
 
 ## Development
 
-Run `bundle install` and `bundle exec rake`. Set `SUADA_BROWSER_TEST=1` to include the Chrome checks.
+See [contributing](CONTRIBUTING.md) for local checks and [architecture](ARCHITECTURE.md) for the compiler and browser runtime.
 
 [MIT license](LICENSE.txt)

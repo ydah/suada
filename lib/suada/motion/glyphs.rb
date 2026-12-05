@@ -7,7 +7,9 @@ module Suada
       module_function
 
       def render(code, frame, path, part)
-        if part.source.size > 2000
+        text = code.text
+        clusters = text.grapheme_clusters
+        if clusters.size > 2000
           Checker.fail_slide!(frame, path, :motion, part.line, "code block exceeds 2000 characters", "split the code into smaller blocks")
         end
         # @type var marks: Hash[Integer, String]
@@ -16,47 +18,82 @@ module Suada
           next unless name.to_s.start_with?("mark-")
 
           tone = name.to_s.delete_prefix("mark-")
-          positions(part.source, value).each do |index|
+          positions(text, clusters, value).each do |index|
             raise ArgumentError, "overlapping markers at character #{index + 1}" if marks[index] && marks[index] != tone
             marks[index] = tone
           end
         rescue ArgumentError => e
           Checker.fail_slide!(frame, path, :motion, part.line, "#{name} #{e.message}", "specify a unique substring or a line:column range")
         end
-        wipe = part.attrs.fetch(:wipe, "").split
-        index = 0
-        code.xpath(".//text()").each do |node|
-          html = node.text.each_char.map do |char|
-            i = index
-            index += 1
-            next "\n" if char == "\n"
-
-            tone = marks[i]
-            mark = tone ? %( data-mark="#{tone}") : ""
-            mark += ' data-mark-in="wipe"' if wipe.include?(tone)
-            %(<span class="suada-g" data-i="#{i}"#{mark}>#{CGI.escapeHTML(char)}</span>)
-          end.join
-          node.replace(html)
-        end
+        render_tokens(code, clusters, marks, part.attrs.fetch(:wipe, "").split)
       end
 
-      def positions(text, spec)
-        lines = text.split("\n", -1)
+      def render_tokens(code, clusters, marks, wipe)
+        # @type var tokens: Array[[String?, Integer]]
+        tokens = code.children.filter_map do |node|
+          length = node.text.bytesize
+          [node["class"], length] if length.positive?
+        end
+        token = 0
+        remaining = tokens.first&.last || 0
+        pieces = clusters.map.with_index do |cluster, index|
+          offset = 0
+          # @type var parts: Array[[Integer, String]]
+          parts = []
+          while offset < cluster.bytesize
+            length = [remaining, cluster.bytesize - offset].min
+            parts << [token, CGI.escapeHTML(cluster.byteslice(offset, length).to_s)]
+            offset += length
+            remaining -= length
+            if remaining.zero?
+              token += 1
+              remaining = tokens[token]&.last || 0
+            end
+          end
+
+          group, body = parts.fetch(0)
+          if parts.size > 1
+            # A lexer boundary can fall inside a grapheme. Keep both styles inside one moving span.
+            group = nil
+            body = parts.map { |id, html| token_span(tokens.fetch(id).first, html) }.join
+          end
+          unless cluster == "\n"
+            tone = marks[index]
+            mark = tone ? %( data-mark="#{tone}") : ""
+            mark += ' data-mark-in="wipe"' if wipe.include?(tone)
+            body = %(<span class="suada-g" data-i="#{index}"#{mark}>#{body}</span>)
+          end
+          [group, body]
+        end
+        code.inner_html = pieces.chunk_while { |left, right| left.first == right.first }.map do |run|
+          group = run.fetch(0).first
+          token_span(group && tokens.fetch(group).first, run.map(&:last).join)
+        end.join
+      end
+
+      def token_span(style, html)
+        style ? %(<span class="#{CGI.escapeHTML(style)}">#{html}</span>) : html
+      end
+
+      def positions(text, clusters, spec)
         offsets = [0]
-        lines.each { |line| offsets << (offsets.last + line.size + 1) }
+        clusters.each_with_index { |cluster, index| offsets << (index + 1) if cluster == "\n" }
+        offsets << (clusters.size + 1)
         if COLUMNS.match?(spec)
           return spec.split.flat_map do |range|
             coordinates = range.split(/[:-]/).map(&:to_i)
             row = coordinates.fetch(0)
             first = coordinates.fetch(1)
             last = coordinates.fetch(2, first)
-            unless row.between?(1, lines.size) && first.between?(1, last) && last <= lines[row - 1].size
+            unless row.between?(1, offsets.size - 1) && first.between?(1, last) && last < offsets[row] - offsets[row - 1]
               raise ArgumentError, "'#{range}' is out of range"
             end
             (first..last).map { |col| offsets[row - 1] + col - 1 }
           end
         end
 
+        boundary = 0
+        ends = clusters.map { |cluster| boundary += cluster.size }
         # @type var hits: Array[Integer]
         hits = []
         start = 0
@@ -67,12 +104,16 @@ module Suada
         raise ArgumentError, "'#{spec}' does not occur" if hits.empty?
         if hits.size > 1
           locations = hits.map do |i|
-            row = offsets.bsearch_index { |offset| offset > i } || lines.size
-            "#{row}:#{i - offsets[row - 1] + 1}"
+            index = ends.bsearch_index { |finish| finish > i } || clusters.size
+            row = offsets.bsearch_index { |offset| offset > index } || (offsets.size - 1)
+            "#{row}:#{index - offsets[row - 1] + 1}"
           end
           raise ArgumentError, "'#{spec}' occurs #{hits.size} times (at #{locations.join(', ')})"
         end
-        hits.first...(hits.first + spec.size)
+        start = hits.fetch(0)
+        first = ends.bsearch_index { |finish| finish > start } || clusters.size
+        last = ends.bsearch_index { |finish| finish >= start + spec.size } || clusters.size
+        first..last
       end
 
       def assign(blocks, previous, origins, frame, path)
@@ -93,18 +134,21 @@ module Suada
 
         blocks.each_with_index do |block, index|
           previous_block = matched[block]
+          clusters = block.text.grapheme_clusters
+          previous_clusters = previous_block&.text&.grapheme_clusters
           # @type var inherited: indices
-          inherited = previous_block ? align(previous_block, block) : {}
+          inherited = previous_clusters ? align(previous_clusters, clusters) : {}
           from = origins[block]
           if from && !from.key?("data-suada-glyphs")
             Checker.fail_slide!(frame, path, :motion, block["data-suada-line"].to_i,
                                 "from='#{block["data-from"]}' does not name a glyph block", "choose a code block with the glyphs attribute")
           end
-          derived = from ? align(from, block) : nil
+          origin_clusters = from&.text&.grapheme_clusters
+          derived = origin_clusters ? align(origin_clusters, clusters) : nil
           flow = block.key?("data-suada-flow")
-          basis = from || previous_block
+          basis = origin_clusters || previous_clusters
           # @type var between: indices
-          between = flow && basis ? replacements(derived || inherited, basis.text.size, block.text.size) : {}
+          between = flow && basis ? replacements(derived || inherited, basis.size, clusters.size) : {}
           old_keys = glyph_keys(previous_block)
           source_keys = from ? glyph_keys(from) : old_keys
           prefix = "#{frame.source.number}.#{frame.step.number}.#{index + 1}"
@@ -138,7 +182,7 @@ module Suada
       end
 
       def align(previous, block)
-        Diff.pairs(previous.text.chars, block.text.chars).to_h { |a, b| [b, a] }
+        Diff.pairs(previous, block).to_h { |a, b| [b, a] }
       end
 
       def glyph_keys(block)

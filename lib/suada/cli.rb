@@ -15,11 +15,13 @@ module Suada
       "lint" => "[DECK]", "publish" => "[DECK] [--dir DIR] -- COMMAND [ARG...]",
       "version" => "", "help" => "[COMMAND]"
     }.freeze
+    DIAGNOSTIC_COMMANDS = %w[build layouts present export lint publish].freeze
 
     def self.start(argv)
       args = argv.dup
       separator = args.index("--")
-      delegated = separator ? args.slice!(separator..).drop(1) : []
+      delegated = [] #: Array[String]
+      delegated = args.slice!(separator..).to_a.drop(1) if separator
       no_color = args.delete("--no-color")
       color = $stderr.tty? && !ENV.key?("NO_COLOR") && !no_color
       cmd = args.shift
@@ -30,7 +32,7 @@ module Suada
       raise UsageError, "unknown command: #{cmd}" unless COMMANDS.key?(cmd)
       raise UsageError, "-- COMMAND is only supported by publish" if !delegated.empty? && cmd != "publish"
 
-      options = { theme: "light", dir: "dist", port: 0, open: true }
+      options = { theme: "light", dir: "dist", port: 0, open: true } #: options
       raise UsageError, "expected 'export pdf'" if cmd == "export" && args.shift != "pdf"
 
       parser(cmd, options).parse!(args)
@@ -39,7 +41,7 @@ module Suada
 
       run(cmd, args.first || "deck.md", options, delegated)
     rescue BuildError => e
-      warn Diagnostics.format(e, color: color)
+      warn diagnostic_output(e, options, color: !!color)
       1
     rescue UsageError, OptionParser::ParseError => e
       warn e.message
@@ -54,7 +56,10 @@ module Suada
     end
 
     def self.usage(cmd)
-      return "Usage: suada #{cmd} #{COMMANDS.fetch(cmd)}".rstrip if COMMANDS.key?(cmd)
+      if COMMANDS.key?(cmd)
+        format = " [--format human|json]" if DIAGNOSTIC_COMMANDS.include?(cmd)
+        return "Usage: suada #{cmd} #{COMMANDS.fetch(cmd)}#{format}".rstrip
+      end
 
       "Usage: suada COMMAND [options]\n" + COMMANDS.map { |name, args| "  suada #{name} #{args}".rstrip }.join("\n")
     end
@@ -71,6 +76,9 @@ module Suada
         p.on("-o PATH", "--out PATH") { |v| opts[:out] = v } if %w[build export].include?(cmd)
         p.on("--steps MODE", %w[last all]) { |v| opts[:steps] = v } if cmd == "export"
         p.on("--watch") { opts[:watch] = true } if cmd == "build"
+        if DIAGNOSTIC_COMMANDS.include?(cmd)
+          p.on("--format FORMAT", %w[human json]) { |format| opts[:format] = format }
+        end
         p.on("--theme THEME") { |v| opts[:theme] = v } if cmd == "new"
         p.on("--explain KEY") { |v| opts[:explain] = v } if cmd == "layouts"
         p.on("--dir DIR") { |v| opts[:dir] = v } if cmd == "publish"
@@ -95,7 +103,12 @@ module Suada
           puts "built #{result.slide_count} slides → #{result.out_dir}/"
           deck
         end
-        opts[:watch] ? Watcher.watch(path, &build) : build.call
+        if opts[:watch]
+          formatter = ->(error) { diagnostic_output(error, opts, color: false) }
+          Watcher.watch(path, format_error: formatter, &build)
+        else
+          build.call
+        end
       when "layouts"
         deck = Suada.compile(path)
         if (key = opts[:explain])
@@ -109,7 +122,7 @@ module Suada
             layout.slots.each_value { |s| puts "  #{s.name}  #{s.accepts}  #{s.arity}" }
           end
         end
-      when "preview", "present" then Server.run(path, mode: cmd.to_sym, port: opts[:port], open_browser: opts[:open])
+      when "preview", "present" then Server.run(path, mode: cmd == "preview" ? :preview : :present, port: opts[:port], open_browser: opts[:open])
       when "publish"
         raise UsageError, "publish requires -- COMMAND" if delegated.empty?
 
@@ -125,5 +138,12 @@ module Suada
       end
       0
     end
+
+    def self.diagnostic_output(error, options, color:)
+      return Diagnostics.json([error]) if options&.[](:format) == "json"
+
+      Diagnostics.format(error, color:)
+    end
+    private_class_method :diagnostic_output
   end
 end

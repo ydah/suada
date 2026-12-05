@@ -4,22 +4,40 @@ module Suada
   class Error < StandardError; end
   class UsageError < Error; end
 
-  class BuildError < Error
-    attr_reader :kind, :help, :file, :line, :slide_number, :slide_key, :step_number
+  Span = Data.define(:file, :line, :column, :end_line, :end_column)
+  Diagnostic = Data.define(:code, :severity, :span, :message, :help, :related, :fixes,
+                           :slide_number, :slide_key, :step_number)
 
-    def initialize(kind:, message:, help:, file: nil, line: nil, slide_number: nil, slide_key: nil, step_number: nil)
+  class BuildError < Error
+    CODES = {
+      source: "SU0100", frontmatter: "SU0101", parse: "SU0200", layout: "SU0300",
+      dispatch: "SU0400", accepts: "SU0404", arity: "SU0405", residual: "SU0406",
+      motion: "SU0500", theme: "SU0600", asset: "SU0700", lint: "SU0800", publish: "SU0900"
+    }.freeze
+
+    attr_reader :kind, :diagnostic
+
+    def initialize(kind:, message:, help:, code: CODES.fetch(kind, "SU0000"), file: nil, line: nil, slide_number: nil,
+                   slide_key: nil, step_number: nil)
       super(message)
       @kind = kind
-      @help = help
-      @file = file
-      @line = line
-      @slide_number = slide_number
-      @slide_key = slide_key
-      @step_number = step_number
+      span = Span.new(file:, line:, column: nil, end_line: nil, end_column: nil)
+      related = [] #: Array[Span]
+      fixes = [] #: Array[untyped]
+      @diagnostic = Diagnostic.new(code:, severity: "error", span:, message:, help:, related: related.freeze, fixes: fixes.freeze,
+                                   slide_number:, slide_key:, step_number:)
     end
 
+    def code = diagnostic.code
+    def file = diagnostic.span.file
+    def line = diagnostic.span.line
+    def help = diagnostic.help
+    def slide_number = diagnostic.slide_number
+    def slide_key = diagnostic.slide_key
+    def step_number = diagnostic.step_number
+
     def with_slide(number, key, step = step_number)
-      self.class.new(kind:, message:, help:, file:, line:, slide_number: number, slide_key: key, step_number: step)
+      self.class.new(kind:, code:, message:, help:, file:, line:, slide_number: number, slide_key: key, step_number: step)
     end
   end
 end

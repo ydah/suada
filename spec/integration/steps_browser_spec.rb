@@ -239,6 +239,42 @@ RSpec.describe "step navigation in the browser" do
     expect(@page.evaluate("root.querySelector('.suada-call').getBoundingClientRect().right <= root.host.getBoundingClientRect().right")).to be(true)
   end
 
+  it "measures marker ink for whole clusters across text nodes" do
+    File.write(File.join(@dir, "intro.html"), <<~HTML)
+      <section class="suada-slide" data-step="1" style="font:40px Arial;--suada-mark-padding:0">
+        <p><span data-k="family" data-mark="a">👩<span>‍👩‍👧‍👦</span></span></p>
+        <p><span data-k="flag" data-mark="a">🇯<span>🇵</span></span></p>
+        <p><span data-k="accent" data-mark="a">e<span>́</span></span></p>
+      </section>
+    HTML
+    @page.go_to("#{@url}/")
+    wait_for { @page.evaluate("!!document.querySelector('#stage .suada-host')?.shadowRoot") }
+    @page.evaluate("window.root = document.querySelector('#stage .suada-host').shadowRoot")
+    wait_for { @page.evaluate("root.querySelectorAll('.suada-mark').length") == 3 }
+    errors = @page.evaluate(<<~JS)
+      (() => {
+        const canvas = document.createElement('canvas').getContext('2d');
+        const section = root.querySelector('section');
+        const scale = section.getBoundingClientRect().width / section.offsetWidth;
+        return ['family', 'flag', 'accent'].map(key => {
+          const span = root.querySelector('[data-k=' + key + ']');
+          const {font} = getComputedStyle(span);
+          canvas.font = font;
+          const metrics = canvas.measureText(span.textContent);
+          const range = document.createRange();
+          range.selectNodeContents(span);
+          const rect = range.getBoundingClientRect();
+          const mark = root.querySelector('[data-k="mark:' + key + '/0"]').getBoundingClientRect();
+          const left = rect.left - metrics.actualBoundingBoxLeft * scale;
+          const top = rect.top + (metrics.fontBoundingBoxAscent - metrics.actualBoundingBoxAscent) * scale;
+          const right = rect.right - (metrics.width - metrics.actualBoundingBoxRight) * scale;
+          return [mark.left - left, mark.top - top, mark.right - right];
+        });
+      })()
+    JS
+    expect(errors.flatten).to all(be_within(1).of(0))
+  end
+
   it "keeps both windows on the manual step when the audience goes back past a timed step" do
     motion_fixture(auto: true)
     manifest_path = File.join(@dir, "manifest.json")

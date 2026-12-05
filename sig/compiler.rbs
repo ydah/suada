@@ -1,15 +1,22 @@
 module Suada
+  type slot_kind = :inline | :blocks | :list | :code | :image | :text
+  ACCEPTS: Hash[slot_kind, Array[Fragment::kind]]
+
   class Arity < Data
+    RANGES: Hash[String, [Integer, Integer?]]
+    def self.new: (Integer, Integer?) -> Arity
+                | (min: Integer, max: Integer?) -> Arity
     attr_reader min: Integer
     attr_reader max: Integer?
     def self.parse: (String) -> Arity
     def allows?: (Integer) -> bool
-    def to_s: () -> String
+    def to_s: () -> String?
   end
 
   class SlotContract < Data
     attr_reader name: String
-    attr_reader accepts: Symbol
+    attr_reader accepts: slot_kind
+    def self.new: (name: String, accepts: slot_kind, arity: Arity, line: Integer) -> SlotContract
     attr_reader arity: Arity
     attr_reader line: Integer
   end
@@ -20,13 +27,22 @@ module Suada
     attr_reader slots: Hash[String, SlotContract]
     attr_reader file: String
     attr_reader keys: Array[String]
+    @section: Nokogiri::XML::Node?
+    def self.new: (?section: Nokogiri::XML::Node?, name: String, html: String, slots: Hash[String, SlotContract], file: String, keys: Array[String]) -> Layout
+    def initialize: (?section: Nokogiri::XML::Node?, name: String, html: String, slots: Hash[String, SlotContract], file: String, keys: Array[String]) -> void
+    def copy_section: () -> Nokogiri::XML::Node?
   end
 
   module LayoutParser
-    def self.parse: (name: String, html: String, file: String) -> Layout
+    def self?.parse: (name: String, html: String, file: String) -> Layout
+    def self?.contract: (Nokogiri::XML::Node, String) -> SlotContract
   end
 
   class AssetResolver
+    DEFAULTS: String
+    TYPES: Hash[:layouts | :css, String]
+    @deck: Deck::Parsed
+    @dir: String
     attr_reader inputs: Array[String]
     def initialize: (Deck::Parsed) -> void
     def files: (:layouts | :css) -> Array[String]
@@ -35,29 +51,54 @@ module Suada
 
   class ImageResolver
     attr_reader assets: Hash[String, String]
+    EXTENSIONS: Array[String]
+    ABSOLUTE_LENGTH: Regexp
+    @path: String
+    @directory: String
+
     def initialize: (String) -> void
+    def resolve: (Fragment::Image, Mapper::Frame) -> String
+
+    private
+
+    def validate_svg: (String, Fragment::Image, Mapper::Frame) -> void
+    def fail_image!: (Fragment::Image, Mapper::Frame, String) -> bot
   end
 
   module Mapper
+    type assignments = Hash[String, Array[Fragment::block]]
+    type unassigned = Array[[String | :unassigned_image, Fragment::block]]
+
     class Frame < Data
       attr_reader step: Parser::Step
       attr_reader source: Parser::Slide
       attr_reader layout: Layout
+      attr_reader assigned: assignments
+      attr_reader unassigned: unassigned
+      def self.new: (source: Parser::Slide, step: Parser::Step, layout: Layout, assigned: assignments, unassigned: unassigned) -> Frame
     end
-    def self.select: (Parser::Slide, Parser::Step, Array[Layout], String, ?Frame?) -> [Frame, String]
+    def self?.assign: (Parser::Slide, Parser::Step, Layout, String, Frame?) -> Frame
+    def self?.destination: (Fragment::part, Fragment::Heading?, Frame, String) -> (String | :unassigned_image)
+    def self?.select: (Parser::Slide, Parser::Step, Array[Layout], String, ?Frame?) -> [Frame, String]
   end
 
   module Checker
-    def self.fail_slide!: (Mapper::Frame, String, Symbol, Integer, String, String) -> bot
-    def self.check_slide!: (Mapper::Frame, String) -> Mapper::Frame
+    def self?.fail_slide!: (Mapper::Frame, String, Symbol, Integer, String, String) -> bot
+    def self?.check_slide!: (Mapper::Frame, String) -> Mapper::Frame
   end
 
   module Theme
-    def self.build: (Array[String], Array[Mapper::Frame], Array[Layout], Hash[String, Array[String]], Array[String]) -> String
+    TOKEN: Regexp
+    REFERENCE: Regexp
+
+    def self?.build: (Array[String], Array[Mapper::Frame], Array[Layout], Hash[String, Array[String]], Array[String]) -> String
+    def self?.each_selector: (String) { (String, Integer) -> void } -> void
+    def self?.validate: (String, Integer, String, Hash[String, Array[Mapper::Frame]], Array[String], Hash[String, Array[String]], Array[String]) -> void
   end
 
   module Renderer
     class Step < Data
+      def self.new: (Integer, String, Integer?, String, String?, String) -> Step
       attr_reader number: Integer
       attr_reader html: String
       attr_reader auto: Integer?
@@ -70,23 +111,20 @@ module Suada
       attr_reader number: Integer
       attr_reader index: Integer
       attr_reader html: String
-      attr_reader notes: String
-      attr_reader settings: Hash[Symbol, untyped]
+      attr_reader speaker_notes: Array[Parser::Note]
+      attr_reader settings: settings
       attr_reader steps: Array[Step]
       attr_reader title: String
       attr_reader layout: String
-      def self.new: (String, Integer, Integer, String, String, Hash[Symbol, untyped], String, String, Array[Step]) -> Slide
+      def notes: () -> String
+      def self.new: (String, Integer, Integer, String, Array[Parser::Note], settings, String, String, Array[Step]) -> Slide
     end
 
-    interface _Element
-      def text: () -> String
-      def at_css: (String) -> _Element?
-      def to_html: () -> String
-    end
-
-    def self.render_slide: (Parser::Slide, Array[Mapper::Frame], Integer, String, ImageResolver, Hash[Symbol, untyped], Motion::Keyer) -> Slide
-    def self.slide_html: (Mapper::Frame, Integer, String, ImageResolver) -> _Element
-    def self.render: (Deck::Checked) -> Deck::Rendered
+    def self?.render_slide: (Parser::Slide, Array[Mapper::Frame], Integer, String, ImageResolver, settings, Motion::Keyer) -> Slide
+    def self?.slide_html: (Mapper::Frame, Integer, String, ImageResolver) -> Nokogiri::XML::Node
+    def self?.render: (Deck::Checked) -> Deck::Rendered
+    def self?.render_slot: (SlotContract, Array[Fragment::block], Mapper::Frame, String, ImageResolver) -> String
+    def self?.render_code: (Fragment::Code, String, Mapper::Frame, String) -> String
   end
 
   module Deck

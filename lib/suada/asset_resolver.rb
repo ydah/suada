@@ -2,7 +2,7 @@
 
 module Suada
   class AssetResolver
-    DEFAULTS = File.expand_path("defaults", __dir__)
+    DEFAULTS = File.expand_path("defaults", __dir__ || raise)
     TYPES = { layouts: "html", css: "css" }.freeze
 
     attr_reader :inputs

@@ -12,6 +12,7 @@ module Suada
     class BlockClassifier
       BLOCKS = { paragraph: Fragment::Paragraph, list: Fragment::List, block_quote: Fragment::Blockquote,
                  table: Fragment::Table }.freeze
+      NO_HIGHLIGHTER = { syntax_highlighter: nil }.freeze
       RAW_HELP = "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks"
 
       def initialize(source, options)
@@ -34,7 +35,7 @@ module Suada
         validate_tree(node, offset)
         case node.type
         when :heading
-          inline = children.map { |child| child.to_html(options: @options) }.join
+          inline = children.map { |child| child.to_html(options: @options, plugins: NO_HIGHLIGHTER) }.join
           Fragment::Heading.new(line, node.header_level, spans.html(inline), spans.text(plain_text(node)))
         when :code_block
           language, attrs = node.fenced? ? CodeAttributes.parse(@source.lines.fetch(line - 1), @path, line) : [nil, {}]
@@ -45,7 +46,12 @@ module Suada
         else
           klass = BLOCKS[node.type]
           error(line, "unsupported Markdown construct '#{node.type}'", RAW_HELP) unless klass
-          klass.new(line, spans.html(node.to_html(options: @options)))
+          html = if %i[list block_quote].include?(node.type) && node.walk.any? { |child| child.type == :code_block }
+                   node.to_html(options: @options)
+                 else
+                   node.to_html(options: @options, plugins: NO_HIGHLIGHTER)
+                 end
+          klass.new(line, spans.html(html))
         end
       end
 
@@ -57,7 +63,7 @@ module Suada
           case child.type
           when :html_block, :html_inline
             hint = child.literal.to_s.start_with?("<!--") ? "put each comment on its own line" : RAW_HELP
-            error(line, "raw HTML is not allowed", hint)
+            error(line, "raw HTML is not allowed", hint, code: "SU0210")
           when :image
             error(line, "an image must occupy its own paragraph", "place the image in a separate paragraph") unless single_image
           when :footnote_reference, :footnote_definition
@@ -73,16 +79,17 @@ module Suada
       def comment(raw, line)
         match = /\A\s*<!--(.*?)-->\s*\z/m.match(raw)
         unless match && !match[1].include?("-->")
-          error(line, "raw HTML is not allowed", RAW_HELP)
+          error(line, "raw HTML is not allowed", RAW_HELP, code: "SU0210")
         end
-        text = match[1].strip
+        body = match[1]
+        text = body.strip
         return PageSettings.parse(text, @path, line) if text.start_with?("{")
 
-        text
+        Note.new(body.freeze, line)
       end
 
-      def error(line, message, help)
-        raise BuildError.new(kind: :parse, file: @path, line:, message:, help:)
+      def error(line, message, help, **diagnostic)
+        raise BuildError.new(kind: :parse, file: @path, line:, message:, help:, **diagnostic)
       end
     end
   end

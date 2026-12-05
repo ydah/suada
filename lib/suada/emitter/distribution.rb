@@ -8,7 +8,7 @@ require "pathname"
 module Suada
   module Emitter
     module Distribution
-      ASSETS = File.expand_path("../assets", __dir__)
+      ASSETS = File.expand_path("../assets", __dir__ || raise)
       Result = Data.define(:out_dir, :slide_count)
 
       def self.write(rendered, out:)
@@ -17,7 +17,8 @@ module Suada
         FileUtils.mkdir_p(path.dirname)
         Dir.mktmpdir(".suada-build-", path.dirname) do |stage|
           FileUtils.mkdir_p(File.join(stage, "slides"))
-          manifest.fetch(:slides).zip(rendered.slides).each do |entry, slide|
+          manifest.fetch(:slides).each_with_index do |entry, index|
+            slide = rendered.slides.fetch(index)
             File.write(File.join(stage, entry.fetch(:src)), slide.html)
           end
           rendered.assets.each do |relative, source|
@@ -62,11 +63,15 @@ module Suada
                   elsif prior["version"] != 2
                     collisions & ["motion.js"]
                   else
-                    []
+                    [] #: Array[String]
                   end
         raise UsageError, "output contains existing files: #{unowned.join(', ')}" unless unowned.empty?
         if owned
-          old_slides = Array(prior["slides"]).filter_map { |entry| entry["src"] if entry.is_a?(Hash) }
+          entries = prior["slides"] #: Object
+          old_slides = Array(entries).filter_map do |entry|
+            src = entry["src"] if entry.is_a?(Hash)
+            src if src.is_a?(String)
+          end
           { "slides" => ->(f) { old_slides.include?("slides/#{f}") },
             "assets" => ->(f) { /\A[0-9a-f]{16}-.+\z/.match?(f) } }.each do |folder, generated_name|
             dir = path.join(folder)
@@ -77,8 +82,8 @@ module Suada
           end
         end
         Dir.mktmpdir(".suada-previous-", path.dirname) do |backup|
-          moved = []
-          installed = []
+          moved = [] #: Array[String]
+          installed = [] #: Array[String]
           begin
             collisions.each do |name|
               File.rename(path.join(name), File.join(backup, name))

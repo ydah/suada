@@ -7,7 +7,9 @@ require_relative "motion/glyphs"
 
 module Suada
   module Renderer
-    Slide = Data.define(:key, :number, :index, :html, :notes, :settings, :title, :layout, :steps)
+    class Slide < Data.define(:key, :number, :index, :html, :speaker_notes, :settings, :title, :layout, :steps)
+      def notes = speaker_notes.map(&:text).join("\n\n")
+    end
     Step = Data.define(:number, :html, :auto, :transition, :fx, :layout)
     module_function
 
@@ -32,17 +34,17 @@ module Suada
         title ||= root.at_css(".slot-title")&.text.to_s
         Step.new(step.number, root.to_html, step.attrs[:auto], transition, nil, frame.layout.name)
       end
-      Slide.new(source.key, source.number, index, steps.map(&:html).join, source.notes, source.settings,
-                title, steps.first.layout, steps.freeze)
+      Slide.new(source.key, source.number, index, steps.map(&:html).join, source.speaker_notes, source.settings,
+                title.to_s, steps.fetch(0).layout, steps.freeze)
     end
 
     def slide_html(slide, index, path, images)
-      section = Nokogiri::HTML5.fragment(slide.layout.html).at_css("section")
+      section = slide.layout.copy_section || raise
       section.add_class("suada-slide")
       section["data-slide-key"] = slide.source.key
       section["data-slide-index"] = index.to_s
       section["data-layout"] = slide.layout.name
-      empty = slide.assigned.select { |_name, items| items.empty? }.keys
+      empty = slide.layout.slots.keys.select { |name| slide.assigned.fetch(name).empty? }
       section.remove_attribute("data-empty-slots")
       section["data-empty-slots"] = empty.join(" ") unless empty.empty?
       section.css("slot").each do |node|
@@ -65,7 +67,7 @@ module Suada
         section.add_child(node)
       end
       section.css("a[href]").each do |link|
-        next unless link["href"].match?(%r{\Ahttps?:}i)
+        next unless link["href"]&.match?(%r{\Ahttps?:}i)
 
         link["target"] = "_blank"
         link["rel"] ||= "noopener"
@@ -77,28 +79,37 @@ module Suada
       css_class = "slot-#{slot.name}"
       case slot.accepts
       in :inline
-        %(<span class="#{css_class}">#{items.map(&:inline_html).join}</span>)
+        contents = items.map do |part|
+          part => Fragment::Heading
+          part.inline_html
+        end
+        %(<span class="#{css_class}">#{contents.join}</span>)
       in :blocks | :list
         %(<div class="#{css_class}">#{items.map(&:html).join}</div>)
       in :image
         tags = items.map do |part|
+          part => Fragment::Image
           %(<img src="#{CGI.escapeHTML(images.resolve(part, slide))}" alt="#{CGI.escapeHTML(part.alt)}">)
         end
         %(<div class="#{css_class}">#{tags.join}</div>)
       in :code
-        items.map { |part| render_code(part, css_class, slide, path) }.join
+        items.map do |part|
+          part => Fragment::Code
+          render_code(part, css_class, slide, path)
+        end.join
       end
     end
 
     def render_code(part, css_class, slide, path)
-      lexer = Rouge::Lexer.find(part.lang) unless part.lang.to_s.empty?
+      language = part.lang
+      lexer = Rouge::Lexer.find(language) if language && !language.empty?
       if part.lang && !lexer
         Checker.fail_slide!(slide, path, :parse, part.line, "unknown code language '#{part.lang}'",
                             "choose a Rouge language or omit the language tag")
       end
       html = lexer ? Rouge::Formatters::HTML.new.format(lexer.lex(part.source)) : CGI.escapeHTML(part.source)
-      pre = Nokogiri::HTML5.fragment(%(<pre class="#{css_class}"><code>#{html}</code></pre>)).at_css("pre")
-      code = pre.at_css("code")
+      pre = Nokogiri::HTML5.fragment(%(<pre class="#{css_class}"><code>#{html}</code></pre>)).at_css("pre") || raise
+      code = pre.at_css("code") || raise
       code["class"] = "language-#{part.lang} highlight" if lexer
       part.attrs.slice(:k, :from, :in, :delay).each { |name, value| pre["data-#{name}"] = value.to_s }
       pre["data-suada-line"] = part.line.to_s unless part.attrs.empty?

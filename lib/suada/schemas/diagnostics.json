@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "diagnostics"],
+  "properties": {
+    "version": { "const": "suada.diagnostics/1" },
+    "diagnostics": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/diagnostic" }
+    }
+  },
+  "$defs": {
+    "position": { "type": ["integer", "null"], "minimum": 1 },
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "line", "column", "end_line", "end_column"],
+      "properties": {
+        "file": { "type": ["string", "null"] },
+        "line": { "$ref": "#/$defs/position" },
+        "column": { "$ref": "#/$defs/position" },
+        "end_line": { "$ref": "#/$defs/position" },
+        "end_column": { "$ref": "#/$defs/position" }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code", "severity", "span", "message", "help", "related",
+        "fixes", "slide_number", "slide_key", "step_number"
+      ],
+      "properties": {
+        "code": { "type": "string", "pattern": "^SU[0-9]{4}$" },
+        "severity": { "enum": ["error", "warning", "info"] },
+        "span": { "$ref": "#/$defs/span" },
+        "message": { "type": "string" },
+        "help": { "type": "string" },
+        "related": { "type": "array", "items": { "$ref": "#/$defs/span" } },
+        "fixes": { "type": "array", "items": { "$ref": "#/$defs/fix" } },
+        "slide_number": { "$ref": "#/$defs/position" },
+        "slide_key": { "type": ["string", "null"] },
+        "step_number": { "$ref": "#/$defs/position" }
+      }
+    },
+    "fix": {
+      "type": "object",
+      "required": ["title", "edits"],
+      "properties": {
+        "title": { "type": "string" },
+        "edits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["span", "text"],
+            "properties": {
+              "span": { "$ref": "#/$defs/span" },
+              "text": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
