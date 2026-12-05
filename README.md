@@ -111,7 +111,18 @@ Use `slide.steps` for individual rendered states. Both `slide.html` and the dist
 
 See [contributing](CONTRIBUTING.md) for local checks and [architecture](ARCHITECTURE.md) for the compiler and browser runtime.
 
-[MIT license](LICENSE.txt)
+## Editor and agent tooling
+
+### VS Code
+
+Open the extension from this checkout with `suada` on your `PATH`. Install its dependencies and launch an extension development window.
+
+```sh
+npm ci --prefix editors/vscode
+code --extensionDevelopmentPath="$PWD/editors/vscode" /path/to/deck-folder
+```
+
+Open `deck.md` or a `*.suada.md` file for diagnostics, completion, definitions and rename. Run **Suada: Open Slide Preview** to follow your cursor in a preview beside the editor. Alt-click a slot in the preview to jump to its Markdown source.
 
 ### MCP for deck authoring
 
@@ -120,3 +131,5 @@ Configure a stdio MCP client to launch `suada mcp --root /absolute/path/to/decks
 Use `syntax` for the installed syntax reference. Pass a workspace-relative Markdown `path` to `check` for JSON diagnostics or `layouts` for slot contracts. Both `explain` and `render_step` take the same `path`, a slide `key`, and a one-based `step`. The former returns the layout dispatch trace. The latter uses Ferrum and Chrome to return a PNG from local assets. The server writes protocol messages to stdout and exits when stdin closes. It supports the [2025-11-25 MCP stdio protocol](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
 
 See the [agent guide](llms.txt) and [generation evaluation](eval/README.md) for a reproducible generate, check and repair loop.
+
+[MIT license](LICENSE.txt)
