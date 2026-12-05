@@ -7,6 +7,7 @@ require "timeout"
 require "fileutils"
 require "json"
 require "suada"
+require "suada/server"
 
 RSpec.describe "step navigation in the browser" do
   def wait_for(&block)
@@ -90,6 +91,35 @@ RSpec.describe "step navigation in the browser" do
     @page.keyboard.type(:right)
     wait_for { current_title == "Video" }
     expect(@page.evaluate("audio.paused")).to be(true)
+  end
+
+  it "moves the surviving MathML terms, fades in the product and cuts under reduced motion" do
+    source = File.expand_path("../fixtures/decks/math/deck.md", __dir__)
+    Suada.build(source, out: File.join(@dir, "math"))
+    @page.go_to("#{@url}/math/")
+    wait_for { current_title == "Expand" }
+    @page.evaluate(<<~JS)
+      window.frame = document.querySelector('.suada-host').shadowRoot.querySelector('.suada-frame');
+      window.equation = () => frame.lastElementChild.querySelector('math[display="block"]');
+      window.x = node => node.getBoundingClientRect().x;
+    JS
+    original = @page.evaluate("x(equation().querySelector('mi'))")
+    duration = @page.evaluate("suadaTimeline.show(0, 2, 1)")
+    expect(duration).to be_positive
+    expect(@page.evaluate("equation().namespaceURI")).to eq("http://www.w3.org/1998/Math/MathML")
+    @page.evaluate("suadaTimeline.seek(0)")
+    expect(@page.evaluate("x(equation().querySelector('mi'))")).to be_within(1).of(original)
+    expect(@page.evaluate("getComputedStyle(equation().querySelector('mrow > mn')).opacity")).to eq("0")
+    @page.evaluate("suadaTimeline.seek(#{duration})")
+    expect((@page.evaluate("x(equation().querySelector('mi'))") - original).abs).to be > 1
+    expect(@page.evaluate("getComputedStyle(equation().querySelector('mrow > mn')).opacity")).to eq("1")
+
+    @page.command("Emulation.setEmulatedMedia", features: [{name: "prefers-reduced-motion", value: "reduce"}])
+    @page.evaluate("suadaTimeline.show(0, 1)")
+    expect(@page.evaluate("suadaTimeline.show(0, 2, 1)")).to eq(0)
+    expect(@page.evaluate("equation().textContent")).to eq("a2+2ab+b2")
+    expect(@page.evaluate("frame.childElementCount")).to eq(1)
+    expect(@page.evaluate("frame.getAnimations({subtree:true}).length")).to eq(0)
   end
 
   def motion_fixture(auto: false)
@@ -378,6 +408,74 @@ RSpec.describe "step navigation in the browser" do
     wait_for { audience.evaluate("!!window.receivedReturn") }
     audience.evaluate("releaseSlide(); new Promise(resolve => setTimeout(resolve, 50))")
     expect([@page, audience].map { |page| page.evaluate("location.hash") }).to eq(%w[#intro #intro])
+  end
+
+  it "syncs blackout, drawings and the laser and provides jump, notes zoom, and shortcut help" do
+    file = File.join(@dir, "manifest.json")
+    manifest = JSON.parse(File.read(file))
+    manifest["sections"] = [{name: "Opening", start: 0, end: 0, plannedMs: 500}]
+    File.write(file, JSON.generate(manifest))
+    @page.go_to("#{@url}/presenter.html")
+    audience = open_audience("#intro")
+    @page.at_css("#timer").click
+    wait_for { @page.evaluate("document.querySelector('#agenda li')?.dataset.pace") == "over" }
+    @page.at_css("#timer").click
+    @page.keyboard.type("b")
+    wait_for { audience.evaluate("document.querySelector('#stage').classList.contains('blackout')") }
+    @page.keyboard.type("b")
+    @page.at_css("#laser").click
+    @page.execute("const layer = document.querySelector('#ink'); const box = layer.getBoundingClientRect(); layer.dispatchEvent(new PointerEvent('pointermove', {clientX:box.left+box.width/2, clientY:box.top+box.height/2}))")
+    wait_for { audience.evaluate("Math.abs(Number(document.querySelector('#ink circle')?.getAttribute('cx')) - 500) <= 2") }
+    @page.at_css("#draw").click
+    @page.execute(<<~JS)
+      (() => {
+        const layer = document.querySelector('#ink'), box = layer.getBoundingClientRect();
+        for (const [name, x] of [['pointerdown', .2], ['pointermove', .4], ['pointerup', .6]]) {
+          layer.dispatchEvent(new PointerEvent(name, {clientX:box.left+box.width*x, clientY:box.top+box.height*x, pointerId:1}));
+        }
+      })()
+    JS
+    wait_for { audience.evaluate("document.querySelectorAll('#ink polyline').length") == 1 }
+    @page.keyboard.type("2", :enter)
+    wait_for { audience.evaluate("location.hash") == "#outro" }
+    expect(audience.evaluate("document.querySelectorAll('#ink polyline').length")).to eq(0)
+    before = @page.evaluate("parseFloat(getComputedStyle(document.querySelector('#notes')).fontSize)")
+    @page.at_css("#notes-larger").click
+    expect(@page.evaluate("parseFloat(getComputedStyle(document.querySelector('#notes')).fontSize)")).to be > before
+    @page.keyboard.type("?")
+    expect(@page.evaluate("document.querySelector('#shortcuts').open")).to be(true)
+    @page.keyboard.type(:escape)
+    expect(@page.evaluate("document.querySelector('#shortcuts').open")).to be(false)
+  end
+
+  it "follows a remote controller across isolated browser contexts and restores a reconnecting viewer" do
+    manifest_path = File.join(@dir, "manifest.json")
+    manifest = JSON.parse(File.read(manifest_path))
+    Dir.mkdir(File.join(@dir, "slides"))
+    manifest.fetch("slides").each do |slide|
+      src = slide.fetch("src")
+      slide["src"] = "slides/#{src}"
+      FileUtils.mv(File.join(@dir, src), File.join(@dir, slide["src"]))
+    end
+    File.write(manifest_path, JSON.generate(manifest))
+    session = Suada::RemoteSession.new(@server, @dir)
+    @server.mount_proc("/r") { |req, res| session.serve(req, res) }
+    urls = session.links(@url)
+    viewer = @chrome.contexts.create.create_page
+    @page.go_to(urls.fetch(:controller))
+    viewer.go_to(urls.fetch(:viewer))
+    wait_for { @page.evaluate("document.querySelector('#audience')?.onclick !== null") && viewer.evaluate("location.hash") == "#intro" }
+    @page.keyboard.type(:right)
+    wait_for { viewer.evaluate("location.hash") == "#intro/2" }
+    viewer.keyboard.type(:right)
+    expect(viewer.evaluate("location.hash")).to eq("#intro/2")
+    @page.keyboard.type("b")
+    wait_for { viewer.evaluate("document.querySelector('#stage').classList.contains('blackout')") }
+    viewer.go_to(urls.fetch(:viewer))
+    wait_for { viewer.evaluate("location.hash") == "#intro/2" && viewer.evaluate("document.querySelector('#stage').classList.contains('blackout')") }
+    expect(viewer.evaluate("performance.getEntriesByType('resource').some(e => new URL(e.name).pathname.endsWith('/notes.json'))")).to be(false)
+    @page.at_css("#end").click
+    wait_for { viewer.evaluate("document.body.textContent.includes('Presentation ended.')") }
   end
 
   it "synchronizes the step within a slide and previews the following step" do

@@ -1,0 +1,16 @@
+module Suada
+  module Lint
+    type row = { "rule" => String, "message" => String, ?"file" => String, ?"line" => Integer?,
+                 ?"slide" => Integer, ?"key" => String, ?"step" => Integer }
+    RULES: Hash[String, [String, String, String]]
+    def self.run: (Deck::Rendered, String) -> Array[BuildError]
+    private def self.configuration: (String) -> Hash[String, String]
+  end
+
+  module Preflight
+    RESOURCE: Regexp
+    CSS_RESOURCE: Regexp
+    def self.run: (Deck::Rendered, String, ?screen: String?) -> Array[BuildError]
+    private def self.finding: (Deck::Rendered, String, String, String, String) -> BuildError
+  end
+end

@@ -21,5 +21,6 @@ Gem::Specification.new do |spec|
   spec.add_dependency "crass", "~> 1.0", ">= 1.0.8"
   spec.add_dependency "nokogiri", "~> 1.19"
   spec.add_dependency "rouge", "~> 5.1"
+  spec.add_dependency "rqrcode_core", "~> 2.1"
   spec.add_dependency "webrick", "~> 1.9"
 end

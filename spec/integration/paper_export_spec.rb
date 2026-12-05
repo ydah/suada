@@ -1,0 +1,182 @@
+# frozen_string_literal: true
+
+require "suada/cli"
+require "io/wait"
+require "socket"
+require "tmpdir"
+
+RSpec.describe "document exports" do
+  around do |example|
+    Dir.mktmpdir do |dir|
+      @dir = dir
+      @deck = File.join(dir, "deck.md")
+      File.write(@deck, "---\nnotes: step\n---\n# First\n<!-- Always private -->\n+++\n# Second\n<!-- Step two only -->\n---\n# Final\n")
+      example.run
+    end
+  end
+
+  it "rejects notes for a public raster export" do
+    expect { expect(Suada::CLI.start(%W[export png #{@deck} --notes -o #{@dir}/img])).to eq(2) }
+      .to output(/--notes/).to_stderr
+  end
+
+  it "preserves deck input when an output path points to the source" do
+    original = File.read(@deck)
+    expect { expect(Suada::CLI.start(%W[export pdf #{@deck} -o #{@deck}])).to eq(2) }
+      .to output(/input/).to_stderr
+    expect(File.read(@deck)).to eq(original)
+  end
+
+  it "generates tagged, bookmarked PDF and inserts only requested note pages" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    File.write(@deck, File.read(@deck).sub("# First", '<!-- {"section":"Opening","time":"1m"} -->' + "\n# First"))
+    path = File.join(@dir, "talk.pdf")
+    args = %W[export pdf #{@deck} --steps all -o #{path}]
+    expect(Suada::CLI.start(args)).to eq(0)
+    pdf = File.binread(path)
+    expect(pdf).to include("/Outlines", "/StructTreeRoot")
+    expect(pdf.scan(%r{/Type\s*/Page\b}).size).to eq(3)
+    expect(pdf).to include("/Title (Opening)", "/Title (First)", "/Title (Final)")
+    text_available = system("pdftotext", "-v", out: File::NULL, err: File::NULL)
+    expect(Open3.capture2("pdftotext", path, "-").first).not_to include("Always private") if text_available
+    expect(Suada::CLI.start(args + ["--notes"])).to eq(0)
+    expect(Open3.capture2("pdftotext", path, "-").first).to include("Always private", "Step two only") if text_available
+    expect(File.binread(path).scan(%r{/Type\s*/Page\b}).size).to eq(5)
+  end
+
+  it "renders every requested step at canvas size as PNG and WebP" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    %w[png webp].each do |format|
+      dir = File.join(@dir, format)
+      expect(Suada::CLI.start(%W[export #{format} #{@deck} --steps all -o #{dir}])).to eq(0)
+      files = Dir.glob(File.join(dir, "*.#{format}"))
+      expect(files.size).to eq(3)
+      expect(files.map { |file| File.binread(file) }.uniq.size).to eq(3)
+      if format == "png"
+        expect(File.binread(files.first)[16, 8].unpack("NN")).to eq([1280, 720])
+        other = File.join(dir, "other.png")
+        File.write(other, "keep")
+        expect(Suada::CLI.start(%W[export png #{@deck} -o #{dir}])).to eq(0)
+        expect(Dir.glob(File.join(dir, "slide-*.png"))).to eq(files.drop(1))
+        expect(File.read(other)).to eq("keep")
+      else
+        expect(File.binread(files.first)[8, 4]).to eq("WEBP")
+      end
+    end
+  end
+
+  it "keeps rendered Web, PDF, and PNG pixels within the rasterizer tolerance" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    skip "requires Poppler and ImageMagick" unless %w[pdftoppm magick].all? { |tool| system(tool, "-v", out: File::NULL, err: File::NULL) || system(tool, "-version", out: File::NULL, err: File::NULL) }
+
+    File.write(@deck, "# Pixel parity\n\nVisible body text\n")
+    Dir.mkdir(File.join(@dir, "css"))
+    File.write(File.join(@dir, "css", "parity.css"), ".suada-slide { background: #359a65 } .slot-title { background: #fbde76 }")
+    deck = Suada.compile(@deck)
+    web = File.join(@dir, "web.png")
+    Suada::BrowserOutput.with_page(deck, @deck, "last") do |page, width, height|
+      page.go_to(page.evaluate("new URL('index.html', location.href).href"))
+      Timeout.timeout(5) { sleep 0.02 until page.evaluate("!!document.querySelector('.suada-host')?.shadowRoot.querySelector('.slot-title')") }
+      page.evaluate("document.querySelector('nav').remove(); document.fonts.ready.then(() => true)")
+      page.screenshot(path: web, area: { x: 0, y: 0, width:, height: })
+    end
+    pdf = File.join(@dir, "talk.pdf")
+    Suada::BrowserOutput.pdf(deck, @deck, pdf)
+    dir = File.join(@dir, "images")
+    Suada::BrowserOutput.images(deck, @deck, dir, steps: "last", format: "png")
+    expect(system("pdftoppm", "-singlefile", "-r", "96", "-png", pdf, File.join(@dir, "page"))).to be(true)
+    web_rgb = rgb(web)
+    [Dir.glob(File.join(dir, "*.png")).fetch(0), File.join(@dir, "page.png")].each do |file|
+      actual = rgb(file)
+      expect(actual.bytesize).to eq(web_rgb.bytesize)
+      different = 0
+      (0...actual.bytesize).step(3) do |pixel|
+        different += 1 if (0..2).any? { |ch| (actual.getbyte(pixel + ch) - web_rgb.getbyte(pixel + ch)).abs > 24 }
+      end
+      expect(different.to_f / (actual.bytesize / 3)).to be < 0.02
+    end
+  end
+
+  it "uses the portrait canvas in the Web viewer and the exported PDF" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    File.write(@deck, "---\naspect_ratio: '9:16'\n---\n# Portrait example\n\nRead this slide vertically.\n")
+    deck = Suada.compile(@deck)
+    Suada::BrowserOutput.with_page(deck, @deck, "last") do |page, width, height|
+      page.go_to(page.evaluate("new URL('index.html', location.href).href"))
+      Timeout.timeout(5) { sleep 0.02 until page.evaluate("!!document.querySelector('.suada-host')?.shadowRoot.querySelector('.slot-title')") }
+      geometry = page.evaluate(<<~JS)
+        (() => {
+          const section = document.querySelector('.suada-host').shadowRoot.querySelector('section');
+          const {width, height} = section.getBoundingClientRect();
+          return width / height;
+        })()
+      JS
+      expect([width, height]).to eq([720, 1280])
+      expect(geometry).to be_within(0.001).of(9.0 / 16)
+    end
+    path = File.join(@dir, "portrait.pdf")
+    expect(Suada::CLI.start(%W[export pdf #{@deck} -o #{path}])).to eq(0)
+    dimensions = File.binread(path).match(%r{/MediaBox\s*\[0\s+0\s+([\d.]+)\s+([\d.]+)\s*\]}).captures.map(&:to_f)
+    expect(dimensions[0]).to be_within(1).of(540)
+    expect(dimensions[1]).to be_within(1).of(960)
+  end
+
+  it "generates the cover and PDF without requesting CSS resources from another origin" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    TCPServer.open("127.0.0.1", 0) do |other|
+      Dir.mkdir(File.join(@dir, "css"))
+      File.write(File.join(@dir, "css/test.css"),
+                 ".suada-slide {background-image: url(http://127.0.0.1:#{other.local_address.ip_port}/tile.png)}")
+      dist = File.join(@dir, "web")
+      Suada.build(@deck, out: dist)
+      expect(File.binread(File.join(dist, "og.png"), 8)).to eq("\x89PNG\r\n\x1a\n".b)
+      path = File.join(@dir, "talk.pdf")
+      expect(Suada::CLI.start(%W[export pdf #{@deck} -o #{path}])).to eq(0)
+      expect(other.wait_readable(0)).to be_nil
+    end
+  end
+
+  def rgb(file)
+    bytes, status = Open3.capture2("magick", file, "-alpha", "remove", "-colorspace", "sRGB", "-depth", "8", "rgb:-")
+    expect(status).to be_success
+    bytes
+  end
+
+  it "prints the handout with final-step thumbnails and optional notes" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    path = File.join(@dir, "handout.pdf")
+    expect(Suada::CLI.start(%W[export handout #{@deck} --notes -o #{path}])).to eq(0)
+    expect(File.binread(path)).to include("%PDF", "/Subtype /Image")
+  end
+
+  it "packages each step as a PowerPoint slide and keeps optional notes on their proper steps" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    require "zip"
+    path = File.join(@dir, "talk.pptx")
+    args = %W[export pptx #{@deck} -o #{path}]
+    expect(Suada::CLI.start(args)).to eq(0)
+    Zip::File.open(path) do |archive|
+      expect(archive.glob("ppt/media/*.png").size).to eq(3)
+      expect(archive.glob("ppt/notesSlides/*.xml")).to be_empty
+    end
+    expect(Suada::CLI.start(args + ["--notes"])).to eq(0)
+    Zip::File.open(path) do |archive|
+      rels = archive.entries.select { |entry| entry.name.end_with?(".rels") }
+      expect(rels.map(&:name)).to include("_rels/.rels", "ppt/_rels/presentation.xml.rels")
+      expect(archive.read("ppt/slideMasters/_rels/slideMaster1.xml.rels")).to include('../theme/theme1.xml')
+      expect(archive.read("ppt/notesMasters/_rels/notesMaster1.xml.rels")).to include('../theme/theme2.xml')
+      rels.each do |entry|
+        folder = File.dirname(File.dirname(entry.name))
+        xml = Nokogiri::XML(entry.get_input_stream.read) { |config| config.strict.nonet }
+        xml.xpath("//*[local-name()='Relationship']/@Target").each do |target|
+          part = Pathname(File.join(folder, target.value)).cleanpath.to_s
+          expect(archive.find_entry(part)).not_to be_nil, "#{entry.name} points to missing #{part}"
+        end
+      end
+      expect(archive.glob("ppt/slides/slide*.xml").size).to eq(3)
+      notes = archive.glob("ppt/notesSlides/notesSlide*.xml").sort_by(&:name)
+      expect(notes.map { |n| Nokogiri::XML(n.get_input_stream.read).xpath("//*[local-name()='t']").map(&:text) })
+        .to eq([["Always private"], ["Always private", "Step two only"], []])
+    end
+  end
+end

@@ -133,6 +133,47 @@ RSpec.describe "suada CLI" do
     expect(out).to include("talk/1: original -> alternative")
   end
 
+  it "preflights external resources without loading them in Chrome" do
+    File.write(File.join(@dir, "deck.md"), "# Venue\n")
+    FileUtils.mkdir_p(File.join(@dir, "css"))
+    File.write(File.join(@dir, "css", "theme.css"), ".suada-slide {background-image:url(https://example.invalid/image.png)}")
+
+    _, error, status = cli("preflight", "--screen", "800x600", "--format", "json")
+
+    expect(status.exitstatus).to eq(1)
+    codes = JSON.parse(error).fetch("diagnostics").map { |report| [report.fetch("code"), report.fetch("severity")] }
+    expect(codes).to eq([["SU0810", "warning"], ["SU0811", "error"], ["SU0812", "warning"]])
+  end
+
+  it "migrates code-point columns once and can preview the changes without editing" do
+    path = File.join(@dir, "deck.md")
+    original = "# Code\n\n``` {glyphs mark-a='1:3'}\ne\u0301x\n```\n"
+    File.write(path, original)
+
+    out, _, status = cli("migrate", "--dry-run", "--notes", "step")
+    expect(status.exitstatus).to eq(0)
+    expect(out).to include("syntax_version: 1", "notes: step", "mark-a='1:2'")
+    expect(File.read(path)).to eq(original)
+    expect(cli("migrate", "--notes", "step").last.exitstatus).to eq(0)
+    expect(cli("migrate").last.exitstatus).to eq(0)
+    expect(File.read(path)).to eq(out)
+    expect(cli("check").last.exitstatus).to eq(0)
+  end
+
+  it "writes public transition plans in an opt-in v3 manifest" do
+    path = File.join(@dir, "deck.md")
+    File.write(path, "# [Title]{k=heading}\n\n<!-- Private speaker note -->\n\n+++\n\n# [Second]{k=heading}\n")
+    expect(cli("build", "--manifest-version", "3").last.exitstatus).to eq(0)
+    raw = File.read(File.join(@dir, "dist/manifest.json"))
+    manifest = JSON.parse(raw)
+
+    expect(manifest).to include("version" => 3, "notesVersion" => 1)
+    expect(manifest.fetch("plans").fetch("title").fetch(1).fetch("persist")).to include("heading")
+    expect(raw).not_to include("Private speaker note")
+    expect(cli("build", "--manifest-version", "3").last.exitstatus).to eq(0)
+    expect(File.read(File.join(@dir, "dist/manifest.json"))).to eq(raw)
+  end
+
   it "explains layout selection and checks private content before running a publisher" do
     File.write(File.join(@dir, "deck.md"), "# Talk\n\n<!-- private speaker note -->\n\n<!-- remember the closing question -->\n")
     expect(cli("build").last.exitstatus).to eq(0)

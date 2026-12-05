@@ -29,7 +29,7 @@ module Suada
         steps = slide.steps.map do |step|
           root = Nokogiri::HTML5.fragment(step.html).at_css("section") || raise
           current = key_nodes(root)
-          motion = plan(step, step.transition == "morph" ? previous : {}, current)
+          motion = plan(step, step.transition == "morph" ? previous : {}, current, root["data-stagger"].to_i)
           previous = current
           span = source_span(rendered.path, root, nil)
           content = slots(root, rendered.path, span, "#{slide.key}/#{step.number}")
@@ -53,11 +53,18 @@ module Suada
       nodes
     end
 
-    def self.plan(step, before, current)
+    def self.plan(step, before, current, stagger)
       persisted = current.keys & before.keys
+      entrant = 0
       entered = (current.keys - before.keys).map do |key|
         node = current.fetch(key)
-        { key:, in: node["data-in"] || "fade", delay: node["data-delay"].to_i } #: entered
+        effect = node["data-in"] || "fade"
+        delay = node["data-delay"].to_i
+        if step.transition == "morph" && effect != "none" && !node["data-from"]
+          delay += stagger * entrant
+          entrant += 1
+        end
+        { key:, in: effect, delay: } #: entered
       end
       derived = current.filter_map do |key, node|
         origin = node["data-from"]

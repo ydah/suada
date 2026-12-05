@@ -1,0 +1,7 @@
+module Suada
+  module Migration
+    def self.run: (String, ?dry_run: bool, ?notes: String?) -> String
+    private def self.migrate_marker_line: (String, settings, Array[String], String, Integer) -> String
+    private def self.migrate_range: (String, Array[String], String, Integer) -> String
+  end
+end

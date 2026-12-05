@@ -10,3 +10,4 @@ gem "rspec", "~> 3.13"
 gem "rubocop", "~> 1.93", require: false
 gem "rubocop-rspec", require: false
 gem "steep", "~> 2.1", require: false
+gem "rubyzip", "~> 3.2", require: false

@@ -21,9 +21,13 @@ module Suada
         next if File.directory?(path)
 
         reject_file(path) unless File.file?(path)
-        next if notes.empty?
+        if notes.empty?
+          reject_file(path) if marked_private?(path)
+          next
+        end
 
         contents = File.binread(path)
+        reject_file(path) if contents.include?(Manifest::PRIVATE_NOTES_MARKER)
         text = normalize_whitespace(contents.force_encoding(Encoding::UTF_8).scrub)
         match = notes.find { |note, _line| text.include?(note) }
         if match
@@ -37,6 +41,19 @@ module Suada
       status.exitstatus || (128 + (status.termsig || raise))
     rescue JSON::ParserError, SystemCallError => e
       raise BuildError.new(kind: :asset, code: "SU0902", message: e.message, file: dir, help: "check the distribution and deployment command")
+    end
+
+    def self.marked_private?(path)
+      marker = Manifest::PRIVATE_NOTES_MARKER
+      overlap = "".b
+      File.open(path, "rb") do |file|
+        while (chunk = file.read(65_536))
+          return true if (overlap + chunk).include?(marker)
+
+          overlap = chunk.byteslice(-marker.bytesize, marker.bytesize) || chunk
+        end
+      end
+      false
     end
 
     def self.reject_file(path)
@@ -58,6 +75,6 @@ module Suada
     end
 
     def self.normalize_whitespace(text) = text.gsub(/[[:space:]]+/, " ").strip
-    private_class_method :reject_file, :note_candidates, :normalize_whitespace
+    private_class_method :marked_private?, :reject_file, :note_candidates, :normalize_whitespace
   end
 end
