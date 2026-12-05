@@ -38,6 +38,18 @@ RSpec.describe Suada::Pipeline do
     expect(root["data-empty-slots"]).to eq("body code")
   end
 
+  it "keeps layout templates passive even when active HTML comes from a partial" do
+    write("layouts/talk.html", <<~HTML)
+      <section><slot name="title" accepts="inline" arity="1"></slot>
+      <suada-include src="partial/body.html"></suada-include></section>
+    HTML
+    ['<script>console.log("layout")</script>', '<p onclick="console.log(1)">Click</p>',
+     '<pre data-ruby-worker="worker.js">example</pre>'].each do |html|
+      write("layouts/partial/body.html", html)
+      expect { compile("# Layout") }.to raise_error(Suada::BuildError, /layout contains active HTML/)
+    end
+  end
+
   it "retains matching text graphemes across a staggered step with per-element exits" do
     deck = compile("# [👩‍💻*ab*]{k=t morph=text out=sink}\n+++ {stagger=40}\n# [👩‍💻*xb*]{k=t morph=text}")
     first, last = Nokogiri::HTML5.fragment(deck.slides.first.html).css("section").to_a

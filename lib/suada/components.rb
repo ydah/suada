@@ -7,7 +7,8 @@ module Suada
                   table caption thead tbody tfoot tr th td br hr time details summary slot].freeze
     ATTRIBUTES = %w[class id role lang dir title data-k].freeze
 
-    def initialize(deck)
+    def initialize(deck, aliases = {})
+      @aliases = aliases
       @deck = deck
       @layouts = {}
     end
@@ -78,7 +79,7 @@ module Suada
       # The template's rendered wrapper carries an instance key even when the template has several roots.
       template.name = "div"
       template.attribute_nodes.each { |attr| template.remove_attribute(attr.name) unless attr.name == "data-component" }
-      LayoutParser.template(name, html, file, template)
+      LayoutParser.template(name, html, file, template, aliases: @aliases)
     end
   end
 end

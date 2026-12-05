@@ -36,6 +36,20 @@ module Suada
       end
     end
 
+    def self.step_png(deck, slide, step)
+      manifest = Manifest.for(deck)
+      if manifest.fetch(:canvasWidth) * manifest.fetch(:canvasHeight) > 16_777_216
+        raise UsageError, "MCP step captures support canvases up to 16 megapixels"
+      end
+      Dir.mktmpdir("suada-step-") do |dir|
+        Emitter::Distribution.write(deck, out: dir, cover: false)
+        render_page(deck, dir, [[slide, step]]) do |page, width, height|
+          clip = { x: 0, y: 0, width:, height:, scale: 1 }
+          page.command("Page.captureScreenshot", format: "png", clip:).fetch("data")
+        end
+      end
+    end
+
     def self.images(deck, path, target, steps:, format:)
       raise UsageError, "image output must be a directory" if File.symlink?(target) || (File.exist?(target) && !File.directory?(target))
 
@@ -250,7 +264,7 @@ module Suada
         end
       end
     end
-    private_class_method :render_page, :selected_steps
+    private_class_method :render_page
 
     def self.launch_browser(width, height, local_authority: nil)
       begin
@@ -268,6 +282,5 @@ module Suada
         raise UsageError, "install Chrome for exporting and linting: #{e.message}"
       end
     end
-    private_class_method :launch_browser
   end
 end

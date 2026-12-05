@@ -1,0 +1,54 @@
+# frozen_string_literal: true
+
+require "suada/cli"
+require "tmpdir"
+require "zip"
+
+RSpec.describe "editable PowerPoint export" do
+  it "limits the editable option to PowerPoint" do
+    expect { expect(Suada::CLI.start(%w[export pdf --editable])).to eq(2) }.to output(/invalid option: --editable/).to_stderr
+    expect { expect(Suada::CLI.start(%w[help export])).to eq(0) }.to output(/--editable/).to_stdout
+  end
+
+  it "writes measured text boxes with styled runs, persistent keys, Morph and optional notes" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      File.write(deck, "# [First]{k=hero}\n\nA **bold** and *italic* word.\n<!-- Backstage -->\n+++\n# [Second]{k=hero}\n---\n# Done\n")
+      Dir.mkdir(File.join(dir, "css"))
+      File.write(File.join(dir, "css", "position.css"), <<~CSS)
+        .suada-slide { background-color: rgb(1, 2, 3) }
+        [data-k="hero"] { position: absolute; left: 120px; top: 24px; font: 40px Arial; color: #123456 }
+        [data-step="2"] [data-k="hero"] { left: 320px }
+      CSS
+      target = File.join(dir, "edit.pptx")
+      args = %W[export pptx --editable #{deck} -o #{target}]
+      expect(Suada::CLI.start(args)).to eq(0)
+      Zip::File.open(target) do |zip|
+        expect(zip.glob("ppt/media/*")).to be_empty
+        expect(zip.glob("ppt/notesSlides/*.xml")).to be_empty
+        slides = zip.glob("ppt/slides/*.xml").sort_by(&:name).map { |entry| Nokogiri::XML(entry.get_input_stream.read, &:strict) }
+        expect(slides.size).to eq(3)
+        first, second, last = slides
+        expect(first.at_xpath("//p:bg//a:srgbClr")["val"]).to eq("010203")
+        heroes = [first, second].map { |slide| slide.at_xpath("//p:sp[p:nvSpPr/p:cNvPr[@name='!!hero']]") }
+        expect(heroes.map { |shape| shape.xpath(".//a:t").text }).to eq(%w[First Second])
+        expect(heroes.map { |shape| shape.at_xpath(".//a:off")["x"].to_i }).to eq([120, 320].map { |px| px * 9525 })
+        expect(heroes.first.at_xpath(".//a:rPr")["sz"]).to eq("3000")
+        expect(heroes.first.at_xpath(".//a:rPr/a:solidFill/a:srgbClr")["val"]).to eq("123456")
+        expect(first.xpath("//a:r[a:rPr[@b='1']]/a:t").map(&:text)).to include("bold")
+        expect(first.xpath("//a:r[a:rPr[@i='1']]/a:t").map(&:text)).to include("italic")
+        expect(first.xpath("//a:t").map(&:text).join).to include("A bold and italic word.")
+        expect(second.at_xpath("//mc:Choice/p:transition/p159:morph", second.collect_namespaces)["option"]).to eq("byObject")
+        expect([first, last]).to all(satisfy { |slide| slide.xpath("//*[local-name()='morph']").empty? })
+      end
+      expect(Suada::CLI.start(args + %w[--steps last --notes])).to eq(0)
+      Zip::File.open(target) do |zip|
+        expect(zip.comment).to eq(Suada::Manifest::PRIVATE_NOTES_MARKER)
+        expect(zip.glob("ppt/slides/*.xml").size).to eq(2)
+        expect(zip.read("ppt/notesSlides/notesSlide1.xml")).to include("Backstage")
+      end
+    end
+  end
+end

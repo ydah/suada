@@ -18,7 +18,8 @@ module Suada
       SIZE = /\A(?:0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:%|px))\z/
       RAW_HELP = "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks"
 
-      def initialize(source, options)
+      def initialize(source, options, plugins)
+        @plugins = plugins
         @source = source
         @path = source.path
         @options = options
@@ -42,7 +43,11 @@ module Suada
           Fragment::Heading.new(line, node.header_level, spans.html(inline), spans.text(plain_text(node)))
         when :code_block
           attrs = {} #: settings
-          language, attrs = CodeAttributes.parse(@source.lines.fetch(line - 1), @path, line) if node.fenced?
+          language, attrs = CodeAttributes.parse(@source.lines.fetch(line - 1), @path, line, @plugins.hooks.fetch(:fence).keys) if node.fenced?
+          if language && @plugins.hooks.fetch(:fence).key?(language)
+            input = Plugins::Input.new(node.string_content, attrs, line)
+            return @plugins.run(:fence, language, input, line)
+          end
           if language && !Rouge::Lexer.find(language)
             error(line, "unknown code language '#{language}'", "use a Rouge language name or omit it")
           end
@@ -114,7 +119,7 @@ module Suada
         end
         body = match[1]
         text = body.strip
-        return PageSettings.parse(text, @path, line) if text.start_with?("{")
+        return PageSettings.parse(text, @path, line, @plugins.transitions) if text.start_with?("{")
 
         Note.new(body.freeze, line)
       end

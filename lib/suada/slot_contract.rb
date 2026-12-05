@@ -26,6 +26,22 @@ module Suada
   end
 
   class SlotContract < Data.define(:name, :accepts, :arity, :line)
+    def initialize(rules: nil, label: nil, **attributes)
+      @rules, @label = rules, label
+      super(**attributes)
+    end
+
+    def accepts_part?(part, path)
+      rules = @rules
+      return accepts_kind?(part.kind) unless rules
+
+      rules.any? do |rule|
+        ACCEPTS.fetch(rule.base).include?(part.kind) && (!rule.predicate || rule.predicate.call(part))
+      end
+    rescue StandardError => e
+      Plugins.fail!(path, part.line, "slot type '#{accepts_label}': #{e.message}")
+    end
+
     def accepts_kind?(kind)
       types = accepts
       return ACCEPTS.fetch(types).include?(kind) if types.is_a?(Symbol)
@@ -34,6 +50,8 @@ module Suada
     end
 
     def accepts_label
+      label = @label
+      return label if label
       types = accepts
       types.is_a?(Array) ? types.join(" ") : types.to_s
     end

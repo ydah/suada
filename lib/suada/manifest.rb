@@ -33,8 +33,8 @@ module Suada
         model = Model.from_rendered(deck)
         manifest[:plans] = model.slides.to_h { |slide| [slide.key, slide.steps.map { |step| step.plan.to_h }] }
         manifest[:notesVersion] = settings[:notes] == "step" ? 2 : 1
-        manifest[:plugins] = []
       end
+      manifest[:plugins] = deck.plugins.runtime_entries if version == 3 || !deck.plugins.runtime_entries.empty?
       manifest
     end
 

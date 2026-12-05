@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "suada_version": "0.2.0",
+  "cases": [
+    {
+      "id": "slides",
+      "initial_pass": true,
+      "final_pass": true,
+      "initial_codes": [],
+      "final_codes": []
+    },
+    {
+      "id": "steps",
+      "initial_pass": true,
+      "final_pass": true,
+      "initial_codes": [],
+      "final_codes": []
+    },
+    {
+      "id": "code",
+      "initial_pass": true,
+      "final_pass": true,
+      "initial_codes": [],
+      "final_codes": []
+    },
+    {
+      "id": "motion",
+      "initial_pass": true,
+      "final_pass": true,
+      "initial_codes": [],
+      "final_codes": []
+    }
+  ],
+  "initial_pass_rate": 1.0,
+  "final_pass_rate": 1.0
+}

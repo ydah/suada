@@ -1,0 +1,6 @@
+{
+  "slides": "Write three slides for a five-minute introduction to composting. Give each slide a heading and a short list.",
+  "steps": "Teach addition in one slide with key sum. Introduce 2 on the first step, carry the heading and add 3 in a second step.",
+  "code": "Write a two-slide introduction to Ruby arrays. Include one Ruby code block and one speaker note.",
+  "motion": "Show the word seed changing to tree across two steps. Give both words the explicit motion key plant."
+}

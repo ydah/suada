@@ -14,9 +14,9 @@ module Suada
     COMMANDS = {
       "build" => "[DECK] [-o DIR | --single-file FILE] [--watch] [--manifest-version 2|3]", "check" => "[DECK]", "layouts" => "[DECK] [--explain KEY[/STEP] | --snapshot | --diff]",
       "new" => "NAME [--theme light|dark|talk]", "preview" => "[DECK] [--port N] [--no-open] [--editor NAME]",
-      "present" => "[DECK] [--port N] [--no-open] [--remote]", "export" => "pdf|png|webp|pptx|handout|video [DECK] -o PATH [--steps last|all] [--notes] [--fps N] [--hold 1.5s]",
+      "present" => "[DECK] [--port N] [--no-open] [--remote]", "export" => "pdf|png|webp|pptx|handout|video [DECK] -o PATH [--steps last|all] [--notes] [--editable] [--fps N] [--hold 1.5s]",
       "lint" => "[DECK]", "preflight" => "[DECK] [--screen WIDTHxHEIGHT]", "publish" => "[DECK] [--dir DIR] -- COMMAND [ARG...]",
-      "doctor" => "", "explain" => "CODE", "model" => "[DECK]",
+      "lsp" => "", "mcp" => "[--root DIRECTORY]", "doctor" => "", "explain" => "CODE", "model" => "[DECK]",
       "migrate" => "[DECK] [--dry-run] [--notes legacy|step]", "version" => "", "help" => "[COMMAND]"
     }.freeze
     DIAGNOSTIC_COMMANDS = %w[build check layouts present export lint preflight publish model migrate].freeze
@@ -39,7 +39,7 @@ module Suada
       options = { theme: "light", dir: "dist", port: 0, open: true } #: options
       if cmd == "export"
         format = args.shift
-        unless format && %w[pdf png webp pptx handout video].include?(format)
+        unless format && Plugins::NAME.match?(format)
           raise UsageError, "choose an export format: pdf, png, webp, pptx, handout, or video"
         end
         options[:export] = format
@@ -49,7 +49,8 @@ module Suada
       raise UsageError, "too many arguments for #{cmd}" if args.size > 1
       raise UsageError, "new requires NAME" if cmd == "new" && args.empty?
       raise UsageError, "explain requires a diagnostic code" if cmd == "explain" && args.empty?
-      raise UsageError, "doctor takes no arguments" if cmd == "doctor" && !args.empty?
+      raise UsageError, "mcp takes --root DIRECTORY" if cmd == "mcp" && !args.empty?
+      raise UsageError, "#{cmd} takes no arguments" if %w[doctor lsp].include?(cmd) && !args.empty?
 
       run(cmd, args.first || "deck.md", options, delegated)
     rescue BuildError => e
@@ -89,6 +90,7 @@ module Suada
         if cmd == "export"
           kind = opts.fetch(:export)
           p.on("--steps MODE", %w[last all]) { |v| opts[:steps] = v } if %w[pdf png webp pptx].include?(kind)
+          p.on("--editable") { opts[:editable] = true } if kind == "pptx"
           p.on("--notes") { opts[:notes] = true } if %w[pdf pptx handout].include?(kind)
           if kind == "video"
             p.on("--fps N", Integer) { |v| opts[:fps] = v }
@@ -114,6 +116,7 @@ module Suada
           p.on("--snapshot") { opts[:snapshot] = true }
           p.on("--diff") { opts[:diff] = true }
         end
+        p.on("--root DIRECTORY") { |v| opts[:root] = v } if cmd == "mcp"
         p.on("--dir DIR") { |v| opts[:dir] = v } if cmd == "publish"
         p.on("--screen SIZE") { |v| opts[:screen] = v } if cmd == "preflight"
         if cmd == "migrate"
@@ -134,6 +137,9 @@ module Suada
     def self.run(cmd, path, opts, delegated)
       case cmd
       when "new" then Scaffold.create(path, theme: opts.fetch(:theme))
+      when "lsp"
+        require_relative "lsp"
+        return LSP.new.run
       when "check"
         errors = Suada.diagnostics(path)
         format = opts.fetch(:format, "human")
@@ -142,6 +148,9 @@ module Suada
       when "explain"
         explanation = Diagnostics::EXPLANATIONS.fetch(path) { raise UsageError, "unknown diagnostic code: #{path}" }
         puts "#{path}\n#{explanation}"
+      when "mcp"
+        require_relative "mcp"
+        MCP.new(opts.fetch(:root, Dir.pwd)).run
       when "doctor"
         doctor
       when "model"
@@ -210,11 +219,14 @@ module Suada
         when "png", "webp" then BrowserOutput.images(deck, path, out, steps: opts.fetch(:steps, "last"), format: kind)
         when "pptx"
           require_relative "pptx"
-          Pptx.write(deck, path, out, steps: opts.fetch(:steps, "all"), notes:)
+          Pptx.write(deck, path, out, steps: opts.fetch(:steps, "all"), notes:, editable: opts.fetch(:editable, false))
         when "handout" then BrowserOutput.handout(deck, path, out, notes:)
         when "video"
           require_relative "video_export"
           VideoExport.write(deck, path, out, fps: opts.fetch(:fps, 30), hold: opts.fetch(:hold, 1.5))
+        else
+          raise UsageError, "unknown export format '#{kind}'" unless deck.plugins.hooks.fetch(:backend).key?(kind)
+          deck.plugins.run(:backend, kind, { rendered: deck, model: Model.from_rendered(deck), out:, options: opts })
         end
       when "lint", "preflight"
         deck = Pipeline::Session.new(path, preview: true).compile

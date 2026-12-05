@@ -17,7 +17,11 @@ module Suada
   class SlotContract < Data
     attr_reader name: String
     attr_reader accepts: slot_accepts
-    def self.new: (name: String, accepts: slot_accepts, arity: Arity, line: Integer) -> SlotContract
+    @rules: Array[Plugins::SlotType]?
+    @label: String?
+    def self.new: (name: String, accepts: slot_accepts, arity: Arity, line: Integer, ?rules: Array[Plugins::SlotType]?, ?label: String?) -> SlotContract
+    def initialize: (name: String, accepts: slot_accepts, arity: Arity, line: Integer, ?rules: Array[Plugins::SlotType]?, ?label: String?) -> void
+    def accepts_part?: (Fragment::block, String) -> bool
     def accepts_kind?: (Fragment::kind) -> bool
     def accepts_label: () -> String
     attr_reader arity: Arity
@@ -45,11 +49,13 @@ module Suada
   end
 
   module LayoutParser
-    def self?.parse: (name: String, html: String, file: String) -> Layout
-    def self?.template: (String, String, String, Nokogiri::XML::Node, ?Layout::partials) -> Layout
+    ACTIVE_ELEMENTS: String
+    ACTIVE_URLS: Array[String]
+    def self?.parse: (name: String, html: String, file: String, ?aliases: Plugins::aliases) -> Layout
+    def self?.template: (String, String, String, Nokogiri::XML::Node, ?Layout::partials, ?aliases: Plugins::aliases) -> Layout
     def self?.expand_partials: (Nokogiri::XML::Node, String, String, Array[String], Layout::partials) -> void
     def self?.resolve_partial: (String, String, String, Integer) -> String
-    def self?.contract: (Nokogiri::XML::Node, String) -> SlotContract
+    def self?.contract: (Nokogiri::XML::Node, String, Plugins::aliases) -> SlotContract
   end
 
   class AssetResolver
@@ -96,8 +102,9 @@ module Suada
     ELEMENTS: Array[String]
     ATTRIBUTES: Array[String]
     @deck: String
+    @aliases: Plugins::aliases
     @layouts: Hash[String, Layout]
-    def initialize: (String) -> void
+    def initialize: (String, ?Plugins::aliases) -> void
     def assign: (Mapper::Frame) -> void
     def invalidate!: () -> bool
     private
@@ -130,7 +137,7 @@ module Suada
   end
 
   module Theme
-    def self.build: (Array[String], Array[Mapper::Frame], Array[Layout], Hash[String, Array[String]], Array[String], ?fonts: Hash[String, String]) -> String
+    def self.build: (Array[String], Array[Mapper::Frame], Array[Layout], Hash[String, Array[String]], Array[String], ?fonts: Hash[String, String], ?stylesheets: Hash[String, String]) -> String
 
     class Stylesheet
       type reference = [String, String, Integer]
@@ -153,7 +160,7 @@ module Suada
       @line_ends: Array[Integer]
 
       def initialize: (String, Hash[String, Array[Mapper::Frame]], Array[String], Hash[String, Array[String]], Array[String], Hash[String, String]) -> void
-      def build: () -> String
+      def build: (?String?) -> String
       private
       def rules: (Array[Crass::node], scope) -> void
       def selectors: (Array[Crass::node], scope) -> scope
@@ -248,6 +255,7 @@ module Suada
     end
 
     class Rendered < Data
+      attr_reader plugins: Plugins
       attr_reader path: String
       attr_reader settings: Hash[Symbol, untyped]
       attr_reader slides: Array[Renderer::Slide]
@@ -257,11 +265,11 @@ module Suada
       attr_reader inputs: Array[String]
       attr_reader layouts: Array[Layout]
       attr_reader traces: Hash[String, String]
-      def self.render: (Checked, ?cache: Pipeline::render_cache?, ?errors: Diagnostics::Collection?, ?preview: bool, ?moved: Hash[Integer, Parser::Slide]?) -> Rendered
+      def self.render: (Checked, ?cache: Pipeline::render_cache?, ?errors: Diagnostics::Collection?, ?preview: bool, ?moved: Hash[Integer, Parser::Slide]?, ?stylesheets: Hash[String, String]) -> Rendered
 
       private
       def with: (**untyped) -> instance
-      def self?.new: (String, Hash[Symbol, untyped], Array[Renderer::Slide], String, Hash[String, String], Array[String], Array[Layout], Hash[String, String], Hash[String, Array[String]]) -> Rendered
+      def self?.new: (String, Hash[Symbol, untyped], Array[Renderer::Slide], String, Hash[String, String], Array[String], Array[Layout], Hash[String, String], Hash[String, Array[String]], Plugins) -> Rendered
     end
   end
 
@@ -286,11 +294,13 @@ module Suada
       @mappings: mapping_cache
       @renders: render_cache
       @layouts: Array[Layout]
-      @components: Components
+      @components: Components?
       def initialize: (string, ?preview: bool) -> void
-      def compile: () -> Deck::Rendered
+      attr_reader parsed_deck: Deck::Parsed?
+      attr_reader layouts: Array[Layout]
+      def compile: (?text: String?, ?stylesheets: Hash[String, String]) -> Deck::Rendered
     end
-    def self.parse_layout: (String, String) -> Layout
+    def self.parse_layout: (String, String, ?Plugins::aliases) -> Layout
     def self.current_partials?: (Layout) -> bool
     def self.compile: (string) -> Deck::Rendered
   end

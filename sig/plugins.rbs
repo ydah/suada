@@ -1,0 +1,73 @@
+module Suada
+  def self.plugin: (String) { (Plugins::Registration) -> untyped } -> untyped
+  class Plugins
+    EMPTY: Plugins
+    NAME: Regexp
+    OFFICIAL: Array[String]
+    EXPORTS: Array[String]
+    DEFINITIONS: Hash[String, ^(Registration) -> untyped]
+    LOCK: Mutex
+    type aliases = Hash[String, SlotType]
+    class SlotType < Data
+      attr_reader base: slot_kind
+      attr_reader predicate: Proc?
+      def self.new: (slot_kind, Proc?) -> SlotType
+    end
+    type callback = Proc
+    type runtime_entry = { src: String, integrity: String }
+    type hooks = Hash[Symbol, Hash[String, [Registration, callback]]]
+    class Input < Data
+      attr_reader source: String
+      attr_reader attrs: settings
+      attr_reader line: Integer
+      def self.new: (String, settings, Integer) -> Input
+    end
+    attr_reader names: Array[String]
+    attr_reader slots: aliases
+    attr_reader assets: Hash[String, String]
+    attr_reader transitions: Array[String]
+    attr_reader runtime_entries: Array[runtime_entry]
+    attr_reader hooks: hooks
+    @path: String
+    def self.for: (String, settings) -> Plugins
+    def self.fail!: (String, Integer?, String) -> bot
+    def self.definition: (String, String, String) -> ^(Registration) -> untyped
+    def initialize: (String, settings) -> void
+    def run: (Symbol, String, untyped, ?Integer?) -> untyped
+    class Registration
+      attr_reader path: String
+      attr_reader name: String
+      attr_reader version: String
+      attr_reader html_allowed: bool
+      @registry: Plugins
+      @root: String
+      @permission: bool
+      def initialize: (Plugins, String, String, String, String, bool) -> void
+      def trusted_html: () -> bool
+      def fence: (String) { (Input, Context) -> (String | Fragment::block) } -> untyped
+      def directive: (String) { (Input, Context) -> (String | Fragment::block) } -> untyped
+      def backend: (String) { (untyped, Context) -> untyped } -> untyped
+      def lint: (String) { (Ferrum::Page, Context) -> Array[Hash[String, untyped]] } -> untyped
+      def transform: () { (Model::Deck, Context) -> Model::Deck } -> untyped
+      def slot_type: (String, accepts: slot_kind) ?{ (Fragment::block) -> boolish } -> untyped
+      def runtime: (String, ?transitions: Array[String]) -> untyped
+      def asset: (String) -> String
+      private def add: (Symbol, String, Proc?, ?Array[String]) -> untyped
+    end
+    class Context
+      SVG_ELEMENTS: Array[String]
+      SVG_ATTRS: Array[String]
+      attr_reader path: String
+      attr_reader line: Integer
+      @api: Registration
+      def initialize: (Registration, Integer) -> void
+      def paragraph: (String) -> Fragment::Paragraph
+      def cache: (String) { () -> String } -> String
+      def image: (String, alt: String, ?extension: String) -> Fragment::Image
+      def fragment: (untyped) -> Fragment::block
+      private def clean_svg: (String) -> String
+      private def clean: (String) -> String
+      private def store: (String) { () -> String } -> String
+    end
+  end
+end
