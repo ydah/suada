@@ -40,4 +40,15 @@ module Suada
       self.class.new(kind:, code:, message:, help:, file:, line:, slide_number: number, slide_key: key, step_number: step)
     end
   end
+
+  class BuildErrors < BuildError
+    attr_reader :errors
+
+    def initialize(errors)
+      first = errors.fetch(0)
+      @errors = errors.freeze
+      super(kind: first.kind, code: first.code, message: first.message, help: first.help, file: first.file,
+            line: first.line, slide_number: first.slide_number, slide_key: first.slide_key, step_number: first.step_number)
+    end
+  end
 end

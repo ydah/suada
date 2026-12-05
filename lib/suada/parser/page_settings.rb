@@ -6,7 +6,7 @@ require_relative "../attributes"
 module Suada
   class Parser
     module PageSettings
-      KEYS = %w[key layout section time skip draft transition].freeze
+      KEYS = %w[key layout section time skip draft transition variant background].freeze
 
       def self.parse(comment, file, line)
         fields = JSON.parse(comment)
@@ -14,9 +14,9 @@ module Suada
         error(file, line, "unknown page setting '#{invalid.first}'") unless invalid.empty?
         fields.each do |name, value|
           valid = case name
-                  when "key" then value.is_a?(String) && /\A[a-z0-9-]+\z/.match?(value)
+                  when "key", "variant" then value.is_a?(String) && Attributes::KEY.match?(value)
                   when "transition" then Attributes::TRANSITIONS.include?(value)
-                  when "section", "layout" then value.is_a?(String) && !value.strip.empty?
+                  when "section", "layout", "background" then value.is_a?(String) && !value.strip.empty?
                   when "skip", "draft" then [true, false].include?(value)
                   when "time" then !PlannedTime.parse(value).nil?
                   else raise ArgumentError, "unhandled setting #{name}"

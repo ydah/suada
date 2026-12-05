@@ -8,21 +8,23 @@ module Suada
 
     def self.for: (Deck::Rendered) -> manifest
     def self.notes_json: (Deck::Rendered) -> String
+    private
+    def self.note_markup: (Array[Parser::Note]) -> String
   end
 
   module BrowserOutput
     def self.pdf: (Deck::Rendered, String, String, ?steps: String) -> void
     def self.lint: (Deck::Rendered, String) -> Array[String]
+    def self.with_page: [T] (Deck::Rendered, String, String, ?print: bool) { (Ferrum::Page, Integer, Integer) -> T } -> T
 
     private
-
-    def self.with_page: [T] (Deck::Rendered, String, String, ?print: bool) { (Ferrum::Page, Integer, Integer) -> T } -> T
     def self.launch_browser: (Integer, Integer) -> Ferrum::Browser
   end
 
+
   module CLI
     type options = { theme: String, dir: String, port: Integer, open: bool, ?out: String,
-                     ?steps: String, ?watch: bool, ?format: String, ?explain: String }
+                     ?steps: String, ?watch: bool, ?format: String, ?explain: String, ?editor: String, ?snapshot: bool, ?diff: bool }
 
     COMMANDS: Hash[String, String]
     DIAGNOSTIC_COMMANDS: Array[String]
@@ -36,6 +38,10 @@ module Suada
     private
 
     def self.diagnostic_output: (BuildError, options?, color: bool) -> String
+    def self.doctor: () -> void
+    def self.chrome_path: () -> String?
+    def self.probe: (String, *String) -> String?
+    def self.layout_snapshot: (Deck::Rendered, write: bool) -> Integer
   end
 
   module Publisher
@@ -58,8 +64,8 @@ module Suada
   end
 
   module Watcher
-    type stamp = [Integer, Integer, Integer, Time, Time]
-    type file_fingerprint = [Integer, String]
+    type stamp = [String, Integer, Integer, Integer, Time, Time]
+    type file_fingerprint = [String, Integer, String]
     type fingerprints = Hash[String, file_fingerprint | Array[String] | nil]
     type cache = Hash[String, [stamp, file_fingerprint]]
     interface _FormatError
@@ -78,9 +84,11 @@ module Suada
   class Server
     type mode = :preview | :present
     ASSETS: String
+    PREVIEW_ASSETS: Array[String]
 
     class PreviewState
-      type status = { gen: Integer, revision: Integer, error: String? }
+      type changes = { slides: Array[String], css: bool, manifest: bool }
+      type status = { gen: Integer, revision: Integer, runtime_generation: Integer, error: String?, ?changed: changes?, ?diagnostics: Array[untyped] }
 
       @lock: Mutex
       @changed: ConditionVariable
@@ -88,34 +96,43 @@ module Suada
 
       def initialize: () -> void
       def status: () -> status
-      def success: (Integer) -> void
-      def failure: (String) -> void
+      def success: (Integer, ?changes?, ?runtime_generation: Integer) -> void
+      def failure: (String, ?Array[untyped]) -> void
       def wait: (Integer, Integer?, ?Numeric) -> status?
 
       private
 
-      def update: (?gen: Integer, ?error: String?) -> void
+      def update: (?gen: Integer, ?runtime_generation: Integer, ?error: String?, ?changed: changes?, ?diagnostics: Array[untyped]) -> void
     end
 
     @path: String
     @mode: mode
+    @editor: String?
+    @runtime_cache: Watcher::cache
+    @runtime: Watcher::fingerprints?
+    @slide_html: Hash[String, String]?
+    @css: String?
+    @manifest: Manifest::manifest?
     @state: PreviewState
     @cache: String
     @http: WEBrick::HTTPServer
 
-    def self.run: (String, mode: mode, ?port: Integer?, ?open_browser: bool) -> void
-    def initialize: (String, mode) -> void
+    def self.run: (String, mode: mode, ?port: Integer?, ?open_browser: bool, ?editor: String?) -> void
+    def initialize: (String, mode, ?editor: String?) -> void
     def run: (Integer?, bool) -> void
 
     private
 
     def run_session: (Integer, bool) -> void
+    def watch_preview: () -> void
     def publish_preview: (Deck::Rendered) -> Deck::Rendered
     def publish_present: (Deck::Rendered) -> void
     def write_notes: (Deck::Rendered, String) -> void
     def copy_assets: (String, Array[String]) -> void
     def preview_html: (Integer) -> String
     def serve: (WEBrick::HTTPRequest, WEBrick::HTTPResponse) -> void
+    def local_post?: (WEBrick::HTTPRequest) -> bool
+    def open_source: (String?, WEBrick::HTTPResponse) -> void
     def json: (WEBrick::HTTPResponse, PreviewState::status) -> void
     def launch: (String) -> void
   end

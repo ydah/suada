@@ -29,6 +29,7 @@ jobs:
           SUADA_BROWSER_TEST: '1'
           FERRUM_PROCESS_TIMEOUT: '60'
       - run: bundle exec rake build
+      - run: bundle exec exe/suada check site/eclipse/deck.md --format github
       - name: Check compile budget
         if: matrix.ruby == '3.4'
         shell: bash

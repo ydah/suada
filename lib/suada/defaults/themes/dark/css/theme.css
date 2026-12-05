@@ -1,0 +1,13 @@
+.suada-slide {
+  --suada-background: #171a20;
+  --suada-foreground: #f6f5ef;
+  font-size: var(--suada-font-size, 32px);
+  padding: var(--suada-padding, 64px 80px);
+  color-scheme: dark;
+}
+.suada-slide h1 { font-size: var(--suada-heading-size, 64px); }
+.suada-slide .highlight :is(.k, .kd, .kn) { color: #e5a3d6; }
+.suada-slide .highlight :is(.s, .s1, .s2) { color: #8ddbc4; }
+.suada-slide .highlight :is(.mi, .mf) { color: #e9c989; }
+.suada-slide .highlight :is(.c, .c1) { color: #b1bdb5; }
+.suada-slide .suada-plate { color: #20241f; }

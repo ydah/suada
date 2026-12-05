@@ -20,8 +20,12 @@ module Suada
   end
 
   module Frontmatter
-    DEFAULTS = { aspect_ratio: "16:9", breaks: false, lang: "en", transition: "cut" }.freeze
-    KEYS = %w[layouts css time aspect_ratio breaks lang transition].freeze
+    DEFAULTS = { aspect_ratio: "16:9", breaks: false, lang: "en", transition: "cut", notes: "legacy" }.freeze
+    KEYS = %w[layouts css theme time aspect_ratio canvas breaks lang transition notes dispatch date].freeze
+    CANVASES = {
+      "16:9" => [1280, 720].freeze, "4:3" => [960, 720].freeze,
+      "9:16" => [720, 1280].freeze, "1:1" => [720, 720].freeze, "a4" => [595, 842].freeze
+    }.freeze
     LANGUAGE_TAG = /\A(?:
       (?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?
       (?:-(?:[a-z\d]{5,8}|\d[a-z\d]{3}))*(?:-[0-9a-wy-z](?:-[a-z\d]{2,8})+)*
@@ -70,9 +74,25 @@ module Suada
       when :transition
         return raw if Attributes::TRANSITIONS.include?(raw)
       when :aspect_ratio
-        return raw if %w[16:9 4:3].include?(raw)
+        return raw if CANVASES.key?(raw)
+      when :canvas
+        dimensions = /\A([1-9][0-9]*)x([1-9][0-9]*)\z/.match(raw)
+        if dimensions
+          canvas = [dimensions[1].to_i, dimensions[2].to_i] #: [Integer, Integer]
+          return canvas.freeze
+        end
+      when :dispatch
+        return raw if %w[strict ranked].include?(raw)
+      when :theme
+        return raw if /\A[a-z0-9][a-z0-9-]*\z/.match?(raw)
+      when :date
+        return raw if /\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/.match?(raw)
       when :lang
         return raw if LANGUAGE_TAG.match?(raw)
+      when :notes
+        return raw if %w[legacy step].include?(raw)
+
+        fail_at(source, line, "invalid notes mode '#{raw}'", "choose legacy or step")
       when :breaks
         return raw == "true" if %w[false true].include?(raw)
       when :layouts, :css

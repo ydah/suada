@@ -1,0 +1,76 @@
+module Suada
+  def self.model: (?string) -> Model::Deck
+
+  module Deck
+    Model: singleton(Suada::Model::Deck)
+  end
+
+  module Model
+    type entered = { key: String, in: String, delay: Integer }
+    type derivation = { key: String, from: String, fromStep: Integer? }
+    type slots = Hash[String, Array[Node]]
+
+    class Deck < Data
+      attr_reader version: String
+      attr_reader settings: Suada::settings
+      attr_reader slides: Array[Slide]
+      def self.new: (String, Suada::settings, Array[Slide]) -> Deck
+      def to_json: (*untyped) -> String
+    end
+
+    class Slide < Data
+      attr_reader key: String
+      attr_reader index: Integer
+      attr_reader section: String?
+      attr_reader notes: String
+      attr_reader steps: Array[Step]
+      attr_reader span: Span
+      def self.new: (String, Integer, String?, String, Array[Step], Span) -> Slide
+      def as_json: () -> Hash[Symbol, untyped]
+    end
+
+    class Step < Data
+      attr_reader number: Integer
+      attr_reader layout: String
+      attr_reader transition: String
+      attr_reader auto: Integer?
+      attr_reader slots: slots
+      attr_reader notes: String
+      attr_reader plan: Plan
+      attr_reader span: Span
+      def self.new: (Integer, String, String, Integer?, slots, String, Plan, Span) -> Step
+      def as_json: () -> Hash[Symbol, untyped]
+    end
+
+    class Node < Data
+      attr_reader id: String
+      attr_reader kind: String
+      attr_reader key: String?
+      attr_reader text: String
+      attr_reader attrs: Hash[String, String]
+      attr_reader children: Array[Node]
+      attr_reader span: Span
+      def self.new: (String, String, String?, String, Hash[String, String], Array[Node], Span) -> Node
+      def as_json: () -> Hash[Symbol, untyped]
+    end
+
+    class Plan < Data
+      attr_reader persist: Array[String]
+      attr_reader enter: Array[entered]
+      attr_reader exit: Array[String]
+      attr_reader derive: Array[derivation]
+      def self.new: (Array[String], Array[entered], Array[String], Array[derivation]) -> Plan
+    end
+
+    def self.from_rendered: (Suada::Deck::Rendered) -> Deck
+
+    private
+
+    def self.key_nodes: (Nokogiri::XML::Node) -> Hash[String, Nokogiri::XML::Node]
+    def self.plan: (Renderer::Step, Hash[String, Nokogiri::XML::Node], Hash[String, Nokogiri::XML::Node]) -> Plan
+    def self.slots: (Nokogiri::XML::Node, String, Span, String) -> slots
+    def self.slot_name: (Nokogiri::XML::Node) -> String?
+    def self.model_node: (Nokogiri::XML::Node, String, Span, String) -> Node
+    def self.source_span: (String, Nokogiri::XML::Node, Integer?) -> Span
+  end
+end

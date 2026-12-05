@@ -7,21 +7,37 @@ module Suada
     class Keyer
       attr_reader :keys, :tones
 
-      def initialize(path)
+      attr_reader :previous_blocks, :previous_units, :previous_named
+
+      def initialize(path, previous: nil, preview: false, missing_previous: false)
         @path = path
         @keys = {}
         @tones = []
-        @previous_blocks = []
-        @previous_units = []
-        @previous_named = {}
+        @preview = preview
+        @missing_previous = missing_previous
+        @previous_blocks = previous ? previous.previous_blocks : []
+        @previous_units = previous ? previous.previous_units : []
+        @previous_named = previous ? previous.previous_named : {}
         @history = {}
       end
 
+      # Only these values can affect the first morph of the next slide.
+      def continuity
+        @continuity ||= [
+          @previous_units.map { |node| [signature(node), node["data-k"]] },
+          @previous_named.keys.sort,
+          @previous_blocks.map do |node|
+            [node["data-k"], node["data-plate-key"], Glyphs.block_group(node, :slot), node.text, Glyphs.glyph_keys(node)]
+          end
+        ]
+      end
+
       def apply(root, frame, transition)
+        @continuity = nil
         slide, step = frame.source, frame.step
         if step.number == 1
           @history.clear
-          @previous_named.clear unless transition == "morph"
+          @previous_named = {} unless transition == "morph"
         end
         # @type var named: Hash[String, _Node]
         named = {}
@@ -52,15 +68,19 @@ module Suada
           elsif @history.key?(key)
             number, origins[node] = @history.fetch(key)
             node["data-from-step"] = number.to_s
+          elsif @missing_previous && step.number == 1
+            # The preceding slide failed. Its origins cannot be validated until it compiles.
+            next
           else
             fail_at(frame, node, "from='#{key}' refers to no element in the previous step",
                     "give the source element the key '#{key}' in an earlier step, or remove from")
           end
         end
-        blocks = root.css("[data-suada-glyphs]").to_a
+        blocks = root.css('[data-suada-glyphs], [data-morph="text"]').to_a
         if blocks.sum { |block| block.text.each_grapheme_cluster.count } > 5000
           fail_at(frame, blocks.last, "step #{step.number} exceeds 5000 glyphs", "split the slide into smaller steps")
         end
+        blocks.each { |block| Glyphs.render_text(block) if block["data-morph"] == "text" }
         Glyphs.assign(blocks, transition == "morph" ? @previous_blocks : [], origins, frame, @path)
         root.css(".suada-call").each do |call|
           call["data-on"].to_s.split.each do |target|
@@ -73,7 +93,7 @@ module Suada
         @previous_blocks = blocks
         @previous_units = units
         @previous_named = named
-        root.css("[data-suada-line]").each { |node| node.remove_attribute("data-suada-line") }
+        root.css("[data-suada-line]").each { |node| node.remove_attribute("data-suada-line") } unless @preview
       end
 
       private

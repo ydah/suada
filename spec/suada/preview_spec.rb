@@ -1,0 +1,62 @@
+# frozen_string_literal: true
+
+require "tmpdir"
+require "suada"
+require "suada/server"
+
+RSpec.describe "preview generations" do
+  it "reports the affected CSS, slide keys, and manifest separately" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      Dir.mkdir(File.join(dir, "css"))
+      css = File.join(dir, "css", "theme.css")
+      File.write(path, "# First\n\n---\n\n<!-- {\"key\":\"two\"} -->\n# Second\n")
+      File.write(css, "h1 { color: red }")
+      server = Suada::Server.new(path, :preview)
+      server.instance_variable_set(:@cache, dir)
+      publish = lambda do
+        server.send(:publish_preview, Suada.compile(path))
+        server.instance_variable_get(:@state).status.fetch(:changed)
+      end
+      publish.call
+      File.write(css, "h1 { color: blue }")
+      expect(publish.call).to eq(slides: [], css: true, manifest: false)
+      File.write(path, File.read(path).sub("Second", "Updated"))
+      expect(publish.call).to eq(slides: ["two"], css: false, manifest: false)
+      File.write(path, File.read(path) + "\n---\n\n# Third\n")
+      expect(publish.call.fetch(:manifest)).to be(true)
+    end
+  end
+
+  it "keeps the runtime generation for clients which miss the update" do
+    state = Suada::Server::PreviewState.new
+    state.success(1)
+    state.success(2, runtime_generation: 2)
+    state.success(3)
+    expect(state.status).to include(gen: 3, runtime_generation: 2)
+  end
+
+  it "opens only a bounded line of the served deck from a same-origin preview POST" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "a deck.md")
+      File.write(path, "# First\n\nparagraph\n")
+      server = Suada::Server.new(path, :preview, editor: "vscode")
+      server.instance_variable_set(:@http, double(config: { Port: 1234 }))
+      origin = "http://127.0.0.1:1234"
+      send_request = lambda do |method, source, line|
+        req = double(path: "/__suada/source", request_method: method, query: { "line" => line })
+        allow(req).to receive(:[]).with("origin").and_return(source)
+        res = WEBrick::HTTPResponse.new(WEBrick::Config::HTTP)
+        server.send(:serve, req, res)
+        res.status
+      end
+      expect(Process).to receive(:spawn).once.with("code", "--goto", "#{path}:3", out: File::NULL, err: File::NULL).and_return(42)
+      allow(Process).to receive(:detach).with(42)
+      expect(send_request.call("GET", origin, "3")).to eq(403)
+      expect(send_request.call("POST", "https://elsewhere.example", "3")).to eq(403)
+      expect(send_request.call("POST", origin, "4")).to eq(400)
+      expect(send_request.call("POST", origin, "1;exit")).to eq(400)
+      expect(send_request.call("POST", origin, "3")).to eq(204)
+    end
+  end
+end

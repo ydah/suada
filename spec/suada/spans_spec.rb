@@ -56,7 +56,7 @@ RSpec.describe "Motion markup" do
   [
     ["[a *b]{k=x} c*", /opening bracket/], ["[x]{unknown=bad}", /unknown|unsupported/],
     ["[x]{k=unfinished", /closing brace/], ["[x](https://example.com){k=x}", /link or image/],
-    ["![figure](photo.png){k=photo}", /link or image/], ["x\u{f0001}", /reserved/]
+    ["![figure](photo.png){k=photo}", /unsupported attribute/], ["x\u{f0001}", /reserved/]
   ].each do |input, message|
     it "reports invalid markup #{input} on its source line" do
       expect { parse("# Title\n\n#{input}") }.to raise_error(Suada::BuildError, message) do |error|

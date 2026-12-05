@@ -1,0 +1,2 @@
+error: deck.md:3, slide 1 ('demo'), step 1: expected a local relative media path: 'https://example.org/demo.mp4'
+ help: use a supported local file inside the deck directory

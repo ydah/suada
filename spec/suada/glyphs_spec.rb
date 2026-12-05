@@ -31,6 +31,33 @@ RSpec.describe "glyph motion" do
     Nokogiri::HTML5.fragment(compile(body).slides.first.html).css("section")
   end
 
+  it "numbers and focuses source lines, retaining syntax and glyph keys across focus changes" do
+    source = "+a\n-b\n  c"
+    steps = sections(block("input", "k=src glyphs lines diff focus=1-2", source, "ruby") +
+                     "+++\n" + block("input", "k=src glyphs lines diff focus=3", source, "ruby"))
+    first, last = steps.map { |step| step.css(".suada-code-line") }
+    expect(first.map { |line| line["data-line-number"] }).to eq(%w[1 2 3])
+    expect(first.map { |line| line["data-diff"] }).to eq(["add", "delete", nil])
+    expect(first.map { |line| line.key?("data-dim") }).to eq([false, false, true])
+    expect(last.map { |line| line.key?("data-dim") }).to eq([true, true, false])
+    expect(steps.map { |step| step.at_css("code").text }.uniq).to eq(["#{source}\n"])
+    expect(steps.map { |step| step.css(".suada-g").map { |g| g["data-k"] } }.uniq.size).to eq(1)
+  end
+
+  it "preserves multiline syntax tokens and trailing newlines when decorating code lines" do
+    source = "str = \"first\nsecond\""
+    [[], %w[glyphs]].each do |flags|
+      root = sections(block("input", (flags + %w[lines]).join(" "), source, "ruby")).first
+      expect(root.at_css("code").text).to eq("#{source}\n")
+      expect(root.css(".suada-code-line:last-of-type .s2").text).to include("second")
+      expect(root.css(".suada-g").map(&:text).join).to eq(source.delete("\n")) unless flags.empty?
+    end
+  end
+
+  it "rejects a focus range outside the source lines" do
+    expect { compile(block("input", "focus=2-4", "a\nb")) }.to raise_error(Suada::BuildError, /focus/)
+  end
+
   it "preserves syntax tokens and original Unicode positions, including newlines" do
     root = sections(block("input", "glyphs k=src mark-a='2:2-3' wipe=a", "puts\n日本語", "ruby")).first
     chars = root.css(".suada-g")

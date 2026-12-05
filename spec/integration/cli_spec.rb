@@ -71,6 +71,68 @@ RSpec.describe "suada CLI" do
     )
   end
 
+  it "checks a deck without writing the distribution" do
+    File.write(File.join(@dir, "deck.md"), "# Talk\n")
+
+    out, error, status = cli("check", "--format", "json")
+
+    expect(status.exitstatus).to eq(0)
+    expect(out).to be_empty
+    expect(JSON.parse(error)).to eq("version" => "suada.diagnostics/1", "diagnostics" => [])
+    expect(Dir.children(@dir)).to eq(["deck.md"])
+  end
+
+  it "emits GitHub annotations and SARIF at the reported source position" do
+    name = "talk,:%.md"
+    File.write(File.join(@dir, name), "# Talk\n\nRaw <b>text</b>\n")
+
+    _, github, github_status = cli("check", name, "--format", "github")
+    _, sarif, sarif_status = cli("check", name, "--format", "sarif")
+
+    expect(github_status.exitstatus).to eq(1)
+    expect(github).to start_with("::error title=SU0210,file=talk%2C%3A%25.md,line=3::raw HTML is not allowed")
+    expect(sarif_status.exitstatus).to eq(1)
+    report = JSON.parse(sarif)
+    expect(report.fetch("version")).to eq("2.1.0")
+    result = report.fetch("runs").first.fetch("results").first
+    expect(result.fetch("ruleId")).to eq("SU0210")
+    expect(result.fetch("locations").first.fetch("physicalLocation")).to include(
+      "region" => { "startLine" => 3 },
+      "artifactLocation" => { "uri" => "talk%2C%3A%25.md", "uriBaseId" => "%SRCROOT%" }
+    )
+  end
+
+  it "explains the cause and correction for a diagnostic code" do
+    out, _, status = cli("explain", "SU0402")
+
+    expect(status.exitstatus).to eq(0)
+    expect(out).to include("SU0402", "Multiple layouts match", '"layout"')
+    expect(cli("explain", "SU9999").last.exitstatus).to eq(2)
+  end
+
+  it "reports the runtime and optional output tools through doctor" do
+    out, _, status = cli("doctor")
+
+    expect(status.exitstatus).to eq(0)
+    expect(out).to include("Ruby #{RUBY_VERSION}", "Chrome:", "ffmpeg:", "Fonts:")
+  end
+
+  it "snapshots ranked dispatch and reports slides whose selected layout changes" do
+    File.write(File.join(@dir, "deck.md"), "---\ndispatch: ranked\n---\n# Talk\n")
+    layouts = File.join(@dir, "layouts")
+    Dir.mkdir(layouts)
+    markup = '<section data-priority="%s"><slot name="title" accepts="inline" arity="1"></slot></section>'
+    File.write(File.join(layouts, "original.html"), format(markup, 0))
+    File.write(File.join(layouts, "alternative.html"), format(markup, -1))
+    expect(cli("layouts", "--snapshot").last.exitstatus).to eq(0)
+    expect(cli("layouts", "--diff").last.exitstatus).to eq(0)
+
+    File.write(File.join(layouts, "alternative.html"), format(markup, 10))
+    out, _, status = cli("layouts", "--diff")
+    expect(status.exitstatus).to eq(1)
+    expect(out).to include("talk/1: original -> alternative")
+  end
+
   it "explains layout selection and checks private content before running a publisher" do
     File.write(File.join(@dir, "deck.md"), "# Talk\n\n<!-- private speaker note -->\n\n<!-- remember the closing question -->\n")
     expect(cli("build").last.exitstatus).to eq(0)

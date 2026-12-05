@@ -10,6 +10,8 @@ module Suada
       def classes: () -> Array[String]
       def children: () -> Enumerable[_Node]
       def inner_html=: (String) -> void
+      def xpath: (String) -> Enumerable[_Node]
+      def replace: (String) -> void
       def css: (String) -> Enumerable[_Node]
       def at_css: (String) -> _Node?
       def ancestors: () -> Enumerable[_Node]
@@ -28,17 +30,27 @@ module Suada
     module Glyphs
       COLUMNS: Regexp
       def self?.render: (_Node, Mapper::Frame, String, Fragment::Code) -> void
-      def self?.render_tokens: (_Node, Array[String], Hash[Integer, String], Array[String]) -> void
+      def self?.render_text: (_Node) -> void
+      def self?.render_tokens: (_Node, Array[String], Hash[Integer, String], Array[String], bool) -> void
       def self?.token_span: (String?, String) -> String
       def self?.positions: (String, Array[String], String) -> (Array[Integer] | Range[Integer])
       def self?.assign: (Array[_Node], Array[_Node], Hash[_Node, _Node], Mapper::Frame, String) -> void
       def self?.replacements: (indices, Integer, Integer) -> indices
       def self?.align: (Array[String], Array[String]) -> indices
+      def self?.glyph_nodes: (_Node) -> Enumerable[_Node]
       def self?.glyph_keys: (_Node?) -> Hash[Integer, String]
       def self?.block_group: (_Node, Symbol) -> String?
     end
 
     class Keyer
+      type continuity = [Array[[[String, String, String?], String?]], Array[String], Array[[String?, String?, String?, String, Hash[Integer, String]]]]
+      @continuity: continuity?
+      @preview: bool
+      @missing_previous: bool
+      attr_reader previous_blocks: Array[_Node]
+      attr_reader previous_units: Array[_Node]
+      attr_reader previous_named: Hash[String, _Node]
+      def continuity: () -> continuity
       @path: String
       @previous_blocks: Array[_Node]
       @previous_units: Array[_Node]
@@ -46,7 +58,7 @@ module Suada
       @history: Hash[String, [Integer, _Node]]
       attr_reader tones: Array[String]
       attr_reader keys: Hash[String, Array[String]]
-      def initialize: (String) -> void
+      def initialize: (String, ?previous: Keyer?, ?preview: bool, ?missing_previous: bool) -> void
       def apply: (_Node, Mapper::Frame, String) -> void
       private
       def automatic_units: (_Node) -> Array[_Node]

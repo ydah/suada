@@ -1,5 +1,6 @@
 module Suada
   VERSION: String
+  def self.diagnostics: (?string path) -> Array[BuildError]
   def self.compile: (?string path) -> Deck::Rendered
   def self.build: (?string path, ?out: string | Pathname) -> Emitter::Distribution::Result
 

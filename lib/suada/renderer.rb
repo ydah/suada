@@ -11,6 +11,7 @@ module Suada
       def notes = speaker_notes.map(&:text).join("\n\n")
     end
     Step = Data.define(:number, :html, :auto, :transition, :fx, :layout)
+    Bindings = Data.define(:total, :title, :date, :sections)
     module_function
 
     def render(checked)
@@ -18,44 +19,70 @@ module Suada
       Deck::Rendered.render(checked)
     end
 
-    def render_slide(source, frames, index, path, images, settings, keyer)
+    def deck_bindings(checked)
+      return unless checked.layouts.any?(&:binds_values?)
+
+      first = checked.slides.first
+      items = first&.assigned&.fetch("title", []).to_a
+      title = items.filter_map { |part| part.text if part.is_a?(Fragment::Heading) }.join(" ")
+      Bindings.new(checked.parsed.slides.size, title, checked.settings[:date].to_s, checked.settings.fetch(:sections, []))
+    end
+
+    def render_slide(source, frames, index, path, images, settings, keyer, preview: false, bindings: nil)
       title = nil
       steps = frames.map do |frame|
         step = frame.step
         transition = step.attrs.fetch(:transition) do
           step.number == 1 ? source.settings.fetch(:transition, settings.fetch(:transition, "cut")) : "morph"
         end
-        root = slide_html(frame, index, path, images)
+        root = slide_html(frame, index, path, images, preview:)
         root["data-step"] = step.number.to_s
         root["data-steps"] = frames.size.to_s
         root["data-transition"] = transition
         root["data-auto"] = step.attrs[:auto].to_s if step.attrs[:auto]
+        root["data-stagger"] = step.attrs[:stagger].to_s if step.attrs[:stagger]
+        heading = if frame.components.empty?
+                    root.at_css(".slot-title")
+                  else
+                    root.css(".slot-title").find { |node| node.ancestors.none? { |ancestor| ancestor.key?("data-component") } }
+                  end
+        step_title = heading&.text.to_s
+        bind_values(root, step_title, index, bindings) if bindings && frame.layout.binds_values?
         keyer.apply(root, frame, transition)
-        title ||= root.at_css(".slot-title")&.text.to_s
+        if preview
+          root["data-suada-line"] = frame.step.line.to_s
+          root.css("[data-suada-source]").each do |node|
+            node["data-suada-line"] = node["data-suada-source"].to_s
+            node.remove_attribute("data-suada-source")
+          end
+        end
+        title ||= step_title
         Step.new(step.number, root.to_html, step.attrs[:auto], transition, nil, frame.layout.name)
       end
       Slide.new(source.key, source.number, index, steps.map(&:html).join, source.speaker_notes, source.settings,
                 title.to_s, steps.fetch(0).layout, steps.freeze)
     end
 
-    def slide_html(slide, index, path, images)
+    def bind_values(root, title, index, bindings)
+      section = bindings.sections.find { |entry| entry.fetch("start") <= index && index <= entry.fetch("end") }
+      values = { "page" => (index + 1).to_s, "total" => bindings.total.to_s, "section" => section&.fetch("name").to_s,
+                 "title" => title, "deck-title" => bindings.title, "date" => bindings.date }
+      root.css("[data-bind]").each { |node| node.inner_html = CGI.escapeHTML(values.fetch(node["data-bind"].to_s)) }
+    end
+
+    def slide_html(slide, index, path, images, preview: false)
       section = slide.layout.copy_section || raise
       section.add_class("suada-slide")
       section["data-slide-key"] = slide.source.key
       section["data-slide-index"] = index.to_s
       section["data-layout"] = slide.layout.name
-      empty = slide.layout.slots.keys.select { |name| slide.assigned.fetch(name).empty? }
-      section.remove_attribute("data-empty-slots")
-      section["data-empty-slots"] = empty.join(" ") unless empty.empty?
-      section.css("slot").each do |node|
-        name = node["name"]
-        items = slide.assigned.fetch(name)
-        if items.empty?
-          node.remove
-        else
-          node.replace(render_slot(slide.layout.slots.fetch(name), items, slide, path, images))
-        end
+      section["data-variant"] = slide.source.settings[:variant] if slide.source.settings[:variant]
+      if (background = slide.source.settings[:background])
+        url = images.resolve(background, slide.source.settings.fetch(:line), slide)
+        background_style = %(background-image:url("#{url}");background-size:cover;background-position:center)
+        section["style"] = [section["style"], background_style].compact.join(";")
       end
+      fill_slots(section, slide, path, images, preview:)
       slide.step.callouts.each do |call|
         node = Nokogiri::XML::Node.new("div", section.document)
         node["class"] = "suada-call"
@@ -66,6 +93,7 @@ module Suada
         node.inner_html = call.inline_html
         section.add_child(node)
       end
+      scope_footnotes(section, index, slide.step.number) unless slide.source.footnotes.empty?
       section.css("a[href]").each do |link|
         next unless link["href"]&.match?(%r{\Ahttps?:}i)
 
@@ -75,29 +103,119 @@ module Suada
       section
     end
 
-    def render_slot(slot, items, slide, path, images)
+    def fill_slots(section, slide, path, images, preview:)
+      empty = slide.layout.slots.keys.select { |name| slide.assigned.fetch(name).empty? }
+      empty -= section.css("slot[data-omit-empty]").filter_map { |slot| slot["name"] }
+      section.remove_attribute("data-empty-slots")
+      section["data-empty-slots"] = empty.join(" ") unless empty.empty?
+      section.css("slot").each do |node|
+        name = node["name"]
+        items = slide.assigned.fetch(name)
+        if items.empty?
+          node.remove
+        else
+          node.replace(render_slot(slide.layout.slots.fetch(name), items, slide, path, images, preview:))
+        end
+      end
+    end
+
+    def render_component(part, slide, path, images, preview:)
+      child = slide.components.fetch(part)
+      root = child.layout.copy_section || raise
+      if part.key
+        root["data-k"] = part.key
+        root["data-suada-line"] = part.line.to_s
+      end
+      fill_slots(root, child, path, images, preview:)
+      root.to_html
+    end
+
+    def scope_footnotes(section, index, step)
+      targets = {} #: Hash[String, Nokogiri::XML::Node]
+      section.css(".slot-footnotes li[id]").each_with_index do |item, i|
+        targets[item["id"] || raise] = item
+        item["id"] = "fn-#{index}-#{step}-#{i + 1}"
+        item["tabindex"] = "-1"
+      end
+      section.css("a[data-footnote-ref]").each_with_index do |link, i|
+        item = targets.fetch(link["href"].to_s.delete_prefix("#"))
+        link["href"] = "##{item['id']}"
+        link["id"] = "fnref-#{index}-#{step}-#{i + 1}"
+        back = Nokogiri::XML::Node.new("a", section.document)
+        back["href"] = "##{link['id']}"
+        back["data-footnote-backref"] = ""
+        back["aria-label"] = "Back to reference #{i + 1}"
+        back.inner_html = "↩"
+        item.add_child(back)
+      end
+    end
+
+    def render_slot(slot, items, slide, path, images, preview: false)
       css_class = "slot-#{slot.name}"
       case slot.accepts
       in :inline
         contents = items.map do |part|
           part => Fragment::Heading
-          part.inline_html
+          if preview && items.size > 1
+            %(<span data-suada-source="#{part.line}">#{part.inline_html}</span>)
+          else
+            part.inline_html
+          end
         end
-        %(<span class="#{css_class}">#{contents.join}</span>)
-      in :blocks | :list
-        %(<div class="#{css_class}">#{items.map(&:html).join}</div>)
+        line = %( data-suada-source="#{items.fetch(0).line}") if preview
+        %(<span class="#{css_class}"#{line}>#{contents.join}</span>)
+      in :blocks | :list | :table | :quote | :component
+        blocks = items.map do |part|
+          html = part.is_a?(Fragment::Component) ? render_component(part, slide, path, images, preview:) : part.html.to_s
+          preview ? html.sub(/\A<[a-z][\w-]*/i) { |tag| %(#{tag} data-suada-source="#{part.line}") } : html
+        end
+        %(<div class="#{css_class}">#{blocks.join}</div>)
+      in :media
+        tags = items.map do |part|
+          part => Fragment::Media
+          render_media(part, slide, images, preview:)
+        end
+        %(<div class="#{css_class}">#{tags.join}</div>)
       in :image
         tags = items.map do |part|
           part => Fragment::Image
-          %(<img src="#{CGI.escapeHTML(images.resolve(part, slide))}" alt="#{CGI.escapeHTML(part.alt)}">)
+          render_image(part, slide, images, preview:)
         end
         %(<div class="#{css_class}">#{tags.join}</div>)
       in :code
         items.map do |part|
           part => Fragment::Code
-          render_code(part, css_class, slide, path)
+          html = render_code(part, css_class, slide, path)
+          preview ? html.sub("<pre", %(<pre data-suada-source="#{part.line}")) : html
         end.join
+      in Array
+        contents = items.map do |part|
+          case part
+          when Fragment::Component then render_component(part, slide, path, images, preview:)
+          when Fragment::Image then render_image(part, slide, images, preview:)
+          when Fragment::Media then render_media(part, slide, images, preview:)
+          else
+            html = part.is_a?(Fragment::Code) ? render_code(part, css_class, slide, path) : part.html.to_s
+            preview ? html.sub(/\A<[a-z][\w-]*/i) { |tag| %(#{tag} data-suada-source="#{part.line}") } : html
+          end
+        end
+        %(<div class="#{css_class}">#{contents.join}</div>)
       end
+    end
+
+    def render_image(image, slide, images, preview: false)
+      styles = image.attrs.map { |name, value| "#{name == :fit ? 'object-fit' : name}:#{value}" }
+      style = %( style="#{styles.join(';')}") unless styles.empty?
+      line = %( data-suada-source="#{image.line}") if preview
+      %(<img src="#{CGI.escapeHTML(images.resolve(image.src, image.line, slide))}" alt="#{CGI.escapeHTML(image.alt)}"#{style}#{line}>)
+    end
+
+    def render_media(media, slide, images, preview: false)
+      extensions = media.element == "video" ? Fragment::Media::VIDEO : Fragment::Media::AUDIO
+      src = CGI.escapeHTML(images.resolve(media.src, media.line, slide, extensions:))
+      play = " data-play" if media.play
+      line = %( data-suada-source="#{media.line}") if preview
+      %(<#{media.element} src="#{src}" aria-label="#{CGI.escapeHTML(media.alt)}" controls preload="none"#{play}#{line}></#{media.element}>)
     end
 
     def render_code(part, css_class, slide, path)
@@ -111,14 +229,55 @@ module Suada
       pre = Nokogiri::HTML5.fragment(%(<pre class="#{css_class}"><code>#{html}</code></pre>)).at_css("pre") || raise
       code = pre.at_css("code") || raise
       code["class"] = "language-#{part.lang} highlight" if lexer
-      part.attrs.slice(:k, :from, :in, :delay).each { |name, value| pre["data-#{name}"] = value.to_s }
+      part.attrs.slice(:k, :from, :in, :out, :delay).each { |name, value| pre["data-#{name}"] = value.to_s }
       pre["data-suada-line"] = part.line.to_s unless part.attrs.empty?
       if part.attrs[:glyphs]
         pre["data-suada-glyphs"] = ""
         pre["data-suada-flow"] = "" if part.attrs[:flow]
         Motion::Glyphs.render(code, slide, path, part)
       end
+      code_lines(code, slide, path, part) if part.attrs.keys.intersect?(%i[focus lines diff])
       pre.to_html
+    end
+
+    def code_lines(code, slide, path, part)
+      lines = part.source.lines
+      focus = part.attrs[:focus]
+      if focus
+        match = /\A([1-9]\d*)(?:-([1-9]\d*))?\z/.match(focus.to_s)
+        first = match&.[](1).to_i
+        last = (match&.[](2) || first).to_i
+        unless first.between?(1, last) && last <= lines.size
+          Checker.fail_slide!(slide, path, :parse, part.line, "invalid focus range '#{focus}'",
+                              "use a source line number or an inclusive range such as focus=2-3")
+        end
+        focused = first..last
+      end
+
+      # Rouge tokens can cross source lines. Close and reopen their style at each newline.
+      rows = [+""]
+      code.children.each do |node|
+        if !node.text.include?("\n")
+          rows.last << node.to_html
+          next
+        end
+        style = node["class"]
+        node.text.split("\n", -1).each_with_index do |piece, index|
+          rows << +"" if index.positive?
+          rows.last << Motion::Glyphs.token_span(style, CGI.escapeHTML(piece)) unless piece.empty?
+        end
+      end
+      code.inner_html = lines.map.with_index do |line, index|
+        number = index + 1
+        attrs = +%(class="suada-code-line")
+        attrs << %( data-line-number="#{number}") if part.attrs[:lines]
+        attrs << " data-dim" if focused && !focused.cover?(number)
+        if part.attrs[:diff]
+          attrs << ' data-diff="add"' if line.start_with?("+")
+          attrs << ' data-diff="delete"' if line.start_with?("-")
+        end
+        %(<span #{attrs}>#{rows.fetch(index)}</span>#{line.end_with?("\n") ? "\n" : ""})
+      end.join
     end
   end
 end
