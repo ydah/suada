@@ -41,7 +41,8 @@ module Suada
         before = fingerprint(inputs, cache:)
         if before != previous || (retry_at && Process.clock_gettime(Process::CLOCK_MONOTONIC) >= retry_at)
           begin
-            started = Time.now
+            # A filesystem timestamp can lag the process clock by a tick.
+            started = Time.now - 0.01
             result = yield
             inputs = ([File.expand_path(path)] + Array(result.is_a?(Deck::Rendered) ? result.inputs : result)).uniq
             # Preserve the pre-build stamp so edits during compilation trigger another build.
