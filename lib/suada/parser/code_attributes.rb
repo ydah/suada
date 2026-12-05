@@ -6,7 +6,7 @@ module Suada
   class Parser
     module CodeAttributes
       OPTIONS = { glyphs: :flag, k: :key, from: :key, flow: :flag, wipe: :string,
-                  in: %w[fade rise draw none], delay: 0..5000 }.freeze
+                  focus: :string, lines: :flag, diff: :flag, out: %w[fade sink none], in: %w[fade rise draw none], delay: 0..5000 }.freeze
 
       def self.parse(raw, path, line)
         info = raw.sub(/\A {0,3}(?:\x60{3,}|~{3,})[ \t]*/, "").strip

@@ -26,6 +26,24 @@ Dir.mktmpdir("suada-bench") do |dir|
     end
   end
 
+  text = File.read(deck)
+  require File.expand_path("../../lib/suada", __dir__)
+  session = Suada::Pipeline::Session.new(deck, preview: true)
+  session.compile
+  warm = runs.times.map do |i|
+    changed = text.sub("alpha 0", "edited #{i}" + (i.even? ? "\n  continuation" : ""))
+    File.write(deck, changed)
+    start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    updated = session.compile
+    elapsed = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000
+    abort "incorrect warm result" unless updated.slides.size == count && updated.slides.first.html.include?("edited #{i}")
+    elapsed
+  end.sort
+  warm_median = (warm[(runs - 1) / 2] + warm[runs / 2]) / 2
+  puts "warm: one edited slide, median #{warm_median.round(1)} ms (#{warm.first.round(1)}–#{warm.last.round(1)} ms, n=#{runs})"
+  abort "warm compile exceeded budget" if warm_median > Float(ENV.fetch("SUADA_BENCH_WARM_BUDGET_MS", "50"))
+  File.write(deck, text)
+
   code = <<~'RUBY'
     require "digest"
     require "json"

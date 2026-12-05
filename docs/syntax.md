@@ -8,17 +8,19 @@ Frontmatter starts and ends with a line containing `---`. The opening delimiter 
 
 | Key | Value | Default |
 | --- | --- | --- |
-| `layouts` | An HTML file or a directory of HTML files, relative to the deck or absolute. | The `layouts/` directory next to the deck, or the built-in layout when the directory is absent. |
-| `css` | A CSS file or a directory of CSS files, relative to the deck or absolute. | The `css/` directory next to the deck, or the built-in stylesheet when the directory is absent. |
+| `layouts` | An HTML file or a directory of HTML files, inside the deck or selected theme. | The `layouts/` directory next to the deck, or the built-in layout when the directory is absent. |
+| `css` | A CSS file or a directory of CSS files, inside the deck or selected theme. | The `css/` directory next to the deck, or the built-in stylesheet when the directory is absent. |
+| `theme` | A bundled theme (`light`, `dark`, `talk`) or the suffix of an installed `suada-theme-NAME` gem. | The built-in layout and CSS when the deck supplies none. |
 | `aspect_ratio` | `16:9` or `4:3`. | `16:9`. |
 | `lang` | A language tag such as `ja` or `en-GB`. | `en`. |
 | `breaks` | `true` renders soft line breaks as HTML line breaks. | `false`. |
+| `notes` | `legacy` combines notes as plain text. `step` renders Markdown notes for each step. | `legacy`. |
 | `time` | Planned duration in whole minutes or a duration such as `1h30m` or `45s`. | The sum of timed sections when present. |
 | `transition` | The default entrance transition for a slide. One of `cut`, `fade`, or `morph`. | `cut`. |
 
 ## Slides and steps
 
-A top-level Markdown thematic break starts a new slide. Use `---` on its own line with blank lines around it. A Setext underline stays part of its heading. Top-level slide content supports headings, paragraphs, lists, block quotes, tables, code blocks, and standalone images. Raw HTML and footnotes are unsupported in deck Markdown.
+A top-level Markdown thematic break starts a new slide. Use `---` on its own line with blank lines around it. A Setext underline stays part of its heading. Top-level slide content supports headings, paragraphs, lists, block quotes, tables, code blocks, standalone images and media, and footnotes. Raw HTML is unsupported in deck Markdown.
 
 Use one standalone HTML comment containing a JSON object to configure a slide. Put the comment in the first step, outside slot and callout groups.
 
@@ -28,10 +30,13 @@ Use one standalone HTML comment containing a JSON object to configure a slide. P
 | `layout` | The name of an HTML layout file without its extension. |
 | `transition` | The entrance transition for the first step. Overrides the deck setting. |
 | `section` and `time` | A section name and duration. Put both on the first slide of each section. If the deck has sections, its first slide must start one. The section durations must equal `time` in frontmatter when it is set. |
+| `background` | A local image path. Suada centers the image and scales it to cover every step on the slide. |
 | `skip` | `true` skips the slide during presentation. The slide stays in the build. |
 | `draft` | `true` omits the slide from the build. A draft cannot start a section or also have `skip: true`. |
 
-An ordinary standalone HTML comment is a private speaker note. Suada collects notes from every step into the slide's notes. Preview and presenter views use the local notes. The static distribution contains no note text.
+An ordinary standalone HTML comment is a private speaker note. In the default `legacy` mode, the presenter sees all notes on the slide as plain text. If a note follows a step separator, Suada's presenter shows how to opt in to step notes or keep the current behavior.
+
+Set `notes: step` in frontmatter to keep the first step's notes visible throughout the slide and highlight the notes for the current step. Use Markdown for emphasis, lists, and links. Suada leaves raw HTML out of rendered notes and displays image descriptions as text. The static distribution contains no note text.
 
 A line beginning with `+++` introduces the next step of the slide. A slide can have up to 200 steps.
 
@@ -63,10 +68,12 @@ A layout file has a single root `<section>`. Each `<slot>` declares a unique `na
 | `accepts` | Content |
 | --- | --- |
 | `inline` | The inline contents of a Markdown heading. |
-| `blocks` | Headings, paragraphs, lists, block quotes, and tables. |
+| `blocks` | Headings, paragraphs, lists, block quotes, tables, and components. |
 | `list` | Lists. |
 | `code` | Code blocks. |
 | `image` | Standalone images. |
+| `component` | Typed component instances. |
+| `media` | Local video or audio. |
 | `text` | Reserved. Accepts no content. |
 
 | `arity` | Number of items |
@@ -78,9 +85,41 @@ A layout file has a single root `<section>`. Each `<slot>` declares a unique `na
 
 Suada sends the shallowest heading to `title`, code blocks to `code`, and other blocks to `body`. A standalone image goes to the layout's only image slot. Use an explicit group when the layout has several image slots. An image must occupy its own Markdown paragraph. Supported files are PNG, JPEG, GIF, WebP, and SVG. Images must stay inside the deck directory. SVGs need positive, absolute width and height.
 
-Use `::: {slot=name}` and a closing `:::` to assign blocks to a slot. An empty slot group clears carried content if the slot accepts zero items. Groups stay within one step and cannot nest.
+Use `![Diagram](images/model.png){width=40% fit=contain}` to size a standalone image. Both `width` and `height` accept a nonnegative percentage or pixel length, such as `40%` or `320px`. The `fit` values are `contain`, `cover`, `fill`, `none`, and `scale-down`.
+
+A standalone `![Demo](video/demo.mp4)` or `![Narration](audio/talk.mp3)` goes to the `media` slot. Suada uses the description as the accessible name and shows native playback controls. Video accepts MP4, WebM and OGV. Audio accepts MP3, M4A, OGG and WAV. Like images, media and slide backgrounds must be local files inside the deck directory and are copied into the distribution.
+
+Add `{play}` to start playback when the audience or preview opens that step. Moving to another step stops playback. The browser may require a gesture before it plays sound. Presenter previews, thumbnails and print views leave playback to the user.
+
+Write a footnote reference as `Claim[^source]` and its definition as `[^source]: Citation text.` on the same slide. Definitions can follow a slot group or a later step. Each step shows the definitions it references, with links in both directions. Use `<slot name="footnotes" accepts="list" arity="0..1"></slot>` in a custom layout. The built-in layout includes optional image, media and footnotes slots.
+
+Use `::: {slot=name}` and a closing `:::` to assign blocks to a slot. An empty slot group clears carried content if the slot accepts zero items. Groups stay within one step. Only a component can open inside a slot group or another component.
 
 The step layout takes precedence over the slide layout. With neither specified, Suada chooses the only layout in the deck or the only layout whose contracts fit. Select a layout explicitly if several fit. View the choices for a step with `suada layouts DECK --explain KEY/STEP`. The [steps fixture layout](../spec/fixtures/decks/steps/layouts/basic.html) uses `title` and `body` slots. The [motion fixture](../spec/fixtures/decks/motion/deck.md) uses custom code slots and layout changes.
+
+## Typed components
+
+A component lives in `components/NAME.html` beside the deck. Its template declares the same slot contracts as a layout. For example, save this template as `components/card.html`.
+
+```html
+<template data-component="card">
+  <article class="card">
+    <h3><slot name="title" accepts="inline" arity="1"></slot></h3>
+    <slot name="body" accepts="blocks" arity="0..*"></slot>
+  </article>
+</template>
+```
+
+```markdown
+::: {use=card k=fast}
+### Fast feedback
+The preview updates on save.
+:::
+```
+
+The shallowest heading fills the card’s title. The paragraph fills its body. The complete card counts as one item in its parent slot. A component can contain other components, up to three levels deep. An optional `k` identifies the entire instance during motion. Keys inside it share the step’s key namespace.
+
+Use passive HTML elements to structure the template. Style them with classes in the deck’s CSS. Common attributes include `class`, `id`, `role`, `lang`, `dir`, `title`, `data-k`, and `aria-*`. Place images and links in Markdown slots.
 
 ## Motion attributes
 
@@ -112,9 +151,27 @@ A callout is one Markdown paragraph inside `::: {call=target}` and a closing `::
 
 The [motion fixture](../spec/fixtures/decks/motion/deck.md) includes `marker`, `callout`, and `derive` slides. See the [motion catalog](motion-catalog.md) for their expected behavior.
 
+## Themes and fonts
+
+`suada new demo --theme talk` creates a deck with larger text and editable copies of the layout and CSS. Use `light` for the standard palette or `dark` for a dark background with light syntax highlighting.
+
+For `theme: paper`, install `suada-theme-paper` in the bundle that runs Suada. Put HTML files in the gem’s top-level `layouts/`, stylesheets in `css/`, and WOFF, WOFF2, TTF, or OTF files in `fonts/`. A deck file replaces the theme file of the same name. Put a later-sorting CSS file such as `zz-local.css` in the deck to add overrides. Theme discovery reads the gem’s files without requiring its Ruby library.
+
+Reference a packaged font in `@font-face`, for example `src: url("../fonts/body.woff2") format("woff2")`. Suada copies the selected font to a content-hashed path in the distribution and rewrites the URL. A missing local font produces a diagnostic at its stylesheet line.
+
+Set these CSS custom properties on `.suada-slide` to customize an official theme.
+
+| Property | Effect |
+| --- | --- |
+| `--suada-background`, `--suada-foreground` | Slide background and text colors. |
+| `--suada-font-size`, `--suada-heading-size` | Body and heading sizes. |
+| `--suada-padding` | Slide padding, using CSS padding syntax. |
+| `--suada-morph-duration`, `--suada-morph-easing` | Duration and easing for matched elements. |
+| `--suada-exit-duration`, `--suada-enter-duration`, `--suada-enter-lag` | Exit duration, entrance duration, and entrance delay. |
+
 ## CSS selectors
 
-Suada combines CSS files in filename order. It checks references to slide keys, step numbers, slot names, explicit element keys, and tones.
+Suada combines CSS files in filename order. It checks references to slide keys, step numbers, slot names, explicit element keys, page variants, and tones. Checks follow nested rules, conditional groups such as `@container`, cascade layers, and selector lists inside `:is()` or `:where()`.
 
 | Selector | Target |
 | --- | --- |
@@ -122,6 +179,7 @@ Suada combines CSS files in filename order. It checks references to slide keys, 
 | `[data-step="2"]` | The second step. Add a slide selector to limit it to one slide. |
 | `.slot-title` | A rendered title slot. |
 | `[data-k="target"]` | An explicitly keyed element. Auto-generated keys are unavailable to CSS. |
+| `[data-variant="dark"]` | A slide with a matching `variant` page setting. |
 | `.suada-mark[data-tone="a"]` | A marker of tone `a`. |
 | `.suada-call[data-tone="b"]` | A callout of tone `b`. |
 | `.suada-plate` | A code plate behind moving text. |

@@ -85,8 +85,6 @@ module Suada
         end
       end
     end
-    private_class_method :with_page
-
     def self.launch_browser(width, height)
       begin
         require "ferrum"

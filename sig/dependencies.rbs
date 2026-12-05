@@ -1,3 +1,21 @@
+module Gem
+  class Specification
+    def self.stubs_for: (String) -> Array[_ThemeSpecification]
+  end
+  interface _ThemeSpecification
+    def full_gem_path: () -> String
+  end
+end
+
+module Crass
+  type node = Hash[Symbol, untyped]
+
+  class Parser
+    def initialize: (String) -> void
+    def parse_component_values: () -> Array[node]
+  end
+end
+
 module Commonmarker
   type options = Hash[Symbol, Hash[Symbol, bool | String | nil]]
   type plugins = Hash[Symbol, nil]
@@ -57,10 +75,12 @@ module Nokogiri
       def []: (String) -> String?
       def []=: (String, String) -> String
       def key?: (String) -> bool
+      def name=: (String) -> String
       def name: () -> String
       def text: () -> String
       def line: () -> Integer
       def classes: () -> Array[String]
+      def attribute_nodes: () -> Array[Attr]
       def children: () -> NodeSet
       def css: (String) -> NodeSet
       def at_css: (String) -> Node?
@@ -83,6 +103,10 @@ module Nokogiri
 
     class Document < Node
       def root: () -> Node?
+    end
+
+    class Attr < Node
+      def value: () -> String
     end
 
     class DocumentFragment < Node

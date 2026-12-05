@@ -39,3 +39,11 @@
   border: .3em solid transparent; border-top-color: var(--call-color); transform: translateX(-50%);
 }
 .suada-call[data-below]::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--call-color); }
+
+.suada-code-line[data-dim] { opacity: .35; }
+.suada-code-line[data-diff="add"] { background-color: #57b97740; }
+.suada-code-line[data-diff="delete"] { background-color: #dc616640; }
+.suada-code-line[data-line-number]::before {
+  content: attr(data-line-number);
+  display: inline-block; min-width: 2ch; margin-right: 1ch; text-align: right; opacity: .65;
+}
