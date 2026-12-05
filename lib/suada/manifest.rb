@@ -12,10 +12,12 @@ module Suada
           steps: slide.steps.length, transition: slide.steps.first.transition,
           hasNotes: !slide.notes.empty?, skip: slide.settings.fetch(:skip, false) }
       end
-      { version: 2, generator: "suada", generatorVersion: VERSION, title: deck.slides.first&.title.to_s,
+      manifest = { version: 2, generator: "suada", generatorVersion: VERSION, title: deck.slides.first&.title.to_s,
         lang: settings.fetch(:lang, "en"), slideCount: slides.size, aspectRatio: ratio,
         canvasWidth: ratio == "4:3" ? 960 : 1280, canvasHeight: 720, plannedDurationMs: settings[:time],
-        sections: settings.fetch(:sections, []), slides: slides }.compact
+        sections: settings.fetch(:sections, []), slides: slides } #: manifest
+      manifest.delete(:plannedDurationMs) if settings[:time].nil?
+      manifest
     end
 
     def self.notes_json(deck)

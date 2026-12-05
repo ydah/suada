@@ -17,10 +17,11 @@ module Suada
     end
 
     def each_selector(css)
-      selectors = []
+      selectors = [] #: Array[[String, Integer]]
       buffer = +""
       line = start = 1
-      css.scan(TOKEN) do |token|
+      css.scan(TOKEN) do
+        token = Regexp.last_match(0) || raise
         finish = line + token.count("\n")
         case token
         when "{"
@@ -40,18 +41,22 @@ module Suada
     end
 
     def validate(selector, first, path, by_key, all_slots, keys, tones)
-      refs = []
-      selector.scan(REFERENCE) do |kind, dq, sq, bare, klass|
+      refs = [] #: Array[[String, String, Integer]]
+      selector.scan(REFERENCE) do
+        match = Regexp.last_match || raise
+        kind = match[1]
+        klass = match[5]
         next unless kind || klass
 
-        line = first + selector[0...Regexp.last_match.begin(0)].count("\n")
-        refs << [kind || "class", klass ? klass.delete_prefix("slot-") : (dq || sq || bare), line]
+        value = klass ? klass.delete_prefix("slot-") : (match[2] || match[3] || match[4])
+        line = first + selector[0...match.begin(0)].to_s.count("\n")
+        refs << [kind || "class", value || raise, line]
       end
       scopes = refs.filter_map do |kind, value, line|
         next unless kind == "slide-key"
         next by_key[value] if by_key.key?(value)
 
-        raise BuildError.new(kind: :theme, file: path, line:, message: "unknown slide key '#{value}' in override selector",
+        raise BuildError.new(kind: :theme, code: "SU0601", file: path, line:, message: "unknown slide key '#{value}' in override selector",
                              help: "known keys: #{by_key.keys.sort.join(', ')}")
       end
       frames = scopes.empty? ? by_key.values.flatten : scopes.flatten

@@ -5,11 +5,21 @@ module Suada
 
   module Emitter
     module Distribution
+      ASSETS: String
+
       class Result < Data
         attr_reader out_dir: Pathname
         attr_reader slide_count: Integer
+        def self.new: (Pathname, Integer) -> Result
+                    | (out_dir: Pathname, slide_count: Integer) -> Result
       end
+
       def self.write: (Deck::Rendered rendered, out: string | Pathname) -> Result
+
+      private
+
+      def self.install: (String, Pathname) -> void
+      def self.replace_files: (String, Pathname) -> void
     end
   end
 end

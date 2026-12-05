@@ -31,32 +31,36 @@ module Suada
     )\z/ix
 
     def self.parse(source)
-      settings = DEFAULTS.merge(lines: {}, body_start_line: 1)
+      setting_lines = {} #: Hash[Symbol, Integer]
+      settings = DEFAULTS.merge(lines: setting_lines, body_start_line: 1) #: settings
       lines = source.lines
       return settings unless lines.first&.chomp == "---"
 
       finish = lines.each_index.find { |i| i.positive? && lines[i].chomp == "---" }
       fail_at(source, 1, "unclosed frontmatter", "add a closing --- line") unless finish
       settings[:body_start_line] = finish + 2
-      contents = lines[1...finish].join
-      mapping = Psych.parse(contents)&.root
+      contents = lines[1...finish].to_a.join
+      document = Psych.parse(contents)
+      mapping = document.root if document
       return settings unless mapping
 
       fail_at(source, 2, "frontmatter must be a flat mapping") unless mapping.is_a?(Psych::Nodes::Mapping)
       mapping.children.each_slice(2) do |key, node|
-        line = key.start_line + 2
+        line = (key || raise).start_line + 2
         fail_at(source, line, "expected a setting name") unless key.is_a?(Psych::Nodes::Scalar)
         name = key.value
-        fail_at(source, line, "unknown setting '#{name}'", "use one of: #{KEYS.join(', ')}") unless KEYS.include?(name)
+        unless KEYS.include?(name)
+          fail_at(source, line, "unknown setting '#{name}'", "use one of: #{KEYS.join(', ')}", code: "SU0102")
+        end
         name = name.to_sym
-        fail_at(source, line, "duplicate setting '#{name}'") if settings[:lines].key?(name)
+        fail_at(source, line, "duplicate setting '#{name}'") if setting_lines.key?(name)
         fail_at(source, line, "expected a scalar for '#{name}'") unless node.is_a?(Psych::Nodes::Scalar) && !node.tag
-        settings[:lines][name] = line
+        setting_lines[name] = line
         settings[name] = value_for(name, node.value, source, line)
       end
       settings
     rescue Psych::SyntaxError => e
-      fail_at(source, e.line + 1, "invalid frontmatter: #{e.problem}")
+      fail_at(source, e.line.to_i + 1, "invalid frontmatter: #{e.problem}")
     end
 
     def self.value_for(name, raw, source, line)
@@ -79,8 +83,8 @@ module Suada
       fail_at(source, line, "invalid value for '#{name}': #{raw}")
     end
 
-    def self.fail_at(source, line, message, help = "write settings as flat key: value pairs")
-      raise BuildError.new(kind: :frontmatter, file: source.path, line:, message:, help:)
+    def self.fail_at(source, line, message, help = "write settings as flat key: value pairs", **diagnostic)
+      raise BuildError.new(kind: :frontmatter, file: source.path, line:, message:, help:, **diagnostic)
     end
     private_class_method :fail_at, :value_for
   end

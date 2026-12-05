@@ -10,11 +10,11 @@ module Suada
       def self.each(lines, first, protected_lines, file)
         start = 0
         number = 1
-        attrs = {}
+        attrs = {} #: settings
         lines.each_with_index do |raw, i|
           next unless raw.start_with?("+++") && !protected_lines.include?(first + i)
 
-          yield lines[start...i], first + start, number, attrs
+          yield lines[start...i].to_a, first + start, number, attrs
           number += 1
           raise_error(file, first + i, number, "slide exceeds 200 steps") if number > 200
           match = /\A\+\+\+[ \t]*(?:\{(.*)\})?[ \t]*\z/.match(raw.chomp)
@@ -26,7 +26,7 @@ module Suada
           end
           start = i + 1
         end
-        yield lines[start..], first + start, number, attrs
+        yield lines[start..].to_a, first + start, number, attrs
       end
 
       def self.raise_error(file, line, number, message)
