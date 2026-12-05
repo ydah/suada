@@ -70,13 +70,21 @@ Run `suada layouts site/eclipse/deck.md --explain eclipse/2` from this repositor
 | Command | Result |
 | --- | --- |
 | `suada preview` | Open a live preview on localhost. Add `--no-open` to print the URL without opening a browser. |
-| `suada present` | Open the presenter view with notes, agenda, and timer. Launch the synchronized audience window from there. |
+| `suada present` | Open the presenter view with notes, section timing, and an audience window synchronized on this browser. |
+| `suada present --remote` | Show separate controller and audience links and QR codes for devices on the same LAN. |
 | `suada build` | Write a static deck to `dist/`. Use `-o DIR` to choose a directory or `--watch` to rebuild on edits. |
-| `suada export pdf -o talk.pdf` | Print the last step of each slide. Add `--steps all` to print every step. |
+| `suada export pdf -o talk.pdf` | Print the last step of each slide with PDF tags and bookmarks. Use `--steps all` for every step or `--notes` for speaker-note pages. |
+| `suada export png --steps all -o images/` | Save canvas-sized images. Use `webp` for WebP, or omit `--steps all` for final steps only. |
+| `suada export pptx --notes -o talk.pptx` | Place each step on a PowerPoint slide as an image. Use `--steps last` for one slide per source slide. |
+| `suada export handout -o handout.html` | Write final-step thumbnails and text. Choose an `.html` or `.pdf` file and add `--notes` to include speaker notes. |
 | `suada lint` | Find slots, markers, and callouts that overflow a slide. |
 | `suada publish -- COMMAND [ARG...]` | Check the distribution for private notes and presenter files, then run your deployment command. |
 
-Serve `dist/` over HTTP. Speaker notes stay in the local preview and presenter caches. PDF export and lint require Chrome or Chromium and the `ferrum` gem. Install it with `gem install ferrum`, or add it to your Gemfile when using Bundler.
+In the presenter window, press **B** for blackout, type a slide number and press **Enter** to jump, or press **?** for keyboard shortcuts. Select **Laser** or **Draw** and point at the current slide. **Clear ink** erases the marks. Navigation clears them on both screens. Use **A−** and **A+** to change the notes size. The agenda shows how far each section is under or over its planned time.
+
+Remote mode listens on the network using HTTP. Use a trusted LAN and keep the controller link and QR code private. Controllers can read notes, change slides, and end the session. Share the viewer link with the audience. Viewers follow the current slide, step, blackout, and annotations, including after reconnecting. Ending the presentation invalidates both links.
+
+Serve `dist/` over HTTP. Document exports include private speaker notes only when you pass `--notes`. Export and lint require Chrome or Chromium and the `ferrum` gem. PowerPoint export also requires `rubyzip` (`gem install rubyzip` or add it to your Gemfile). Install it with `gem install ferrum`, or add it to your Gemfile when using Bundler.
 
 Build errors go to standard error. Use `--format json` to read their stable diagnostic codes in scripts. See [diagnostics](docs/syntax.md#diagnostics).
 

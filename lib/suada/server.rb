@@ -6,6 +6,7 @@ require "tmpdir"
 require "shellwords"
 require "webrick"
 require_relative "watcher"
+require_relative "remote_session"
 
 module Suada
   class Server
@@ -54,13 +55,14 @@ module Suada
       end
     end
 
-    def self.run(path, mode:, port: 0, open_browser: true, editor: nil)
-      new(path, mode, editor:).run(port, open_browser)
+    def self.run(path, mode:, port: 0, open_browser: true, editor: nil, remote: false)
+      new(path, mode, editor:, remote:).run(port, open_browser)
     end
 
-    def initialize(path, mode, editor: nil)
+    def initialize(path, mode, editor: nil, remote: false)
       @path = File.expand_path(path)
       @mode = mode
+      @remote = mode == :present && remote
       @editor = editor
       @runtime_cache = {}
       @state = PreviewState.new
@@ -85,11 +87,12 @@ module Suada
     private
 
     def run_session(port, open_browser)
-      @http = WEBrick::HTTPServer.new(BindAddress: "127.0.0.1", Port: port, AccessLog: [],
+      @http = WEBrick::HTTPServer.new(BindAddress: @remote ? "0.0.0.0" : "127.0.0.1", Port: port, AccessLog: [],
                                       Logger: WEBrick::Log.new($stderr, WEBrick::Log::WARN))
       worker = nil
       if @mode == :present
         publish_present(Suada.compile(@path))
+        @session = RemoteSession.new(@http, @cache) if @remote
       else
         File.write(File.join(@cache, "index.html"), preview_html(0))
         copy_assets(@cache, %w[viewer.js motion.js preview.js])
@@ -99,7 +102,11 @@ module Suada
       @http.mount_proc("/") { |request, response| serve(request, response) }
       page = @mode == :present ? "presenter.html" : ""
       url = "http://127.0.0.1:#{@http.config[:Port]}/#{page}"
-      $stdout.puts(url)
+      if (session = @session)
+        url = session.announce(@http.config.fetch(:Port))
+      else
+        $stdout.puts(url)
+      end
       $stdout.flush
       launch(url) if open_browser
       @http.start
@@ -126,7 +133,7 @@ module Suada
     def publish_preview(rendered)
       next_gen = @state.status.fetch(:gen) + 1
       target = File.join(@cache, "gen-#{next_gen}")
-      Emitter::Distribution.write(rendered, out: target)
+      Emitter::Distribution.write(rendered, out: target, cover: false)
       File.write(File.join(target, "index.html"), preview_html(next_gen))
       copy_assets(target, %w[preview.js])
       write_notes(rendered, target)
@@ -144,8 +151,8 @@ module Suada
     end
 
     def publish_present(rendered)
-      Emitter::Distribution.write(rendered, out: @cache)
-      copy_assets(@cache, %w[present.html presenter.html shell.js presenter.js])
+      Emitter::Distribution.write(rendered, out: @cache, cover: false)
+      copy_assets(@cache, %w[present.html presenter.html shell.js presenter.js presentation-tools.js presentation-sync.js presentation.css])
       write_notes(rendered, @cache)
     end
 
@@ -163,6 +170,9 @@ module Suada
     end
 
     def serve(req, res)
+      session = @session
+      return session.serve(req, res) if session
+
       res["Cache-Control"] = "no-store"
       case req.path
       when "/__suada/status"

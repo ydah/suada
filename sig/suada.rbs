@@ -5,6 +5,21 @@ module Suada
   def self.build: (?string path, ?out: string | Pathname) -> Emitter::Distribution::Result
 
   module Emitter
+    module Static
+      MARKER: String
+      MIME: Hash[String, String]
+      def self.index: (Deck::Rendered, ?cover: bool) -> String
+      def self.single_file: (Deck::Rendered, String, ?manifest_version: Integer) -> void
+      def self.outline: (Deck::Rendered) -> String
+      def self.handout: (Deck::Rendered, thumbnails: Array[String], ?notes: bool) -> String
+      def self.generated?: (String) -> bool
+      def self.save: (String, String) -> void
+      private
+      def self.data_uri: (String, String) -> String
+      def self.content: (Renderer::Step) -> [String, String]
+      def self.sections: (Deck::Rendered, ?thumbnails: Array[String]?, ?notes: bool) -> String
+      def self.document: (Deck::Rendered, String, String) -> String
+    end
     module Distribution
       ASSETS: String
 
@@ -15,7 +30,7 @@ module Suada
                     | (out_dir: Pathname, slide_count: Integer) -> Result
       end
 
-      def self.write: (Deck::Rendered rendered, out: string | Pathname) -> Result
+      def self.write: (Deck::Rendered rendered, out: string | Pathname, ?cover: bool, ?manifest_version: Integer) -> Result
 
       private
 

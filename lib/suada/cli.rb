@@ -6,18 +6,20 @@ require "tempfile"
 require_relative "scaffold"
 require_relative "publisher"
 require_relative "browser_output"
+require_relative "preflight"
 require_relative "server"
 
 module Suada
   module CLI
     COMMANDS = {
-      "build" => "[DECK] [-o DIR] [--watch]", "check" => "[DECK]", "layouts" => "[DECK] [--explain KEY[/STEP] | --snapshot | --diff]",
+      "build" => "[DECK] [-o DIR | --single-file FILE] [--watch] [--manifest-version 2|3]", "check" => "[DECK]", "layouts" => "[DECK] [--explain KEY[/STEP] | --snapshot | --diff]",
       "new" => "NAME [--theme light|dark|talk]", "preview" => "[DECK] [--port N] [--no-open] [--editor NAME]",
-      "present" => "[DECK] [--port N] [--no-open]", "export" => "pdf [DECK] -o FILE [--steps last|all]",
-      "lint" => "[DECK]", "publish" => "[DECK] [--dir DIR] -- COMMAND [ARG...]",
-      "doctor" => "", "explain" => "CODE", "version" => "", "help" => "[COMMAND]"
+      "present" => "[DECK] [--port N] [--no-open] [--remote]", "export" => "pdf|png|webp|pptx|handout|video [DECK] -o PATH [--steps last|all] [--notes] [--fps N] [--hold 1.5s]",
+      "lint" => "[DECK]", "preflight" => "[DECK] [--screen WIDTHxHEIGHT]", "publish" => "[DECK] [--dir DIR] -- COMMAND [ARG...]",
+      "doctor" => "", "explain" => "CODE", "model" => "[DECK]",
+      "migrate" => "[DECK] [--dry-run] [--notes legacy|step]", "version" => "", "help" => "[COMMAND]"
     }.freeze
-    DIAGNOSTIC_COMMANDS = %w[build check layouts present export lint publish].freeze
+    DIAGNOSTIC_COMMANDS = %w[build check layouts present export lint preflight publish model migrate].freeze
 
     def self.start(argv)
       args = argv.dup
@@ -35,7 +37,13 @@ module Suada
       raise UsageError, "-- COMMAND is only supported by publish" if !delegated.empty? && cmd != "publish"
 
       options = { theme: "light", dir: "dist", port: 0, open: true } #: options
-      raise UsageError, "expected 'export pdf'" if cmd == "export" && args.shift != "pdf"
+      if cmd == "export"
+        format = args.shift
+        unless format && %w[pdf png webp pptx handout video].include?(format)
+          raise UsageError, "choose an export format: pdf, png, webp, pptx, handout, or video"
+        end
+        options[:export] = format
+      end
 
       parser(cmd, options).parse!(args)
       raise UsageError, "too many arguments for #{cmd}" if args.size > 1
@@ -78,11 +86,27 @@ module Suada
     def self.parser(cmd, opts)
       OptionParser.new do |p|
         p.on("-o PATH", "--out PATH") { |v| opts[:out] = v } if %w[build export].include?(cmd)
-        p.on("--steps MODE", %w[last all]) { |v| opts[:steps] = v } if cmd == "export"
-        p.on("--watch") { opts[:watch] = true } if cmd == "build"
+        if cmd == "export"
+          kind = opts.fetch(:export)
+          p.on("--steps MODE", %w[last all]) { |v| opts[:steps] = v } if %w[pdf png webp pptx].include?(kind)
+          p.on("--notes") { opts[:notes] = true } if %w[pdf pptx handout].include?(kind)
+          if kind == "video"
+            p.on("--fps N", Integer) { |v| opts[:fps] = v }
+            p.on("--hold DURATION") do |v|
+              raise UsageError, "--hold expects seconds (e.g. 1.5s)" unless /\A\d+(?:\.\d+)?s?\z/.match?(v)
+              opts[:hold] = v.delete_suffix("s").to_f
+            end
+          end
+        end
+        if cmd == "build"
+          p.on("--watch") { opts[:watch] = true }
+          p.on("--single-file FILE") { |v| opts[:single_file] = v }
+          p.on("--manifest-version VERSION", %w[2 3]) { |v| opts[:manifest_version] = v.to_i }
+        end
         if DIAGNOSTIC_COMMANDS.include?(cmd)
           p.on("--format FORMAT", Diagnostics::FORMATS) { |format| opts[:format] = format }
         end
+        p.on("--remote") { opts[:remote] = true } if cmd == "present"
         p.on("--editor NAME", %w[vscode cursor zed idea]) { |name| opts[:editor] = name } if cmd == "preview"
         p.on("--theme THEME") { |v| opts[:theme] = v } if cmd == "new"
         if cmd == "layouts"
@@ -91,6 +115,11 @@ module Suada
           p.on("--diff") { opts[:diff] = true }
         end
         p.on("--dir DIR") { |v| opts[:dir] = v } if cmd == "publish"
+        p.on("--screen SIZE") { |v| opts[:screen] = v } if cmd == "preflight"
+        if cmd == "migrate"
+          p.on("--dry-run") { opts[:dry_run] = true }
+          p.on("--notes MODE", %w[legacy step]) { |mode| opts[:notes_mode] = mode }
+        end
         if %w[preview present].include?(cmd)
           p.on("--port N", Integer) do |port|
             raise UsageError, "port must be between 0 and 65535" unless port.between?(0, 65_535)
@@ -115,12 +144,27 @@ module Suada
         puts "#{path}\n#{explanation}"
       when "doctor"
         doctor
+      when "model"
+        puts Suada.model(path).to_json
+      when "migrate"
+        require_relative "migration"
+        text = Migration.run(path, dry_run: !!opts[:dry_run], notes: opts[:notes_mode])
+        opts[:dry_run] ? print(text) : puts("migrated #{path}")
       when "build"
+        file = opts[:single_file]
+        manifest_version = opts.fetch(:manifest_version, 2)
+        raise UsageError, "choose either -o DIR or --single-file FILE" if file && opts[:out]
+
         compiler = Pipeline::Session.new(path)
         build = lambda do
           deck = compiler.compile
-          result = Emitter::Distribution.write(deck, out: opts.fetch(:out, "dist"))
-          puts "built #{result.slide_count} slides → #{result.out_dir}/"
+          if file
+            Emitter::Static.single_file(deck, file, manifest_version:)
+            puts "built #{deck.slides.size} slides → #{file}"
+          else
+            result = Emitter::Distribution.write(deck, out: opts.fetch(:out, "dist"), manifest_version:)
+            puts "built #{result.slide_count} slides → #{result.out_dir}/"
+          end
           deck
         end
         if opts[:watch]
@@ -148,18 +192,40 @@ module Suada
           end
         end
       when "preview", "present"
-        Server.run(path, mode: cmd == "preview" ? :preview : :present, port: opts[:port], open_browser: opts[:open], editor: opts[:editor])
+        Server.run(path, mode: cmd == "preview" ? :preview : :present, port: opts[:port], open_browser: opts[:open], editor: opts[:editor], remote: opts.fetch(:remote, false))
       when "publish"
         raise UsageError, "publish requires -- COMMAND" if delegated.empty?
 
         return Publisher.run(Suada.compile(path), opts.fetch(:dir), delegated)
       when "export"
-        out = opts.fetch(:out) { raise UsageError, "export pdf requires -o FILE" }
-        BrowserOutput.pdf(Suada.compile(path), path, out, steps: opts.fetch(:steps, "last"))
-      when "lint"
-        warnings = BrowserOutput.lint(Suada.compile(path), path)
-        warnings.each { |warning| warn warning }
-        return warnings.empty? ? 0 : 1
+        kind = opts.fetch(:export)
+        out = opts.fetch(:out) { raise UsageError, "export #{kind} requires -o PATH" }
+        deck = Suada.compile(path)
+        if File.file?(out) && deck.inputs.any? { |file| File.identical?(out, file) }
+          raise UsageError, "export output would overwrite a deck input: #{out}"
+        end
+        notes = !!opts[:notes]
+        case kind
+        when "pdf" then BrowserOutput.pdf(deck, path, out, steps: opts.fetch(:steps, "last"), notes:)
+        when "png", "webp" then BrowserOutput.images(deck, path, out, steps: opts.fetch(:steps, "last"), format: kind)
+        when "pptx"
+          require_relative "pptx"
+          Pptx.write(deck, path, out, steps: opts.fetch(:steps, "all"), notes:)
+        when "handout" then BrowserOutput.handout(deck, path, out, notes:)
+        when "video"
+          require_relative "video_export"
+          VideoExport.write(deck, path, out, fps: opts.fetch(:fps, 30), hold: opts.fetch(:hold, 1.5))
+        end
+      when "lint", "preflight"
+        deck = Pipeline::Session.new(path, preview: true).compile
+        findings = cmd == "lint" ? Lint.run(deck, path) : Preflight.run(deck, path, screen: opts[:screen])
+        format = opts.fetch(:format, "human")
+        warn Diagnostics.report(findings, format:) if !findings.empty? || %w[json sarif].include?(format)
+        if cmd == "preflight" && format == "human"
+          manifest = Manifest.for(deck)
+          puts "Canvas: #{manifest[:canvasWidth]}x#{manifest[:canvasHeight]}"
+        end
+        return findings.any? { |finding| finding.severity == "error" } ? 1 : 0
       else raise UsageError, "invalid arguments for #{cmd}"
       end
       0

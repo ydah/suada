@@ -1,0 +1,2 @@
+error: deck.md:4, slide 1 ('algebra'): unsupported math command '\unknown'
+ help: use a supported math command or a Unicode symbol

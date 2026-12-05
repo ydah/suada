@@ -1,30 +1,69 @@
 module Suada
   module Manifest
+    PRIVATE_NOTES_MARKER: String
+
     type slide = { index: Integer, key: String, src: String, steps: Integer, transition: String, hasNotes: bool, skip: bool }
     type section = { "name" => String, "plannedMs" => Integer, "start" => Integer, "end" => Integer }
     type manifest = { version: Integer, generator: String, generatorVersion: String, title: String,
                       lang: String, slideCount: Integer, aspectRatio: String, canvasWidth: Integer,
-                      canvasHeight: Integer, ?plannedDurationMs: Integer, sections: Array[section], slides: Array[slide] }
+                      canvasHeight: Integer, ?plannedDurationMs: Integer, sections: Array[section], slides: Array[slide],
+                      ?plans: Hash[String, Array[Hash[Symbol, untyped]]], ?notesVersion: Integer, ?plugins: Array[untyped] }
 
-    def self.for: (Deck::Rendered) -> manifest
+    def self.for: (Deck::Rendered, ?version: Integer) -> manifest
     def self.notes_json: (Deck::Rendered) -> String
-    private
     def self.note_markup: (Array[Parser::Note]) -> String
   end
 
   module BrowserOutput
-    def self.pdf: (Deck::Rendered, String, String, ?steps: String) -> void
+    def self.pdf: (Deck::Rendered, String, String, ?steps: String, ?notes: bool) -> void
+    def self.images: (Deck::Rendered, String, String, steps: String, format: String) -> void
+    def self.each_image: (Deck::Rendered, String, ?steps: String, ?format: String) { (Renderer::Slide, Renderer::Step, String) -> void } -> void
+    def self.notes_for: (Deck::Rendered, Renderer::Slide, Renderer::Step) -> String
+    def self.save_file: (String) { (String) -> void } -> void
+    def self.cover: (Deck::Rendered, String) -> bool
+    def self.handout: (Deck::Rendered, String, String, ?notes: bool) -> void
+    def self.with_page: [T] (Deck::Rendered, String, String, ?print: bool, ?notes: bool) { (Ferrum::Page, Integer, Integer) -> T } -> T
     def self.lint: (Deck::Rendered, String) -> Array[String]
-    def self.with_page: [T] (Deck::Rendered, String, String, ?print: bool) { (Ferrum::Page, Integer, Integer) -> T } -> T
 
     private
-    def self.launch_browser: (Integer, Integer) -> Ferrum::Browser
+
+    def self.selected_steps: (Deck::Rendered, String) -> Array[[Renderer::Slide, Renderer::Step]]
+    def self.mark_private_pdf: (String) -> void
+    def self.render_page: [T] (Deck::Rendered, String, Array[[Renderer::Slide, Renderer::Step]], ?print: bool, ?notes: bool) { (Ferrum::Page, Integer, Integer) -> T } -> T
+    def self.launch_browser: (Integer, Integer, ?local_authority: String?) -> Ferrum::Browser
   end
 
+  module Pptx
+    PACKAGE: String
+    OFFICE: String
+    NS: String
+    GROUP: String
+    COLOR_MAP: String
+    CONTENT: String
+
+    def self.write: (Deck::Rendered, String, String, ?steps: String, ?notes: bool) -> void
+    private
+    def self.add: (Zip::OutputStream, String, String) -> void
+    def self.relationships: (Zip::OutputStream, String, String, Array[Array[String]]) -> void
+    def self.page: (String, String, ?String, ?String) -> String
+    def self.masters: (Zip::OutputStream, Hash[String, String], bool) -> void
+    def self.picture: (Integer, Integer, String) -> String
+    def self.note_shape: (String) -> String
+  end
+
+  module VideoExport
+    CODECS: Hash[String, Array[String]]
+    def self.write: (Deck::Rendered, String, String, fps: Integer, hold: Float) -> void
+
+    private
+
+    def self.capture: (Deck::Rendered, String, Integer, Float) { (String) -> untyped } -> void
+    def self.encode: (Array[String], String, String, Integer) { (IO) -> untyped } -> void
+  end
 
   module CLI
     type options = { theme: String, dir: String, port: Integer, open: bool, ?out: String,
-                     ?steps: String, ?watch: bool, ?format: String, ?explain: String, ?editor: String, ?snapshot: bool, ?diff: bool }
+                     ?export: String, ?notes: bool, ?fps: Integer, ?hold: Float, ?steps: String, ?single_file: String, ?manifest_version: Integer, ?watch: bool, ?format: String, ?explain: String, ?editor: String, ?remote: bool, ?snapshot: bool, ?diff: bool, ?screen: String, ?dry_run: bool, ?notes_mode: String }
 
     COMMANDS: Hash[String, String]
     DIAGNOSTIC_COMMANDS: Array[String]
@@ -52,6 +91,7 @@ module Suada
 
     private
 
+    def self.marked_private?: (String) -> bool
     def self.reject_file: (String) -> bot
     def self.note_candidates: (Parser::Note) -> Array[[String, Integer]]
     def self.normalize_whitespace: (String) -> String
@@ -81,6 +121,36 @@ module Suada
                       ?format_error: _FormatError) { () -> (Deck::Rendered | Array[String] | String | nil) } -> void
   end
 
+  class RemoteSession
+    PRIVATE_FILES: Array[String]
+    PUBLIC_FILES: Array[String]
+    MAX_BYTES: Integer
+
+    @http: WEBrick::HTTPServer
+    @dir: String
+    @controller: String
+    @viewer: String
+    @files: Set[String]
+    @lock: Mutex
+    @changed: ConditionVariable
+    @event: String
+    @revision: Integer
+    @ended: bool
+
+    def initialize: (WEBrick::HTTPServer, String) -> void
+    def links: (String) -> { controller: String, viewer: String }
+    def announce: (Integer) -> String
+    def serve: (WEBrick::HTTPRequest, WEBrick::HTTPResponse) -> void
+
+    private
+
+    def command: (String, WEBrick::HTTPRequest, WEBrick::HTTPResponse) -> void
+    def valid_state?: (untyped) -> bool
+    def point?: (untyped) -> bool
+    def publish: (String, ?ended: bool) -> void
+    def stream: (::_Writer) -> void
+  end
+
   class Server
     type mode = :preview | :present
     ASSETS: String
@@ -107,6 +177,8 @@ module Suada
 
     @path: String
     @mode: mode
+    @remote: bool
+    @session: RemoteSession?
     @editor: String?
     @runtime_cache: Watcher::cache
     @runtime: Watcher::fingerprints?
@@ -117,8 +189,8 @@ module Suada
     @cache: String
     @http: WEBrick::HTTPServer
 
-    def self.run: (String, mode: mode, ?port: Integer?, ?open_browser: bool, ?editor: String?) -> void
-    def initialize: (String, mode, ?editor: String?) -> void
+    def self.run: (String, mode: mode, ?port: Integer?, ?open_browser: bool, ?editor: String?, ?remote: bool) -> void
+    def initialize: (String, mode, ?editor: String?, ?remote: bool) -> void
     def run: (Integer?, bool) -> void
 
     private

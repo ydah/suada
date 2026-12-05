@@ -2,6 +2,7 @@
 
 require "cgi/escape"
 require_relative "../attributes"
+require_relative "math_ml"
 
 module Suada
   class Parser
@@ -19,7 +20,13 @@ module Suada
         @file = file
         @offset = offset
         @tags = []
+        @math = {}
         node.walk do |child|
+          if child.type == :math
+            tag = child.to_html
+            display = tag.start_with?('<span data-math-style="display">') ? "block" : "inline"
+            @math[tag] = MathML.new(child.literal, @file, @offset + child.source_position[:start_line]).render(display)
+          end
           if reserved?(child)
             error(@offset + child.source_position[:start_line], "reserved motion marker in source", "remove the private-use character")
           end
@@ -28,6 +35,7 @@ module Suada
       end
 
       def html(value)
+        value = value.gsub(/<span data-math-style="(?:inline|display)">[^<]*<\/span>/, @math) unless @math.empty?
         value.gsub(MARKERS) { |marker| marker == CLOSE ? "</span>" : @tags.fetch(Regexp.last_match(1).to_i) }
       end
 

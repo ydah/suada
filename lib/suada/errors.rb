@@ -17,18 +17,19 @@ module Suada
 
     attr_reader :kind, :diagnostic
 
-    def initialize(kind:, message:, help:, code: CODES.fetch(kind, "SU0000"), file: nil, line: nil, slide_number: nil,
+    def initialize(kind:, message:, help:, code: CODES.fetch(kind, "SU0000"), severity: "error", file: nil, line: nil, slide_number: nil,
                    slide_key: nil, step_number: nil)
       super(message)
       @kind = kind
       span = Span.new(file:, line:, column: nil, end_line: nil, end_column: nil)
       related = [] #: Array[Span]
       fixes = [] #: Array[untyped]
-      @diagnostic = Diagnostic.new(code:, severity: "error", span:, message:, help:, related: related.freeze, fixes: fixes.freeze,
+      @diagnostic = Diagnostic.new(code:, severity:, span:, message:, help:, related: related.freeze, fixes: fixes.freeze,
                                    slide_number:, slide_key:, step_number:)
     end
 
     def code = diagnostic.code
+    def severity = diagnostic.severity
     def file = diagnostic.span.file
     def line = diagnostic.span.line
     def help = diagnostic.help
@@ -37,7 +38,7 @@ module Suada
     def step_number = diagnostic.step_number
 
     def with_slide(number, key, step = step_number)
-      self.class.new(kind:, code:, message:, help:, file:, line:, slide_number: number, slide_key: key, step_number: step)
+      self.class.new(kind:, code:, severity:, message:, help:, file:, line:, slide_number: number, slide_key: key, step_number: step)
     end
   end
 

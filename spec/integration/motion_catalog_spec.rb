@@ -10,7 +10,8 @@ RSpec.describe "the compiled motion catalog in Chrome" do
   around do |example|
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     Dir.mktmpdir do |dir|
-      Suada.build(File.expand_path("../fixtures/decks/motion/deck.md", __dir__), out: dir)
+      fixture = example.metadata[:motion_v2] ? "motion-v2" : "motion"
+      Suada.build(File.expand_path("../fixtures/decks/#{fixture}/deck.md", __dir__), out: dir)
       server = WEBrick::HTTPServer.new(Port: 0, BindAddress: "127.0.0.1", DocumentRoot: dir,
                                       Logger: WEBrick::Log.new(File::NULL), AccessLog: [])
       thread = Thread.new { server.start }
@@ -127,5 +128,65 @@ RSpec.describe "the compiled motion catalog in Chrome" do
     expect(@page.evaluate("stage.querySelectorAll('section').length")).to eq(1)
     expect(box(".suada-mark").fetch("width")).to be_positive
     expect(box(".suada-call").fetch("top")).to be > box("[data-k=value]").fetch("bottom")
+  end
+
+  it "plays the eight text, math and code scenes through the composed deck", :motion_v2 do
+    open_at("text-morph")
+    keyed = "Array.from(section().querySelectorAll('[data-k=equation] .suada-g'), el => el.dataset.k)"
+    before = @page.evaluate(keyed)
+    advance("text-morph/2")
+    expect(@page.evaluate(keyed)[0...-1]).to eq(before[0...-1])
+    expect(@page.evaluate("section().querySelector('h1').textContent")).to eq("a + c")
+
+    open_at("staggered-entry")
+    @page.evaluate("suadaTimeline.show(Suada.state().index, 2, 1)")
+    delays = @page.evaluate(<<~JS)
+      ['first', 'second'].map(key => section().querySelector(`[data-k=${key}]`).getAnimations()[0].effect.getTiming().delay)
+    JS
+    expect(delays.last).to be > delays.first
+
+    open_at("sink-exit")
+    @page.evaluate("suadaTimeline.show(Suada.state().index, 2, 1)")
+    transform = @page.evaluate("stage.querySelector('[data-k=term]').getAnimations()[0].effect.getKeyframes().at(-1).transform")
+    expect(transform).to match(/translateY\(0?\.6em\)/)
+
+    open_at("instant-exit")
+    @page.evaluate("suadaTimeline.show(Suada.state().index, 2, 1)")
+    expect(@page.evaluate("getComputedStyle(stage.querySelector('[data-k=label]')).visibility")).to eq("hidden")
+
+    open_at("binomial")
+    terms = @page.evaluate("Array.from(section().querySelectorAll('mi[data-k]'), el => el.dataset.k)")
+    advance("binomial/2")
+    final = @page.evaluate("Array.from(section().querySelectorAll('mi[data-k]'), el => el.dataset.k)")
+    expect(final & terms).to eq(terms)
+    expect(final.count).to eq(4)
+
+    open_at("focus-lines")
+    expect(@page.evaluate("section().querySelector('[data-dim]').dataset.lineNumber")).to eq("2")
+    advance("focus-lines/2")
+    expect(@page.evaluate("section().querySelector('[data-dim]').dataset.lineNumber")).to eq("1")
+    expect(@page.evaluate("section().querySelectorAll('[data-line-number]').length")).to eq(2)
+
+    advance("diff-lines")
+    advance("diff-lines/2")
+    expect(@page.evaluate("Array.from(section().querySelectorAll('[data-diff]'), el => el.dataset.diff)")).to eq(%w[delete add])
+
+    advance("combined-glyph")
+    advance("combined-glyph/2")
+    expect(@page.evaluate("Array.from(section().querySelectorAll('.suada-g'), el => el.textContent)")).to eq(["👩‍💻", " ", "🇯🇵"])
+    expect(@page.evaluate("section().querySelectorAll('.suada-mark').length")).to eq(1)
+  end
+
+  it "exposes the slide and its controls in the accessibility tree and keeps them keyboard reachable" do
+    open_at("heading")
+    tree = @page.command("Accessibility.getFullAXTree").fetch("nodes")
+    names = tree.map { |node| [node.dig("role", "value"), node.dig("name", "value")] }
+    expect(names).to include(["heading", "A notebook of sums"], ["navigation", "Slide navigation"],
+                             ["link", "Text outline"], ["button", "Next slide"])
+    @page.keyboard.type(:tab)
+    expect(@page.evaluate("document.activeElement.textContent")).to eq("Text outline")
+    advance("heading/2")
+    expect(@page.evaluate("document.activeElement.textContent")).to eq("Text outline")
+    expect(@page.at_css("#position").attribute("aria-live")).to eq("polite")
   end
 end

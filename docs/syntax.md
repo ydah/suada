@@ -91,6 +91,10 @@ A standalone `![Demo](video/demo.mp4)` or `![Narration](audio/talk.mp3)` goes to
 
 Add `{play}` to start playback when the audience or preview opens that step. Moving to another step stops playback. The browser may require a gesture before it plays sound. Presenter previews, thumbnails and print views leave playback to the user.
 
+Enclose inline math in `$…$` and display math in `$$…$$`. Suada renders native MathML at build time. Use letters, numbers, Unicode math symbols, balanced parentheses or brackets, and braces to group terms. Use `^` and `_` for scripts, `\frac{a}{b}` for fractions, and `\sqrt{x}` for square roots. Supported named symbols are `\alpha`, `\beta`, `\gamma`, `\delta`, `\theta`, `\pi`, `\sigma`, `\times`, `\cdot`, `\pm`, `\le`, `\ge`, `\neq`, `\to`, and `\infty`. Escape a literal dollar as `\$` or put it in a code span.
+
+During a morph, formulas in corresponding positions share motion keys for their letters, numbers, and operators. For example, change `$$(a+b)^2$$` to `$$a^2+2ab+b^2$$` after a `+++` separator. The original letters move to the bases of the two powers as the middle product appears.
+
 Write a footnote reference as `Claim[^source]` and its definition as `[^source]: Citation text.` on the same slide. Definitions can follow a slot group or a later step. Each step shows the definitions it references, with links in both directions. Use `<slot name="footnotes" accepts="list" arity="0..1"></slot>` in a custom layout. The built-in layout includes optional image, media and footnotes slots.
 
 Use `::: {slot=name}` and a closing `:::` to assign blocks to a slot. An empty slot group clears carried content if the slot accepts zero items. Groups stay within one step. Only a component can open inside a slot group or another component.
