@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
+require "strscan"
+
 module Suada
   module Theme
-    TOKEN = %r{/\*[\s\S]*?(?:\*/|\z)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^/"'{};,]+|.}m
+    TOKEN = %r{/\*|[^/"'{};,]+|.}m
     REFERENCE = /\[\s*data-(slide-key|empty-slots|step|k|tone)\s*(?:=|~=)\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+))\s*\]|\.(slot-[a-z0-9-]+)|\[(?:[^\]"']|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')*\]/
     module_function
 
@@ -20,8 +22,21 @@ module Suada
       selectors = [] #: Array[[String, Integer]]
       buffer = +""
       line = start = 1
-      css.scan(TOKEN) do
-        token = Regexp.last_match(0) || raise
+      scanner = StringScanner.new(css)
+      while (token = scanner.scan(TOKEN))
+        if token == "/*"
+          until_close = scanner.scan_until(%r{\*/})
+          token << (until_close || scanner.rest)
+          scanner.terminate unless until_close
+        elsif token == '"' || token == "'"
+          quote = token.dup
+          while (char = scanner.getch)
+            token << char
+            break if char == quote
+
+            token << scanner.getch.to_s if char == "\\"
+          end
+        end
         finish = line + token.count("\n")
         case token
         when "{"
