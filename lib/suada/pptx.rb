@@ -1,0 +1,120 @@
+# frozen_string_literal: true
+
+require_relative "browser_output"
+
+module Suada
+  module Pptx
+    PACKAGE = "http://schemas.openxmlformats.org/package/2006"
+    OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    NS = %(xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="#{OFFICE}")
+    GROUP = <<~XML
+      <p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>
+      <p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/>
+      <a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>
+    XML
+    COLOR_MAP = %(<p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" tx1="dk1" tx2="dk2" hlink="hlink" folHlink="folHlink"/>)
+    CONTENT = "application/vnd.openxmlformats-officedocument.presentationml."
+
+    def self.write(deck, path, target, steps: "all", notes: false)
+      begin
+        require "zip"
+      rescue LoadError
+        raise UsageError, "install the rubyzip gem to export PowerPoint"
+      end
+      manifest = Manifest.for(deck)
+      width = manifest.fetch(:canvasWidth) * 9525
+      height = manifest.fetch(:canvasHeight) * 9525
+      BrowserOutput.save_file(target) do |temp|
+        Zip::OutputStream.open(temp) do |zip|
+          zip.comment = Manifest::PRIVATE_NOTES_MARKER if notes
+          parts = {} #: Hash[String, String]
+          count = 0
+          BrowserOutput.each_image(deck, path, steps:) do |slide, step, png|
+            count += 1
+            n = count
+            add(zip, "ppt/media/image#{n}.png", png)
+            parts["slides/slide#{n}"] = "slide"
+            add(zip, "ppt/slides/slide#{n}.xml", page("sld", picture(width, height, slide.title)))
+            links = [["slideLayout", "../slideLayouts/slideLayout1.xml"], ["image", "../media/image#{n}.png"]]
+            if notes
+              parts["notesSlides/notesSlide#{n}"] = "notesSlide"
+              add(zip, "ppt/notesSlides/notesSlide#{n}.xml", page("notes", note_shape(BrowserOutput.notes_for(deck, slide, step))))
+              relationships(zip, "ppt/notesSlides", "notesSlide#{n}.xml", [["notesMaster", "../notesMasters/notesMaster1.xml"], ["slide", "../slides/slide#{n}.xml"]])
+              links << ["notesSlide", "../notesSlides/notesSlide#{n}.xml"]
+            end
+            relationships(zip, "ppt/slides", "slide#{n}.xml", links)
+          end
+          masters(zip, parts, notes)
+          parts["presentation"] = "presentation.main"
+          ids = (1..count).map { |n| %(<p:sldId id="#{255 + n}" r:id="rId#{n + 1}"/>) }.join
+          links = [["slideMaster", "slideMasters/slideMaster1.xml"]]
+          (1..count).each { |n| links << ["slide", "slides/slide#{n}.xml"] }
+          note_master = ""
+          if notes
+            links << ["notesMaster", "notesMasters/notesMaster1.xml"]
+            note_master = %(<p:notesMasterIdLst><p:notesMasterId r:id="rId#{links.length}"/></p:notesMasterIdLst>)
+          end
+          add(zip, "ppt/presentation.xml", <<~XML)
+            <p:presentation #{NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
+            #{note_master}<p:sldIdLst>#{ids}</p:sldIdLst><p:sldSz cx="#{width}" cy="#{height}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>
+          XML
+          relationships(zip, "ppt", "presentation.xml", links)
+          relationships(zip, "", "", [["officeDocument", "ppt/presentation.xml"]])
+          overrides = parts.map { |name, kind| %(<Override PartName="/ppt/#{name}.xml" ContentType="#{CONTENT}#{kind}+xml"/>) }
+          add(zip, "[Content_Types].xml", <<~XML)
+            <Types xmlns="#{PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+            <Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>
+            <Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>#{overrides.join}</Types>
+          XML
+        end
+      end
+    end
+
+    def self.add(zip, name, data)
+      zip.put_next_entry(name)
+      zip.write(data)
+    end
+
+    def self.relationships(zip, dir, file, links)
+      xml = links.each_with_index.map { |(type, dest), i| %(<Relationship Id="rId#{i + 1}" Type="#{OFFICE}/#{type}" Target="#{dest}"/>) }.join
+      add(zip, [dir, "_rels", "#{file}.rels"].reject(&:empty?).join("/"), %(<Relationships xmlns="#{PACKAGE}/relationships">#{xml}</Relationships>))
+    end
+
+    def self.page(type, shapes, extra = "", attributes = "")
+      %(<p:#{type} #{NS} #{attributes}><p:cSld><p:spTree>#{GROUP}#{shapes}</p:spTree></p:cSld>#{extra}</p:#{type}>)
+    end
+
+    def self.masters(zip, parts, notes)
+      parts["slideMasters/slideMaster1"] = "slideMaster"
+      parts["slideLayouts/slideLayout1"] = "slideLayout"
+      layouts = %(<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>)
+      add(zip, "ppt/slideMasters/slideMaster1.xml", page("sldMaster", "", COLOR_MAP + layouts))
+      add(zip, "ppt/slideLayouts/slideLayout1.xml", page("sldLayout", "", "", 'type="blank" preserve="1"'))
+      relationships(zip, "ppt/slideMasters", "slideMaster1.xml", [["slideLayout", "../slideLayouts/slideLayout1.xml"], ["theme", "../theme/theme1.xml"]])
+      relationships(zip, "ppt/slideLayouts", "slideLayout1.xml", [["slideMaster", "../slideMasters/slideMaster1.xml"]])
+      add(zip, "ppt/theme/theme1.xml", File.read(File.join(__dir__ || raise, "assets", "powerpoint-theme.xml")))
+      return unless notes
+
+      parts["notesMasters/notesMaster1"] = "notesMaster"
+      add(zip, "ppt/notesMasters/notesMaster1.xml", page("notesMaster", note_shape(""), COLOR_MAP))
+      relationships(zip, "ppt/notesMasters", "notesMaster1.xml", [["theme", "../theme/theme1.xml"]])
+    end
+
+    def self.picture(width, height, title)
+      <<~XML
+        <p:pic><p:nvPicPr><p:cNvPr id="2" name="Slide" descr="#{CGI.escapeHTML(title)}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
+        <p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>
+        <a:xfrm><a:off x="0" y="0"/><a:ext cx="#{width}" cy="#{height}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>
+      XML
+    end
+
+    def self.note_shape(text)
+      paragraphs = text.lines(chomp: true).map { |line| line.empty? ? "<a:p/>" : "<a:p><a:r><a:t>#{CGI.escapeHTML(line)}</a:t></a:r></a:p>" }.join
+      <<~XML
+        <p:sp><p:nvSpPr><p:cNvPr id="2" name="Speaker Notes"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>
+        <p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>#{paragraphs.empty? ? "<a:p/>" : paragraphs}</p:txBody></p:sp>
+      XML
+    end
+    private_class_method :add, :relationships, :page, :masters, :picture, :note_shape
+  end
+end

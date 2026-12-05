@@ -99,7 +99,12 @@ module Suada
       end
 
       def plain_text(node)
-        node.walk.filter_map { |part| part.string_content if %i[text code].include?(part.type) }.join
+        node.walk.filter_map do |part|
+          case part.type
+          when :math then part.literal
+          when :text, :code then part.string_content
+          end
+        end.join
       end
 
       def comment(raw, line)

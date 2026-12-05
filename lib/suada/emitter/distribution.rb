@@ -4,6 +4,7 @@ require "digest"
 require "fileutils"
 require "tmpdir"
 require "pathname"
+require_relative "static"
 
 module Suada
   module Emitter
@@ -11,9 +12,9 @@ module Suada
       ASSETS = File.expand_path("../assets", __dir__ || raise)
       Result = Data.define(:out_dir, :slide_count)
 
-      def self.write(rendered, out:)
+      def self.write(rendered, out:, cover: true, manifest_version: 2)
         path = Pathname(out)
-        manifest = Manifest.for(rendered)
+        manifest = Manifest.for(rendered, version: manifest_version)
         FileUtils.mkdir_p(path.dirname)
         Dir.mktmpdir(".suada-build-", path.dirname) do |stage|
           FileUtils.mkdir_p(File.join(stage, "slides"))
@@ -33,7 +34,13 @@ module Suada
           end
           File.write(File.join(stage, "manifest.json"), JSON.pretty_generate(manifest) + "\n")
           File.write(File.join(stage, "suada.css"), rendered.css)
-          FileUtils.cp(%w[index.html viewer.js motion.js].map { |f| File.join(ASSETS, f) }, stage)
+          FileUtils.cp(%w[viewer.js motion.js].map { |f| File.join(ASSETS, f) }, stage)
+          File.write(File.join(stage, "outline.html"), Static.outline(rendered))
+          if cover
+            require_relative "../browser_output"
+            cover = BrowserOutput.cover(rendered, stage)
+          end
+          File.write(File.join(stage, "index.html"), Static.index(rendered, cover: cover))
           install(stage, path)
         end
         Result.new(path, rendered.slides.size)
@@ -57,10 +64,24 @@ module Suada
         prior = JSON.parse(previous.read) if previous.file? && !previous.symlink?
         owned = prior.is_a?(Hash) && prior["generator"] == "suada"
         generated = %w[slides assets manifest.json viewer.js motion.js index.html suada.css]
+        outline = path.join("outline.html")
+        if (outline.exist? || outline.symlink?) && !(owned && Static.generated?(outline.to_s))
+          raise UsageError, "output contains an existing file: #{outline}"
+        end
+        generated << "outline.html"
+        index = path.join("index.html")
+        old_cover = owned && Static.generated?(index.to_s) && index.read.include?('<meta property="og:image" content="og.png">')
+        if old_cover || File.exist?(File.join(stage, "og.png"))
+          image = path.join("og.png")
+          if (image.exist? || image.symlink?) && !(old_cover && image.file? && !image.symlink?)
+            raise UsageError, "output contains an existing file: #{image}"
+          end
+          generated << "og.png"
+        end
         collisions = generated.select { |name| path.join(name).exist? || path.join(name).symlink? }
         unowned = if !owned
                     collisions
-                  elsif prior["version"] != 2
+                  elsif ![2, 3].include?(prior["version"])
                     collisions & ["motion.js"]
                   else
                     [] #: Array[String]

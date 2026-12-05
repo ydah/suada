@@ -21,7 +21,7 @@ module Suada
 
   module Frontmatter
     DEFAULTS = { aspect_ratio: "16:9", breaks: false, lang: "en", transition: "cut", notes: "legacy" }.freeze
-    KEYS = %w[layouts css theme time aspect_ratio canvas breaks lang transition notes dispatch date].freeze
+    KEYS = %w[layouts css theme time aspect_ratio canvas breaks lang transition notes dispatch date syntax_version].freeze
     CANVASES = {
       "16:9" => [1280, 720].freeze, "4:3" => [960, 720].freeze,
       "9:16" => [720, 1280].freeze, "1:1" => [720, 720].freeze, "a4" => [595, 842].freeze
@@ -83,6 +83,8 @@ module Suada
         end
       when :dispatch
         return raw if %w[strict ranked].include?(raw)
+      when :syntax_version
+        return 1 if raw == "1"
       when :theme
         return raw if /\A[a-z0-9][a-z0-9-]*\z/.match?(raw)
       when :date

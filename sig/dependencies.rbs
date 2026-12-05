@@ -131,7 +131,7 @@ module Rouge
 end
 
 module Process
-  def self.spawn: (String | [String, String], *String, ?out: String, ?err: String) -> Integer
+  def self.spawn: (String | [String, String], *String, ?in: IO, ?out: String, ?err: String) -> Integer
 end
 
 module Psych
@@ -160,5 +160,21 @@ end
 module Ferrum
   class Page
     include Evaluatable
+  end
+end
+
+module Zip
+  class OutputStream
+    def self.open: (String) { (OutputStream) -> void } -> void
+    def comment=: (String) -> String
+    def put_next_entry: (String) -> untyped
+    def write: (String) -> Integer
+  end
+end
+
+module RQRCodeCore
+  class QRCode
+    def initialize: (String, level: Symbol) -> void
+    def modules: () -> Array[Array[bool]]
   end
 end

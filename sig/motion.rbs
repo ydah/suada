@@ -61,6 +61,7 @@ module Suada
       def initialize: (String, ?previous: Keyer?, ?preview: bool, ?missing_previous: bool) -> void
       def apply: (_Node, Mapper::Frame, String) -> void
       private
+      def math_keys: (_Node) -> void
       def automatic_units: (_Node) -> Array[_Node]
       def slot?: (_Node) -> bool
       def signature: (_Node) -> [String, String, String?]

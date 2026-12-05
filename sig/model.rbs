@@ -67,7 +67,7 @@ module Suada
     private
 
     def self.key_nodes: (Nokogiri::XML::Node) -> Hash[String, Nokogiri::XML::Node]
-    def self.plan: (Renderer::Step, Hash[String, Nokogiri::XML::Node], Hash[String, Nokogiri::XML::Node]) -> Plan
+    def self.plan: (Renderer::Step, Hash[String, Nokogiri::XML::Node], Hash[String, Nokogiri::XML::Node], Integer) -> Plan
     def self.slots: (Nokogiri::XML::Node, String, Span, String) -> slots
     def self.slot_name: (Nokogiri::XML::Node) -> String?
     def self.model_node: (Nokogiri::XML::Node, String, Span, String) -> Node

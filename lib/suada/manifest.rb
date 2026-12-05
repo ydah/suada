@@ -7,7 +7,11 @@ require "nokogiri"
 
 module Suada
   module Manifest
-    def self.for(deck)
+    PRIVATE_NOTES_MARKER = "SUADA_PRIVATE_SPEAKER_NOTES"
+
+    def self.for(deck, version: 2)
+      raise UsageError, "manifest version must be 2 or 3" unless [2, 3].include?(version)
+
       settings = deck.settings
       ratio = settings.fetch(:aspect_ratio, "16:9")
       width, height = settings.fetch(:canvas) { Frontmatter::CANVASES.fetch(ratio) }
@@ -20,11 +24,17 @@ module Suada
           steps: slide.steps.length, transition: slide.steps.first.transition,
           hasNotes: !slide.notes.empty?, skip: slide.settings.fetch(:skip, false) }
       end
-      manifest = { version: 2, generator: "suada", generatorVersion: VERSION, title: deck.slides.first&.title.to_s,
+      manifest = { version:, generator: "suada", generatorVersion: VERSION, title: deck.slides.first&.title.to_s,
         lang: settings.fetch(:lang, "en"), slideCount: slides.size, aspectRatio: ratio,
         canvasWidth: width, canvasHeight: height, plannedDurationMs: settings[:time],
         sections: settings.fetch(:sections, []), slides: slides } #: manifest
       manifest.delete(:plannedDurationMs) if settings[:time].nil?
+      if version == 3
+        model = Model.from_rendered(deck)
+        manifest[:plans] = model.slides.to_h { |slide| [slide.key, slide.steps.map { |step| step.plan.to_h }] }
+        manifest[:notesVersion] = settings[:notes] == "step" ? 2 : 1
+        manifest[:plugins] = []
+      end
       manifest
     end
 
@@ -67,6 +77,5 @@ module Suada
       end
       fragment.to_html
     end
-    private_class_method :note_markup
   end
 end

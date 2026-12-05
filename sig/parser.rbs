@@ -37,6 +37,7 @@ module Suada
 
     attr_reader diagnostic: Diagnostic
     def code: () -> String
+    def severity: () -> String
     attr_reader step_number: Integer?
     attr_reader kind: Symbol
     attr_reader help: String
@@ -44,7 +45,7 @@ module Suada
     attr_reader line: Integer?
     attr_reader slide_number: Integer?
     attr_reader slide_key: String?
-    def initialize: (kind: Symbol, message: String, help: String, ?code: String, ?file: String?, ?line: Integer?, ?slide_number: Integer?, ?slide_key: String?, ?step_number: Integer?) -> void
+    def initialize: (kind: Symbol, message: String, help: String, ?code: String, ?severity: String, ?file: String?, ?line: Integer?, ?slide_number: Integer?, ?slide_key: String?, ?step_number: Integer?) -> void
     def with_slide: (Integer? number, String? key, ?Integer? step_number) -> BuildError
   end
 
@@ -359,6 +360,22 @@ module Suada
       def self.error: (String, Integer, String) -> bot
     end
 
+    class MathML
+      DELIMITERS: Hash[String, String]
+      SYMBOLS: Hash[String, String]
+      @scanner: StringScanner
+      @file: String
+      @line: Integer
+
+      def initialize: (String source, String file, Integer line) -> void
+      def render: (String display) -> String
+
+      private
+      def row: (Integer depth) -> String
+      def atom: (Integer depth, ?single: bool) -> String
+      def fail_at: (String message, ?String help) -> bot
+    end
+
     class InlineSpans
       OPEN: String
       MID: String
@@ -371,6 +388,7 @@ module Suada
       @file: String
       @offset: Integer
       @tags: Array[String]
+      @math: Hash[String, String]
 
       def initialize: (Commonmarker::Node, String, Integer) -> void
       def html: (String) -> String

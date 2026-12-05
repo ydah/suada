@@ -51,6 +51,7 @@ module Suada
         end
         @keys[slide.key] = @keys.fetch(slide.key, []) | named.keys
 
+        math_keys(root)
         units = automatic_units(root)
         if transition == "morph"
           Diff.pairs(@previous_units.map { |n| signature(n) }, units.map { |n| signature(n) }).each do |a, b|
@@ -97,6 +98,20 @@ module Suada
       end
 
       private
+
+      def math_keys(root)
+        root.css("math").each_with_index do |math, index|
+          counts = Hash.new(0) #: Hash[String, Integer]
+          # Prefer bases and scripts, so both powers keep their letters when a product appears between them.
+          scripted = math.css("msub > mi, msup > mi, msubsup > mi, msub > mn, msup > mn, msubsup > mn").to_a
+          tokens = math.css("mi,mo,mn").to_a
+          (scripted | tokens).each do |node|
+            token = "#{node.name}.#{node.text.codepoints.map(&:to_s).join('-')}"
+            counts[token] += 1
+            node["data-k"] = "~math.#{index + 1}.#{token}.#{counts.fetch(token)}"
+          end
+        end
+      end
 
       def automatic_units(root)
         candidates = root.css("h1,h2,h3,h4,h5,h6,p,li,blockquote,table,pre,img,span[class],[data-suada-line]")
