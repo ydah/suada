@@ -1,7 +1,7 @@
 {
   "version": 2,
   "generator": "suada",
-  "generatorVersion": "0.2.0",
+  "generatorVersion": "1.0.0.rc.1",
   "title": "Local content",
   "lang": "en",
   "slideCount": 1,
