@@ -29,6 +29,8 @@ For recording, await `window.suadaTimeline.show(index, step, direction)` to paus
 
 ## Experimental plugins
 
+The registry methods and browser hooks documented here form the proposed Suada 1.0 API. The bundled Mermaid and Ruby WASM integrations remain experimental.
+
 Select plugins in frontmatter with `plugins: qr mermaid ruby-wasm`. Activate only the ones the deck uses. Third-party Ruby gems also require operator permission in `SUADA_TRUSTED_PLUGINS`, a space-separated list of names.
 
 | Bundled plugin | Use |
