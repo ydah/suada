@@ -171,10 +171,15 @@ module Ferrum
 end
 
 module Zip
+  class Entry
+    def initialize: (String, String) -> void
+    def size=: (Integer) -> Integer
+  end
+
   class OutputStream
     def self.open: (String) { (OutputStream) -> void } -> void
     def comment=: (String) -> String
-    def put_next_entry: (String) -> untyped
+    def put_next_entry: (Entry) -> untyped
     def write: (String) -> Integer
   end
 end
