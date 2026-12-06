@@ -67,7 +67,7 @@ RSpec.describe "document exports" do
 
   it "keeps rendered Web, PDF, and PNG pixels within the rasterizer tolerance" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
-    skip "requires Poppler and ImageMagick" unless %w[pdftoppm magick].all? { |tool| system(tool, "-v", out: File::NULL, err: File::NULL) || system(tool, "-version", out: File::NULL, err: File::NULL) }
+    skip "requires Poppler and FFmpeg" unless %w[pdftoppm ffmpeg].all? { |tool| system(tool, "-version", out: File::NULL, err: File::NULL) || system(tool, "-v", out: File::NULL, err: File::NULL) }
 
     File.write(@deck, "# Pixel parity\n\nVisible body text\n")
     Dir.mkdir(File.join(@dir, "css"))
@@ -137,7 +137,7 @@ RSpec.describe "document exports" do
   end
 
   def rgb(file)
-    bytes, status = Open3.capture2("magick", file, "-alpha", "remove", "-colorspace", "sRGB", "-depth", "8", "rgb:-")
+    bytes, status = Open3.capture2("ffmpeg", "-v", "error", "-i", file, "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-", binmode: true)
     expect(status).to be_success
     bytes
   end
