@@ -82,7 +82,7 @@ RSpec.describe "suada lsp" do
     File.write(css, %([data-slide-key="intro"] [data-k="one"] { color: red; content: '[data-k="one"]'; }\n))
     css_uri = Suada::LSP.uri(css)
     text = <<~DECK
-      <!-- {"key":"intro","layout":"defalt","section":"Opening","time":"1m"} -->
+      <!-- {"key":"intro","layout":"defaultt","section":"Opening","time":"1m"} -->
       # 😀 [first]{k=one}
       ::: {call=one}
       A caption

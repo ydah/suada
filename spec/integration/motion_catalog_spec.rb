@@ -34,7 +34,7 @@ RSpec.describe "the compiled motion catalog in Chrome" do
 
   def open_at(key)
     @page.go_to(@url + "#" + key)
-    wait_until { @page.evaluate("!!document.querySelector('#stage .suada-host')?.shadowRoot?.querySelector('section')") }
+    wait_until { @page.evaluate("!!window.suadaTimeline && Suada.state().key === #{key.to_json} && Suada.state().step === 1") }
     @page.evaluate(<<~JS)
       window.stage = document.querySelector('#stage .suada-host').shadowRoot;
       window.section = () => stage.querySelector('.suada-frame').lastElementChild;
