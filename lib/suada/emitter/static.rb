@@ -3,6 +3,7 @@
 require "tempfile"
 require "fileutils"
 require "digest"
+require_relative "../output_lock"
 
 module Suada
   module Emitter
@@ -131,12 +132,12 @@ module Suada
       def self.save(path, html)
         parent = File.dirname(path)
         FileUtils.mkdir_p(parent)
-        File.open(parent, File::RDONLY) do |dir|
-          dir.flock(File::LOCK_EX)
+        OutputLock.synchronize(parent) do
           if (File.exist?(path) || File.symlink?(path)) && !generated?(path)
             raise UsageError, "output contains an existing file: #{path}"
           end
           Tempfile.create(".suada-html-", parent) do |file|
+            file.binmode
             file.write(html)
             file.chmod(0o666 & ~File.umask)
             file.close

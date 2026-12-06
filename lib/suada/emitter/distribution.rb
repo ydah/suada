@@ -4,6 +4,7 @@ require "digest"
 require "fileutils"
 require "tmpdir"
 require "pathname"
+require_relative "../output_lock"
 require_relative "static"
 
 module Suada
@@ -35,12 +36,12 @@ module Suada
           File.write(File.join(stage, "manifest.json"), JSON.pretty_generate(manifest) + "\n")
           File.write(File.join(stage, "suada.css"), rendered.css)
           FileUtils.cp(%w[viewer.js motion.js].map { |f| File.join(ASSETS, f) }, stage)
-          File.write(File.join(stage, "outline.html"), Static.outline(rendered))
+          File.binwrite(File.join(stage, "outline.html"), Static.outline(rendered))
           if cover
             require_relative "../browser_output"
             cover = BrowserOutput.cover(rendered, stage)
           end
-          File.write(File.join(stage, "index.html"), Static.index(rendered, cover: cover))
+          File.binwrite(File.join(stage, "index.html"), Static.index(rendered, cover: cover))
           install(stage, path)
         end
         Result.new(path, rendered.slides.size)
@@ -53,8 +54,7 @@ module Suada
           raise UsageError, "output must be a directory: #{path}"
         end
         FileUtils.mkdir_p(path)
-        File.open(path, File::RDONLY) do |dir|
-          dir.flock(File::LOCK_EX)
+        OutputLock.synchronize(path.to_s) do
           replace_files(stage, path)
         end
       end

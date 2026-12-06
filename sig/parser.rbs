@@ -86,6 +86,7 @@ module Suada
     def self.github_escape: (String) -> String
     def self.sarif: (Array[BuildError], base_dir: string) -> String
     def self.uri_path: (String) -> String
+    def self.file_uri: (String) -> String
   end
 
   class Source < Data
