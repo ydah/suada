@@ -4,6 +4,10 @@ module Suada
   def self.compile: (?string path) -> Deck::Rendered
   def self.build: (?string path, ?out: string | Pathname) -> Emitter::Distribution::Result
 
+  module OutputLock
+    def self.synchronize: [T] (String) { () -> T } -> T
+  end
+
   module Emitter
     module Static
       MARKER: String

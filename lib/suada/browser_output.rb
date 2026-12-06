@@ -2,6 +2,7 @@
 
 require "webrick"
 require "tempfile"
+require_relative "output_lock"
 
 module Suada
   module BrowserOutput
@@ -60,8 +61,7 @@ module Suada
           File.binwrite(File.join(stage, name), bytes)
         end
         marker = ".suada-#{format}-images"
-        File.open(target, File::RDONLY) do |lock|
-          lock.flock(File::LOCK_EX)
+        OutputLock.synchronize(target) do
           manifest = File.join(target, marker)
           if File.symlink?(manifest) || (File.exist?(manifest) && !File.file?(manifest))
             raise UsageError, "invalid image manifest: #{manifest}"

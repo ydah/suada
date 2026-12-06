@@ -45,4 +45,4 @@ jobs:
           ruby-version: '3.4'
           bundler-cache: true
       - run: bundle exec ruby exe/suada check spec\fixtures\decks\motion\deck.md --format json
-      - run: bundle exec rspec spec/integration/lsp_spec.rb
+      - run: bundle exec rspec spec/integration/lsp_spec.rb spec/integration/static_export_spec.rb spec/integration/error_fixtures_spec.rb
