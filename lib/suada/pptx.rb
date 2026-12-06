@@ -99,7 +99,10 @@ module Suada
     end
 
     def self.add(zip, name, data)
-      zip.put_next_entry(name)
+      entry = Zip::Entry.new("", name)
+      # Very large parts still need room for ZIP64 if compression expands them.
+      entry.size = data.bytesize if data.bytesize < 0x8000_0000
+      zip.put_next_entry(entry)
       zip.write(data)
     end
 
