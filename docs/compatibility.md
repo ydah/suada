@@ -6,11 +6,13 @@ The 1.0 acceptance matrix covers the two newest stable browser releases on the l
 
 | Browser | macOS | Windows | Linux |
 | --- | --- | --- | --- |
-| Chrome | Chrome 158.0.8127.108 on macOS 26.3 passed the browser suite. Chromium 159.0.8154.6 also passed the viewer smoke test. | Native browser coverage pending. Windows CI passed CLI and LSP path checks. | Chrome runs in CI. Two-release coverage pending. |
-| Firefox | The Playwright Firefox 159.0 build passed the viewer smoke test. Two stable Firefox releases are pending. | Both releases pending. | The Playwright smoke test runs in CI. Two stable releases are pending. |
+| Chrome | Chrome 158.0.8127.108 passed the browser suite. Chrome Headless Shell 157.0.8103.78 passed the step navigation and motion tests. | Native browser coverage pending. Windows CI passed CLI and LSP path checks. | Chrome Headless Shell 157.0.8103.78 and 158.0.8127.107 passed the viewer smoke test. |
+| Firefox | Firefox 160.0.1 and 161.0.1 passed the viewer smoke test. | Both releases pending. | Firefox 160.0.1 and 161.0.1 passed the viewer smoke test. |
 | Safari | Safari 26.3 on macOS 26.3 opened a published deck at step 2 and returned to step 1 by keyboard. The accessibility tree exposed the slide heading, position and navigation controls. Playwright WebKit 27.2 passed the viewer smoke test. Coverage of the two newest native releases is pending. | No supported release. | No supported release. |
 
 The [browser compatibility workflow](../.github/workflows/browser-compatibility.yml) exercises Chromium, Firefox and WebKit on Linux and macOS. It checks direct links to a step, keyboard navigation and reduced motion.
+
+The Chrome and Firefox results above use the 1.0.0.rc.1 source on macOS 26.3 and Debian 13 (arm64). The viewer smoke test opens a direct step link, returns to the preceding step and jumps to the opening slide by keyboard with reduced motion enabled.
 
 ## Accessibility checks
 
