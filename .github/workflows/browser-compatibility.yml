@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,8 +28,8 @@ jobs:
       - name: Install browsers and Linux libraries
         if: runner.os == 'Linux'
         run: node spec/browser/node_modules/playwright/cli.js install --with-deps --only-shell chromium firefox webkit
-      - name: Install browsers on macOS
-        if: runner.os == 'macOS'
+      - name: Install browsers
+        if: runner.os != 'Linux'
         run: node spec/browser/node_modules/playwright/cli.js install --only-shell chromium firefox webkit
       - run: npm test --prefix spec/browser
 
@@ -45,4 +45,4 @@ jobs:
           ruby-version: '3.4'
           bundler-cache: true
       - run: bundle exec ruby exe/suada check spec\fixtures\decks\motion\deck.md --format json
-      - run: bundle exec rspec spec/integration/lsp_spec.rb
+      - run: bundle exec rspec spec/integration/lsp_spec.rb spec/integration/static_export_spec.rb spec/integration/error_fixtures_spec.rb

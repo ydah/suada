@@ -127,22 +127,22 @@ module Suada
         file = relative_file(error, base_dir)
         if file
           span = error.diagnostic.span
-          location = { artifactLocation: { uri: uri_path(file.to_s), uriBaseId: "%SRCROOT%" } } #: Hash[Symbol, untyped]
+          artifact = file.absolute? ? { uri: file_uri(file.to_s) } : { uri: uri_path(file.to_s), uriBaseId: "%SRCROOT%" }
+          location = { artifactLocation: artifact } #: Hash[Symbol, untyped]
           region = { startLine: span.line, startColumn: span.column, endLine: span.end_line, endColumn: span.end_column }.compact
           location[:region] = region if span.line
           result[:locations] = [{ physicalLocation: location }]
         end
         result
       end
-      root = uri_path(File.expand_path(base_dir))
-      root = "/#{root.sub(/\A([A-Za-z])%3A/, '\1:')}" unless root.start_with?("/")
+      root = file_uri(File.expand_path(base_dir))
       root += "/" unless root.end_with?("/")
       JSON.generate(
         "$schema" => "https://json.schemastore.org/sarif-2.1.0.json",
         "version" => "2.1.0",
         "runs" => [{
           tool: { driver: { name: "Suada", informationUri: "https://github.com/ydah/suada", rules: } },
-          originalUriBaseIds: { "%SRCROOT%" => { uri: "file://#{root}" } },
+          originalUriBaseIds: { "%SRCROOT%" => { uri: root } },
           results:
         }]
       )
@@ -150,11 +150,25 @@ module Suada
 
     def self.uri_path(path) = URI.encode_uri_component(path).gsub("%2F", "/")
 
+    def self.file_uri(path)
+      encoded = uri_path(path)
+      return "file:#{encoded}" if encoded.start_with?("//")
+
+      encoded = "/#{encoded.sub(/\A([A-Za-z])%3A/, '\1:')}" unless encoded.start_with?("/")
+      "file://#{encoded}"
+    end
+
     def self.relative_file(error, base_dir)
       return unless error.file
 
-      Pathname(File.expand_path(error.file, base_dir)).relative_path_from(Pathname(File.expand_path(base_dir)))
+      file = Pathname(File.expand_path(error.file, base_dir))
+      base = Pathname(File.expand_path(base_dir))
+      begin
+        file.relative_path_from(base)
+      rescue ArgumentError
+        file
+      end
     end
-    private_class_method :relative_file, :github, :github_escape, :sarif, :uri_path
+    private_class_method :relative_file, :github, :github_escape, :sarif, :uri_path, :file_uri
   end
 end

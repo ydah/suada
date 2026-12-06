@@ -16,8 +16,9 @@ let output, server, origin;
 
 before(async () => {
   output = await mkdtemp(join(tmpdir(), "suada-browser-"));
-  execFileSync("bundle", ["exec", "ruby", "exe/suada", "build", "spec/fixtures/decks/motion/deck.md", "-o", output],
-    {cwd: repository, stdio: "inherit"});
+  const build = ["-rbundler/setup", "exe/suada", "build", "spec/fixtures/decks/motion/deck.md", "-o", output];
+  execFileSync("ruby", build, {cwd: repository, stdio: "inherit"});
+  if (process.platform === "win32") execFileSync("ruby", build, {cwd: repository, stdio: "inherit"});
   const manifest = JSON.parse(await readFile(join(output, "manifest.json"), "utf8"));
   const paths = ["index.html", "viewer.js", "motion.js", "suada.css", "manifest.json", ...manifest.slides.map(slide => slide.src)];
   const files = new Map(await Promise.all(paths.map(async path => ["/" + path, await readFile(join(output, path))])));
