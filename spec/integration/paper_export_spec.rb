@@ -158,10 +158,12 @@ RSpec.describe "document exports" do
     Zip::File.open(path) do |archive|
       expect(archive.glob("ppt/media/*.png").size).to eq(3)
       expect(archive.glob("ppt/notesSlides/*.xml")).to be_empty
+      expect(archive.entries.none?(&:zip64?)).to be(true)
     end
     expect(Suada::CLI.start(args + ["--notes"])).to eq(0)
     Zip::File.open(path) do |archive|
       rels = archive.entries.select { |entry| entry.name.end_with?(".rels") }
+      expect(archive.entries.none?(&:zip64?)).to be(true)
       expect(rels.map(&:name)).to include("_rels/.rels", "ppt/_rels/presentation.xml.rels")
       expect(archive.read("ppt/slideMasters/_rels/slideMaster1.xml.rels")).to include('../theme/theme1.xml')
       expect(archive.read("ppt/notesMasters/_rels/notesMaster1.xml.rels")).to include('../theme/theme2.xml')
