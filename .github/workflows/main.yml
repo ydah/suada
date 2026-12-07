@@ -42,6 +42,10 @@ jobs:
           SUADA_EVENT: ${{ github.event_name }}
         run: |
           if [[ "$SUADA_EVENT" == pull_request ]]; then
+            if git diff --quiet HEAD^1 HEAD -- lib Gemfile Gemfile.lock suada.gemspec spec/bench/compile.rb; then
+              echo "Compile benchmark inputs did not change."
+              exit 0
+            fi
             baseline="$(mktemp -d)"
             git archive HEAD^1 lib | tar -x -C "$baseline"
             bundle exec ruby spec/bench/compile.rb "$baseline/lib"
