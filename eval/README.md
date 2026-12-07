@@ -24,3 +24,23 @@ One native Codex agent generated four decks in a single run using the prompts an
 | Keyed text morph | Pass | Pass |
 
 We also checked the compiled slide counts, planned duration, carried heading, and shared motion key, along with the Ruby fence and speaker note in the source. The scripted regression test reaches the repair branch. [JSON result](results/codex-initial.json)
+
+## Parser deck repair
+
+Four short parser decks were seeded with real Suada errors. Each deck was given to a fresh native Codex agent with its prompt, the syntax reference, and the initial checker diagnostics. Each agent submitted one repair without further compiler feedback. The exact model identifier and sampling settings were unavailable.
+
+**4 of 4 decks passed after one repair.** All four started with a checker error by design. The run used Suada 1.0.0 at `01ad5ff`. It measures one-attempt repair on these inputs.
+
+| Deck | Initial diagnostic | Confirmed in the repaired build |
+| --- | --- | --- |
+| Lexing ([before](parser-repair/lexing/before.md), [after](parser-repair/lexing/after.md)) | `SU0200` for an unsupported step attribute | The PHP source remains visible in both steps. The second step identifies the tokens. |
+| Precedence ([before](parser-repair/precedence/before.md), [after](parser-repair/precedence/after.md)) | `SU0500` for a duplicate motion key | Both operators retain distinct keys across the steps. The last step shows multiplication nested under addition. |
+| Shift and reduce ([before](parser-repair/shift-reduce/before.md), [after](parser-repair/shift-reduce/after.md)) | `SU0405` for a missing required title | Both steps show the production rule and heading. The action table ends with a reduction after three shifts. |
+| Dangling else ([before](parser-repair/dangling-else/before.md), [after](parser-repair/dangling-else/after.md)) | `SU0101` for an invalid notes mode | Both PHP examples and both private notes survive. The repair also corrects the highlighted line in the braced example. |
+
+Replay the saved replies through the same checker to reproduce the [JSON result](results/codex-parser-repair.json).
+
+```sh
+SUADA_EVAL_PROMPTS=eval/parser-repair/prompts.json \
+  bundle exec ruby eval/generate.rb -- ruby eval/parser-repair/replay.rb
+```
