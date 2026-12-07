@@ -13,7 +13,8 @@ generate = lambda do |payload|
   output
 end
 
-prompts = JSON.parse(File.read(File.join(__dir__, "prompts.json")))
+prompt_file = ENV.fetch("SUADA_EVAL_PROMPTS", File.join(__dir__, "prompts.json"))
+prompts = JSON.parse(File.read(prompt_file))
 syntax = File.read(File.expand_path("../docs/syntax.md", __dir__))
 cases = prompts.map do |id, prompt|
   Dir.mktmpdir("suada-eval-") do |dir|

@@ -1,0 +1,6 @@
+{
+  "lexing": "Make this Suada deck build. Keep one slide with the key `tokens` and two steps. Show `echo 12 + 7;` on both steps. The second step should identify `T_ECHO`, the two `T_LNUMBER` tokens, and the `+` and `;` punctuation tokens.",
+  "precedence": "Make this one-slide Suada deck build. Keep its `precedence` slide key and its two steps. Show how multiplication binds before addition in `2 + 3 * 4`. Keep a distinct, stable motion key for each operator across both steps, and show the AST on the last step.",
+  "shift-reduce": "Fix this Suada deck. Keep one slide with the key `shift-reduce` and two steps. The heading and the rule `expr -> NUMBER '+' NUMBER` should remain visible in both. On the final step, keep the full action table showing the three shifts followed by the reduction.",
+  "dangling-else": "Fix this two-step Suada slide with the key `dangling-else`. Keep the unbraced PHP example first and the equivalent braced example second. Preserve the code highlighting on the `else` line in each step. Keep both private speaker notes and use step-specific notes."
+}
