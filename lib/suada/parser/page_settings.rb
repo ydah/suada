@@ -2,6 +2,7 @@
 
 require "json"
 require_relative "../attributes"
+require_relative "../planned_time"
 
 module Suada
   class Parser

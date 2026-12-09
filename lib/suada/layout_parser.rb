@@ -2,6 +2,7 @@
 
 require "nokogiri"
 require_relative "slot_contract"
+require_relative "layout"
 require_relative "attributes"
 require_relative "asset_resolver"
 
