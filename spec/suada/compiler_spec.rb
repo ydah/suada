@@ -445,6 +445,6 @@ RSpec.describe Suada::Pipeline do
   it "requires a checked deck to construct the rendered phase" do
     expect { Suada::Deck::Checked.new }.to raise_error(NoMethodError)
     parsed = Suada::Parser.parse(write("deck.md", "# Title"))
-    expect { Suada::Renderer.render(parsed) }.to raise_error(NoMatchingPatternError)
+    expect { Suada::Deck::Rendered.render(parsed) }.to raise_error(NoMatchingPatternError)
   end
 end

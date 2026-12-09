@@ -14,11 +14,6 @@ module Suada
     Bindings = Data.define(:total, :title, :date, :sections)
     module_function
 
-    def render(checked)
-      checked => Deck::Checked
-      Deck::Rendered.render(checked)
-    end
-
     def deck_bindings(checked)
       return unless checked.layouts.any?(&:binds_values?)
 
