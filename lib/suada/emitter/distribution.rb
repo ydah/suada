@@ -63,6 +63,15 @@ module Suada
         previous = path.join("manifest.json")
         prior = JSON.parse(previous.read) if previous.file? && !previous.symlink?
         owned = prior.is_a?(Hash) && prior["generator"] == "suada"
+        generated = generated_names(stage, path, owned)
+        collisions = generated.select { |name| path.join(name).exist? || path.join(name).symlink? }
+        check_ownership(path, collisions, (prior if owned))
+        swap(stage, path, collisions)
+      rescue JSON::ParserError
+        raise UsageError, "output contains an invalid manifest: #{previous}"
+      end
+
+      def self.generated_names(stage, path, owned)
         generated = %w[slides assets manifest.json viewer.js motion.js index.html suada.css]
         outline = path.join("outline.html")
         if (outline.exist? || outline.symlink?) && !(owned && Static.generated?(outline.to_s))
@@ -78,30 +87,36 @@ module Suada
           end
           generated << "og.png"
         end
-        collisions = generated.select { |name| path.join(name).exist? || path.join(name).symlink? }
-        unowned = if !owned
+        generated
+      end
+
+      def self.check_ownership(path, collisions, manifest)
+        unowned = if !manifest
                     collisions
-                  elsif ![2, 3].include?(prior["version"])
+                  elsif ![2, 3].include?(manifest["version"])
                     collisions & ["motion.js"]
                   else
                     [] #: Array[String]
                   end
         raise UsageError, "output contains existing files: #{unowned.join(', ')}" unless unowned.empty?
-        if owned
-          entries = prior["slides"] #: Object
-          old_slides = Array(entries).filter_map do |entry|
-            src = entry["src"] if entry.is_a?(Hash)
-            src if src.is_a?(String)
-          end
-          { "slides" => ->(f) { old_slides.include?("slides/#{f}") },
-            "assets" => ->(f) { /\A[0-9a-f]{16}-.+\z/.match?(f) } }.each do |folder, generated_name|
-            dir = path.join(folder)
-            next unless dir.directory? && !dir.symlink?
+        return unless manifest
 
-            extra = dir.children.find { |child| !child.file? || !generated_name.call(child.basename.to_s) }
-            raise UsageError, "output contains an unrecognized file: #{extra}" if extra
-          end
+        entries = manifest["slides"] #: Object
+        old_slides = Array(entries).filter_map do |entry|
+          src = entry["src"] if entry.is_a?(Hash)
+          src if src.is_a?(String)
         end
+        { "slides" => ->(f) { old_slides.include?("slides/#{f}") },
+          "assets" => ->(f) { /\A[0-9a-f]{16}-.+\z/.match?(f) } }.each do |folder, generated_name|
+          dir = path.join(folder)
+          next unless dir.directory? && !dir.symlink?
+
+          extra = dir.children.find { |child| !child.file? || !generated_name.call(child.basename.to_s) }
+          raise UsageError, "output contains an unrecognized file: #{extra}" if extra
+        end
+      end
+
+      def self.swap(stage, path, collisions)
         Dir.mktmpdir(".suada-previous-", path.dirname) do |backup|
           moved = [] #: Array[String]
           installed = [] #: Array[String]
@@ -120,10 +135,8 @@ module Suada
             raise
           end
         end
-      rescue JSON::ParserError
-        raise UsageError, "output contains an invalid manifest: #{previous}"
       end
-      private_class_method :install, :replace_files
+      private_class_method :install, :replace_files, :generated_names, :check_ownership, :swap
     end
   end
 end

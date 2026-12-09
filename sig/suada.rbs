@@ -40,6 +40,9 @@ module Suada
 
       def self.install: (String, Pathname) -> void
       def self.replace_files: (String, Pathname) -> void
+      def self.generated_names: (String, Pathname, bool) -> Array[String]
+      def self.check_ownership: (Pathname, Array[String], Hash[String, untyped]?) -> void
+      def self.swap: (String, Pathname, Array[String]) -> void
     end
   end
 end
