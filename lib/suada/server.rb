@@ -127,6 +127,11 @@ module Suada
       end
       Watcher.watch(@path, interval: 0.05, format_error: formatter, on_error: ->(message) { @state.failure(message, diagnostics) }) do
         publish_preview(compiler.compile).inputs + PREVIEW_ASSETS
+      rescue BuildError
+        raise
+      rescue StandardError => e
+        raise BuildError.new(kind: :internal, file: @path, message: "preview failed: #{e.message}",
+                             help: "fix the cause, then save the deck again; report it at https://github.com/ydah/suada/issues if it persists")
       end
     end
 

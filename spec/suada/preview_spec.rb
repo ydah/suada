@@ -28,6 +28,30 @@ RSpec.describe "preview generations" do
     end
   end
 
+  it "reports an unexpected publish failure and keeps watching" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, "# First\n")
+      server = Suada::Server.new(path, :preview)
+      server.instance_variable_set(:@cache, dir)
+      state = server.instance_variable_get(:@state)
+      calls = 0
+      allow(Suada::Emitter::Distribution).to receive(:write).and_wrap_original do |original, *args, **kwargs|
+        calls += 1
+        raise Errno::ENOSPC if calls == 1
+
+        original.call(*args, **kwargs)
+      end
+      worker = Thread.new { server.send(:watch_preview) }
+      first = state.wait(0, 0, 5)
+      expect(first).to include(gen: 0, error: /No space left on device/)
+      File.write(path, "# Second\n")
+      expect(state.wait(0, first.fetch(:revision), 5)).to include(gen: 1, error: nil)
+    ensure
+      worker&.kill&.join
+    end
+  end
+
   it "keeps the runtime generation for clients which miss the update" do
     state = Suada::Server::PreviewState.new
     state.success(1)
