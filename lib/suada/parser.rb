@@ -8,19 +8,6 @@ require_relative "parser/step_splitter"
 require_relative "parser/source_lines"
 
 module Suada
-  module Deck
-    # moved holds the cached slides that were reused at another position, by their new slide number.
-    class Parsed < Data.define(:path, :settings, :slides, :plugins, :moved)
-      private_class_method :new, :[]
-
-      def self.parse(source, settings = Frontmatter.parse(source), cache: nil, errors: Diagnostics::FailFast)
-        parser = Parser.new(source, settings)
-        slides = parser.slides(cache:, errors:)
-        new(source.path, settings, slides, parser.plugins, parser.moved.freeze)
-      end
-    end
-  end
-
   class Parser
     class Step < Data.define(:number, :line, :fragments, :callouts, :attrs)
       def carried = fragments.take_while { |part| part.line < line }
@@ -36,8 +23,6 @@ module Suada
     end
     CachedSlide = Data.define(:offset, :text, :slide)
     EXTENSIONS = { header_ids: nil, table: true, autolink: true, strikethrough: true, footnotes: true, math_dollars: true }.freeze
-
-    def self.parse(path = "deck.md") = Deck::Parsed.parse(Source.read(path))
 
     attr_reader :plugins, :moved
 

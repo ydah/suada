@@ -222,6 +222,16 @@ module Suada
   end
 
   module Deck
+    class Parsed < Data
+      attr_reader plugins: Plugins
+      private def self.new: (String, settings, Array[Parser::Slide], Plugins, Hash[Integer, Parser::Slide]) -> Parsed
+      attr_reader moved: Hash[Integer, Parser::Slide]
+      attr_reader path: String
+      attr_reader settings: Hash[Symbol, untyped]
+      attr_reader slides: Array[Parser::Slide]
+      def self.parse: (Source source, ?Hash[Symbol, untyped] settings, ?cache: Parser::cache?, ?errors: Diagnostics::_Errors) -> Parsed
+    end
+
     class Mapped < Data
       attr_reader parsed: Parsed
       attr_reader layouts: Array[Layout]

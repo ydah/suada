@@ -25,7 +25,7 @@ Dir.mktmpdir("suada-fuzz") do |dir|
     deck = lines.join(random.rand(8).zero? ? "\r\n" : "\n")
     deck = deck.b + "\xFF".b if random.rand(50).zero?
     File.binwrite(path, deck)
-    Suada::Parser.parse(path)
+    Suada::Deck::Parsed.parse(Suada::Source.read(path))
   rescue Suada::BuildError
     next
   rescue StandardError

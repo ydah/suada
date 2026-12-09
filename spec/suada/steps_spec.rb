@@ -8,7 +8,7 @@ RSpec.describe "Markdown steps" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
       File.write(path, text)
-      Suada::Parser.parse(path)
+      Suada::Deck::Parsed.parse(Suada::Source.read(path))
     end
   end
 

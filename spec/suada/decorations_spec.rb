@@ -8,7 +8,7 @@ RSpec.describe "Motion annotations" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
       File.write(path, text)
-      Suada::Parser.parse(path).slides.fetch(0).steps.first
+      Suada::Deck::Parsed.parse(Suada::Source.read(path)).slides.fetch(0).steps.first
     end
   end
 

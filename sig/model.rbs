@@ -1,10 +1,6 @@
 module Suada
   def self.model: (?string) -> Model::Deck
 
-  module Deck
-    Model: singleton(Suada::Model::Deck)
-  end
-
   module Model
     type entered = { key: String, in: String, delay: Integer }
     type derivation = { key: String, from: String, fromStep: Integer? }

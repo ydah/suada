@@ -257,18 +257,6 @@ module Suada
     end
   end
 
-  module Deck
-    class Parsed < Data
-      attr_reader plugins: Plugins
-      private def self.new: (String, settings, Array[Parser::Slide], Plugins, Hash[Integer, Parser::Slide]) -> Parsed
-      attr_reader moved: Hash[Integer, Parser::Slide]
-      attr_reader path: String
-      attr_reader settings: Hash[Symbol, untyped]
-      attr_reader slides: Array[Parser::Slide]
-      def self.parse: (Source source, ?Hash[Symbol, untyped] settings, ?cache: Parser::cache?, ?errors: Diagnostics::_Errors) -> Parsed
-    end
-  end
-
   class Parser
     type cache = Hash[Integer, CachedSlide]
     EXTENSIONS: Hash[Symbol, bool | nil]
@@ -318,7 +306,6 @@ module Suada
     end
 
     attr_reader plugins: Plugins
-    def self.parse: (?string path) -> Deck::Parsed
     def initialize: (Source source, Hash[Symbol, untyped] settings) -> void
     attr_reader moved: Hash[Integer, Slide]
     def slides: (?cache: cache?, ?errors: Diagnostics::_Errors) -> Array[Slide]

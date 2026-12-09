@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "suada/parser"
+require "suada/pipeline"
 require "suada/diagnostics"
 require "tmpdir"
 
@@ -9,7 +9,7 @@ RSpec.describe Suada::Parser do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
       File.binwrite(path, text)
-      described_class.parse(path)
+      Suada::Deck::Parsed.parse(Suada::Source.read(path))
     end
   end
 

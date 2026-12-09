@@ -114,10 +114,6 @@ module Suada
     private_class_method :key_nodes, :plan, :slots, :slot_name, :model_node, :source_span
   end
 
-  module Deck
-    Model = Suada::Model::Deck
-  end
-
   def self.model(path = "deck.md")
     Model.from_rendered(Pipeline::Session.new(path, preview: true).compile)
   end

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "parser"
 require_relative "layout_parser"
 require_relative "asset_resolver"
 require_relative "mapper"
@@ -10,6 +11,17 @@ require_relative "motion/keyer"
 
 module Suada
   module Deck
+    # moved holds the cached slides that were reused at another position, by their new slide number.
+    class Parsed < Data.define(:path, :settings, :slides, :plugins, :moved)
+      private_class_method :new, :[]
+
+      def self.parse(source, settings = Frontmatter.parse(source), cache: nil, errors: Diagnostics::FailFast)
+        parser = Parser.new(source, settings)
+        slides = parser.slides(cache:, errors:)
+        new(source.path, settings, slides, parser.plugins, parser.moved.freeze)
+      end
+    end
+
     class Mapped < Data.define(:parsed, :layouts, :resolver, :components)
       private_class_method :new, :[]
       private :with
@@ -234,7 +246,7 @@ module Suada
     end
 
     def self.compile(path)
-      parsed = Parser.parse(path)
+      parsed = Deck::Parsed.parse(Source.read(path))
       resolver = AssetResolver.new(parsed)
       layouts = resolver.files(:layouts).map do |file|
         parse_layout(file, AssetResolver.read(file), parsed.plugins.slots)

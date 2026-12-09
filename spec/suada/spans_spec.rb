@@ -9,7 +9,7 @@ RSpec.describe "Motion markup" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
       File.write(path, markdown)
-      Suada::Parser.parse(path)
+      Suada::Deck::Parsed.parse(Suada::Source.read(path))
     end
   end
 
