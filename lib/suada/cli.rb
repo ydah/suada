@@ -159,88 +159,103 @@ module Suada
         require_relative "migration"
         text = Migration.run(path, dry_run: !!opts[:dry_run], notes: opts[:notes_mode])
         opts[:dry_run] ? print(text) : puts("migrated #{path}")
-      when "build"
-        file = opts[:single_file]
-        manifest_version = opts.fetch(:manifest_version, 2)
-        raise UsageError, "choose either -o DIR or --single-file FILE" if file && opts[:out]
-
-        compiler = Pipeline::Session.new(path)
-        build = lambda do
-          deck = compiler.compile
-          if file
-            Emitter::Static.single_file(deck, file, manifest_version:)
-            puts "built #{deck.slides.size} slides → #{file}"
-          else
-            result = Emitter::Distribution.write(deck, out: opts.fetch(:out, "dist"), manifest_version:)
-            puts "built #{result.slide_count} slides → #{result.out_dir}/"
-          end
-          deck
-        end
-        if opts[:watch]
-          formatter = ->(error) { diagnostic_output(error, opts, color: false) }
-          Watcher.watch(path, format_error: formatter, &build)
-        else
-          build.call
-        end
-      when "layouts"
-        choices = [opts[:explain], opts[:snapshot], opts[:diff]].compact
-        raise UsageError, "choose one of --explain, --snapshot, and --diff" if choices.size > 1
-
-        deck = Suada.compile(path)
-        return layout_snapshot(deck, write: !!opts[:snapshot]) if opts[:snapshot] || opts[:diff]
-
-        if (key = opts[:explain])
-          matches = deck.traces.select { |position, _| position == key || position.start_with?("#{key}/") }
-          raise UsageError, "unknown slide or step: #{key}" if matches.empty?
-
-          matches.each { |position, trace| puts "#{position}\n#{trace}" }
-        else
-          deck.layouts.each do |layout|
-            puts layout.name
-            layout.slots.each_value { |s| puts "  #{s.name}  #{s.accepts_label}  #{s.arity}" }
-          end
-        end
+      when "build" then return build(path, opts)
+      when "layouts" then return layouts(path, opts)
       when "preview", "present"
         Server.run(path, mode: cmd == "preview" ? :preview : :present, port: opts[:port], open_browser: opts[:open], editor: opts[:editor], remote: opts.fetch(:remote, false))
       when "publish"
         raise UsageError, "publish requires -- COMMAND" if delegated.empty?
 
         return Publisher.run(Suada.compile(path), opts.fetch(:dir), delegated)
-      when "export"
-        kind = opts.fetch(:export)
-        out = opts.fetch(:out) { raise UsageError, "export #{kind} requires -o PATH" }
-        deck = Suada.compile(path)
-        if File.file?(out) && deck.inputs.any? { |file| File.identical?(out, file) }
-          raise UsageError, "export output would overwrite a deck input: #{out}"
-        end
-        notes = !!opts[:notes]
-        case kind
-        when "pdf" then BrowserOutput.pdf(deck, path, out, steps: opts.fetch(:steps, "last"), notes:)
-        when "png", "webp" then BrowserOutput.images(deck, path, out, steps: opts.fetch(:steps, "last"), format: kind)
-        when "pptx"
-          require_relative "pptx"
-          Pptx.write(deck, path, out, steps: opts.fetch(:steps, "all"), notes:, editable: opts.fetch(:editable, false))
-        when "handout" then BrowserOutput.handout(deck, path, out, notes:)
-        when "video"
-          require_relative "video_export"
-          VideoExport.write(deck, path, out, fps: opts.fetch(:fps, 30), hold: opts.fetch(:hold, 1.5))
-        else
-          raise UsageError, "unknown export format '#{kind}'" unless deck.plugins.hooks.fetch(:backend).key?(kind)
-          deck.plugins.run(:backend, kind, { rendered: deck, model: Model.from_rendered(deck), out:, options: opts })
-        end
-      when "lint", "preflight"
-        deck = Pipeline::Session.new(path, preview: true).compile
-        findings = cmd == "lint" ? Lint.run(deck, path) : Preflight.run(deck, path, screen: opts[:screen])
-        format = opts.fetch(:format, "human")
-        warn Diagnostics.report(findings, format:) if !findings.empty? || %w[json sarif].include?(format)
-        if cmd == "preflight" && format == "human"
-          manifest = Manifest.for(deck)
-          puts "Canvas: #{manifest[:canvasWidth]}x#{manifest[:canvasHeight]}"
-        end
-        return findings.any? { |finding| finding.severity == "error" } ? 1 : 0
+      when "export" then return export(path, opts)
+      when "lint", "preflight" then return inspect_deck(cmd, path, opts)
       else raise UsageError, "invalid arguments for #{cmd}"
       end
       0
+    end
+
+    def self.build(path, opts)
+      file = opts[:single_file]
+      manifest_version = opts.fetch(:manifest_version, 2)
+      raise UsageError, "choose either -o DIR or --single-file FILE" if file && opts[:out]
+
+      compiler = Pipeline::Session.new(path)
+      compile_once = lambda do
+        deck = compiler.compile
+        if file
+          Emitter::Static.single_file(deck, file, manifest_version:)
+          puts "built #{deck.slides.size} slides → #{file}"
+        else
+          result = Emitter::Distribution.write(deck, out: opts.fetch(:out, "dist"), manifest_version:)
+          puts "built #{result.slide_count} slides → #{result.out_dir}/"
+        end
+        deck
+      end
+      if opts[:watch]
+        formatter = ->(error) { diagnostic_output(error, opts, color: false) }
+        Watcher.watch(path, format_error: formatter, &compile_once)
+      else
+        compile_once.call
+      end
+      0
+    end
+
+    def self.layouts(path, opts)
+      choices = [opts[:explain], opts[:snapshot], opts[:diff]].compact
+      raise UsageError, "choose one of --explain, --snapshot, and --diff" if choices.size > 1
+
+      deck = Suada.compile(path)
+      return layout_snapshot(deck, write: !!opts[:snapshot]) if opts[:snapshot] || opts[:diff]
+
+      if (key = opts[:explain])
+        matches = deck.traces.select { |position, _| position == key || position.start_with?("#{key}/") }
+        raise UsageError, "unknown slide or step: #{key}" if matches.empty?
+
+        matches.each { |position, trace| puts "#{position}\n#{trace}" }
+      else
+        deck.layouts.each do |layout|
+          puts layout.name
+          layout.slots.each_value { |s| puts "  #{s.name}  #{s.accepts_label}  #{s.arity}" }
+        end
+      end
+      0
+    end
+
+    def self.export(path, opts)
+      kind = opts.fetch(:export)
+      out = opts.fetch(:out) { raise UsageError, "export #{kind} requires -o PATH" }
+      deck = Suada.compile(path)
+      if File.file?(out) && deck.inputs.any? { |file| File.identical?(out, file) }
+        raise UsageError, "export output would overwrite a deck input: #{out}"
+      end
+      notes = !!opts[:notes]
+      case kind
+      when "pdf" then BrowserOutput.pdf(deck, path, out, steps: opts.fetch(:steps, "last"), notes:)
+      when "png", "webp" then BrowserOutput.images(deck, path, out, steps: opts.fetch(:steps, "last"), format: kind)
+      when "pptx"
+        require_relative "pptx"
+        Pptx.write(deck, path, out, steps: opts.fetch(:steps, "all"), notes:, editable: opts.fetch(:editable, false))
+      when "handout" then BrowserOutput.handout(deck, path, out, notes:)
+      when "video"
+        require_relative "video_export"
+        VideoExport.write(deck, path, out, fps: opts.fetch(:fps, 30), hold: opts.fetch(:hold, 1.5))
+      else
+        raise UsageError, "unknown export format '#{kind}'" unless deck.plugins.hooks.fetch(:backend).key?(kind)
+        deck.plugins.run(:backend, kind, { rendered: deck, model: Model.from_rendered(deck), out:, options: opts })
+      end
+      0
+    end
+
+    def self.inspect_deck(cmd, path, opts)
+      deck = Pipeline::Session.new(path, preview: true).compile
+      findings = cmd == "lint" ? Lint.run(deck, path) : Preflight.run(deck, path, screen: opts[:screen])
+      format = opts.fetch(:format, "human")
+      warn Diagnostics.report(findings, format:) if !findings.empty? || %w[json sarif].include?(format)
+      if cmd == "preflight" && format == "human"
+        manifest = Manifest.for(deck)
+        puts "Canvas: #{manifest[:canvasWidth]}x#{manifest[:canvasHeight]}"
+      end
+      findings.any? { |finding| finding.severity == "error" } ? 1 : 0
     end
 
     def self.diagnostic_output(error, options, color:)
@@ -306,6 +321,6 @@ module Suada
     rescue SystemCallError, JSON::ParserError => e
       raise UsageError, "cannot use layout snapshot: #{e.message}"
     end
-    private_class_method :diagnostic_output, :doctor, :chrome_path, :probe, :layout_snapshot
+    private_class_method :build, :layouts, :export, :inspect_deck, :diagnostic_output, :doctor, :chrome_path, :probe, :layout_snapshot
   end
 end

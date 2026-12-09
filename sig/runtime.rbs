@@ -92,6 +92,10 @@ module Suada
 
     private
 
+    def self.build: (String, options) -> Integer
+    def self.layouts: (String, options) -> Integer
+    def self.export: (String, options) -> Integer
+    def self.inspect_deck: (String, String, options) -> Integer
     def self.diagnostic_output: (BuildError, options?, color: bool) -> String
     def self.doctor: () -> void
     def self.chrome_path: () -> String?
