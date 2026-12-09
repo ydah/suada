@@ -10,7 +10,7 @@ module Suada
         text = code.text
         clusters = text.grapheme_clusters
         if clusters.size > 2000
-          Checker.fail_slide!(frame, path, :motion, part.line, "code block exceeds 2000 characters", "split the code into smaller blocks")
+          raise BuildError.for_frame(frame, path, :motion, part.line, "code block exceeds 2000 characters", "split the code into smaller blocks")
         end
         # @type var marks: Hash[Integer, String]
         marks = {}
@@ -23,7 +23,7 @@ module Suada
             marks[index] = tone
           end
         rescue ArgumentError => e
-          Checker.fail_slide!(frame, path, :motion, part.line, "#{name} #{e.message}", "specify a unique substring or a line:column range")
+          raise BuildError.for_frame(frame, path, :motion, part.line, "#{name} #{e.message}", "specify a unique substring or a line:column range")
         end
         render_tokens(code, clusters, marks, part.attrs.fetch(:wipe, "").split, part.attrs.keys.intersect?(%i[focus lines diff]))
       end
@@ -161,8 +161,8 @@ module Suada
           inherited = previous_clusters ? align(previous_clusters, clusters) : {}
           from = origins[block]
           if from && !from.key?("data-suada-glyphs") && !(block["data-morph"] == "text" && from["data-morph"] == "text")
-            Checker.fail_slide!(frame, path, :motion, block["data-suada-line"].to_i,
-                                "from='#{block["data-from"]}' does not name a glyph block", "choose a code block with the glyphs attribute")
+            raise BuildError.for_frame(frame, path, :motion, block["data-suada-line"].to_i,
+                                       "from='#{block["data-from"]}' does not name a glyph block", "choose a code block with the glyphs attribute")
           end
           origin_clusters = from&.text&.grapheme_clusters
           derived = origin_clusters ? align(origin_clusters, clusters) : nil

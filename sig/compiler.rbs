@@ -132,7 +132,6 @@ module Suada
   end
 
   module Checker
-    def self?.fail_slide!: (Mapper::Frame, String, Symbol, Integer, String, String) -> bot
     def self?.check_slide!: (Mapper::Frame, String) -> Mapper::Frame
   end
 

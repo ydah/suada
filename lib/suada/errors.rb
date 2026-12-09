@@ -28,6 +28,15 @@ module Suada
                                    slide_number:, slide_key:, step_number:)
     end
 
+    def self.for_frame(frame, path, kind, line, message, help)
+      new(kind:, file: path, line:, message:, help:, slide_key: frame.source.key,
+          slide_number: frame.source.number, step_number: frame.step.number)
+    end
+
+    def self.plugin(file, line, message)
+      new(kind: :plugin, file:, line:, message:, help: "check the plugin name, installation and project permissions")
+    end
+
     def code = diagnostic.code
     def severity = diagnostic.severity
     def file = diagnostic.span.file

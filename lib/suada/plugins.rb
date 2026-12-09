@@ -29,10 +29,6 @@ module Suada
       new(path, settings)
     end
 
-    def self.fail!(file, line, message)
-      raise BuildError.new(kind: :plugin, file:, line:, message:, help: "check the plugin name, installation and project permissions")
-    end
-
     def self.definition(name, root, entry)
       file = File.realpath(File.join(root, entry))
       raise ArgumentError, "entry point escapes its plugin directory" unless file.start_with?(File.realpath(root) + "/") && File.file?(file)
@@ -68,7 +64,7 @@ module Suada
             version = VERSION
           else
             unless ENV.fetch("SUADA_TRUSTED_PLUGINS", "").split.include?(name)
-              self.class.fail!(path, line, "plugin '#{name}' needs operator permission in SUADA_TRUSTED_PLUGINS")
+              raise BuildError.plugin(path, line, "plugin '#{name}' needs operator permission in SUADA_TRUSTED_PLUGINS")
             end
             spec = Gem::Specification.find_by_name("suada-plugin-#{name}")
             root, entry, version = spec.full_gem_path, "lib/suada-plugin-#{name}.rb", spec.version.to_s
@@ -77,7 +73,7 @@ module Suada
           api = Registration.new(self, name, version, root, path, settings.fetch(:trusted_html, []).include?(name))
           self.class.definition(name, root, entry).call(api)
         rescue LoadError, StandardError => e
-          self.class.fail!(path, line, "cannot load plugin '#{name}': #{e.message}")
+          raise BuildError.plugin(path, line, "cannot load plugin '#{name}': #{e.message}")
         end
       end
       hooks.each_value { |group| group.each_value(&:freeze); group.freeze }
@@ -101,7 +97,7 @@ module Suada
     rescue BuildError
       raise
     rescue StandardError => e
-      self.class.fail!(@path, line, "plugin #{kind} '#{name}': #{e.message}")
+      raise BuildError.plugin(@path, line, "plugin #{kind} '#{name}': #{e.message}")
     end
 
     class Registration

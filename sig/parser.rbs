@@ -36,6 +36,8 @@ module Suada
     CODES: Hash[Symbol, String]
 
     attr_reader diagnostic: Diagnostic
+    def self.for_frame: (Mapper::Frame, String, Symbol, Integer, String, String) -> BuildError
+    def self.plugin: (String, Integer?, String) -> BuildError
     def code: () -> String
     def severity: () -> String
     attr_reader step_number: Integer?

@@ -139,7 +139,7 @@ module Suada
       end
 
       def fail_at(frame, node, message, help)
-        Checker.fail_slide!(frame, @path, :motion, (node["data-suada-line"] || frame.step.line).to_i, message, help)
+        raise BuildError.for_frame(frame, @path, :motion, (node["data-suada-line"] || frame.step.line).to_i, message, help)
       end
     end
   end

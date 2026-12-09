@@ -226,8 +226,8 @@ module Suada
       language = part.lang
       lexer = Rouge::Lexer.find(language) if language && !language.empty?
       if part.lang && !lexer
-        Checker.fail_slide!(slide, path, :parse, part.line, "unknown code language '#{part.lang}'",
-                            "choose a Rouge language or omit the language tag")
+        raise BuildError.for_frame(slide, path, :parse, part.line, "unknown code language '#{part.lang}'",
+                                   "choose a Rouge language or omit the language tag")
       end
       html = lexer ? Rouge::Formatters::HTML.new.format(lexer.lex(part.source)) : CGI.escapeHTML(part.source)
       pre = Nokogiri::HTML5.fragment(%(<pre class="#{css_class}"><code>#{html}</code></pre>)).at_css("pre") || raise
@@ -257,8 +257,8 @@ module Suada
         first = match&.[](1).to_i
         last = (match&.[](2) || first).to_i
         unless first.between?(1, last) && last <= lines.size
-          Checker.fail_slide!(slide, path, :parse, part.line, "invalid focus range '#{focus}'",
-                              "use a source line number or an inclusive range such as focus=2-3")
+          raise BuildError.for_frame(slide, path, :parse, part.line, "invalid focus range '#{focus}'",
+                                     "use a source line number or an inclusive range such as focus=2-3")
         end
         focused = first..last
       end

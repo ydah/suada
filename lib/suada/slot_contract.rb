@@ -39,7 +39,7 @@ module Suada
         ACCEPTS.fetch(rule.base).include?(part.kind) && (!rule.predicate || rule.predicate.call(part))
       end
     rescue StandardError => e
-      Plugins.fail!(path, part.line, "slot type '#{accepts_label}': #{e.message}")
+      raise BuildError.plugin(path, part.line, "slot type '#{accepts_label}': #{e.message}")
     end
 
     def accepts_kind?(kind)

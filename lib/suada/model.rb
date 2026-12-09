@@ -44,7 +44,7 @@ module Suada
       model = Deck.new("suada.model/1", settings, slides)
       rendered.plugins.hooks.fetch(:transform).each_key do |name|
         model = rendered.plugins.run(:transform, name, model)
-        Plugins.fail!(rendered.path, nil, "transform '#{name}' must return a Model::Deck") unless model.is_a?(Deck)
+        raise BuildError.plugin(rendered.path, nil, "transform '#{name}' must return a Model::Deck") unless model.is_a?(Deck)
       end
       model
     end

@@ -30,7 +30,6 @@ module Suada
     attr_reader hooks: hooks
     @path: String
     def self.for: (String, settings) -> Plugins
-    def self.fail!: (String, Integer?, String) -> bot
     def self.definition: (String, String, String) -> ^(Registration) -> untyped
     def initialize: (String, settings) -> void
     def run: (Symbol, String, untyped, ?Integer?) -> untyped

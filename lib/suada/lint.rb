@@ -25,7 +25,7 @@ module Suada
         plugin_rules.each do |rule|
           findings = deck.plugins.run(:lint, rule, page)
           unless findings.is_a?(Array) && findings.all? { |item| item.is_a?(Hash) && item["message"].is_a?(String) }
-            Plugins.fail!(path, nil, "lint '#{rule}' must return an array of findings with message strings")
+            raise BuildError.plugin(path, nil, "lint '#{rule}' must return an array of findings with message strings")
           end
           findings.each { |finding| builtins << finding.merge("rule" => rule) }
         end

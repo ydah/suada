@@ -47,7 +47,7 @@ module Suada
       @options = { extension: EXTENSIONS, render: { hardbreaks: settings.fetch(:breaks), unsafe: false } }
       @plugins = Plugins.for(source.path, settings)
       unless @plugins.transitions.include?(settings.fetch(:transition))
-        Plugins.fail!(source.path, settings.dig(:lines, :transition), "unknown transition '#{settings.fetch(:transition)}'")
+        raise BuildError.plugin(source.path, settings.dig(:lines, :transition), "unknown transition '#{settings.fetch(:transition)}'")
       end
       @classifier = BlockClassifier.new(source, @options, @plugins)
       @moved = {}

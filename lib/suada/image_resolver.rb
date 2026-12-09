@@ -71,8 +71,8 @@ module Suada
     end
 
     def fail_asset!(src, line, slide, message)
-      Checker.fail_slide!(slide, @path, :asset, line, "#{message}: '#{src}'",
-                          "use a supported local file inside the deck directory")
+      raise BuildError.for_frame(slide, @path, :asset, line, "#{message}: '#{src}'",
+                                 "use a supported local file inside the deck directory")
     end
   end
 end

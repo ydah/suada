@@ -26,8 +26,8 @@ module Suada
       fragments.each do |part|
         if part.is_a?(Fragment::SlotGroup)
           unless layout.slots.key?(part.slot)
-            Checker.fail_slide!(slide, path, :layout, part.line, "unknown slot '#{part.slot}' in layout '#{layout.name}'",
-                                "use one of these slots: #{layout.slots.keys.join(', ')}")
+            raise BuildError.for_frame(slide, path, :layout, part.line, "unknown slot '#{part.slot}' in layout '#{layout.name}'",
+                                       "use one of these slots: #{layout.slots.keys.join(', ')}")
           end
           (assigned[part.slot] ||= []).concat(part.children)
         else
@@ -59,8 +59,8 @@ module Suada
 
       names = slide.layout.slots.values.select { |slot| part.is_a?(Fragment::Image) && slot.accepts_part?(part, path) }.map(&:name)
       if names.size > 1
-        Checker.fail_slide!(slide, path, :layout, part.line, "multiple image slots in layout '#{slide.layout.name}'",
-                            "use an explicit slot group to choose one of: #{names.join(', ')}")
+        raise BuildError.for_frame(slide, path, :layout, part.line, "multiple image slots in layout '#{slide.layout.name}'",
+                                   "use an explicit slot group to choose one of: #{names.join(', ')}")
       end
       names.first || :unassigned_image
     end

@@ -56,8 +56,8 @@ module Suada
       name = part.name
       path = resolve(name)
       unless path
-        Checker.fail_slide!(frame, @deck, :asset, part.line, "component '#{name}' must be an HTML file inside components/",
-                            "create components/#{name}.html in the deck directory")
+        raise BuildError.for_frame(frame, @deck, :asset, part.line, "component '#{name}' must be an HTML file inside components/",
+                                   "create components/#{name}.html in the deck directory")
       end
       file = File.join(File.dirname(@deck), "components", "#{name}.html")
       html = AssetResolver.read(path)
