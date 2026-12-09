@@ -33,6 +33,7 @@ module Suada
       def fragments = steps.first.fragments
       def notes = speaker_notes.map(&:text).join("\n\n")
     end
+    CachedSlide = Data.define(:offset, :text, :slide)
     EXTENSIONS = { header_ids: nil, table: true, autolink: true, strikethrough: true, footnotes: true, math_dollars: true }.freeze
 
     def self.parse(path = "deck.md") = Deck::Parsed.parse(Source.read(path))
@@ -74,16 +75,16 @@ module Suada
               raise BuildError.new(kind: :parse, file: @source.path, line: offset + reserved, slide_number: number,
                                    message: "reserved motion marker in source", help: "remove the private-use character")
             end
-            if saved && saved[1] == text
-              slide = saved[2]
-              if offset != saved[0]
+            if saved && saved.text == text
+              slide = saved.slide
+              if offset != saved.offset
                 moved[number] = slide if moved
-                slide = SourceLines.slide(slide, offset - saved[0])
+                slide = SourceLines.slide(slide, offset - saved.offset)
               end
             else
               slide = parse_slide(range, offset, number, protected_lines)
             end
-            cache[number] = [offset, text, slide] if cache && text
+            cache[number] = CachedSlide.new(offset, text, slide) if cache && text
             result << slide
           rescue BuildError => error
             raise unless errors

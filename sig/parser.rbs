@@ -255,7 +255,7 @@ module Suada
   end
 
   class Parser
-    type cache = Hash[Integer, [Integer, String, Slide]]
+    type cache = Hash[Integer, CachedSlide]
     EXTENSIONS: Hash[Symbol, bool | nil]
     @source: Source
     @settings: settings
@@ -293,6 +293,13 @@ module Suada
       attr_reader speaker_notes: Array[Note]
       def notes: () -> String
       attr_reader settings: Hash[Symbol, untyped]
+    end
+
+    class CachedSlide < Data
+      def self.new: (Integer, String, Slide) -> CachedSlide
+      attr_reader offset: Integer
+      attr_reader text: String
+      attr_reader slide: Slide
     end
 
     attr_reader plugins: Plugins
