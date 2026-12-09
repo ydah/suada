@@ -32,6 +32,8 @@ module Suada
 
     def self.mark_private_pdf: (String) -> void
     def self.render_page: [T] (Deck::Rendered, String, Array[[Renderer::Slide, Renderer::Step]], ?print: bool, ?notes: bool) { (Ferrum::Page, Integer, Integer) -> T } -> T
+    def self.print_html: (Deck::Rendered, Manifest::manifest, Array[[Renderer::Slide, Renderer::Step]], print: bool, notes: bool) -> String
+    def self.open_page: [T] (String, String, Integer, Integer) { (Ferrum::Page) -> T } -> T
   end
 
   module EditablePptx

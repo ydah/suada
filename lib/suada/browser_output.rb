@@ -187,6 +187,36 @@ module Suada
       manifest = Manifest.for(deck)
       width = manifest.fetch(:canvasWidth)
       height = manifest.fetch(:canvasHeight)
+      level = manifest.fetch(:sections).empty? ? 1 : 2
+      html = print_html(deck, manifest, frames, print:, notes:)
+      open_page(dir, html, width, height) do |page|
+        if print
+          page.command("Emulation.setEmulatedMedia", media: "print")
+          page.evaluate(<<~JS, level)
+            level => document.querySelectorAll('.suada-slide :is(h1,h2,h3,h4,h5,h6)').forEach(heading => {
+              if (heading.matches('.slot-title') || heading.querySelector('.slot-title')) {
+                heading.setAttribute('role', 'paragraph');
+              } else {
+                heading.setAttribute('aria-level', Math.min(6, level + Number(heading.tagName.slice(1))));
+              }
+            })
+          JS
+        end
+        page.evaluate(<<~JS)
+          (async () => {
+            await Promise.all([document.fonts.ready, ...Array.from(document.images, img => img.decode())]);
+            const {decorate} = await import('./motion.js');
+            await Promise.all(Array.from(document.querySelectorAll('.suada-slide'), slide => decorate(slide)));
+            return true;
+          })()
+        JS
+        yield page, width, height
+      end
+    end
+
+    def self.print_html(deck, manifest, frames, print:, notes:)
+      width = manifest.fetch(:canvasWidth)
+      height = manifest.fetch(:canvasHeight)
       sections = manifest.fetch(:sections)
       previous = nil #: Integer?
       pages = frames.map do |slide, step|
@@ -205,7 +235,7 @@ module Suada
         end
         page
       end
-      html = <<~HTML
+      <<~HTML
         <!doctype html><html lang="#{CGI.escapeHTML(manifest.fetch(:lang))}"><head>
         <meta charset="utf-8"><title>#{CGI.escapeHTML(manifest.fetch(:title))}</title>
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
@@ -221,6 +251,9 @@ module Suada
           body > :last-child { break-after: auto }
         </style></head><body>#{pages.join}</body></html>
       HTML
+    end
+
+    def self.open_page(dir, html, width, height)
       Tempfile.create(["suada-export-", ".html"], dir) do |file|
         file.write(html)
         file.close
@@ -236,27 +269,7 @@ module Suada
           page.on(:request) { |req| req.url.start_with?(origin, "data:", "blob:") ? req.continue : req.abort }
           page.go_to(origin + File.basename(file.path))
           page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false)
-          if print
-            page.command("Emulation.setEmulatedMedia", media: "print")
-            page.evaluate(<<~JS, sections.empty? ? 1 : 2)
-              level => document.querySelectorAll('.suada-slide :is(h1,h2,h3,h4,h5,h6)').forEach(heading => {
-                if (heading.matches('.slot-title') || heading.querySelector('.slot-title')) {
-                  heading.setAttribute('role', 'paragraph');
-                } else {
-                  heading.setAttribute('aria-level', Math.min(6, level + Number(heading.tagName.slice(1))));
-                }
-              })
-            JS
-          end
-          page.evaluate(<<~JS)
-            (async () => {
-              await Promise.all([document.fonts.ready, ...Array.from(document.images, img => img.decode())]);
-              const {decorate} = await import('./motion.js');
-              await Promise.all(Array.from(document.querySelectorAll('.suada-slide'), slide => decorate(slide)));
-              return true;
-            })()
-          JS
-          yield page, width, height
+          yield page
         ensure
           browser&.quit
           server.shutdown
@@ -264,7 +277,7 @@ module Suada
         end
       end
     end
-    private_class_method :render_page
+    private_class_method :render_page, :print_html, :open_page
 
     def self.launch_browser(width, height, local_authority: nil)
       begin
