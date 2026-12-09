@@ -82,6 +82,12 @@ module Suada
       end
     end
 
+    module FailFast
+      def self.errors = [] #: Array[BuildError]
+      def self.add(error) = raise(error)
+      def self.recover = yield
+    end
+
     def self.json(errors, base_dir: Dir.pwd)
       diagnostics = errors.map do |error|
         diagnostic = error.diagnostic

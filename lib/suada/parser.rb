@@ -9,13 +9,14 @@ require_relative "parser/source_lines"
 
 module Suada
   module Deck
-    class Parsed < Data.define(:path, :settings, :slides, :plugins)
+    # moved holds the cached slides that were reused at another position, by their new slide number.
+    class Parsed < Data.define(:path, :settings, :slides, :plugins, :moved)
       private_class_method :new, :[]
 
-      def self.parse(source, settings = Frontmatter.parse(source), cache: nil, errors: nil, moved: nil)
+      def self.parse(source, settings = Frontmatter.parse(source), cache: nil, errors: Diagnostics::FailFast)
         parser = Parser.new(source, settings)
-        slides = parser.slides(cache:, errors:, moved:)
-        new(source.path, settings, slides, parser.plugins)
+        slides = parser.slides(cache:, errors:)
+        new(source.path, settings, slides, parser.plugins, parser.moved.freeze)
       end
     end
   end
@@ -38,7 +39,7 @@ module Suada
 
     def self.parse(path = "deck.md") = Deck::Parsed.parse(Source.read(path))
 
-    attr_reader :plugins
+    attr_reader :plugins, :moved
 
     def initialize(source, settings)
       @source = source
@@ -49,12 +50,13 @@ module Suada
         Plugins.fail!(source.path, settings.dig(:lines, :transition), "unknown transition '#{settings.fetch(:transition)}'")
       end
       @classifier = BlockClassifier.new(source, @options, @plugins)
+      @moved = {}
     end
 
-    def slides(cache: nil, errors: nil, moved: nil)
-      marker = @source.lines.index { |line| line.match?(InlineSpans::RESERVED) }
-      fail_at(marker + 1, "reserved motion marker in source", "remove the private-use character") if marker && (!errors || marker + 1 < @settings.fetch(:body_start_line))
+    def slides(cache: nil, errors: Diagnostics::FailFast)
       first = @settings.fetch(:body_start_line)
+      marker = @source.lines.take(first - 1).index { |line| line.match?(InlineSpans::RESERVED) }
+      fail_at(marker + 1, "reserved motion marker in source", "remove the private-use character") if marker
       lines = @source.lines.drop(first - 1)
       fail_at(first, "deck has no visible slides", "add a slide or remove its draft setting") if lines.empty?
 
@@ -71,14 +73,14 @@ module Suada
           text = range.join if cache
           saved = cache[number] if cache
           begin
-            if errors && (reserved = range.index { |line| line.match?(InlineSpans::RESERVED) })
+            if (reserved = range.index { |line| line.match?(InlineSpans::RESERVED) })
               raise BuildError.new(kind: :parse, file: @source.path, line: offset + reserved, slide_number: number,
                                    message: "reserved motion marker in source", help: "remove the private-use character")
             end
             if saved && saved.text == text
               slide = saved.slide
               if offset != saved.offset
-                moved[number] = slide if moved
+                @moved[number] = slide
                 slide = SourceLines.slide(slide, offset - saved.offset)
               end
             else
@@ -87,7 +89,6 @@ module Suada
             cache[number] = CachedSlide.new(offset, text, slide) if cache && text
             result << slide
           rescue BuildError => error
-            raise unless errors
             errors.add(error)
             break if errors.errors.size >= Diagnostics::Collection::LIMIT
           end
@@ -96,13 +97,9 @@ module Suada
       end
       cache&.delete_if { |index, _| index > number }
       result.reject! { |slide| slide.settings[:draft] }
-      fail_at(first, "deck has no visible slides", "add a slide or remove its draft setting") if result.empty? && (!errors || errors.errors.empty?)
+      fail_at(first, "deck has no visible slides", "add a slide or remove its draft setting") if result.empty? && errors.errors.empty?
       validate_keys(result, errors)
-      if errors
-        errors.recover { sections(result) } unless result.empty?
-      else
-        sections(result)
-      end
+      errors.recover { sections(result) } unless result.empty?
       result
     end
 
@@ -251,7 +248,6 @@ module Suada
         line = slide.settings[:line] || slide.line
         error = BuildError.new(kind: :parse, file: @source.path, line:, slide_number: slide.number, slide_key: slide.key,
                                message: "duplicate slide key '#{slide.key}'", help:)
-        raise error unless errors
         errors.add(error)
       end
     end

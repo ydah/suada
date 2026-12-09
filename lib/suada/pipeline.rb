@@ -47,7 +47,7 @@ module Suada
       private_class_method :new, :[]
       private :with
 
-      def self.check(mapped, cache: nil, errors: nil)
+      def self.check(mapped, cache: nil, errors: Diagnostics::FailFast)
         mapped => Mapped
         traces = {} #: Hash[String, String]
         slides = [] #: Array[Mapper::Frame]
@@ -66,7 +66,6 @@ module Suada
             slides << frame
           end
         rescue BuildError => error
-          raise unless errors
           errors.add(error)
         end
         cache&.replace(next_cache)
@@ -80,7 +79,7 @@ module Suada
       private_class_method :new, :[]
       private :with
 
-      def self.render(checked, cache: nil, preview: false, errors: nil, moved: nil, stylesheets: {})
+      def self.render(checked, cache: nil, preview: false, errors: Diagnostics::FailFast, stylesheets: {})
         checked => Checked
         path = checked.parsed.path
         frames = {} #: Hash[Parser::Slide, Array[Mapper::Frame]]
@@ -93,7 +92,8 @@ module Suada
         slides = [] #: Array[Renderer::Slide]
         previous = nil #: Motion::Keyer?
         next_cache = {} #: Pipeline::render_cache
-        invalid = errors ? errors.errors.filter_map(&:slide_number).to_set : Set.new #: Set[Integer]
+        moved = checked.parsed.moved
+        invalid = errors.errors.filter_map(&:slide_number).to_set
         last_number = 0
         missing = false
 
@@ -112,7 +112,7 @@ module Suada
           incoming = prior&.continuity if cache
           slide_bindings = bindings if bindings && group.any? { |frame| frame.layout.binds_values? }
           if cache && !incomplete
-            entry = cache[source.number]&.reuse(source, index, incoming, moved && moved[source.number], preview, slide_bindings)
+            entry = cache[source.number]&.reuse(source, index, incoming, moved[source.number], preview, slide_bindings)
           end
           unless entry
             keyer = Motion::Keyer.new(path, previous: prior, preview:, missing_previous: incomplete)
@@ -128,13 +128,12 @@ module Suada
           keys.merge!(entry.keyer.keys)
           tones.merge(entry.keyer.tones)
         rescue BuildError => error
-          raise unless errors
           errors.add(error)
           previous = nil
           missing = true
         end
         cache&.replace(next_cache)
-        raise BuildErrors.new(errors.errors) if errors && !errors.errors.empty?
+        raise BuildErrors.new(errors.errors) unless errors.errors.empty?
         css_files = checked.resolver.files(:css)
         css = Theme.build(css_files, checked.slides, checked.layouts, keys, tones.to_a, fonts: checked.resolver.font_urls, stylesheets:)
         assets.merge!(checked.resolver.font_assets)
@@ -191,8 +190,7 @@ module Suada
           @components = nil
         end
         @settings = settings.dup
-        moved = {} #: Hash[Integer, Parser::Slide]
-        parsed = Deck::Parsed.parse(source, settings, cache: @parsed, errors:, moved:)
+        parsed = Deck::Parsed.parse(source, settings, cache: @parsed, errors:)
         @parsed_deck = parsed
         components = @components ||= Components.new(@path, parsed.plugins.slots)
         resolver = AssetResolver.new(parsed)
@@ -212,7 +210,7 @@ module Suada
         @layouts = layouts.freeze
         mapped = Deck::Mapped.map(parsed, @layouts, resolver, components)
         checked = Deck::Checked.check(mapped, cache: @mappings, errors:)
-        Deck::Rendered.render(checked, cache: @renders, preview: @preview, errors:, moved:, stylesheets:)
+        Deck::Rendered.render(checked, cache: @renders, preview: @preview, errors:, stylesheets:)
       rescue BuildErrors => failure
         failure.errors.each { |error| error.locate(source.lines) if source && error.is_a?(UnknownLayout) }
         raise

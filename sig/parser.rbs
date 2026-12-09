@@ -71,6 +71,18 @@ module Suada
       def add: (BuildError) -> void
       def recover: [T] () { () -> T } -> T?
     end
+
+    interface _Errors
+      def errors: () -> Array[BuildError]
+      def add: (BuildError) -> void
+      def recover: [T] () { () -> T } -> T?
+    end
+
+    module FailFast
+      def self.errors: () -> Array[BuildError]
+      def self.add: (BuildError) -> bot
+      def self.recover: [T] () { () -> T } -> T
+    end
     VERSION: String
     EXPLANATIONS: Hash[String, String]
     FORMATS: Array[String]
@@ -246,11 +258,12 @@ module Suada
   module Deck
     class Parsed < Data
       attr_reader plugins: Plugins
-      private def self.new: (String, settings, Array[Parser::Slide], Plugins) -> Parsed
+      private def self.new: (String, settings, Array[Parser::Slide], Plugins, Hash[Integer, Parser::Slide]) -> Parsed
+      attr_reader moved: Hash[Integer, Parser::Slide]
       attr_reader path: String
       attr_reader settings: Hash[Symbol, untyped]
       attr_reader slides: Array[Parser::Slide]
-      def self.parse: (Source source, ?Hash[Symbol, untyped] settings, ?cache: Parser::cache?, ?errors: Diagnostics::Collection?, ?moved: Hash[Integer, Parser::Slide]?) -> Parsed
+      def self.parse: (Source source, ?Hash[Symbol, untyped] settings, ?cache: Parser::cache?, ?errors: Diagnostics::_Errors) -> Parsed
     end
   end
 
@@ -305,7 +318,8 @@ module Suada
     attr_reader plugins: Plugins
     def self.parse: (?string path) -> Deck::Parsed
     def initialize: (Source source, Hash[Symbol, untyped] settings) -> void
-    def slides: (?cache: cache?, ?errors: Diagnostics::Collection?, ?moved: Hash[Integer, Slide]?) -> Array[Slide]
+    attr_reader moved: Hash[Integer, Slide]
+    def slides: (?cache: cache?, ?errors: Diagnostics::_Errors) -> Array[Slide]
 
     private
 
@@ -317,7 +331,7 @@ module Suada
     def segment_nodes: (SlotFence::Segment, Footnotes::blocks?, Integer) -> [Array[Commonmarker::Node], Integer]
     def parse_callout: (SlotFence::Segment, Array[Commonmarker::Node], Integer) -> Fragment::Callout
     def inferred_key: (Array[Fragment::part], Integer) -> String
-    def validate_keys: (Array[Slide], Diagnostics::Collection?) -> void
+    def validate_keys: (Array[Slide], Diagnostics::_Errors) -> void
     def sections: (Array[Slide]) -> void
     def fail_at: (Integer, String, String, ?Slide?) -> bot
 

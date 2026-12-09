@@ -30,6 +30,15 @@ RSpec.describe Suada::Pipeline do
     write("layouts/#{name}.html", %(<section class="custom">\n#{html.join("\n")}\n</section>))
   end
 
+  it "stops at the first error and reports the slide of a reserved marker like the diagnostics pass" do
+    path = write("deck.md", "# One\n\n---\n\n# Two \u{F0003}\n\n---\n\n# Two\n")
+    expect { Suada::Pipeline.compile(path) }.to raise_error(Suada::BuildError, /reserved motion marker/) do |error|
+      expect(error).not_to be_a(Suada::BuildErrors)
+      expect([error.line, error.slide_number]).to eq([5, 2])
+    end
+    expect(Suada.diagnostics(path).map { |error| [error.line, error.slide_number] }).to eq([[5, 2]])
+  end
+
   it "lists empty slots in layout order when a slot is explicitly cleared" do
     layout("talk", %w[title inline 1], %w[body blocks 0..*], %w[code code 0..1])
     deck = compile("# Order\n\n::: {slot=code}\n:::\n")

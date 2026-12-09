@@ -246,7 +246,7 @@ module Suada
       attr_reader resolver: AssetResolver
       attr_reader slides: Array[Mapper::Frame]
       attr_reader traces: Hash[String, String]
-      def self.check: (Mapped, ?cache: Pipeline::mapping_cache?, ?errors: Diagnostics::Collection?) -> Checked
+      def self.check: (Mapped, ?cache: Pipeline::mapping_cache?, ?errors: Diagnostics::_Errors) -> Checked
       def settings: () -> Hash[Symbol, untyped]
 
       private
@@ -265,7 +265,7 @@ module Suada
       attr_reader inputs: Array[String]
       attr_reader layouts: Array[Layout]
       attr_reader traces: Hash[String, String]
-      def self.render: (Checked, ?cache: Pipeline::render_cache?, ?errors: Diagnostics::Collection?, ?preview: bool, ?moved: Hash[Integer, Parser::Slide]?, ?stylesheets: Hash[String, String]) -> Rendered
+      def self.render: (Checked, ?cache: Pipeline::render_cache?, ?errors: Diagnostics::_Errors, ?preview: bool, ?stylesheets: Hash[String, String]) -> Rendered
 
       private
       def with: (**untyped) -> instance
