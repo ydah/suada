@@ -138,7 +138,7 @@ module Suada
 
     def self?.fingerprint: (Array[String], ?cache: cache) -> fingerprints
     def self?.watch: (String, ?interval: Time::_Timeout, ?on_error: _OnError?,
-                      ?format_error: _FormatError) { () -> (Deck::Rendered | Array[String] | String | nil) } -> void
+                      ?format_error: _FormatError) { () -> Array[String] } -> void
   end
 
   class RemoteSession

@@ -189,7 +189,7 @@ module Suada
           result = Emitter::Distribution.write(deck, out: opts.fetch(:out, "dist"), manifest_version:)
           puts "built #{result.slide_count} slides → #{result.out_dir}/"
         end
-        deck
+        deck.inputs
       end
       if opts[:watch]
         formatter = ->(error) { diagnostic_output(error, opts, color: false) }

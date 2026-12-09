@@ -44,7 +44,7 @@ module Suada
             # A filesystem timestamp can lag the process clock by a tick.
             started = Time.now - 0.01
             result = yield
-            inputs = ([File.expand_path(path)] + Array(result.is_a?(Deck::Rendered) ? result.inputs : result)).uniq
+            inputs = ([File.expand_path(path)] + result).uniq
             # Preserve the pre-build stamp so edits during compilation trigger another build.
             discovered = inputs - before.keys
             stamps = before.slice(*inputs).merge(fingerprint(discovered, cache:))
