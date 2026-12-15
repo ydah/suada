@@ -32,6 +32,15 @@ suada preview
 
 Edit `deck.md` and save to see your changes. Use the arrow keys to advance. Suada checks each slide against its HTML layout and points to the source line when something doesn't fit.
 
+## Build a technical talk
+
+Try the [Japanese parser walkthrough](docs/editions.md). Generate steps from a trace, follow a Ruby excerpt through edits, rehearse a shorter route and share a searchable public edition. Keep the stage and public outputs separate. A skipped slide still ships unless you exclude it from the selected edition.
+
+- [Source excerpts, traces and translations](docs/sources.md)
+- [Projection, layout and motion checks](docs/inspection.md)
+- [Rehearsal, presenter controls and recovery](docs/stage.md)
+- [Reader, handouts, video and distribution](docs/editions.md#inspect-and-hand-off-a-public-build)
+
 ## Write slides
 
 <a name="show-a-slide-in-steps"></a>
