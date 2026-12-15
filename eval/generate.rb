@@ -3,6 +3,7 @@
 require "open3"
 require "tmpdir"
 require_relative "../lib/suada"
+require_relative "parser-repair/check"
 
 abort "usage: ruby eval/generate.rb -- GENERATOR [ARG ...]" unless ARGV.shift == "--" && !ARGV.empty?
 command, *args = ARGV
@@ -29,11 +30,21 @@ cases = prompts.map do |id, prompt|
       File.write(path, generate.call(request.merge(phase: "repair", deck: source, diagnostics: feedback)))
       final = Suada.diagnostics(path)
     end
-    { id:, initial_pass: initial.empty?, final_pass: final.empty?,
-      initial_codes: initial.map(&:code), final_codes: final.map(&:code) }
+    row = { id:, initial_pass: initial.empty?, final_pass: final.empty?,
+            initial_codes: initial.map(&:code), final_codes: final.map(&:code) }
+    if ParserRepair::PROMPTS[id] == prompt
+      row.merge!(ParserRepair.check(id, path)) if final.empty?
+      row[:content_pass] = row[:public_pass] = false unless final.empty?
+    end
+    row
   end
 end
-initial_rate = cases.count { |row| row.fetch(:initial_pass) }.fdiv(cases.size)
-final_rate = cases.count { |row| row.fetch(:final_pass) }.fdiv(cases.size)
-puts JSON.pretty_generate(version: 1, suada_version: Suada::VERSION, cases:, initial_pass_rate: initial_rate, final_pass_rate: final_rate)
-exit(cases.all? { |row| row.fetch(:final_pass) } ? 0 : 1)
+report = { version: 1, suada_version: Suada::VERSION, cases: }
+%i[initial_pass final_pass content_pass public_pass visual_pass].each do |check|
+  evaluated = cases.select { |row| row.key?(check) }
+  next if evaluated.empty?
+
+  report["#{check}_rate"] = evaluated.count { |row| row.fetch(check) }.fdiv(evaluated.size)
+end
+puts JSON.pretty_generate(report)
+exit(cases.all? { |row| %i[final_pass content_pass public_pass visual_pass].all? { |check| row.fetch(check, true) } } ? 0 : 1)

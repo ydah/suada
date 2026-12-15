@@ -44,3 +44,16 @@ Replay the saved replies through the same checker to reproduce the [JSON result]
 SUADA_EVAL_PROMPTS=eval/parser-repair/prompts.json \
   bundle exec ruby eval/generate.rb -- ruby eval/parser-repair/replay.rb
 ```
+
+## Regression checks for parser repairs
+
+The four exact prompts in `parser-repair/prompts.json` also receive content and public-output checks. The harness checks the saved examples' slide keys, step counts, token inventory, operator keys and AST, action sequence, highlight lines and private notes. It scans the generated HTML and JSON for the known notes and the repaired deck's notes. These checks target this corpus. Alternative but valid AST notation or differently worded explanations may need a separate rubric.
+
+To include Chrome layout and visibility checks, run
+
+```sh
+SUADA_EVAL_VISUAL=1 SUADA_EVAL_PROMPTS=eval/parser-repair/prompts.json \
+  bundle exec ruby eval/generate.rb -- ruby eval/parser-repair/replay.rb
+```
+
+The report keeps compilation rates separate from `content_pass_rate`, `public_pass_rate` and optional `visual_pass_rate`. A visible overflow or text lost in reduced-motion or print mode fails the visual check. Warnings remain in `visual_rules`. A failed post-compilation check sets exit status 1 even when the deck compiles. Other prompts retain their original compiler-only evaluation.
