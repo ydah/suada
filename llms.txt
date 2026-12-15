@@ -8,7 +8,9 @@
 - [Source excerpts and traces](https://github.com/ydah/suada/blob/main/docs/sources.md) covers external code, recorded input and deterministic Markdown.
 - [Editions](https://github.com/ydah/suada/blob/main/docs/editions.md) explains how to select a public deck. Omitting `--edition` includes skipped slides.
 - [Complete step example](https://github.com/ydah/suada/blob/main/spec/fixtures/decks/steps/deck.md) shows a keyed slide with two steps.
-- [CLI reference](https://github.com/ydah/suada/blob/main/README.md) describes installation and commands.
+- [CLI reference](https://github.com/ydah/suada/blob/main/docs/cli.md) describes commands, options and exit statuses.
+- [Project configuration](https://github.com/ydah/suada/blob/main/docs/configuration.md) covers chapters, editions, routes and lint settings.
+- [API reference](https://github.com/ydah/suada/blob/main/docs/api.md) covers Ruby, manifests, browser events, plugins and MCP tools.
 
 ## Feedback
 
