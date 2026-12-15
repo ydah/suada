@@ -41,15 +41,15 @@
   text-align: center;
   min-height: 5em;
 }
-.suada-transform > div > :first-child { margin: 0; }
-.suada-transform > :nth-child(2) {
+.suada-transform > div > :first-child { margin-block: 0; }
+.suada-transform > :nth-child(2):not(:has(> .suada-arrow)) {
   display: grid;
   grid-template-rows: 1fr auto 1fr;
   font-weight: 650;
   min-width: 0;
 }
-.suada-transform > :nth-child(2) > :first-child { align-self: end; margin-bottom: .25em; }
-.suada-transform > :nth-child(2)::after,
+.suada-transform > :nth-child(2) > :first-child:not(.suada-arrow) { align-self: end; margin-bottom: .25em; }
+.suada-transform > :nth-child(2):not(:has(> .suada-arrow))::after,
 .suada-pipeline > :is(ol, ul) > li + li::before {
   content: "";
   display: block;

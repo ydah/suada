@@ -46,6 +46,20 @@ RSpec.describe "standard components" do
     expect(render("transform", "`2 + 3`\n\nSum\n\n`5`").css("code").map(&:text)).to eq(["2 + 3", "5"])
   end
 
+  it "replaces the transform connector when the operation is an explicit arrow" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    require "ferrum"
+
+    deck = compile("# Sync\n::: {use=transform}\nLocal\n\n::: {use=arrow variant=left}\n:::\n\nRemote\n:::\n")
+    browser = Ferrum::Browser.new
+    browser.content = "<style>#{deck.css}</style>#{deck.slides.first.html}"
+    expect(browser.evaluate(<<~JS)).to eq("none")
+      getComputedStyle(document.querySelector('.suada-transform > div > .suada-arrow[data-geometry="left"]').parentElement, '::after').content
+    JS
+  ensure
+    browser&.quit
+  end
+
   it "highlights one top-level item by label, motion key or position" do
     list = "- Lexer\n- **Parser**\n- [Generator]{k=emit}"
     expect(render("pipeline active=parser", list).at_css('li[aria-current="step"] strong').text).to eq("Parser")

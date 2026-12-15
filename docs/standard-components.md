@@ -88,7 +88,9 @@ One order can fill a tray.
 
 ## Transform
 
-Separate the input, operation and output with blank lines. Advance to the second step to follow the keyed value from the output to the next input.
+Separate the input, operation and output with blank lines. To change the direction or line style, put an [arrow](diagrams.md#arrow) in the middle block. It replaces the default right arrow.
+
+Advance to the second step to follow the keyed value from the output to the next input.
 
 ```markdown
 # Order total
