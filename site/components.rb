@@ -6,14 +6,18 @@ require "rouge"
 def component_preview(title, blocks)
   Dir.mktmpdir("suada-example") do |dir|
     root = Pathname(dir)
+    styles = root.join("css")
+    styles.mkpath
+    # A local CSS directory replaces Suada's default stylesheet.
+    FileUtils.cp(ROOT.join("lib/suada/defaults/css/base.css"), styles)
+    FileUtils.cp(ROOT.join("site/preview-slide.css"), styles.join("zz-preview.css"))
     %w[tile.svg tone.wav sample.webm].each { |name| FileUtils.cp(ROOT.join("spec/fixtures/decks/content", name), root) }
     blocks.each do |block|
       case block["lang"]
       when "markdown"
         root.join("deck.md").write(block.text)
       when "css"
-        root.join("css").mkpath
-        root.join("css/clip.css").write(block.text)
+        styles.join("clip.css").write(block.text)
       when "html"
         name = Nokogiri::HTML5.fragment(block.text).at_css("template")&.[]("data-component")
         raise "Invalid component name in #{title}" if name && !Suada::Attributes::KEY.match?(name)

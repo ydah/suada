@@ -114,6 +114,33 @@ RSpec.describe "the documentation site" do
     expect(slides.map { |slide| slide.fetch("html") }.join).to include("<table", "<video", "<audio", "<math", "data-component")
   end
 
+  it "keeps slide text readable after the embedded viewer scales the canvas" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    require "ferrum"
+    require "timeout"
+
+    browser = Ferrum::Browser.new(timeout: 15)
+    tab = browser.create_page
+    { 320 => 14, 390 => 15, 1366 => 18 }.each do |width, minimum|
+      tab.command("Emulation.setDeviceMetricsOverride", width:, height: 900, deviceScaleFactor: 1, mobile: false)
+      tab.go_to("file://#{@site}/reference/manual.html")
+      Timeout.timeout(10) do
+        sleep 0.05 until tab.evaluate('[...document.querySelectorAll(".example-preview")].every(f => f.contentWindow.Suada?.state().step === 1)')
+      end
+      sizes = tab.evaluate(<<~JS)
+        [...document.querySelectorAll(".example-preview")].map(frame => {
+          const slide = frame.contentDocument.querySelector(".suada-host").shadowRoot.querySelector(".suada-slide");
+          const scale = slide.getBoundingClientRect().width / slide.offsetWidth;
+          return parseFloat(frame.contentWindow.getComputedStyle(slide).fontSize) * scale;
+        })
+      JS
+      expect(sizes).not_to be_empty
+      expect(sizes).to all(be >= minimum)
+    end
+  ensure
+    browser&.quit
+  end
+
   it "builds each gallery deck" do
     links = page("gallery/index.html").css(".example-title").map { |anchor| anchor["href"] }
     expect(links).to contain_exactly(*%w[eclipse/ motion/ motion-v2/ math/ content/ light/ dark/ talk/])

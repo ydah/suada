@@ -14,7 +14,7 @@
   top: 0;
   left: 1rem;
   gap: 1.25rem;
-  font: 550 .9rem system-ui, sans-serif;
+  font: 550 1rem system-ui, sans-serif;
   color: #505d75;
 }
 .example-switch label {
@@ -55,6 +55,7 @@
 .example-window :is(.sb, .s, .s1, .s2, .nl) { color: #056754; }
 .example-window .ge { font-style: italic; }
 @media screen {
+  article:has(.example-window) pre code { font-size: 1rem; }
   .example-window:has(.show-preview :checked) pre,
   .example-window:has(.show-code :checked) iframe { display: none; }
   .example-window:has(.show-code :checked)::before {
@@ -63,11 +64,11 @@
     top: 0;
     right: 1rem;
     color: #505d75;
-    font: .825rem/52px ui-monospace, monospace;
+    font: .94rem/52px ui-monospace, monospace;
   }
 }
 @container (max-width: 26rem) {
-  .example-switch { left: .75rem; gap: .85rem; font-size: .83rem; }
+  .example-switch { left: .75rem; gap: .85rem; font-size: .94rem; }
   .example-switch svg { display: none; }
 }
 @media print {
