@@ -141,6 +141,17 @@ RSpec.describe "typed components" do
     expect(deck.inputs).to include(@card)
   end
 
+  it "reserves geometry options for built-in arrows and shapes" do
+    File.write(File.join(@dir, "components/arrow.html"), File.read(@card).sub('component="card"', 'component="arrow"'))
+    expect(compile("# Demo\n::: {use=arrow}\n## Custom\n:::\n").slides.first.html).to include('class="card"')
+    %w[arrow hero tree stopwatch].each do |name|
+      %w[variant=right style=solid].each do |attribute|
+        expect { compile("# Page\n::: {use=#{name} #{attribute}}\n## Title\n:::\n") }
+          .to raise_error(Suada::BuildError, /#{attribute.split("=").first}/) { |error| expect(error.line).to eq(2) }
+      end
+    end
+  end
+
   it "rejects active on a template" do
     expect { compile("# Page\n::: {use=card active=1}\n## Title\n:::\n") }.to raise_error(Suada::BuildError, /active/)
   end

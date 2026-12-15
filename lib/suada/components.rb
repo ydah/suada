@@ -2,10 +2,14 @@
 
 require_relative "standard_components"
 require_relative "structures"
+require_relative "diagram"
 
 module Suada
   class Components
-    STYLES = { "standard_components" => StandardComponents::NAMES, "structures" => Structures::NAMES, "stopwatch" => %w[stopwatch] }.freeze
+    STYLES = {
+      "standard_components" => StandardComponents::NAMES, "structures" => Structures::NAMES,
+      "diagram" => Diagram::NAMES, "stopwatch" => %w[stopwatch]
+    }.freeze
     ELEMENTS = %w[div span p article aside header footer main nav section figure figcaption h1 h2 h3 h4 h5 h6
                   strong em b i small sub sup code pre kbd samp mark cite q blockquote ol ul li dl dt dd
                   table caption thead tbody tfoot tr th td br hr time details summary slot].freeze
@@ -30,7 +34,12 @@ module Suada
         items.each do |part|
           next unless part.is_a?(Fragment::Component)
 
-          if builtin?(part.name)
+          builtin = builtin?(part.name)
+          if (part.variant || part.style) && !(builtin && Diagram::NAMES.include?(part.name))
+            raise BuildError.for_frame(frame, @deck, :parse, part.line, "only arrows and shapes accept variant and style",
+                                       "remove variant and style from '#{part.name}'")
+          end
+          if builtin
             @builtins << part.name
             assign(frame, [part.children])
             next

@@ -1,0 +1,39 @@
+.suada-arrow, .suada-shape {
+  display: grid;
+  place-items: center;
+  margin-inline: auto;
+  text-align: center;
+  font-weight: 650;
+  line-height: 1.15;
+}
+:is(.suada-arrow, .suada-shape) > p { margin: 0; overflow-wrap: anywhere; }
+:is(.suada-arrow, .suada-shape) > svg { color: var(--accent, currentColor); }
+
+.suada-arrow { gap: .35em; }
+.suada-arrow > svg { width: min(11em, 100%); fill: currentColor; }
+.suada-arrow:is([data-geometry="up"], [data-geometry="down"]) {
+  display: flex;
+  justify-content: center;
+}
+.suada-arrow:is([data-geometry="up"], [data-geometry="down"]) > svg { width: 1.9em; }
+.suada-arrow path { stroke: currentColor; stroke-width: 14; }
+.suada-arrow[data-style="dashed"] path { stroke-dasharray: 30 14; }
+.suada-arrow[data-style="dashed"][data-geometry="both"] path { stroke-dasharray: 28 12; }
+.suada-arrow[data-style="bold"] path { stroke-width: 28; }
+
+.suada-shape { width: min(9em, 100%); }
+.suada-shape[data-geometry="circle"] { width: min(6.4em, 100%); }
+.suada-shape > svg, .suada-shape > p { grid-area: 1 / 1; }
+.suada-shape > svg {
+  width: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+.suada-shape > p { position: relative; max-width: 78%; }
+.suada-shape[data-geometry="diamond"] > p { max-width: 62%; }
+.suada-shape[data-style="dashed"] > svg { stroke-dasharray: 14 8; }
+.suada-shape[data-style="solid"] > svg { fill: currentColor; }
+.suada-shape[data-style="solid"] > p { color: var(--suada-background, #faf9f5); }
+.suada-shape[data-style="solid"] > p :is(a, [data-k]) { color: inherit; }

@@ -229,7 +229,8 @@ module Suada
             part
           end
           fragments << if attrs[:use]
-                         Fragment::Component.new(segment.line, attrs.fetch(:use), attrs[:k], children, attrs[:active])
+                         Fragment::Component.new(line: segment.line, name: attrs.fetch(:use), key: attrs[:k], children:,
+                                                 active: attrs[:active], variant: attrs[:variant], style: attrs[:style])
                        else
                          Fragment::SlotGroup.new(segment.line, attrs.fetch(:slot), children)
                        end

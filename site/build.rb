@@ -24,6 +24,7 @@ GUIDES = {
 EXAMPLES = {
   "components" => "Component examples",
   "standard-components" => "Standard components",
+  "diagrams" => "Arrows and shapes",
   "structures" => "Data structures",
   "stopwatch" => "Stopwatch"
 }.freeze

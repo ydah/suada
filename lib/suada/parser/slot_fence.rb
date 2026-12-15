@@ -6,7 +6,7 @@ module Suada
   class Parser
     class SlotFence
       Segment = Data.define(:attrs, :line, :text, :children)
-      OPTIONS = { slot: :key, call: :string, tone: :key, below: :flag, use: :key, k: :key, active: :string }.freeze
+      OPTIONS = { slot: :key, call: :string, tone: :key, below: :flag, use: :key, k: :key, active: :string, variant: :key, style: :key }.freeze
 
       def self.split(lines, first, protected_lines, file, directives = [])
         root = Segment.new({}, first, +"", [])
@@ -62,7 +62,7 @@ module Suada
           targets = attrs[:call].split
           fail_at(file, number, "invalid call target") unless targets.all? { |target| Attributes::KEY.match?(target) }
           attrs[:call] = targets
-        elsif attrs.keys != [:slot] && !(attrs[:use] && (attrs.keys - %i[use k active]).empty?)
+        elsif attrs.keys != [:slot] && !(attrs[:use] && (attrs.keys - %i[use k active variant style]).empty?)
           fail_at(file, number, "expected one slot, component, or call group")
         end
         attrs

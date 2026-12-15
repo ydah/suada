@@ -126,7 +126,7 @@ The [steps fixture layout](../spec/fixtures/decks/steps/layouts/basic.html) uses
 
 ## Typed components
 
-Use `::: {use=NAME}` to insert a [standard component](standard-components.md). The optional `active` attribute selects the current item in a pipeline, numbered list or [data structure](structures.md). A local template with the same name takes precedence and accepts only `use` and `k`.
+Use `::: {use=NAME}` to insert a [standard component](standard-components.md). The optional `active` attribute selects the current item in a pipeline, numbered list or [data structure](structures.md). Use `variant` and `style` to choose the geometry and appearance of [arrows and shapes](diagrams.md). A local template with the same name takes precedence and accepts only `use` and `k`.
 
 A custom component lives in `components/NAME.html` beside the deck. Its template declares the same slot contracts as a layout. For example, save this template as `components/card.html`.
 

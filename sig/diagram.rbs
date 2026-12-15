@@ -1,0 +1,12 @@
+module Suada
+  module Diagram
+    NAMES: Array[String]
+    DIRECTIONS: Hash[String, String]
+    SHAPES: Hash[String, String]
+
+    def self.render: (Fragment::Component, Mapper::Frame, String, Array[String]) -> String
+    private
+    def self.arrow: (String) -> String
+    def self.shape: (String) -> String
+  end
+end
