@@ -1,3 +1,13 @@
 #stage.blackout::after{content:"";position:absolute;inset:0;background:#000;pointer-events:none}
 #ink polyline{fill:none;stroke:#ff453a;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 #ink circle{fill:#ff453a;stroke:white;stroke-width:2}
+#stage-bar{max-width:110rem;margin:auto;padding-inline:clamp(1rem,3vw,3rem);overflow-wrap:anywhere}
+#forecast{font-variant-numeric:tabular-nums;color:#d7ebff}
+#link-status{margin-left:.8rem;color:#bec4cb;font-size:.875rem}
+#save-warning{color:#ffdc9a}
+#stage-controls summary{cursor:pointer;margin-block:.5rem}
+#stage-controls>div{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-block:.5rem}
+#stage-controls :is(select,input){max-width:100%;font:inherit;background:#292d32;color:inherit;padding:.35rem;border:1px solid #747880;border-radius:.3rem}
+#stage-bar button:disabled{opacity:.65;cursor:default}
+.large-clock #clock{font-size:2rem}
+@media(min-width:651px){.swap main{grid-template-columns:minmax(13rem,1fr) minmax(0,2fr)}.swap main section:first-child{grid-column:2;grid-row:1}.swap main section:nth-child(3){grid-column:2;grid-row:2}}
