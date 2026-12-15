@@ -180,9 +180,11 @@ module Suada
         css_files = checked.resolver.files(:css)
         css = Theme.build(css_files, checked.slides, checked.layouts, keys, tones.to_a, fonts: checked.resolver.font_urls, stylesheets:)
         css += "\n#{CodeComparison::STYLE}" if slides.any? { |slide| slide.html.include?(' data-compare="') }
+        components = checked.slides.flat_map(&:component_layouts).map(&:file)
         Components::STYLES.each_key do |name|
           next unless slides.any? { |slide| slide.html.include?(%( data-suada-style="#{name}")) }
 
+          components << File.join(File.dirname(path), "components")
           css += "\n" + File.read(File.join(__dir__ || raise, "styles", "#{name}.css"))
         end
         fonts = checked.resolver.font_assets
@@ -198,7 +200,6 @@ module Suada
           assets.merge!(plugins.assets)
         end
         layout_partials = checked.layouts.flat_map { |layout| layout.partials.keys }
-        components = checked.slides.flat_map(&:component_layouts).map(&:file)
         inputs = (checked.resolver.inputs + layout_partials + components + assets.values + context.inputs).uniq
         deck = new(path, checked.settings, slides.freeze, css.freeze, assets.freeze, inputs.freeze, checked.layouts, checked.traces,
                    keys.freeze, checked.parsed.plugins, context.edition.selection, context.resolver.origins(checked.slides, path),

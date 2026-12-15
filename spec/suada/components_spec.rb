@@ -121,7 +121,9 @@ RSpec.describe "typed components" do
   it "prefers local templates and reloads newly added overrides" do
     File.write(@deck, "# Page\n::: {use=hero}\n## Welcome\n:::\n")
     session = Suada::Pipeline::Session.new(@deck, preview: true)
-    expect(session.compile.css).to include(".suada-hero")
+    original = session.compile
+    expect(original.css).to include(".suada-hero")
+    expect(original.inputs).to include(File.join(@dir, "components"))
     override = File.join(@dir, "components/hero.html")
     File.write(override, File.read(@card).sub('component="card"', 'component="hero"'))
     local = session.compile
