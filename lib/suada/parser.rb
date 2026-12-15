@@ -26,11 +26,11 @@ module Suada
 
     attr_reader :plugins, :moved
 
-    def initialize(source, settings)
+    def initialize(source, settings, plugins: nil)
       @source = source
       @settings = settings
       @options = { extension: EXTENSIONS, render: { hardbreaks: settings.fetch(:breaks), unsafe: false } }
-      @plugins = Plugins.for(source.path, settings)
+      @plugins = plugins || Plugins.for(source.path, settings)
       unless @plugins.transitions.include?(settings.fetch(:transition))
         raise BuildError.plugin(source.path, settings.dig(:lines, :transition), "unknown transition '#{settings.fetch(:transition)}'")
       end
@@ -38,7 +38,49 @@ module Suada
       @moved = {}
     end
 
-    def slides(cache: nil, errors: Diagnostics::FailFast)
+    def slides(cache: nil, errors: Diagnostics::FailFast, chapters: [], files: {})
+      result = parse_file(cache:, errors:)
+      chapters.each do |source|
+        parts = chapter(source, result.last&.number.to_i, errors:)
+        parts.each { |slide| files[slide.key] = source.path }
+        result.concat(parts)
+      end
+      result.reject! { |slide| slide.settings[:draft] }
+      fail_at(@settings.fetch(:body_start_line), "deck has no visible slides", "add a slide or remove its draft setting") if result.empty? && errors.errors.empty?
+      validate_keys(result, errors)
+      errors.recover { sections(result) } unless result.empty?
+      result
+    end
+
+    def chapter(source, offset = 0, errors: Diagnostics::FailFast)
+      Parser.new(source, @settings.merge(body_start_line: 1), plugins: @plugins).parse_file(offset:, errors:)
+    end
+
+    def sections(slides, settings = @settings)
+      entries = [] #: Array[Manifest::section]
+      slides.each_with_index do |slide, index|
+        next unless slide.settings[:section]
+        if entries.empty? && index.positive?
+          fail_at(slide.line, "the first slide must start a section", "add section and time to the first slide", slide)
+        end
+        entries.last["end"] = index - 1 unless entries.empty?
+        entries << { "name" => slide.settings[:section], "plannedMs" => slide.settings.fetch(:time),
+                     "start" => index, "end" => slides.size - 1 }
+      end
+      settings[:sections] = entries
+      return if entries.empty?
+
+      total = entries.sum { |entry| entry.fetch("plannedMs") }
+      if settings[:time] && settings[:time] != total
+        fail_at(settings[:lines].fetch(:time), "section total does not match deck time",
+                "make the section durations add up to the deck time")
+      end
+      settings[:time] = total
+    end
+
+    protected
+
+    def parse_file(cache: nil, errors: Diagnostics::FailFast, offset: 0)
       first = @settings.fetch(:body_start_line)
       marker = @source.lines.take(first - 1).index { |line| line.match?(InlineSpans::RESERVED) }
       fail_at(marker + 1, "reserved motion marker in source", "remove the private-use character") if marker
@@ -49,7 +91,8 @@ module Suada
       protected_lines = protected_markdown(doc, first)
       boundaries = doc.filter_map { |node| node.source_position[:start_line] - 1 if node.type == :thematic_break }
       result = [] #: Array[Slide]
-      start = number = 0
+      start = 0
+      number = offset
       [*boundaries, lines.length].each do |finish|
         range = lines[start...finish].to_a
         unless range.all? { |line| line.strip.empty? }
@@ -81,10 +124,6 @@ module Suada
         start = finish + 1
       end
       cache&.delete_if { |index, _| index > number }
-      result.reject! { |slide| slide.settings[:draft] }
-      fail_at(first, "deck has no visible slides", "add a slide or remove its draft setting") if result.empty? && errors.errors.empty?
-      validate_keys(result, errors)
-      errors.recover { sections(result) } unless result.empty?
       result
     end
 
@@ -122,6 +161,15 @@ module Suada
         parse_segments(segments, n, fragments, page, notes, callouts, blocks, first - 1, footnotes)
         fragments = carry(steps.fetch(-1).fragments, fragments) if attrs[:carry]
         steps << Step.new(n, start + (chunk.index { |item| !item.strip.empty? } || raise), fragments, callouts, attrs)
+      end
+      names = Set.new
+      steps.each do |step|
+        name = step.number == 1 ? page[:first_step] : step.attrs[:name]
+        next unless name
+        next if /\A[a-z][a-z0-9-]*\z/.match?(name) && names.add?(name)
+
+        raise BuildError.new(kind: :parse, code: "SU0221", file: @source.path, line: step.line - 1, step_number: step.number,
+                             message: "duplicate or invalid step name '#{name}'", help: "use a unique name matching [a-z][a-z0-9-]*")
       end
       key = page[:key] || inferred_key(steps.first.fragments, number)
       Slide.new(key, number, line, steps, notes.freeze, page, footnotes.freeze)
@@ -235,28 +283,6 @@ module Suada
                                message: "duplicate slide key '#{slide.key}'", help:)
         errors.add(error)
       end
-    end
-
-    def sections(slides)
-      entries = [] #: Array[Manifest::section]
-      slides.each_with_index do |slide, index|
-        next unless slide.settings[:section]
-        if entries.empty? && index.positive?
-          fail_at(slide.line, "the first slide must start a section", "add section and time to the first slide", slide)
-        end
-        entries.last["end"] = index - 1 unless entries.empty?
-        entries << { "name" => slide.settings[:section], "plannedMs" => slide.settings.fetch(:time),
-                     "start" => index, "end" => slides.size - 1 }
-      end
-      @settings[:sections] = entries
-      return if entries.empty?
-
-      total = entries.sum { |entry| entry.fetch("plannedMs") }
-      if @settings[:time] && @settings[:time] != total
-        fail_at(@settings[:lines].fetch(:time), "section total does not match deck time",
-                "make the section durations add up to the deck time")
-      end
-      @settings[:time] = total
     end
 
     def fail_at(line, message, help, slide = nil)

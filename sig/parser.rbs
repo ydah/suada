@@ -47,7 +47,7 @@ module Suada
     attr_reader line: Integer?
     attr_reader slide_number: Integer?
     attr_reader slide_key: String?
-    def initialize: (kind: Symbol, message: String, help: String, ?code: String, ?severity: String, ?file: String?, ?line: Integer?, ?slide_number: Integer?, ?slide_key: String?, ?step_number: Integer?) -> void
+    def initialize: (kind: Symbol, message: String, help: String, ?code: String, ?severity: String, ?file: String?, ?line: Integer?, ?slide_number: Integer?, ?slide_key: String?, ?step_number: Integer?, ?related: Array[Span], ?fixes: Array[untyped]) -> void
     def with_slide: (Integer? number, String? key, ?Integer? step_number) -> BuildError
   end
 
@@ -95,7 +95,7 @@ module Suada
 
     private
 
-    def self.relative_file: (BuildError, string) -> Pathname?
+    def self.relative_file: (BuildError | Span, string) -> Pathname?
     def self.github: (BuildError, base_dir: string) -> String
     def self.github_escape: (String) -> String
     def self.sarif: (Array[BuildError], base_dir: string) -> String
@@ -224,7 +224,9 @@ module Suada
       VIDEO: Array[String]
       AUDIO: Array[String]
       def self.element: (String) -> String?
-      def self.new: (Integer, String, String, String, bool) -> Media
+      def self.new: (Integer, String, String, String, bool, ?settings) -> Media
+      def initialize: (line: Integer, alt: String, src: String, element: String, play: bool, ?attrs: settings) -> void
+      attr_reader attrs: settings
       attr_reader line: Integer
       attr_reader alt: String
       attr_reader src: String
@@ -306,9 +308,12 @@ module Suada
     end
 
     attr_reader plugins: Plugins
-    def initialize: (Source source, Hash[Symbol, untyped] settings) -> void
+    def initialize: (Source source, Hash[Symbol, untyped] settings, ?plugins: Plugins?) -> void
     attr_reader moved: Hash[Integer, Slide]
-    def slides: (?cache: cache?, ?errors: Diagnostics::_Errors) -> Array[Slide]
+    def slides: (?cache: cache?, ?errors: Diagnostics::_Errors, ?chapters: Array[Source], ?files: Hash[String, String]) -> Array[Slide]
+    def sections: (Array[Slide], ?settings) -> void
+    def chapter: (Source, ?Integer, ?errors: Diagnostics::_Errors) -> Array[Slide]
+    def parse_file: (?cache: cache?, ?errors: Diagnostics::_Errors, ?offset: Integer) -> Array[Slide]
 
     private
 
@@ -321,7 +326,6 @@ module Suada
     def parse_callout: (SlotFence::Segment, Array[Commonmarker::Node], Integer) -> Fragment::Callout
     def inferred_key: (Array[Fragment::part], Integer) -> String
     def validate_keys: (Array[Slide], Diagnostics::_Errors) -> void
-    def sections: (Array[Slide]) -> void
     def fail_at: (Integer, String, String, ?Slide?) -> bot
 
     module SourceLines
