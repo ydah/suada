@@ -55,6 +55,7 @@ def write_page(file, title, content, section:, nav: "")
       <title>#{title} | Suada</title>
       <link rel="icon" href="#{root}suada.svg" type="image/svg+xml">
       <link rel="stylesheet" href="#{root}landing.css">
+      #{'<link rel="stylesheet" href="../examples.css">' if file == "docs/components.html"}
       <script defer src="#{root}search.js"></script>
     </head>
     <body>

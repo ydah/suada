@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "commonmarker"
 require "json"
 require "nokogiri"
 require "open3"
@@ -90,10 +91,22 @@ RSpec.describe "the documentation site" do
     titles = chapter.css("h2").map(&:text)
     expect(titles).not_to be_empty
     expect(chapter.css('pre[lang="markdown"] + iframe').map { |frame| frame["title"] }).to eq(titles)
+    windows = chapter.css(".example-window")
+    expect(windows.size).to eq(titles.size)
+    expect(windows.map { |window| window.at_css(".show-preview input[checked]")["name"] }.uniq.size).to eq(titles.size)
+    source = File.read(File.expand_path("../../docs/components.md", __dir__))
+    markdown = Nokogiri::HTML5.fragment(Commonmarker.to_html(source, plugins: { syntax_highlighter: nil }))
+    expect(windows.css("pre code").map(&:text)).to eq(markdown.css('pre[lang="markdown"] code').map(&:text))
+    windows.each do |window|
+      expect(window.at_css(".show-code input")["name"]).to eq(window.at_css(".show-preview input")["name"])
+    end
     embeds = chapter.css("iframe").map { |frame| frame["srcdoc"] }
     expect(page("reference/manual.html").css("#components iframe").map { |frame| frame["srcdoc"] }).to eq(embeds)
     slides = embeds.map do |html|
-      payload = JSON.parse(Nokogiri::HTML5(html).at_css("#suada-deck").text)
+      viewer = Nokogiri::HTML5(html)
+      payload = JSON.parse(viewer.at_css("#suada-deck").text)
+      count = payload.fetch("slides").first.fetch("steps")
+      expect(viewer.css("button[data-to]").size).to eq(count > 1 ? 2 : 0)
       expect(payload.fetch("slideCount")).to eq(1)
       payload.fetch("slides").first
     end

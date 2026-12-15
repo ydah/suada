@@ -160,8 +160,3 @@ form button, small { color: var(--muted); }
   article table td { min-width: 9rem; }
   article table td:last-child { min-width: 13rem; }
 }
-
-article:has(iframe) { container-type: inline-size; }
-article:has(iframe) pre { white-space: pre-wrap; }
-.example-preview { display: block; border: 0; width: 100%; height: 56.25cqw; border-radius: .5rem; outline: 1px solid var(--line); }
-.with-controls { height: calc(56.25cqw + 48px); }

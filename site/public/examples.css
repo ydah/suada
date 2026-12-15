@@ -1,0 +1,78 @@
+.example-window {
+  position: relative;
+  container-type: inline-size;
+  margin-block: 1.35rem 2rem;
+  overflow: hidden;
+  border: 1px solid #d7deea;
+  border-radius: .85rem;
+  background: #fff;
+  box-shadow: 0 2px 4px #18285408;
+}
+.example-switch, .example-switch label { display: flex; align-items: center; }
+.example-switch {
+  position: absolute;
+  top: 0;
+  left: 1rem;
+  gap: 1.25rem;
+  font: 550 .9rem system-ui, sans-serif;
+  color: #505d75;
+}
+.example-switch label {
+  position: relative;
+  gap: .45rem;
+  height: 52px;
+  box-sizing: border-box;
+  border-block: 2px solid transparent;
+  cursor: pointer;
+}
+.example-switch svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.example-switch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.example-switch label:hover, .example-switch label:has(:checked) { color: #243fc0; }
+.example-switch label:has(:checked) { border-bottom-color: currentColor; }
+.example-switch label:has(:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset: 6px -5px;
+  outline: 2px solid #243fc0;
+  border-radius: .25rem;
+}
+.example-preview { display: block; width: 100%; height: calc(58cqw + 52px); border: 0; }
+.example-window pre {
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #f6f8fc;
+  margin: 52px 0 0;
+  min-height: 58cqw;
+  border: 0;
+  border-top: 1px solid #dce1ed;
+  border-radius: 0;
+  padding: clamp(1rem, 4cqw, 1.7rem);
+  color: #25304a;
+  line-height: 1.55;
+}
+.example-window :is(.gh, .gu, .gs) { color: #243fc0; font-weight: 650; }
+.example-window :is(.sb, .s, .s1, .s2, .nl) { color: #056754; }
+.example-window .ge { font-style: italic; }
+@media screen {
+  .example-window:has(.show-preview :checked) pre,
+  .example-window:has(.show-code :checked) iframe { display: none; }
+  .example-window:has(.show-code :checked)::before {
+    content: "deck.md";
+    position: absolute;
+    top: 0;
+    right: 1rem;
+    color: #505d75;
+    font: .825rem/52px ui-monospace, monospace;
+  }
+}
+@container (max-width: 26rem) {
+  .example-switch { left: .75rem; gap: .85rem; font-size: .83rem; }
+  .example-switch svg { display: none; }
+}
+@media print {
+  .example-window { overflow: visible; border: 0; box-shadow: none; }
+  .example-switch { display: none; }
+  .example-window pre { min-height: 0; margin: 0 0 .75rem; }
+  .example-preview { height: 56.25cqw; break-inside: avoid; }
+}

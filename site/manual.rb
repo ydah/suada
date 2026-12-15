@@ -59,14 +59,11 @@ def write_manual(path, chapters)
       td,th { padding:.5em; border-bottom:1px solid #ccd1e0; text-align:left; vertical-align:top }
       th { border-bottom-color:#121934 }
       tbody th { white-space:nowrap }
-      article:has(iframe) { container-type:inline-size }
-      .example-preview { display:block; border:0; width:100%; height:56.25cqw; break-inside:avoid }
-      .with-controls { height:calc(56.25cqw + 48px) }
+      #{ROOT.join("site/public/examples.css").read}
       @page { margin:17mm }
       @media print {
         body { padding:0; max-width:none; font-size:10pt; line-height:1.4 }
         article { break-before:page }
-        .with-controls { height:56.25cqw }
         article h2 { margin-top:0 }
         tr,pre { break-inside:avoid }
         a { color:inherit }

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "rouge"
+
 # Build each example in isolation so it can't rely on another example's files.
 def component_preview(title, blocks)
   Dir.mktmpdir("suada-example") do |dir|
@@ -26,12 +28,36 @@ def component_preview(title, blocks)
 
     path = root.join("example.html")
     Suada::Emitter::Static.single_file(deck, path.to_s)
-    # Reserve a control strip below the canvas so the viewer never covers the example.
-    controls = deck.slides.first.steps.length > 1
-    css = controls ? "#stage{bottom:48px}nav{inset:auto 0 0;justify-content:center;height:48px}" : "nav{display:none}"
-    html = path.read.sub("</style>", "#{css} @media print{nav{display:none}#stage{bottom:0}}</style>")
-    [html, controls]
+    viewer = Nokogiri::HTML5(path.read)
+    toolbar = Nokogiri::HTML5.fragment(File.read(File.join(__dir__, "preview.html")))
+    toolbar.css("[data-to], #step").remove if deck.slides.first.steps.one?
+    viewer.at_css("head").add_child(toolbar.at_css("style"))
+    viewer.at_css("nav").replace(toolbar)
+    viewer.to_html
   end
+end
+
+def example_window(heading, blocks)
+  group = "example-#{heading['id']}"
+  window = Nokogiri::HTML5.fragment(<<~HTML).at_css(".example-window")
+    <div class="example-window">
+      <div class="example-switch" role="radiogroup" aria-label="#{CGI.escapeHTML(heading.text)} view">
+        <label class="show-preview"><input type="radio" name="#{group}" checked>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3M8 21h8"/></svg>Preview</label>
+        <label class="show-code"><input type="radio" name="#{group}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>Code</label>
+      </div>
+      <iframe class="example-preview" loading="lazy"></iframe>
+    </div>
+  HTML
+  frame = window.at_css("iframe")
+  frame["title"] = heading.text
+  frame["srcdoc"] = component_preview(heading.text, blocks)
+  source = blocks.last
+  code = source.at_css("code")
+  code.inner_html = Rouge::Formatters::HTML.new.format(Rouge::Lexers::Markdown.new.lex(code.text))
+  frame.add_previous_sibling(source.dup)
+  source.replace(window)
 end
 
 def embed_components(fragment)
@@ -41,12 +67,6 @@ def embed_components(fragment)
       raise "Expected optional HTML or CSS followed by one Markdown example in #{heading.text}"
     end
 
-    frame = Nokogiri::XML::Node.new("iframe", fragment.document)
-    frame["title"] = heading.text
-    html, controls = component_preview(heading.text, blocks)
-    frame["class"] = controls ? "example-preview with-controls" : "example-preview"
-    frame["srcdoc"] = html
-    frame["loading"] = "lazy"
-    blocks.last.add_next_sibling(frame)
+    example_window(heading, blocks)
   end
 end
