@@ -132,3 +132,15 @@ suada trace addition.json --key addition -o addition.md
 ```
 
 To package the adapter separately, run `gem build suada-sum-trace.gemspec` from the adapter directory. Keep parser-specific dependencies and checks for valid reductions in the adapter.
+
+### Keep a recorded result for a live Ruby demo
+
+Enable the [Ruby WASM plugin](api.md#experimental-plugins) and supply its local reactor as usual. Include a short recorded value in the fence.
+
+````markdown
+```ruby {run recorded='42'}
+puts 6 * 7
+```
+````
+
+**Show recording** cancels a pending run and labels the saved result. **Reset** clears the result and cancels any pending run. The recorded text is part of the distributed HTML. Omit the attribute to keep only **Run Ruby**.
