@@ -14,9 +14,9 @@
 <p align="center">
   <a href="https://ydah.github.io/suada/">Try the live demo</a> ·
   <a href="#start-a-talk">Quick start</a> ·
-  <a href="docs/syntax.md">Slide syntax</a> ·
-  <a href="#present-and-distribute">CLI</a> ·
-  <a href="#ruby-api">Ruby API</a>
+  <a href="https://ydah.github.io/suada/docs/">Guides</a> ·
+  <a href="https://ydah.github.io/suada/reference/">Reference manual</a> ·
+  <a href="https://ydah.github.io/suada/gallery/">Examples</a>
 </p>
 
 ## Start a talk

@@ -44,6 +44,14 @@ Run the relevant Chrome benchmark with `bundle exec ruby spec/bench/NAME.rb`. Re
 
 For plugin tests, point `SUADA_MERMAID_JS` and `SUADA_RUBY_WASM` at the [local runtimes](docs/api.md#experimental-plugins). For recording changes run `node --test lib/suada/examples/recording/recording.test.cjs` and `bundle exec ruby lib/suada/examples/recording/smoke.rb`.
 
+## Preview the documentation
+
+Run `bundle exec ruby site/build.rb tmp/site`, then `bundle exec ruby -rwebrick -e 'WEBrick::HTTPServer.new(Port: 8000, BindAddress: "127.0.0.1", DocumentRoot: "tmp/site").start'`.
+Open [the local site](http://127.0.0.1:8000/). Rebuild after editing the source.
+
+Edit the Markdown in `docs/`. Register new pages in `GUIDES` or `REFERENCE` in [the site builder](site/build.rb). The builder generates the menu, search index and printable reference manual. The diagnostic list comes from `Suada::Diagnostics::EXPLANATIONS`.
+Run `bundle exec rspec spec/integration/site_spec.rb` to check links and command coverage. The [Pages workflow](.github/workflows/pages.yml) deploys changes on `main`.
+
 ## Release Suada
 
 Run the package check on a trusted local build. It uses temporary gem paths and cached dependency archives. Keep the local platform's Ruby build tools available. The browser pass adds Ferrum and checks each installed example over HTTP and file URLs.

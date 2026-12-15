@@ -1,6 +1,6 @@
 # Make a deck
 
-Install Suada with Ruby 3.4 or later, then create and preview a deck.
+With Ruby 3.4 or later, install the latest release from RubyGems and preview your first deck.
 
 ```sh
 gem install suada
@@ -8,6 +8,8 @@ suada new demo --theme light
 cd demo
 suada preview deck.md
 ```
+
+These guides follow the `main` branch. Run `suada version` to check the installed release. To try unreleased features, add `gem "suada", github: "ydah/suada", branch: "main"` to your Gemfile, run `bundle install` and prefix the commands with `bundle exec`.
 
 Open `deck.md` in your editor. A line containing `---` between two paragraphs starts a new slide. Put `+++ {carry}` before content you want to reveal with the next key press.
 
