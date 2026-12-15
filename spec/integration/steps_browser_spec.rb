@@ -328,6 +328,66 @@ RSpec.describe "step navigation in the browser" do
     expect(@page.evaluate("root.querySelector('.suada-call').getBoundingClientRect().right <= root.host.getBoundingClientRect().right")).to be(true)
   end
 
+  it "keeps competing callouts inside the frame and off one another" do
+    File.write(File.join(@dir, "intro.html"), <<~HTML)
+      <section class="suada-slide" data-step="1">
+        <div data-k="target" style="width:40px">top</div>
+        <div class="suada-call" data-on="target" style="width:150px">first</div>
+        <div class="suada-call" data-on="target" style="width:150px">second</div>
+      </section>
+    HTML
+    @page.go_to("#{@url}/")
+    wait_for { @page.evaluate("location.hash") == "#intro" }
+    @page.evaluate("window.root = document.querySelector('#stage .suada-host').shadowRoot")
+    wait_for { @page.evaluate("!!root.querySelector('.suada-call')?.style.top") }
+    expect(@page.evaluate(<<~JS)).to be(true)
+      (() => {
+        const [one, two] = Array.from(root.querySelectorAll('.suada-call'), el => el.getBoundingClientRect());
+        return one.top >= root.querySelector('[data-k=target]').getBoundingClientRect().bottom &&
+          two.top >= one.bottom && two.bottom <= root.host.getBoundingClientRect().bottom;
+      })()
+    JS
+  end
+
+  it "syncs focus zoom, restores the frame on release and return and outlines under reduced motion" do
+    File.write(File.join(@dir, "intro.html"), <<~HTML)
+      <section class="suada-slide" data-step="1"><h1>Opening</h1></section>
+      <section class="suada-slide" data-step="2" data-transition="cut">
+        <pre data-k="block" style="padding:105px"><code><span class="suada-code-line" data-dim>old</span>
+        <span class="suada-code-line">new</span></code></pre>
+      </section>
+    HTML
+    @page.go_to("#{@url}/presenter.html#intro/2")
+    audience = open_audience("#intro/2")
+    both = [@page, audience]
+    both.each do |page|
+      page.evaluate("window.frame = document.querySelector('#stage .suada-host').shadowRoot.querySelector('.suada-frame')")
+    end
+    zoomed = "frame.getBoundingClientRect().width > frame.getRootNode().host.getBoundingClientRect().width * 1.5"
+    @page.keyboard.type("z")
+    wait_for { both.all? { |page| page.evaluate(zoomed) } }
+    @page.at_css("#focus-zoom").click
+    wait_for { both.none? { |page| page.evaluate(zoomed) } }
+    @page.keyboard.type("z")
+    wait_for { audience.evaluate(zoomed) }
+    @page.at_css("#clear-ink").click
+    expect(@page.evaluate(zoomed)).to be(true)
+    @page.command("Page.bringToFront")
+    @page.execute("document.querySelector('#stage').style.width = '85%'")
+    wait_for { both.none? { |page| page.evaluate(zoomed) } }
+    @page.keyboard.type("z")
+    wait_for { audience.evaluate(zoomed) }
+    @page.keyboard.type(:left)
+    wait_for { both.all? { |page| page.evaluate("location.hash") == "#intro" } }
+    expect(both.any? { |page| page.evaluate(zoomed) }).to be(false)
+    @page.command("Emulation.setEmulatedMedia", features: [{name: "prefers-reduced-motion", value: "reduce"}])
+    @page.keyboard.type(:right)
+    wait_for { @page.evaluate("location.hash") == "#intro/2" }
+    @page.keyboard.type("z")
+    expect(@page.evaluate(zoomed)).to be(false)
+    expect(@page.evaluate("getComputedStyle(frame.querySelector('.suada-code-line:not([data-dim])')).outlineStyle")).to eq("solid")
+  end
+
   it "measures marker ink for whole clusters across text nodes" do
     File.write(File.join(@dir, "intro.html"), <<~HTML)
       <section class="suada-slide" data-step="1" style="font:40px Arial;--suada-mark-padding:0">
