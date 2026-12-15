@@ -66,7 +66,7 @@ suada export handout deck.md --edition web --steps keyframes -o selected.pdf
 
 Keep `comparison.json` private. It includes both editions. Serve only `dist/web` over HTTP. Open `read.html` to search Japanese substrings or identifiers and jump to the corresponding step. Link to or embed `index.html#parse/@shift-plus`. The share card uses the selected opening slide when Chrome generates a cover. Use `--single-file talk.html --reader` without `--base-url` for a portable copy.
 
-A configured project requires a public edition for publish. Suada checks the exact file inventory and the private receipt under `.suada/builds` before delegating. The example command only prints a message locally. If verification fails, rebuild into a clean directory, review it and run the check again. Preserve the last verified directory for rollback. Keep `.suada/` outside the distribution.
+A configured project requires a public edition for publish. Suada checks the exact file inventory and the private receipt under `.suada/builds` before delegating. The example command only prints a message locally. If verification fails, rebuild into a clean directory, review it and run the check again. Restore the last verified directory as a unit if you need to roll back. Older versions of Suada ignore edition filters and can publish the entire manuscript. Keep `.suada/` outside the distribution.
 
 Bundle export stages all requested formats before installing a new directory. Its `contents.json` lists payload sizes, slide keys, final steps, declared CSS fonts and asset credits. Pass `--licenses credits.json` with a JSON object such as `{"figures/tree.svg":"CC BY 4.0, Artist, https://example.org/tree"}`. Only values for included assets are exported. A null entry means the credit still needs review. Font declarations do not establish which system font rendered or grant redistribution rights.
 
@@ -81,4 +81,12 @@ suada export video deck.md --edition web --run RUN_ID --fps 30 \
   --audio voice.wav --captions cues.json --chapters -o talk.mp4
 ```
 
-Use an explicitly approved local audio track starting at zero, within one frame of the recorded duration. Install FFmpeg and ffprobe. Supply ordered, non-overlapping caption intervals in milliseconds such as `[{"startMs":0,"endMs":400,"text":"Start"}]`. The optional sidecars are `talk.vtt` and `talk.chapters.vtt`. Choose unused names. The exporter reconstructs visits, pauses and blackouts. It cannot replay live drawing, an interpreter session or a media playhead. Review [local retakes](recording.md) when the recording itself matters.
+Use an explicitly approved local audio track starting at zero, within one frame of the recorded duration. Install FFmpeg and ffprobe. Supply ordered, non-overlapping caption intervals in milliseconds such as `[{"startMs":0,"endMs":400,"text":"Start"}]`. The optional sidecars are `talk.vtt` and `talk.chapters.vtt`. Choose unused names. The exporter reconstructs visits, pauses and blackouts. It cannot replay live drawing, an interpreter session or a media playhead.
+
+## Retake a section locally
+
+Open the bundled [recording example](../lib/suada/examples/recording/index.html) in a Chromium browser with WebM support. In the copied example use `recording/index.html`. This experiment records frames from a selected local projection video onto a 1280×720 canvas. Check that video for private material first.
+
+1. Select the video, seek to the start and enter a chapter title and optional caption. Enable **Include microphone** only for narration.
+2. Choose **Record section**, then **Stop take**. To replace a section, select it under **Take**, seek and use **Record replacement**. Subsequent chapter and caption times adjust to the new duration.
+3. Choose **Combine sections**. Keep the tab visible during real-time playback. Check for audio drift and download the WebM and WebVTT files before closing the tab. Recordings stay in memory.

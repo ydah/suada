@@ -1,18 +1,6 @@
 # Source excerpts and traces
 
-The bundled [parser talk](../lib/suada/examples/deck.md) uses a real Ruby excerpt and a six-step trace. Copy the whole example directory before experimenting so the Markdown, assets, and configuration stay together.
-
-```sh
-cp -R "$(gem which suada | sed 's|suada.rb$|suada/examples|')" parser-talk
-cd parser-talk
-suada trace expr.json --key parse -o parse.md
-suada check deck.md --edition stage
-suada snippets deck.md --check
-suada snippets deck.md --update
-suada preview deck.md --edition stage
-```
-
-The first check of an unpinned excerpt reports an addition and returns 1. Review the displayed file and lines before updating the lock.
+The [parser walkthrough](editions.md) includes a Ruby excerpt and a six-step trace. Copy that example to try the commands below.
 
 ## Quote a file
 
@@ -124,7 +112,7 @@ Each row becomes a step with a bar, a measurement table, and a highlighted code 
 
 ### Produce traces outside Suada
 
-The [example adapter gem](../lib/suada/examples/adapter) accepts two unsigned integers separated by a plus sign. It records shifts and reductions in the same format as the hand-written example. From the copied example directory, run the following commands.
+The [example adapter gem](../lib/suada/examples/adapter/suada-sum-trace.gemspec) accepts two unsigned integers separated by a plus sign. It records shifts and reductions in the same format as the hand-written example. From the copied example directory, run the following commands.
 
 ```sh
 ruby adapter/lib/suada-sum-trace.rb "17 + 17" > addition.json
@@ -154,7 +142,3 @@ The file `en.md.suada-translation.lock` stores digests of titles, visible text a
 ## Rename a slide across editions
 
 Open the root deck in an editor connected to `suada lsp`. Rename an explicit slide key to preview coordinated edits to chapter links, edition settings, replacement manuscripts and local CSS selectors, including edition-specific stylesheets. The server uses open documents in preference to disk copies. Clients that support versioned edits can reject stale changes. Suada refuses a conflicting key, including one inferred from another chapter's heading.
-
-## Check a plugin's print fallback
-
-Run `suada plugin-test deck.md` on a deck that exercises the plugin. The static check uses Chrome's print styles to verify page order, slide keys, step numbers, visible text in populated slots and decoded images. Audio and video must have been replaced with static content. Review the printed pages as well, since a visible fallback can still omit important details.

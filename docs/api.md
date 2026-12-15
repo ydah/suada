@@ -78,7 +78,7 @@ Declare supported outputs once with `plugin.supports`. The standard names are `h
 
 Register an additional file with `plugin.asset(path)`. Only `plugin.asset(path, public: true)` and runtime modules are automatically packaged for public editions. Review these files for private data, even when some slides are excluded.
 
-Run `suada plugin-test deck.md` on a small deck with your plugin enabled. It requires Chrome and returns JSON with plugin versions and check results. The browser visits every step and revisits the first in normal, reduced motion and single-file modes. See the [print fallback checks](sources.md#check-a-plugins-print-fallback) for page order, visible content and images. Also verify your plugin's expected text, behavior and appearance in its own tests.
+Run `suada plugin-test deck.md` on a small deck with your plugin enabled. It requires Chrome and returns JSON with plugin versions and check results. The browser visits every step and revisits the first in normal, reduced motion and single-file modes. The print check verifies page order, visible text, decoded images and static media alternatives. Also verify your plugin's expected text, behavior and appearance in its own tests.
 
 ## Compatibility defaults
 

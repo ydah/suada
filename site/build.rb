@@ -12,7 +12,8 @@ ROOT = Pathname(__dir__).join("..").expand_path
 OUT = Pathname(ARGV.fetch(0, "_site")).expand_path
 DOCS = {
   "tutorial" => "Tutorial", "syntax" => "Syntax and layouts", "motion-catalog" => "Motion",
-  "api" => "API", "recipes" => "Recipes", "compatibility" => "Compatibility", "e2e-checklist" => "Rehearsal"
+  "sources" => "Sources and traces", "inspection" => "Inspection", "stage" => "Rehearsal",
+  "editions" => "Editions and delivery", "recipes" => "Recipes", "api" => "API", "compatibility" => "Compatibility"
 }.freeze
 THEMES = {
   "light" => ["Light", "A light canvas for everyday decks."],
@@ -80,6 +81,12 @@ DOCS.each do |name, title|
   write_page(OUT.join("docs/#{name}.html"), title, html, nav:)
   write_page(OUT.join("docs/index.html"), title, html, nav:) if name == "tutorial"
 end
+
+OUT.join("docs/e2e-checklist.html").write(<<~HTML)
+  <!doctype html><html lang="en"><meta charset="utf-8"><title>Venue checklist</title>
+  <meta http-equiv="refresh" content="0;url=stage.html#check-the-venue">
+  <a href="stage.html#check-the-venue">Venue checklist</a></html>
+HTML
 
 Dir.mktmpdir("suada-themes") do |dir|
   THEMES.each_key do |theme|

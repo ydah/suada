@@ -34,8 +34,6 @@ Edit `deck.md` and save to see your changes. Use the arrow keys to advance. Suad
 
 ## Build a technical talk
 
-See [changes in 1.1.0](docs/changes-1.1.md) for compatibility, experiments and rollback.
-
 Try the [Japanese parser walkthrough](docs/editions.md). Generate steps from a trace, follow a Ruby excerpt through edits, rehearse a shorter route and share a searchable public edition. Keep the stage and public outputs separate. A skipped slide still ships unless you exclude it from the selected edition.
 
 - [Source excerpts, traces and translations](docs/sources.md)

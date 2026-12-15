@@ -32,10 +32,27 @@ Install Chrome or Chromium. Include the browser examples in the default checks.
 SUADA_BROWSER_TEST=1 bundle exec rake
 ```
 
-Use the [motion catalog](docs/motion-catalog.md) for animation and reduced-motion cases. Follow the [end-to-end checklist](docs/e2e-checklist.md) for a change that affects preview, presentation, or distribution. See the [architecture overview](ARCHITECTURE.md) to find the compiler stage or browser module that owns the behavior.
+Use the [motion catalog](docs/motion-catalog.md) to compare animated and reduced-motion states. Check [projection and recovery](docs/stage.md#check-the-venue) on the target equipment. The [architecture overview](ARCHITECTURE.md) identifies the compiler stage or browser module that owns each behavior.
+
+Run the relevant Chrome benchmark with `bundle exec ruby spec/bench/NAME.rb`. Record the commit, OS, Ruby and Chrome versions, fonts and display scale when comparing runs.
+
+| Name | What it checks |
+| --- | --- |
+| `preview` | 100 source saves on a 300-slide deck. The correct text and highlight must settle within 300 ms at p95. |
+| `navigation` | 10,000 operations over 3,000 states, including reconnection. Check retained nodes, heap and stale frames. |
+| `recovery` | 20 forced restarts. Check the restored position, a black audience window before approval and a paused clock. |
+
+For plugin tests, point `SUADA_MERMAID_JS` and `SUADA_RUBY_WASM` at the [local runtimes](docs/api.md#experimental-plugins). For recording changes run `node --test lib/suada/examples/recording/recording.test.cjs` and `bundle exec ruby lib/suada/examples/recording/smoke.rb`.
 
 ## Release Suada
 
-Build the gem with `bundle exec rake build` and test the packaged CLI from a fresh project. After the release commit's checks pass on `main`, publish it through the [Release workflow](.github/workflows/release.yml).
+Run the package check on a trusted local build. It uses temporary gem paths and cached dependency archives. Keep the local platform's Ruby build tools available. The browser pass adds Ferrum and checks each installed example over HTTP and file URLs.
 
-Record the [compatibility checks](docs/compatibility.md), run the [venue rehearsal checks](docs/e2e-checklist.md) for presentation changes, and verify the bundled themes and plugins with the packaged CLI.
+```sh
+bundle exec rake build
+candidate="pkg/suada-$(bundle exec exe/suada version).gem"
+bundle exec ruby spec/bench/package.rb "$candidate"
+SUADA_BROWSER_TEST=1 bundle exec ruby spec/bench/package.rb "$candidate"
+```
+
+Record the package SHA-256 and [compatibility results](docs/compatibility.md). Verify the installed CLI, trace, both editions, detour, paused recovery, short route and local publish check. After the release commit passes CI on `main`, publish it through the [Release workflow](.github/workflows/release.yml).

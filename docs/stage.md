@@ -70,20 +70,10 @@ With `--follow-edition web`, send the **Follow** link to readers. The server com
 
 Omit the two flags to disable the extra roles and links. Omit `--remote` to keep the server on the presentation computer.
 
-## Navigation stress test
+## Check the venue
 
-Run `bundle exec ruby spec/bench/navigation.rb` with Chrome and Ferrum. The test generates 1,000 slides with three steps each. It first simulates a disconnect during a request for an uncached slide, then races two requests on reconnection. It walks all 3,000 states and mixes previous, next and seeded random jumps for a total of 10,000 operations. Each operation checks the Ruby session and Chrome viewer against an independent expected position. The check requires a single active slide in the frame with matching key, step and body text. Chrome runs with reduced motion.
-
-On 2026-12-15, the working tree based on `c5b658f` passed with zero position or stale-frame failures. This was one local run on macOS 26.3, Apple M4 Pro, Ruby 3.4.13, headless Chrome 159, system-ui, 1280×720 at scale 1. The input SHA-256 was `949af7d703ac2a59c248ba794edc624863b5394a5719b5078d23ad53df97f33b`. The first position check finished 53.5 ms after navigation began.
-
-| Operations | p95 for the last 1,000 (ms) | Retained nodes | JS heap after GC (bytes) |
-| ---: | ---: | ---: | ---: |
-| 1,000 | 2.5 | 17,864 | 1,068,624 |
-| 2,000 | 2.1 | 35,407 | 1,099,892 |
-| 3,000 | 2.0 | 53,056 | 1,106,644 |
-| 5,000 | 0.1 | 53,056 | 1,150,588 |
-| 10,000 | 0.1 | 53,056 | 1,157,056 |
-
-The viewer caches each fetched slide. The retained node count stopped growing once the first pass finished. Heap usage increased by 6,468 bytes over the final 5,000 operations, then stayed constant across seven idle collections. Longer runs may expose other growth. Timings cover the browser navigation promise on loopback. Physical display latency, LAN propagation, animated transitions and server memory require separate measurements.
-
-The existing `spec/bench/compile.rb` benchmark ran five alternating trials on 300 slides against the same base commit. The current median was 300.7 ms (261.2–376.7), compared with 266.5 ms (256.4–286.2) for the baseline. The median for a single warm edit was 25.4 ms (25.0–33.2). The HTML hashes matched.
+1. Run the [offline checks](inspection.md#preflight-and-offline-checks) at the projector resolution. Keep a single HTML and an all-steps PDF on the presentation computer.
+2. Open the audience window on the projector and press **F**. Check the edges and the smallest code from the back row. Verify that presenter notes stay on the laptop.
+3. Test sound, captions and **M** for the fallback image. Try the clicker, reverse a step, then toggle **B** for blackout.
+4. If you use a remote, disconnect it, advance locally and reconnect. Confirm the remote returns to the current step and blackout state. Check that the network is trusted before opening any presenter links.
+5. Rehearse [recovery](#recover-after-an-interruption) before the audience arrives. Check the backup files with networking off.

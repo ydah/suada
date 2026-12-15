@@ -22,7 +22,7 @@ suada export png deck.md -o images --steps all
 suada export video deck.md -o talk.mp4 --fps 30 --hold 1.5s
 ```
 
-Use `--notes` when a PDF, handout or PowerPoint file is for private use and should include speaker notes. Install the `rubyzip` gem for PowerPoint and FFmpeg for video or GIF output. Serve the output of `suada build` over HTTP, or open a single HTML file directly.
+For a project with multiple editions, [select the public edition](editions.md#select-the-content-first) explicitly. Use `--notes` only for private PDF, handout or PowerPoint files that need speaker notes. Install the `rubyzip` gem for PowerPoint and FFmpeg for video or GIF output. Serve the output of `suada build` over HTTP, or open a single HTML file directly.
 
 ## Show errors in a pull request
 
@@ -32,7 +32,7 @@ Run the check in a GitHub Actions job after checkout and Ruby setup.
 - run: bundle exec suada check slides/deck.md --format github
 ```
 
-The check exits with status 1 when there are diagnostics. `--format sarif` produces a report for SARIF tools.
+Build errors return status 1. Warnings alone leave lint and preflight at status 0. `--format sarif` produces a report for SARIF tools.
 
 ## Upgrade an older deck
 
