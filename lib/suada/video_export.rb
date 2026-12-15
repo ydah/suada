@@ -5,35 +5,109 @@ require "tempfile"
 require "tmpdir"
 require "uri"
 require_relative "browser_output"
+require_relative "video_tracks"
 
 module Suada
   module VideoExport
+    Visit = Data.define(:index, :step, :frames, :direction, :blackout)
+
+    def self.visits(deck, id, fps)
+      raise UsageError, "invalid run ID" unless /\A[0-9a-f]{32}\z/.match?(id)
+      parent = File.join(File.dirname(deck.path), ".suada")
+      root = File.join(parent, "runs")
+      dir = File.join(root, id)
+      meta = File.join(dir, "meta.json")
+      log = File.join(dir, "events.jsonl")
+      invalid_run("unsafe run path") if [parent, root, dir, meta, log].any? { |p| File.symlink?(p) }
+      data = JSON.parse(File.read(meta))
+      events = File.readlines(log).map { |line| JSON.parse(line) }
+      unless data.is_a?(Hash) && data["version"] == "suada.run/1" && data["sessionId"] == id && data["ended"] &&
+             data["steps"].is_a?(Hash) && events.all? { |e| e.is_a?(Hash) } && events.first&.fetch("kind", nil) == "start" &&
+             events.last&.fetch("kind", nil) == "stop" && events.first["atMs"] == 0
+        invalid_run("incomplete recording")
+      end
+      invalid_run("recording uses different rendering settings") unless data["renderingDigest"] == deck.rendering_digest
+      previous_ms = 0
+      positions = deck.slides.to_h { |s| [s.key, s] }
+      timeline = events.map.with_index do |event, i|
+        key, number, ms = event.values_at("key", "step", "atMs")
+        slide = positions[key]
+        unless event["seq"] == i + 1 && ms.is_a?(Integer) && ms >= previous_ms && [true, false].include?(event["blackout"]) &&
+               slide && number.is_a?(Integer) && number.between?(1, slide.steps.size) && data["steps"][key].is_a?(Array) &&
+               data["steps"][key][number - 1] == Digest::SHA256.hexdigest(slide.steps.fetch(number - 1).html)
+          invalid_run("unavailable or changed visit #{key}/#{number} at #{ms} ms")
+        end
+        previous_ms = ms
+        [slide.index, number, ((ms * fps) + 500) / 1000, event["blackout"]] #: [Integer, Integer, Integer, bool]
+      end
+      prior = nil #: Visit?
+      timeline.each_cons(2).map do |pair|
+        index, step, start, blackout = pair.fetch(0)
+        frames = pair.fetch(1).fetch(2) - start
+        invalid_run("non-monotonic visit time") if frames.negative?
+        direction = 0
+        if prior && !prior.blackout && !blackout
+          if index == prior.index && (step - prior.step).abs == 1
+            direction = step - prior.step
+          elsif index == prior.index + 1 && prior.step == deck.slides.fetch(prior.index).steps.size && step == 1
+            direction = 1
+          elsif index == prior.index - 1 && step == deck.slides.fetch(index).steps.size && prior.step == 1
+            direction = -1
+          end
+        end
+        prior = Visit.new(index, step, frames, direction, blackout)
+      end
+    rescue SystemCallError, JSON::ParserError => e
+      invalid_run(e.message)
+    end
+
+    def self.invalid_run(message)
+      raise BuildError.new(kind: :asset, code: "SU0904", message:, help: "record a completed run with matching slides in the selected edition")
+    end
+
     CODECS = {
       ".mp4" => %w[-c:v libx264 -crf 18 -pix_fmt yuv420p -vf pad=ceil(iw/2)*2:ceil(ih/2)*2 -movflags +faststart],
       ".webm" => %w[-c:v libvpx-vp9 -b:v 0 -crf 23],
       ".gif" => %w[-c:v gif -loop 0]
     }.freeze
 
-    def self.write(deck, path, out, fps:, hold:)
+    def self.write(deck, path, out, fps:, hold:, run: nil, audio: nil, captions: nil, chapters: false)
       extension = File.extname(out).downcase
       codec = CODECS.fetch(extension) { raise UsageError, "video output must end in .mp4, .webm, or .gif" }
       raise UsageError, "video fps and hold must be positive" unless fps.positive? && hold.finite? && hold.positive?
 
+      raise UsageError, "GIF cannot include audio" if extension == ".gif" && audio
+      raise UsageError, "audio and timed text require --run" if !run && (audio || captions || chapters)
+      sides = {} #: Hash[String, String]
+      if run
+        recorded = visits(deck, run, fps)
+        tracks = VideoTracks.new(deck, recorded, fps, audio:, captions:)
+        stem = out.delete_suffix(File.extname(out))
+        sides["#{stem}.vtt"] = tracks.captions.to_s if captions
+        sides["#{stem}.chapters.vtt"] = tracks.chapters if chapters
+        sides.each_key do |file|
+          raise UsageError, "choose a new filename for timed text: #{file}" if File.exist?(file) || File.symlink?(file)
+        end
+        if [audio, captions].compact.any? { |file| File.identical?(file, out) }
+          raise UsageError, "video output would overwrite its source"
+        end
+      end
       target = File.expand_path(out)
       FileUtils.mkdir_p(File.dirname(target))
       Tempfile.create([".suada-video-", extension], File.dirname(target)) do |stage|
         stage_path = stage.path
         stage.close
         Dir.mktmpdir("suada-video") do |dir|
-          encode(codec, stage_path, File.join(dir, "ffmpeg.log"), fps) do |writer|
-            capture(deck, path, fps, hold) { |frame| writer.write(frame) }
+          encode(codec, stage_path, File.join(dir, "ffmpeg.log"), fps, audio) do |writer|
+            capture(deck, path, fps, hold, recorded) { |frame| writer.write(frame) }
           end
         end
+        sides.each { |file, content| BrowserOutput.save_file(file) { |tmp| File.write(tmp, content) } }
         File.rename(stage_path, target)
       end
     end
 
-    def self.capture(deck, path, fps, hold)
+    def self.capture(deck, path, fps, hold, recorded)
       BrowserOutput.with_page(deck, path, "last") do |page, width, height|
         page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false)
         page.go_to(URI.join(page.evaluate("location.href").to_s, "index.html").to_s)
@@ -49,6 +123,25 @@ module Suada
           })()
         JS
         period = 1000.0 / fps
+        if recorded
+          recorded.each do |visit|
+            next if visit.frames.zero?
+            page.evaluate("document.getElementById('stage').hidden = #{visit.blackout}; document.body.style.background = 'black'")
+            duration = page.evaluate("window.suadaTimeline.show(#{visit.index}, #{visit.step}, #{visit.direction})").to_f
+            still = nil #: String?
+            visit.frames.times do |frame|
+              time = [frame * period, duration].min
+              time = duration if frame == visit.frames - 1
+              unless still
+                page.evaluate("window.suadaTimeline.seek(#{time})")
+                image = page.screenshot(format: :png, encoding: :binary)
+                still = image if visit.blackout || time == duration
+              end
+              yield(still || image || raise)
+            end
+          end
+          next
+        end
         deck.slides.each_with_index do |slide, index|
           slide.steps.each do |step|
             direction = index.zero? && step.number == 1 ? 0 : 1
@@ -65,12 +158,17 @@ module Suada
       end
     end
 
-    def self.encode(codec, target, log, fps)
+    def self.encode(codec, target, log, fps, audio)
       input, writer = IO.pipe
       writer.binmode
+      sound = if audio
+                ["-i", File.expand_path(audio), "-map", "0:v", "-map", "1:a:0", "-c:a", target.end_with?(".webm") ? "libopus" : "aac"]
+              else
+                ["-an"]
+              end
       pid = Process.spawn("ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
                           "-f", "image2pipe", "-framerate", fps.to_s, "-vcodec", "png", "-i", "pipe:0",
-                          "-an", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:v", "+bitexact",
+                          *sound, "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:v", "+bitexact",
                           *codec, "-threads", "1", "-y", target, in: input, out: File::NULL, err: log)
       input.close
       begin
