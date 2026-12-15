@@ -83,13 +83,17 @@ module Suada
       end
     end
 
-    def self.handout(deck, path, target, notes: false)
+    def self.handout(deck, path, target, steps: "last", notes: false)
       ext = File.extname(target).downcase
       raise UsageError, "handout requires an .html or .pdf file" unless %w[.html .pdf].include?(ext)
 
       thumbnails = [] #: Array[String]
-      each_image(deck, path) { |_, _, bytes| thumbnails << "data:image/png;base64,#{[bytes].pack("m0")}" }
-      html = Emitter::Static.handout(deck, thumbnails:, notes:)
+      frames = [] #: Array[[Renderer::Slide, Renderer::Step]]
+      each_image(deck, path, steps:) do |slide, step, bytes|
+        frames << [slide, step]
+        thumbnails << "data:image/png;base64,#{[bytes].pack("m0")}"
+      end
+      html = Emitter::Static.handout(deck, thumbnails:, frames:, notes:)
       return Emitter::Static.save(target, html) if ext == ".html"
 
       browser = launch_browser(1280, 720)
@@ -142,10 +146,14 @@ module Suada
     end
 
     def self.selected_steps(deck, mode)
-      raise UsageError, "steps must be last or all" unless %w[last all].include?(mode)
+      raise UsageError, "steps must be last, all or keyframes" unless %w[last all keyframes].include?(mode)
 
       deck.slides.flat_map do |slide|
         steps = mode == "last" ? [slide.steps.fetch(-1)] : slide.steps
+        if mode == "keyframes"
+          numbers = deck.keyframes.fetch(slide.key, [])
+          steps = steps.select { |step| step == steps.last || numbers.include?(step.number) }
+        end
         steps.map { |step| [slide, step] }
       end
     end
@@ -228,7 +236,18 @@ module Suada
           heading << %(<h#{level}>#{CGI.escapeHTML(slide.title.empty? ? slide.key : slide.title)}</h#{level}>)
         end
         previous = slide.index
-        page = %(<div class="suada-page"><div class="suada-pdf-outline">#{heading}</div>#{step.html}</div>)
+        html = step.html
+        if html.include?("<video") || html.include?("<audio")
+          fragment = Nokogiri::HTML5.fragment(html)
+          fragment.css("audio,video").each do |media|
+            poster = media["poster"] || media["data-poster"]
+            image = %(<img alt="" src="#{CGI.escapeHTML(poster)}" style="max-width:100%;max-height:75vh">) if poster
+            description = CGI.escapeHTML(media["aria-label"].to_s)
+            media.replace("<figure>#{image}<figcaption>#{description}</figcaption></figure>")
+          end
+          html = fragment.to_html
+        end
+        page = %(<div class="suada-page"><div class="suada-pdf-outline">#{heading}</div>#{html}</div>)
         note = notes_for(deck, slide, step) if notes
         if note && !note.empty?
           page << %(<div class="suada-note-page"><strong>#{CGI.escapeHTML(slide.title)} · Step #{step.number}</strong><p>#{CGI.escapeHTML(note)}</p></div>)
@@ -253,7 +272,20 @@ module Suada
       HTML
     end
 
-    def self.open_page(dir, html, width, height)
+    def self.with_distribution(deck, width, height)
+      Dir.mktmpdir("suada-offline-") do |dir|
+        Emitter::Distribution.write(deck, out: dir, cover: false)
+        single = File.join(dir, "single.html")
+        Emitter::Static.single_file(deck, single)
+        url = "file://" + File.realpath(single).split("/").map { |part| URI.encode_uri_component(part) }.join("/")
+        open_page(dir, "", width, height, single: url) do |page|
+          page.command("Network.setCacheDisabled", cacheDisabled: true)
+          yield page, URI.join(page.evaluate("location.href").to_s, "index.html").to_s, url
+        end
+      end
+    end
+
+    def self.open_page(dir, html, width, height, single: nil)
       Tempfile.create(["suada-export-", ".html"], dir) do |file|
         file.write(html)
         file.close
@@ -266,7 +298,7 @@ module Suada
           browser = launch_browser(width, height, local_authority: authority)
           page = browser.create_page
           page.network.intercept
-          page.on(:request) { |req| req.url.start_with?(origin, "data:", "blob:") ? req.continue : req.abort }
+          page.on(:request) { |req| req.url == single || req.url.start_with?(origin, "data:", "blob:") ? req.continue : req.abort }
           page.go_to(origin + File.basename(file.path))
           page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false)
           yield page
