@@ -2,7 +2,7 @@
 
 These components work with the default slide layout. Copy an example into `deck.md` and run `suada preview deck.md`. To match the previews, save the [demo stylesheet](https://ydah.github.io/suada/reference/slides.css) as `css/slides.css` in a new project. A local template in `components/` takes precedence over a built-in component with the same name.
 
-Until the next release, Branch, Shortcuts and Anatomy require [Suada from the `main` branch](tutorial.md).
+Until the next release, Branch, Shortcuts, Anatomy, Sequence, Waterfall and Breakdown require [Suada from the `main` branch](tutorial.md).
 
 ## Compare
 
@@ -378,5 +378,61 @@ Split an expression into at least two parts. Pair each part with a short caption
 | GET      | Method  |
 | /orders  | Path    |
 | HTTP/1.1 | Version |
+:::
+```
+
+## Sequence
+
+Give each message a sender, a different recipient and a short description. Use plain text for names. Participants appear in the order you first mention them. Set `active` to the message number, starting at 1. Advance to follow the reply.
+
+```markdown
+# Place an order
+
+::: {use=sequence active=1}
+| From  | To    | Message |
+| ----- | ----- | ------- |
+| Kiosk | API   | Order   |
+| API   | Kiosk | Receipt |
+:::
+
++++ {carry}
+
+::: {use=sequence active=2}
+| From  | To    | Message |
+| ----- | ----- | ------- |
+| Kiosk | API   | Order   |
+| API   | Kiosk | Receipt |
+:::
+```
+
+## Waterfall
+
+List each task with its start time and duration in the same unit. Use numbers without units, including decimals. Start times can be zero or greater. Durations must be positive. Set `active` to the task number, starting at 1. Here, steaming starts five seconds into brewing.
+
+```markdown
+# Make a latte
+
+::: {use=waterfall active=2}
+| Task  | Start | Duration |
+| ----- | ----- | -------- |
+| Brew  | 0     | 25       |
+| Steam | 5     | 15       |
+| Pour  | 25    | 5        |
+:::
+```
+
+## Breakdown
+
+Show how each item contributes to a total. Use a two-column table of labels and nonnegative numbers, including decimals. At least one value must be positive. Each segment shows its share of the total. The legend keeps the original values.
+
+```markdown
+# First 100 cups
+
+::: {use=breakdown}
+| Drink | Cups |
+| ----- | ---- |
+| Latte | 50   |
+| Mocha | 30   |
+| Tea   | 20   |
 :::
 ```

@@ -126,7 +126,7 @@ The [steps fixture layout](../spec/fixtures/decks/steps/layouts/basic.html) uses
 
 ## Typed components
 
-Use `::: {use=NAME}` to insert a [standard component](standard-components.md). In `pipeline`, `steps`, `chain`, `layers` and `branch`, set `active` to highlight an item by label, motion key or position. In `matrix` and `anatomy`, `active` selects a data row by position. Positions start at 1. See [data structures](structures.md) for node and step selection.
+Use `::: {use=NAME}` to insert a [standard component](standard-components.md). In `pipeline`, `steps`, `chain`, `layers` and `branch`, set `active` to highlight an item by label, motion key or position. In `matrix`, `anatomy`, `sequence` and `waterfall`, `active` selects a data row by position. Positions start at 1. See [data structures](structures.md) for node and step selection.
 
 Use `variant` and `style` to choose the geometry and appearance of [arrows and shapes](diagrams.md). A local template with the same name takes precedence and accepts only `use` and `k`.
 

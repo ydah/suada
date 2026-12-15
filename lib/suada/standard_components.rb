@@ -3,8 +3,8 @@
 module Suada
   module StandardComponents
     NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall
-               layers checklist code-result quote bars matrix branch shortcuts anatomy].freeze
-    SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy].freeze
+               layers checklist code-result quote bars matrix branch shortcuts anatomy sequence waterfall breakdown].freeze
+    SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy sequence waterfall].freeze
 
     def self.render(part, frame, path, rendered)
       invalid = lambda do |help|
@@ -37,7 +37,7 @@ module Suada
         invalid.call("write one code block followed by a short caption") unless kinds == %i[code paragraph]
       when "code-result"
         invalid.call("write two code blocks for the source and its output") unless kinds == %i[code code]
-      when "bars", "matrix", "shortcuts", "anatomy"
+      when "bars", "matrix", "shortcuts", "anatomy", "sequence", "waterfall", "breakdown"
         invalid.call("write one Markdown table") unless kinds == [:table]
         body = render_table(part.name, active, body, &invalid)
       when "quote"
@@ -94,12 +94,13 @@ module Suada
     end
 
     def self.render_table(name, active, body)
-      table = Nokogiri::HTML5.fragment(body)
+      table = Nokogiri::HTML5.fragment(body).at_css("table") || yield("write one Markdown table")
       rows = table.css("tbody tr").to_a
       columns = table.css("thead th").count
       yield "include at least two columns and one data row" if columns < 2 || rows.empty?
       unless name == "matrix"
-        yield "use two columns" unless columns == 2
+        expected = %w[sequence waterfall].include?(name) ? 3 : 2
+        yield "use #{expected} columns" unless columns == expected
         yield "fill in each cell" if table.css("tbody td").any? { |cell| cell.text.strip.empty? }
       end
       if active
@@ -108,9 +109,30 @@ module Suada
         end
         rows.fetch(active.to_i - 1)["aria-current"] = "step"
       end
+      prefix = ""
       case name
-      when "bars"
-        scale_bars(table) { yield "give each bar a label and a nonnegative decimal number" }
+      when "bars", "breakdown"
+        cells = table.css("tbody td:last-child").to_a
+        values = cells.map { |cell| decimal(cell) { yield "use nonnegative decimal values" } }
+        if name == "bars"
+          maximum = values.max || raise
+          cells.each_with_index do |cell, index|
+            width = maximum.zero? ? 0 : (values.fetch(index) / maximum * 100).round(4)
+            cell["style"] = "--suada-bar: #{width}%"
+          end
+        else
+          total = values.sum
+          yield "use a positive, finite total" unless total.positive? && total.finite?
+          segments = values.map do |value|
+            share = (value / total * 100).round(4)
+            %(<i data-share="#{share}" style="--suada-share: #{share}%"></i>)
+          end
+          prefix = %(<div class="suada-strip" aria-hidden="true">#{segments.join}</div>)
+        end
+      when "sequence"
+        prefix = sequence(table, rows) { yield "give each message a different sender and recipient" }
+      when "waterfall"
+        waterfall(rows) { yield "give a nonnegative start and positive duration with a finite end time" }
       when "shortcuts"
         rows.each do |row|
           keys = row.css("td:first-child code")
@@ -122,21 +144,44 @@ module Suada
       when "anatomy"
         yield "give at least two parts, each with a caption" if rows.size < 2
       end
-      table.to_html
+      prefix + table.to_html
     end
 
-    def self.scale_bars(table)
-      cells = table.css("tbody td:last-child").to_a
-      values = cells.map do |cell|
-        text = cell.text.strip
-        yield unless /\A\d+(?:\.\d+)?\z/.match?(text) && text.to_f.finite?
-        text.to_f
+    def self.decimal(cell)
+      text = cell.text.strip
+      yield unless /\A\d+(?:\.\d+)?\z/.match?(text) && text.to_f.finite?
+      text.to_f
+    end
+
+    def self.waterfall(rows)
+      # @type var timings: Array[[Float, Float]]
+      timings = rows.map do |row|
+        cells = row.css("td").to_a
+        start = decimal(cells.fetch(1)) { yield }
+        duration = decimal(cells.fetch(2)) { yield }
+        yield unless duration.positive? && (start + duration).finite?
+        [start, duration]
       end
-      maximum = values.max || raise
-      cells.each_with_index do |cell, index|
-        width = maximum.zero? ? 0 : (values.fetch(index) / maximum * 100).round(4)
-        cell["style"] = "--suada-bar: #{width}%"
+      finish = timings.map { |start, duration| start + duration }.max || raise
+      rows.each_with_index do |row, i|
+        start, duration = timings.fetch(i)
+        row["style"] = "--suada-start: #{(start / finish * 100).round(4)}%; --suada-width: #{(duration / finish * 100).round(4)}%"
       end
+    end
+
+    def self.sequence(table, rows)
+      # @type var actors: Hash[String, Integer]
+      actors = {}
+      rows.each do |row|
+        positions = row.css("td").take(2).map { |cell| actors[cell.text.strip] ||= actors.size + 1 }
+        from, to = positions.fetch(0), positions.fetch(1)
+        yield if from == to
+        row["data-direction"] = from < to ? "right" : "left"
+        row["style"] = "--suada-start: #{[from, to].min}; --suada-span: #{(from - to).abs + 1}"
+      end
+      table["style"] = "--suada-actors: #{actors.size}"
+      labels = actors.keys.map { |name| "<span>#{CGI.escapeHTML(name)}</span>" }
+      %(<div class="suada-actors" aria-hidden="true">#{labels.join}</div>)
     end
 
     def self.current_item(list, active)
@@ -150,6 +195,6 @@ module Suada
       end
       matches.first if matches.one?
     end
-    private_class_method :render_table, :scale_bars, :current_item
+    private_class_method :render_table, :decimal, :waterfall, :sequence, :current_item
   end
 end

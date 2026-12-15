@@ -13,7 +13,7 @@ section.suada-slide {
   letter-spacing: -.016em;
   print-color-adjust: exact;
 }
-.suada-slide:has(.code pre, .suada-compare, .suada-code-wall, .suada-code-result, .suada-layers, [data-suada-style="structures"], .suada-stopwatch, audio) {
+.suada-slide:has(.code pre, .suada-compare, .suada-code-wall, .suada-code-result, .suada-layers, .suada-anatomy, .suada-sequence, [data-suada-style="structures"], .suada-stopwatch, audio) {
   --suada-background: var(--ink);
   --suada-foreground: var(--paper);
   --accent: #75efcc;
@@ -273,10 +273,15 @@ section.suada-slide {
 .suada-slide .suada-shortcuts :is(th, td) { padding: .22em 0; }
 .suada-slide .suada-shortcuts :first-child:is(th, td) { width: 32%; }
 .suada-slide .suada-shortcuts kbd { color: var(--ink); background: #ffbc98; }
-.suada-slide:has(.suada-anatomy) {
-  --suada-background: var(--ink);
-  --suada-foreground: var(--paper);
-  --accent: #75efcc;
-}
 .suada-slide .suada-anatomy table { font-size: 64px; }
 .suada-slide .suada-anatomy td:first-child { border-radius: .1em; }
+
+/* Sequence and measurements */
+.suada-slide .suada-sequence { font-size: 72px; }
+.suada-slide .suada-sequence table { font-size: inherit; }
+.suada-slide .suada-waterfall table { font-size: 64px; }
+.suada-slide .suada-waterfall tr[aria-current]::before { border-radius: .08em; }
+.suada-slide .suada-breakdown { font-size: 62px; }
+.suada-slide .suada-breakdown table { font-size: inherit; }
+.suada-slide .suada-breakdown :is(th, td) { padding: .12em 0; }
+.suada-slide .suada-breakdown td:last-child { font-weight: 700; }

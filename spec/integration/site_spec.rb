@@ -164,7 +164,7 @@ RSpec.describe "the documentation site" do
             if (parseFloat(w.getComputedStyle(slide).fontSize) * box.width / slide.offsetWidth < #{minimum}) failures.push("small text");
             for (const [selector, pseudo] of [
               [".suada-timeline li:not(:last-child), .suada-pipeline li + li, .suada-chain li + li, .suada-branch li, .suada-anatomy td + td, :is(.suada-stack, .suada-queue) .suada-action", "::before"],
-              [".suada-timeline li, .suada-transform > :nth-child(2), .suada-linked-list li:not(:last-child), .suada-map td:first-child", "::after"]
+              [".suada-timeline li, .suada-transform > :nth-child(2), .suada-linked-list li:not(:last-child), .suada-map td:first-child, .suada-sequence tbody td:last-child", "::after"]
             ]) {
               for (const el of slide.querySelectorAll(selector)) {
                 const style = w.getComputedStyle(el, pseudo);
@@ -179,6 +179,28 @@ RSpec.describe "the documentation site" do
             initialPositions ||= JSON.stringify(positions);
             if (initialPositions !== JSON.stringify(positions)) failures.push("moving columns");
             if (positions.some(p => Math.abs(p[2] - positions[0][2]) > 1)) failures.push("misaligned nodes");
+            for (const sequence of slide.querySelectorAll(".suada-sequence")) {
+              const centers = new Map([...sequence.querySelectorAll(".suada-actors span")].map(actor => {
+                const r = actor.getBoundingClientRect();
+                return [actor.textContent, r.left + r.width / 2];
+              }));
+              for (const row of sequence.querySelectorAll("tbody tr")) {
+                const [from, to, message] = row.cells;
+                const r = message.getBoundingClientRect();
+                const start = centers.get(from.textContent.trim()), end = centers.get(to.textContent.trim());
+                if (Math.abs(r.left - Math.min(start, end)) > 1 || Math.abs(r.right - Math.max(start, end)) > 1) failures.push("misaligned arrow");
+              }
+            }
+            for (const strip of slide.querySelectorAll(".suada-strip")) {
+              for (const segment of strip.children) {
+                if (Math.abs(segment.offsetWidth - strip.offsetWidth * Number(segment.dataset.share) / 100) > 1) failures.push("incorrect share");
+              }
+            }
+            for (const row of slide.querySelectorAll(".suada-waterfall tbody tr")) {
+              const bar = w.getComputedStyle(row, "::before");
+              if (!(parseFloat(bar.width) > 0) || Math.abs(parseFloat(bar.marginLeft) / parseFloat(bar.width) -
+                  Number(row.cells[1].textContent) / Number(row.cells[2].textContent)) > .01) failures.push("incorrect task timing");
+            }
             for (const chart of slide.querySelectorAll(".suada-bars")) {
               const cells = [...chart.querySelectorAll("tbody td:last-child")];
               const widths = cells.map(cell => parseFloat(w.getComputedStyle(cell, "::before").width));

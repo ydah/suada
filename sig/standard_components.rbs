@@ -5,7 +5,9 @@ module Suada
     def self.render: (Fragment::Component, Mapper::Frame, String, Array[String]) -> String
     private
     def self.render_table: (String, String?, String) { (String) -> bot } -> String
-    def self.scale_bars: (Nokogiri::XML::DocumentFragment) { () -> bot } -> void
+    def self.decimal: (Nokogiri::XML::Node) { () -> bot } -> Float
+    def self.waterfall: (Array[Nokogiri::XML::Node]) { () -> bot } -> void
+    def self.sequence: (Nokogiri::XML::Node, Array[Nokogiri::XML::Node]) { () -> bot } -> String
     def self.current_item: (Nokogiri::XML::DocumentFragment, String) -> Nokogiri::XML::Node?
   end
 end

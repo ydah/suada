@@ -175,6 +175,52 @@ RSpec.describe "standard components" do
     expect_invalid("anatomy active=A", table + "| A | One |\n| B | Two |")
   end
 
+  let(:triples) { "| From | To | Message |\n| --- | --- | --- |\n" }
+
+  it "places message arrows between the participants in order of appearance" do
+    sequence = render("sequence", triples + "| A | B | Start |\n| B | &lt;C&gt; | Send |\n| &lt;C&gt; | A | End |")
+    expect(sequence.css(".suada-actors span").map(&:text)).to eq(%w[A B <C>])
+    rows = sequence.css("tbody tr")
+    expect(rows.map { |r| r["data-direction"] }).to eq(%w[right right left])
+    expect(rows.last["style"]).to include("--suada-start: 1", "--suada-span: 3")
+  end
+
+  it "marks a message by row number and keeps inline markup" do
+    sequence = render("sequence active=2", triples + "| App | API | Request |\n| API | App | `200` **OK** |")
+    row = sequence.at_css('tbody tr[aria-current="step"]')
+    expect(row.at_css("code").text).to eq("200")
+    expect(row.at_css("strong").text).to eq("OK")
+  end
+
+  it "scales waterfall rows to the latest end time" do
+    waterfall = render("waterfall active=2", triples + "| Parse | 0 | 1.5 |\n| Build | 1 | 3 |")
+    row = waterfall.at_css('tbody tr[aria-current="step"]')
+    expect(row["style"]).to match(/--suada-start:\s*25(?:\.0+)?%/)
+    expect(row["style"]).to match(/--suada-width:\s*75(?:\.0+)?%/)
+  end
+
+  it "scales breakdown shares to the total and keeps the raw values" do
+    breakdown = render("breakdown", table + "| A | 1 |\n| B | 3 |")
+    expect(breakdown.css("[data-share]").map { |segment| Float(segment["data-share"]) }).to eq([25, 75])
+    expect(breakdown.css("tbody td:last-child").map(&:text)).to eq(%w[1 3])
+  end
+
+  it "rejects invalid endpoints, timings and breakdown totals" do
+    large = "1#{'0' * 308}"
+    expect_invalid("waterfall", triples + "| A | #{large} | #{large} |")
+    expect_invalid("breakdown", table + "| A | #{large} |\n| B | #{large} |")
+    pair = table + "| A | 1 |"
+    expect_invalid("sequence", triples, pair, triples + "| A | A | Loop |", triples + "| | B | Start |",
+                   triples + "| A | | Stop |", triples + "| A | B | |")
+    expect_invalid("sequence active=2", triples + "| A | B | Start |")
+    expect_invalid("waterfall", triples, pair, triples + "| | 0 | 1 |", triples + "| A | -1 | 2 |",
+                   triples + "| A | 0 | 0 |", triples + "| A | 1 | 2ms |")
+    expect_invalid("waterfall active=A", triples + "| A | 1 | 2 |")
+    expect_invalid("breakdown", table, triples + "| A | 1 | 2 |", table + "| | 1 |", table + "| A | 0 |",
+                   table + "| A | -1 |\n| B | 2 |", table + "| A | 2px |")
+    expect_invalid("breakdown active=1", pair)
+  end
+
   it "supports an optional QR image alongside a reference list" do
     deck = compile(<<~MARKDOWN)
       ---
