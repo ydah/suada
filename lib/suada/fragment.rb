@@ -46,7 +46,12 @@ module Suada
       def html = nil
     end
 
-    class Media < Data.define(:line, :alt, :src, :element, :play)
+    class Media < Data.define(:line, :alt, :src, :element, :play, :attrs)
+      def initialize(line:, alt:, src:, element:, play:, attrs: {})
+        attrs.freeze
+        super
+      end
+
       VIDEO = %w[.mp4 .webm .ogv].freeze
       AUDIO = %w[.mp3 .m4a .ogg .wav].freeze
 

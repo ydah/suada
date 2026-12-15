@@ -14,7 +14,7 @@ module Suada
                  table: Fragment::Table }.freeze
       NO_HIGHLIGHTER = { syntax_highlighter: nil }.freeze
       IMAGE_OPTIONS = { width: :string, height: :string, fit: %w[contain cover fill none scale-down] }.freeze
-      MEDIA_OPTIONS = { play: :flag }.freeze
+      MEDIA_OPTIONS = { play: :flag, captions: :string, lang: :string, poster: :string }.freeze
       SIZE = /\A(?:0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:%|px))\z/
       RAW_HELP = "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks"
 
@@ -44,6 +44,9 @@ module Suada
         when :code_block
           attrs = {} #: settings
           language, attrs = CodeAttributes.parse(@source.lines.fetch(line - 1), @path, line, @plugins.hooks.fetch(:fence).keys) if node.fenced?
+          if attrs[:src] && !node.string_content.empty?
+            error(line, "source excerpt fences must be empty", "remove the code between the fences or remove src and range/region", code: "SU0220")
+          end
           if language && @plugins.hooks.fetch(:fence).key?(language)
             input = Plugins::Input.new(node.string_content, attrs, line)
             return @plugins.run(:fence, language, input, line)
@@ -82,7 +85,12 @@ module Suada
         options = element ? MEDIA_OPTIONS : IMAGE_OPTIONS
         attrs = attributes ? Attributes.parse(attributes, allowed: options, file: @path, line:) : {} #: settings
         alt = plain_text(image)
-        return Fragment::Media.new(line, alt, src, element, attrs.fetch(:play, false)) if element
+        if element
+          if attrs[:lang] && (!attrs[:captions] || !/\A[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*\z/.match?(attrs[:lang]))
+            error(line, "invalid caption language", "use captions=demo.vtt lang=ja")
+          end
+          return Fragment::Media.new(line, alt, src, element, attrs.fetch(:play, false), attrs.except(:play))
+        end
 
         attrs.slice(:width, :height).each do |name, size|
           error(line, "invalid image #{name} '#{size}'", "use a percentage or a length in pixels") unless SIZE.match?(size)

@@ -41,6 +41,12 @@ module Suada
              actual.all? { |extension| extensions.include?(extension) }
         fail_asset!(src, line, slide, "#{kind} must be a supported file inside the deck directory")
       end
+      if actual.include?(".vtt")
+        text = File.binread(path).force_encoding(Encoding::UTF_8)
+        unless text.valid_encoding? && /\A\uFEFF?WEBVTT(?:[ \t]|\r?\n|\z)/.match?(text)
+          fail_asset!(src, line, slide, "captions require UTF-8 WebVTT with a WEBVTT header")
+        end
+      end
       asset = File.expand_path(local, File.dirname(@path))
       @stamps[asset] = self.class.stamp(asset, path) if @track
       digest = if actual.include?(".svg")
