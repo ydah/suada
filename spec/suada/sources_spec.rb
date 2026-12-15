@@ -97,4 +97,25 @@ RSpec.describe "source excerpts" do
       expect { @session.compile }.to raise_error(Suada::BuildErrors, /region/)
     end
   end
+  it "pins only on request and distinguishes changes outside an excerpt from a changed selection" do
+    deck("range=12 k=code")
+    require "suada/snippets"
+    io = StringIO.new
+    check = ->(update = false) { Suada::Snippets.check(@session.compile, update:, io:) }
+    lock = File.join(File.dirname(@path), "suada-snippets.lock")
+    expect(check.call).to be(false)
+    expect(File).not_to exist(lock)
+    expect(check.call(true)).to be(true)
+    pinned = File.read(lock)
+    expect(pinned).not_to match(/secret|private|\+\+\+/)
+    File.write(@src, File.read(@src).sub("secret", "hidden"))
+    expect(check.call).to be(true)
+    expect(io.string).to include("outside")
+    File.write(@src, File.read(@src).sub("+++", "changed"))
+    expect(check.call).to be(false)
+    expect(io.string).to include("rule/1/code/code", "-   +++", "+   changed")
+    expect(File.read(lock)).to eq(pinned)
+    expect(check.call(true)).to be(true)
+    expect(check.call).to be(true)
+  end
 end
