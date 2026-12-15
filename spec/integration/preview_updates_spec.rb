@@ -59,6 +59,7 @@ RSpec.describe "live preview updates in Chrome" do
       page.at_css("#inspect-motion").click
       wait_for { page.evaluate("Number(document.querySelector('#inspect-seek')?.max) > 0") }
       expect(page.evaluate("document.querySelector('#inspect-keys').textContent")).to include("persist", "title")
+      expect(page.evaluate("document.querySelector('#inspect-time').textContent")).to match(/[1-9]\d* animations/)
       page.at_css("#inspect-toggle").click
       wait_for { page.evaluate("#{root}.querySelectorAll('.suada-slide').length") == 1 }
       page.execute("window.originalSlide = #{root}.querySelector('section')")

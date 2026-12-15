@@ -54,6 +54,7 @@ RSpec.describe Suada::Preflight do
       report = JSON.parse(File.read(@output))
       expect(report["version"]).to eq("suada.visual/1")
       rows = report.fetch("measurements")
+      expect(rows).to include(a_hash_including("rule" => "motion-workload", "glyphs" => 0, "keyedElements" => a_kind_of(Integer)))
       expect(rows.select { |row| row["rule"] == "overflow" && row["status"] == "fail" }.map { |row| row["line"] }).to include(4, 6)
       expect(rows).to include(a_hash_including("rule" => "contrast", "status" => "unknown", "key" => "show"))
       expect(rows).to include(a_hash_including("rule" => "min-font-size", "projectedFontPx" => 32 * report.dig("projection", "scale")))
