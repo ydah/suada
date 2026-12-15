@@ -224,12 +224,13 @@ module Suada
   module Deck
     class Parsed < Data
       attr_reader plugins: Plugins
-      private def self.new: (String, settings, Array[Parser::Slide], Plugins, Hash[Integer, Parser::Slide]) -> Parsed
+      private def self.new: (String, settings, Array[Parser::Slide], Plugins, Hash[Integer, Parser::Slide], Hash[String, String]) -> Parsed
+      attr_reader files: Hash[String, String]
       attr_reader moved: Hash[Integer, Parser::Slide]
       attr_reader path: String
       attr_reader settings: Hash[Symbol, untyped]
       attr_reader slides: Array[Parser::Slide]
-      def self.parse: (Source source, ?Hash[Symbol, untyped] settings, ?cache: Parser::cache?, ?errors: Diagnostics::_Errors) -> Parsed
+      def self.parse: (Source source, ?Hash[Symbol, untyped] settings, ?cache: Parser::cache?, ?errors: Diagnostics::_Errors, ?context: CompilationContext?) -> Parsed
     end
 
     class Mapped < Data
@@ -263,6 +264,10 @@ module Suada
     end
 
     class Rendered < Data
+      attr_reader project: Edition::Selection
+      attr_reader origins: Array[SourceResolver::origin]
+      attr_reader step_names: Hash[String, Hash[String, Integer]]
+      attr_reader input_digest: String
       attr_reader plugins: Plugins
       attr_reader path: String
       attr_reader settings: Hash[Symbol, untyped]
@@ -273,11 +278,11 @@ module Suada
       attr_reader inputs: Array[String]
       attr_reader layouts: Array[Layout]
       attr_reader traces: Hash[String, String]
-      def self.render: (Checked, ?cache: Pipeline::render_cache?, ?errors: Diagnostics::_Errors, ?preview: bool, ?stylesheets: Hash[String, String]) -> Rendered
+      def self.render: (Checked, ?cache: Pipeline::render_cache?, ?errors: Diagnostics::_Errors, ?preview: bool, ?stylesheets: Hash[String, String], ?context: CompilationContext?) -> Rendered
 
       private
       def with: (**untyped) -> instance
-      def self?.new: (String, Hash[Symbol, untyped], Array[Renderer::Slide], String, Hash[String, String], Array[String], Array[Layout], Hash[String, String], Hash[String, Array[String]], Plugins) -> Rendered
+      def self?.new: (String, Hash[Symbol, untyped], Array[Renderer::Slide], String, Hash[String, String], Array[String], Array[Layout], Hash[String, String], Hash[String, Array[String]], Plugins, Edition::Selection, Array[SourceResolver::origin], Hash[String, Hash[String, Integer]], String) -> Rendered
     end
   end
 
@@ -303,13 +308,15 @@ module Suada
       @renders: render_cache
       @layouts: Array[Layout]
       @components: Components?
-      def initialize: (string, ?preview: bool) -> void
+      @source_cache: SourceResolver::cache
+      @edition: String?
+      def initialize: (string, ?preview: bool, ?edition: String?) -> void
       attr_reader parsed_deck: Deck::Parsed?
       attr_reader layouts: Array[Layout]
-      def compile: (?text: String?, ?stylesheets: Hash[String, String]) -> Deck::Rendered
+      def compile: (?text: String?, ?unsaved: Hash[String, String], ?stylesheets: Hash[String, String]) -> Deck::Rendered
     end
     def self.parse_layout: (String, String, ?Plugins::aliases) -> Layout
     def self.current_partials?: (Layout) -> bool
-    def self.compile: (string) -> Deck::Rendered
+    def self.compile: (string, ?edition: String?) -> Deck::Rendered
   end
 end

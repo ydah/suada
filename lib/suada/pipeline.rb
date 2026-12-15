@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "parser"
+require_relative "compilation_context"
 require_relative "layout_parser"
 require_relative "asset_resolver"
 require_relative "mapper"
@@ -12,13 +13,17 @@ require_relative "motion/keyer"
 module Suada
   module Deck
     # moved holds the cached slides that were reused at another position, by their new slide number.
-    class Parsed < Data.define(:path, :settings, :slides, :plugins, :moved)
+    class Parsed < Data.define(:path, :settings, :slides, :plugins, :moved, :files)
       private_class_method :new, :[]
 
-      def self.parse(source, settings = Frontmatter.parse(source), cache: nil, errors: Diagnostics::FailFast)
+      def self.parse(source, settings = Frontmatter.parse(source), cache: nil, errors: Diagnostics::FailFast, context: nil)
         parser = Parser.new(source, settings)
-        slides = parser.slides(cache:, errors:)
-        new(source.path, settings, slides, parser.plugins, parser.moved.freeze)
+        return new(source.path, settings, parser.slides(cache:, errors:), parser.plugins, parser.moved.freeze, {}) unless context
+
+        project = context.edition
+        slides = parser.slides(cache:, errors:, chapters: project.chapters, files: project.files)
+        parsed = new(source.path, settings, slides, parser.plugins, parser.moved.freeze, project.files)
+        context.resolver.resolve(project.select(parsed, parser), errors:)
       end
     end
 
@@ -38,7 +43,7 @@ module Suada
       def each_step(source)
         previous = nil #: Mapper::Frame?
         source.steps.each do |step|
-          frame, trace = Mapper.select(source, step, layouts, parsed.path, previous, dispatch: settings.fetch(:dispatch, "strict"))
+          frame, trace = Mapper.select(source, step, layouts, parsed.files.fetch(source.key, parsed.path), previous, dispatch: settings.fetch(:dispatch, "strict"))
           components.assign(frame)
           yield frame, trace
           previous = frame
@@ -70,7 +75,7 @@ module Suada
           rows = cache && cache[source]
           unless rows
             rows = [] #: Array[[Mapper::Frame, String]]
-            mapped.each_step(source) { |frame, trace| rows << [Checker.check_slide!(frame, mapped.parsed.path), trace] }
+            mapped.each_step(source) { |frame, trace| rows << [Checker.check_slide!(frame, mapped.parsed.files.fetch(source.key, mapped.parsed.path)), trace] }
           end
           next_cache[source] = rows if cache
           rows.each do |frame, trace|
@@ -87,13 +92,38 @@ module Suada
       def settings = parsed.settings
     end
 
-    class Rendered < Data.define(:path, :settings, :slides, :css, :assets, :inputs, :layouts, :traces, :keys, :plugins)
+    class Rendered < Data.define(:path, :settings, :slides, :css, :assets, :inputs, :layouts, :traces, :keys, :plugins,
+                                 :project, :origins, :step_names, :input_digest)
+      def edition = project.name
+      def purpose = project.purpose
+      def routes = project.routes
+      def keyframes = project.keyframes
+      def files = project.files
+
+      def rendering_digest
+        runtime = %w[viewer.js motion.js].map { |file| Digest::SHA256.file(File.join(__dir__ || raise, "assets", file)).hexdigest }
+        dimensions = settings.fetch(:canvas) { Frontmatter::CANVASES.fetch(settings.fetch(:aspect_ratio)) }
+        Digest::SHA256.hexdigest(JSON.generate(["suada.rendering/1", dimensions, settings[:lang], css, plugins.runtime_entries, runtime]))
+      end
+
+      def display_digest
+        content = slides.map { |s| [s.key, s.html.gsub(/ data-suada-line="\d+"/, "")] }
+        Digest::SHA256.hexdigest(JSON.generate(["suada.display/1", rendering_digest, content, assets.keys.sort]))
+      end
+
+      def plan_digest
+        plan = routes.sort.map { |name, route| [name, route["slides"], route.fetch("budget", Edition::EMPTY).sort] }
+        Digest::SHA256.hexdigest(JSON.generate(["suada.plan/1", edition, display_digest, plan, settings[:sections],
+                                                settings[:time], slides.map { |s| s.settings[:skip] }, step_names]))
+      end
+
       private_class_method :new, :[]
       private :with
 
-      def self.render(checked, cache: nil, preview: false, errors: Diagnostics::FailFast, stylesheets: {})
+      def self.render(checked, cache: nil, preview: false, errors: Diagnostics::FailFast, stylesheets: {}, context: nil)
         checked => Checked
         path = checked.parsed.path
+        context ||= CompilationContext.new(Source.from_text(path, ""), nil, {}, {})
         frames = {} #: Hash[Parser::Slide, Array[Mapper::Frame]]
         frames.compare_by_identity
         checked.slides.each { |frame| (frames[frame.source] ||= []) << frame }
@@ -120,16 +150,18 @@ module Suada
           end
           morph = source.settings.fetch(:transition, checked.settings.fetch(:transition)) == "morph"
           incomplete = morph && missing
-          prior = previous if morph && !missing
+          prior = morph && !missing ? previous : nil
           incoming = prior&.continuity if cache
           slide_bindings = bindings if bindings && group.any? { |frame| frame.layout.binds_values? }
+          entry = nil
           if cache && !incomplete
             entry = cache[source.number]&.reuse(source, index, incoming, moved[source.number], preview, slide_bindings)
           end
           unless entry
-            keyer = Motion::Keyer.new(path, previous: prior, preview:, missing_previous: incomplete)
+            file = checked.parsed.files.fetch(source.key, path)
+            keyer = Motion::Keyer.new(file, previous: prior, preview:, missing_previous: incomplete)
             images = ImageResolver.new(path, track: !cache.nil?)
-            slide = Renderer.render_slide(source, group, index, path, images, checked.settings, keyer, preview:, bindings: slide_bindings)
+            slide = Renderer.render_slide(source, group, index, file, images, checked.settings, keyer, preview:, bindings: slide_bindings)
             entry = Pipeline::Entry.new(source, slide, incoming, keyer, images, slide_bindings)
           end
           previous = entry.keyer
@@ -148,12 +180,27 @@ module Suada
         raise BuildErrors.new(errors.errors) unless errors.errors.empty?
         css_files = checked.resolver.files(:css)
         css = Theme.build(css_files, checked.slides, checked.layouts, keys, tones.to_a, fonts: checked.resolver.font_urls, stylesheets:)
-        assets.merge!(checked.resolver.font_assets)
-        assets.merge!(checked.parsed.plugins.assets)
+        css += "\n#{CodeComparison::STYLE}" if slides.any? { |slide| slide.html.include?(' data-compare="') }
+        fonts = checked.resolver.font_assets
+        if context.edition.purpose == "public"
+          fonts = fonts.select { |name, _| css.include?(URI.encode_uri_component(File.basename(name))) }
+        end
+        assets.merge!(fonts)
+        plugins = checked.parsed.plugins
+        if context.edition.purpose == "public"
+          plugins.ensure_support!("public")
+          assets.merge!(plugins.public_assets)
+        else
+          assets.merge!(plugins.assets)
+        end
         layout_partials = checked.layouts.flat_map { |layout| layout.partials.keys }
         components = checked.slides.flat_map(&:component_layouts).map(&:file)
-        inputs = (checked.resolver.inputs + layout_partials + components + assets.values).uniq
-        new(path, checked.settings, slides.freeze, css.freeze, assets.freeze, inputs.freeze, checked.layouts, checked.traces, keys.freeze, checked.parsed.plugins)
+        inputs = (checked.resolver.inputs + layout_partials + components + assets.values + context.inputs).uniq
+        deck = new(path, checked.settings, slides.freeze, css.freeze, assets.freeze, inputs.freeze, checked.layouts, checked.traces,
+                   keys.freeze, checked.parsed.plugins, context.edition.selection, context.resolver.origins(checked.slides, path),
+                   context.step_names(checked.parsed.slides), context.input_digest(inputs, stylesheets, plugins.versions))
+        context.validate_links(deck)
+        deck
       end
     end
   end
@@ -180,7 +227,9 @@ module Suada
     class Session
       attr_reader :parsed_deck, :layouts
 
-      def initialize(path, preview: false)
+      def initialize(path, preview: false, edition: nil)
+        @edition = edition
+        @source_cache = {}
         @path = File.expand_path(path)
         @preview = preview
         @parsed = {}
@@ -191,9 +240,10 @@ module Suada
         @components = nil
       end
 
-      def compile(text: nil, stylesheets: {})
+      def compile(text: nil, stylesheets: {}, unsaved: {})
         @parsed_deck = nil
         errors = Diagnostics::Collection.new(@path)
+        text ||= unsaved[@path]
         source = text ? Source.from_text(@path, text) : Source.read(@path)
         settings = Frontmatter.parse(source)
         if settings != @settings || !settings.fetch(:plugins, []).empty?
@@ -202,7 +252,8 @@ module Suada
           @components = nil
         end
         @settings = settings.dup
-        parsed = Deck::Parsed.parse(source, settings, cache: @parsed, errors:)
+        context = CompilationContext.new(source, @edition, unsaved, @source_cache)
+        parsed = Deck::Parsed.parse(source, settings, cache: @parsed, errors:, context:)
         @parsed_deck = parsed
         components = @components ||= Components.new(@path, parsed.plugins.slots)
         resolver = AssetResolver.new(parsed)
@@ -222,9 +273,14 @@ module Suada
         @layouts = layouts.freeze
         mapped = Deck::Mapped.map(parsed, @layouts, resolver, components)
         checked = Deck::Checked.check(mapped, cache: @mappings, errors:)
-        Deck::Rendered.render(checked, cache: @renders, preview: @preview, errors:, stylesheets:)
+        Deck::Rendered.render(checked, cache: @renders, preview: @preview, errors:, stylesheets:, context:)
       rescue BuildErrors => failure
-        failure.errors.each { |error| error.locate(source.lines) if source && error.is_a?(UnknownLayout) }
+        failure.errors.each do |error|
+          next unless source && error.is_a?(UnknownLayout)
+          file = error.file || @path
+          lines = file == @path ? source.lines : unsaved.fetch(file) { AssetResolver.read(file) }.lines
+          error.locate(lines)
+        end
         raise
       rescue BuildError => error
         raise unless errors
@@ -245,14 +301,16 @@ module Suada
       false
     end
 
-    def self.compile(path)
-      parsed = Deck::Parsed.parse(Source.read(path))
+    def self.compile(path, edition: nil)
+      source = Source.read(path)
+      context = CompilationContext.new(source, edition, {}, {})
+      parsed = Deck::Parsed.parse(source, context:)
       resolver = AssetResolver.new(parsed)
       layouts = resolver.files(:layouts).map do |file|
         parse_layout(file, AssetResolver.read(file), parsed.plugins.slots)
       end
       mapped = Deck::Mapped.map(parsed, layouts.freeze, resolver)
-      Deck::Rendered.render(Deck::Checked.check(mapped))
+      Deck::Rendered.render(Deck::Checked.check(mapped), context:)
     end
   end
 end
