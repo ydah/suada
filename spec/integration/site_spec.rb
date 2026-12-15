@@ -41,6 +41,8 @@ RSpec.describe "the documentation site" do
     expect(cli.css("h2").map(&:text)).to match_array(Suada::CLI::COMMANDS.keys.map { |name| "suada #{name}" })
     index = page("reference/index.html")
     expect(index.at_css('a[download]')["href"]).to eq("manual.html")
+    expect(index.at_css('a[download][href="slides.css"]')).not_to be_nil
+    expect(@site.join("reference/slides.css").read).to include("--suada-morph-duration", ".suada-slide .suada-hero")
     manual = page("reference/manual.html")
     icon = manual.at_css('link[rel="icon"]')
     expect(icon&.[]("href")).to eq("data:image/svg+xml;base64,#{[@site.join("suada.svg").binread].pack("m0")}")

@@ -145,6 +145,8 @@ def reference_index(chapters)
       <a href="manual.html" download="suada-reference-#{Suada::VERSION}.html">Download HTML</a></p>
     <p>This manual follows <a href="#{REPO}">main</a>. The <a href="https://rubygems.org/gems/suada">released gem</a> may differ.
     Check your installation with <code>suada version</code>.</p>
+    <p>To match the examples, save the <a href="slides.css" download="slides.css">demo stylesheet</a> as
+    <code>css/slides.css</code> beside your Markdown file in an empty project.</p>
     #{sections}
   HTML
 end
@@ -177,6 +179,7 @@ FileUtils.cp_r(ROOT.join("site/public/.").to_s, OUT)
 FileUtils.cp(ROOT.join("llms.txt"), OUT)
 FileUtils.cp(ROOT.join("docs/images/suada.svg"), OUT)
 FileUtils.mkdir_p(%w[docs gallery reference].map { |name| OUT.join(name) })
+OUT.join("reference/slides.css").write(ROOT.join("lib/suada/defaults/css/base.css").read + "\n" + ROOT.join("site/preview-slide.css").read)
 write_page("index.html", "Slides in Markdown", home, section: :home)
 
 search = []

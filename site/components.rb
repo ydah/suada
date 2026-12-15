@@ -8,9 +8,7 @@ def component_preview(title, blocks)
     root = Pathname(dir)
     styles = root.join("css")
     styles.mkpath
-    # A local CSS directory replaces Suada's default stylesheet.
-    FileUtils.cp(ROOT.join("lib/suada/defaults/css/base.css"), styles)
-    FileUtils.cp(ROOT.join("site/preview-slide.css"), styles.join("zz-preview.css"))
+    FileUtils.cp(OUT.join("reference/slides.css"), styles)
     %w[tile.svg tone.wav sample.webm].each { |name| FileUtils.cp(ROOT.join("spec/fixtures/decks/content", name), root) }
     blocks.each do |block|
       case block["lang"]

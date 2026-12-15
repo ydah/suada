@@ -1,6 +1,6 @@
 # Standard components
 
-These components work with the default slide layout. Copy an example into `deck.md` and run `suada preview deck.md`. A local template in `components/` takes precedence over a built-in component with the same name.
+These components work with the default slide layout. Copy an example into `deck.md` and run `suada preview deck.md`. To match the previews, save the [demo stylesheet](https://ydah.github.io/suada/reference/slides.css) as `css/slides.css` in a new project. A local template in `components/` takes precedence over a built-in component with the same name.
 
 ## Compare
 
