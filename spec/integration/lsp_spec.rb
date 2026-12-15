@@ -58,6 +58,14 @@ RSpec.describe "suada lsp" do
   def pos(line, character) = { line:, character: }
   def point(line, character, uri = @uri) = { textDocument: { uri: }, position: pos(line, character) }
 
+  it "previews the stack operation at the cursor and the first traversal event" do
+    request("initialize")
+    open_document(@uri, "# Values\n::: {use=stack}\n~~~\npush 1\npush 2\npop\n~~~\n:::\n\n---\n\n# Tree\n::: {use=traversal}\n- a\n  - b\n:::\n")
+    expect(request("suada/preview", point(3, 0))["html"]).to include("push 1")
+    expect(request("suada/preview", point(4, 0))["html"]).to include("push 2")
+    expect(request("suada/preview", point(13, 0))["html"]).to include(">enter<")
+  end
+
   it "gives the preview adjacent steps for motion inspection" do
     request("initialize")
     open_document(@uri, "# First\n\n+++\n\n# Second\n")

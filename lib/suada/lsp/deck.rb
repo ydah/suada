@@ -116,7 +116,7 @@ module Suada
         slides = local_slides
         slide = slides.reverse_each.find { |s| s.line <= line } || slides.first
         return unless slide
-        step = slide.steps.reverse_each.find { |s| s.line <= line } || slide.steps.fetch(0)
+        step = slide.steps.select { |s| s.line <= line }.max_by(&:line) || slide.steps.fetch(0)
         [slide, step]
       end
 

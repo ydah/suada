@@ -146,7 +146,7 @@ module Suada
     def expand_structures(slide)
       return slide if slide.settings[:draft]
 
-      steps = Structures.expand(slide.steps, @source.path) { |part| @components.builtin?(part.name) }
+      steps = Structures.expand(slide, @source.path) { |part| @components.builtin?(part.name) }
       return slide if steps.equal?(slide.steps)
 
       @moved.delete(slide.number)

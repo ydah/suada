@@ -5,7 +5,8 @@ module Suada
     NAMES = %w[tree traversal stack].freeze
     module_function
 
-    def expand(steps, path)
+    def expand(slide, path)
+      steps = slide.steps
       steps.each do |step|
         candidates = step.fragments.select do |part|
           part.is_a?(Fragment::Component) && %w[traversal stack].include?(part.name) && !part.active && yield(part)
@@ -20,7 +21,10 @@ module Suada
         invalid(path, part.line, "slide exceeds 200 steps", "split the structure across slides") if count > 200
         return (1..count).map do |number|
           fragments = step.fragments.map { |fragment| fragment.equal?(part) ? part.with(active: number.to_s) : fragment }
-          step.with(number:, fragments:)
+          line = part.name == "stack" ? part.children.fetch(0).line + number : step.line
+          prefix = slide.settings[:first_step]
+          attrs = prefix && number > 1 ? step.attrs.merge(name: "#{prefix}-#{number}") : step.attrs
+          step.with(number:, fragments:, line:, attrs:)
         end
       end
       steps

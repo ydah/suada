@@ -5,6 +5,8 @@ Suada generates ordinary slide steps, so the viewer, presenter controls and expo
 To generate steps, place one `traversal` or `stack` directly on the slide. Omit `active` and `+++`.
 To choose a snapshot alongside other components or explicit steps, set `active` to a step number starting at 1.
 
+For links and translations, give the slide a `first_step` name such as `walk`. Suada names the generated steps `walk`, `walk-2`, `walk-3` and so on.
+
 ## Tree
 
 Start with one root item. Indent each child under its parent.

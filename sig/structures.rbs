@@ -4,7 +4,7 @@ module Suada
     type event = [String, Nokogiri::XML::Node]
     type operation = [String, Integer, String?]
 
-    def self?.expand: (Array[Parser::Step], String) { (Fragment::Component) -> bool } -> Array[Parser::Step]
+    def self?.expand: (Parser::Slide, String) { (Fragment::Component) -> bool } -> Array[Parser::Step]
     def self?.render: (Fragment::Component, Mapper::Frame, String) -> String
     def self?.selected: (Fragment::Component, String, Integer) -> Integer
     def self?.tree: (Fragment::Component, String) -> Nokogiri::XML::DocumentFragment

@@ -45,6 +45,20 @@ RSpec.describe "data structures" do
     expect(pages.map { |page| page.at_css('[aria-current="step"]').text.strip }).to eq(%w[Mul Mul])
   end
 
+  it "derives linkable step names when the slide has a first step name" do
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, "deck.md")
+      File.write(file, <<~MARKDOWN)
+        <!-- {"key":"demo","first_step":"walk"} -->
+        # Demo
+        ::: {use=traversal}
+        - a
+        :::
+      MARKDOWN
+      expect(Suada.compile(file).step_names["demo"]).to eq("walk" => 1, "walk-2" => 2)
+    end
+  end
+
   it "stops generating steps when a local template appears in preview" do
     Dir.mktmpdir do |dir|
       file = File.join(dir, "deck.md")
