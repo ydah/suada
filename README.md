@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://ydah.github.io/suada/"><img src="docs/images/suada-header.svg" width="840" alt="Suada"></a>
+  <a href="https://ydah.github.io/suada/"><img src="docs/images/suada.svg" width="58" alt=""><br>Suada</a>
 </h1>
 
 <p align="center"><strong>Write slides in Markdown, shape them with HTML and CSS, and reveal them one step at a time.</strong></p>
