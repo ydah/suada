@@ -1,10 +1,10 @@
-.suada-tree, .suada-traversal, .suada-stack {
+[data-suada-style="structures"] {
   display: grid;
   align-content: center;
   font-size: clamp(1em, 1.35em, 60px);
   min-height: 6em;
 }
-.suada-slide :is(.suada-tree, .suada-traversal, .suada-stack) :is(ol, ul) {
+.suada-slide [data-suada-style="structures"] :is(ol, ul) {
   display: flex;
   justify-content: center;
   list-style: none;
@@ -38,7 +38,7 @@
 }
 :is(.suada-tree, .suada-traversal) li li:first-child::after { left: 50%; }
 :is(.suada-tree, .suada-traversal) li li:last-child::after { right: 50%; }
-.suada-node, .suada-stack li {
+.suada-node, :is(.suada-stack, .suada-queue, .suada-array, .suada-linked-list) li, .suada-map td {
   position: relative;
   border-radius: .22em;
   background: color-mix(in srgb, currentColor 8%, transparent);
@@ -46,8 +46,8 @@
   overflow-wrap: anywhere;
 }
 .suada-node:not(:last-child)::after { top: 100%; }
-.suada-node p { margin: 0; }
-.suada-node[aria-current], .suada-stack-values li:last-child {
+:is(.suada-node, .suada-array, .suada-linked-list) p { margin: 0; }
+[data-suada-style="structures"] :is(.suada-node, li)[aria-current], .suada-map tr[aria-current] td {
   background: color-mix(in srgb, #119789 18%, transparent);
   box-shadow: inset 0 -.08em #119789;
   font-weight: 750;
@@ -57,9 +57,9 @@
   text-align: center;
   font-family: ui-monospace, monospace;
 }
-.suada-stack { gap: .5em; max-width: 13em; margin-inline: auto; }
-.suada-stack .suada-action { text-align: start; margin: 0 0 0 4em; font-family: inherit; }
-.suada-stack .suada-action::before {
+:is(.suada-stack, .suada-queue) { gap: .5em; max-width: 13em; margin-inline: auto; }
+:is(.suada-stack, .suada-queue) .suada-action { text-align: start; margin: 0 0 0 4em; font-family: inherit; }
+:is(.suada-stack, .suada-queue) .suada-action::before {
   content: "";
   width: .5em;
   height: .76em;
@@ -69,11 +69,61 @@
   margin-inline: .65em;
   color: #119789;
 }
-.suada-stack > :is(.suada-stack-input, .suada-stack-values) {
+:is(.suada-stack, .suada-queue) > div:not(.suada-action) {
   display: grid;
   grid-template-columns: 4em 1fr;
   align-items: center;
 }
-.suada-stack strong { font-size: .8em; }
-.suada-slide .suada-stack ol { justify-content: start; gap: .25em; flex-wrap: wrap; }
-.suada-stack ol:empty::before { content: "∅"; padding: .16em .58em; }
+:is(.suada-stack, .suada-queue) strong { font-size: .8em; }
+.suada-slide :is(.suada-stack, .suada-queue) ol { justify-content: start; gap: .25em; flex-wrap: wrap; }
+:is(.suada-stack, .suada-queue) ol:empty::before { content: "∅"; padding: .16em .58em; }
+
+.suada-array :is(ul, ol) { gap: .08em; }
+.suada-array { padding-bottom: 1.2em; box-sizing: border-box; }
+.suada-array li {
+  flex: 0 1 2.6em;
+  padding: .42em .12em;
+  border-radius: .1em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.suada-index {
+  position: absolute;
+  inset: calc(100% + .32em) 0 auto;
+  font-size: .72em;
+  color: var(--suada-foreground, currentColor);
+}
+
+.suada-linked-list :is(ol, ul) { gap: 2em; }
+.suada-linked-list li { padding: .38em 1.7em .38em .5em; text-align: center; }
+.suada-linked-list li::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 1.15em;
+  border-left: .04em solid color-mix(in srgb, currentColor 40%, transparent);
+  background: radial-gradient(circle, currentColor .13em, transparent .14em);
+}
+.suada-linked-list li:last-child::before {
+  background: linear-gradient(to bottom right, transparent 48%, currentColor 49% 51%, transparent 52%);
+}
+.suada-linked-list li:not(:last-child)::after, .suada-map td:first-child::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: calc(100% + .25em);
+  transform: translateY(-50%);
+  width: 1.5em;
+  height: .46em;
+  background: var(--suada-foreground, currentColor);
+  clip-path: polygon(0 42%, 75% 42%, 75% 0, 100% 50%, 75% 100%, 75% 58%, 0 58%);
+}
+
+.suada-map table {
+  width: min(15em, 100%);
+  margin-inline: auto;
+  border-collapse: separate;
+  border-spacing: 2em .22em;
+  table-layout: fixed;
+}
+.suada-slide .suada-map :is(th, td) { border: 0; padding: .16em .3em; text-align: center; }

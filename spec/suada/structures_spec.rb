@@ -14,6 +14,35 @@ RSpec.describe "data structures" do
 
   let(:tree) { "- Add\n  - [left]{k=lhs}\n  - Mul\n    - a\n    - b" }
 
+  it "numbers array cells from zero while selecting items from one in both linear structures" do
+    %w[array linked-list].each do |name|
+      pages = frames("::: {use=#{name} active=2}\n- A\n- [**B**]{k=second}\n- C\n:::")
+      expect(pages.size).to eq(1)
+      root = pages.first.at_css(".suada-#{name}")
+      expect(root.at_css('li[aria-current="step"] [data-k="second"] strong').text).to eq("B")
+      expect(root.css(".suada-index").map(&:text)).to eq(name == "array" ? %w[0 1 2] : [])
+    end
+  end
+
+  it "rejects nested lists and missing positions in linear structures" do
+    %w[array linked-list].each do |name|
+      expect { frames("::: {use=#{name}}\n- a\n  - b\n:::") }.to raise_error(Suada::BuildError, /list/)
+      expect { frames("::: {use=#{name} active=2}\n- a\n:::") }.to raise_error(Suada::BuildError, /active/)
+    end
+  end
+
+  it "selects a map entry by body row and preserves inline Markdown" do
+    page = frames("::: {use=map active=2}\n| Key | Value |\n| --- | --- |\n| A | 1 |\n| B | **2** |\n:::").first
+    expect(page.at_css('.suada-map tbody tr[aria-current="step"] strong').text).to eq("2")
+  end
+
+  it "requires a two-column map with at least one nonempty, unique key" do
+    ["", "| | 1 |", "| A | 1 |\n| **A** | 2 |"].each do |rows|
+      expect { frames("::: {use=map active=1}\n| Key | Value |\n| --- | --- |\n#{rows}\n:::") }.to raise_error(Suada::BuildError, /map/)
+    end
+    expect { frames("::: {use=map active=1}\n| K | A | B |\n| --- | --- | --- |\n| i | 1 | 2 |\n:::") }.to raise_error(Suada::BuildError, /map/)
+  end
+
   it "keeps the hierarchy, inline keys and one-based selection in a static tree" do
     page = frames("::: {use=tree active=4}\n#{tree}\n:::").first
     expect(page.at_css('.suada-tree [data-k="lhs"]').text).to eq("left")
@@ -34,10 +63,30 @@ RSpec.describe "data structures" do
     expect(pages.map { |page| page.css(".suada-stack-values li").map(&:text) })
       .to eq([["<a>"], ["<a>", "+"], ["<a>", "+", "b"], ["a + b"], []])
     expect(pages.first.css(".suada-stack-input li").map(&:text)).to eq(%w[+ b])
+    expect(pages[1].at_css('.suada-stack [aria-current="step"]').text).to eq("+")
     key = pages.first.at_css(".suada-stack-input li")["data-k"]
     expect(key).not_to be_nil
     expect(pages[1].at_css(".suada-stack-values li:last-child")["data-k"]).to eq(key)
     expect(pages.first.at_css(".suada-stack a")).to be_nil
+  end
+
+  it "dequeues the oldest value and preserves the remaining input's motion key" do
+    pages = frames("::: {use=queue}\n~~~\nenqueue <a>\nenqueue b\ndequeue\ndequeue\n~~~\n:::")
+    expect(pages.map { |page| page.css(".suada-queue-values li").map(&:text) }).to eq([["<a>"], ["<a>", "b"], ["b"], []])
+    expect(pages.map { |page| page.at_css('.suada-queue [aria-current="step"]')&.text }).to eq(["<a>", "<a>", "b", nil])
+    expect(pages.first.at_css(".suada-queue a")).to be_nil
+    key = pages.first.at_css(".suada-queue-input li")["data-k"]
+    expect(key).not_to be_nil
+    expect(pages[2].at_css(".suada-queue-values li")["data-k"]).to eq(key)
+  end
+
+  it "selects a queue snapshot and reports invalid operations on the source line" do
+    pages = frames("::: {use=queue active=2}\n~~~\nenqueue a\ndequeue\n~~~\n:::")
+    expect(pages.size).to eq(1)
+    expect(pages.first.at_css(".suada-action").text).to eq("dequeue")
+    expect { frames("::: {use=queue}\n~~~\ndequeue\n~~~\n:::") }
+      .to raise_error(Suada::BuildError, /underflow/) { |error| expect(error.line).to eq(4) }
+    expect { frames("::: {use=queue}\n~~~\npush x\n~~~\n:::") }.to raise_error(Suada::BuildError, /operation/)
   end
 
   it "allows a single frame to be selected alongside explicit steps" do

@@ -2,14 +2,15 @@
 
 module Suada
   module Structures
-    NAMES = %w[tree traversal stack].freeze
+    AUTOMATIC = %w[traversal stack queue].freeze
+    NAMES = (%w[tree array linked-list map] + AUTOMATIC).freeze
     module_function
 
     def expand(slide, path)
       steps = slide.steps
       steps.each do |step|
         candidates = step.fragments.select do |part|
-          part.is_a?(Fragment::Component) && %w[traversal stack].include?(part.name) && !part.active && yield(part)
+          part.is_a?(Fragment::Component) && AUTOMATIC.include?(part.name) && !part.active && yield(part)
         end
         part = candidates.first
         next unless part.is_a?(Fragment::Component)
@@ -17,11 +18,12 @@ module Suada
           invalid(path, part.line, "ambiguous automatic steps", "set active on each structure or use one per slide without +++")
         end
 
-        count = part.name == "stack" ? operations(part, path).size : tree(part, path).css("li").count * 2
+        traversal = part.name == "traversal"
+        count = traversal ? tree(part, path).css("li").count * 2 : operations(part, path).size
         invalid(path, part.line, "slide exceeds 200 steps", "split the structure across slides") if count > 200
         return (1..count).map do |number|
           fragments = step.fragments.map { |fragment| fragment.equal?(part) ? part.with(active: number.to_s) : fragment }
-          line = part.name == "stack" ? part.children.fetch(0).line + number : step.line
+          line = traversal ? step.line : part.children.fetch(0).line + number
           prefix = slide.settings[:first_step]
           attrs = prefix && number > 1 ? step.attrs.merge(name: "#{prefix}-#{number}") : step.attrs
           step.with(number:, fragments:, line:, attrs:)
@@ -31,13 +33,48 @@ module Suada
     end
 
     def render(part, frame, path)
-      if part.name != "tree" && !part.active
+      if AUTOMATIC.include?(part.name) && !part.active
         invalid(path, part.line, "automatic steps require a top-level component", "set active on nested structures")
       end
-      body = part.name == "stack" ? render_stack(part, frame, path) : render_tree(part, path)
+      body = case part.name
+             when "tree", "traversal" then render_tree(part, path)
+             when "stack", "queue" then render_operations(part, frame, path)
+             else render_collection(part, path)
+             end
       %(<div class="suada-#{part.name}">#{body}</div>)
     rescue BuildError => e
       raise e.with_slide(frame.source.number, frame.source.key, frame.step.number)
+    end
+
+    def render_collection(part, path)
+      block = part.children.first
+      if part.name == "map"
+        unless part.children.one? && block.is_a?(Fragment::Table)
+          invalid(path, part.line, "expected a map", "write one Markdown table with key and value columns")
+        end
+        doc = Nokogiri::HTML5.fragment(block.html)
+        items = doc.css("tbody tr").to_a
+        keys = items.map { |row| (row.at_css("td") || raise).text.strip }
+        if doc.css("thead th").count != 2 || keys.empty? || keys.include?("") || keys.uniq.size != keys.size
+          invalid(path, part.line, "invalid map entries", "use two columns and at least one row with a unique, nonempty key")
+        end
+      else
+        unless part.children.one? && block.is_a?(Fragment::List)
+          invalid(path, part.line, "expected a list for #{part.name}", "write one flat Markdown list")
+        end
+        doc = Nokogiri::HTML5.fragment(block.html)
+        items = doc.css("li").to_a
+        if doc.at_css("li li") || items.any? { |item| item.text.strip.empty? }
+          invalid(path, part.line, "invalid list for #{part.name}", "use one flat list with a label for each item")
+        end
+        if part.name == "array"
+          items.each_with_index do |item, index|
+            item.prepend_child(%(<span class="suada-index">#{index}</span>))
+          end
+        end
+      end
+      items.fetch(selected(part, path, items.size))["aria-current"] = "step" if part.active
+      doc.to_html
     end
 
     def selected(part, path, count)
@@ -89,49 +126,65 @@ module Suada
     def operations(part, path)
       code = part.children.first
       unless part.children.one? && code.is_a?(Fragment::Code) && code.attrs.empty? && !code.source.strip.empty?
-        invalid(path, part.line, "expected stack operations", "write one nonempty code block with one operation per line")
+        invalid(path, part.line, "expected #{part.name} operations", "write one nonempty code block with one operation per line")
       end
       depth = 0
       code.source.lines.map.with_index(1) do |line, index|
         action = line.strip
         count = 0
         value = nil
-        case action
-        when /\Apush\s+(.+)\z/ then value = $1
-        when "pop" then count = 1
-        when /\Areduce\s+([1-9]\d*)\s+(.+)\z/
-          count = $1.to_i
-          value = $2
+        if part.name == "queue"
+          case action
+          when /\Aenqueue\s+(.+)\z/ then value = $1
+          when "dequeue" then count = 1
+          else
+            invalid(path, code.line + index, "unknown queue operation", "write enqueue VALUE or dequeue")
+          end
         else
-          invalid(path, code.line + index, "unknown stack operation", "write push VALUE, pop or reduce COUNT VALUE")
+          case action
+          when /\Apush\s+(.+)\z/ then value = $1
+          when "pop" then count = 1
+          when /\Areduce\s+([1-9]\d*)\s+(.+)\z/
+            count = $1.to_i
+            value = $2
+          else
+            invalid(path, code.line + index, "unknown stack operation", "write push VALUE, pop or reduce COUNT VALUE")
+          end
         end
-        invalid(path, code.line + index, "stack underflow", "push more values before #{action}") if count > depth
+        if count > depth
+          invalid(path, code.line + index, "#{part.name} underflow", "#{part.name == 'queue' ? 'enqueue' : 'push'} more values before #{action}")
+        end
         depth += (value ? 1 : 0) - count
         [action, count, value]
       end
     end
 
-    def render_stack(part, frame, path)
+    def render_operations(part, frame, path)
       ops = operations(part, path)
       current = selected(part, path, ops.size)
-      values = [] #: Array[String]
-      input = [] #: Array[String]
-      prefix = "~stack.#{frame.source.number}.#{part.line - frame.source.line}"
+      values = [] #: Array[Integer]
+      input = [] #: Array[Integer]
+      queue = part.name == "queue"
+      prefix = "~#{part.name}.#{frame.source.number}.#{part.line - frame.source.line}"
       ops.each_with_index do |(_action, count, value), index|
-        token = %(<li data-k="#{prefix}.#{index}">#{CGI.escapeHTML(value)}</li>) if value
         if index <= current
-          values.pop(count)
-          values << token if token
-        elsif count.zero? && token
-          input << token
+          queue ? values.shift(count) : values.pop(count)
+          values << index if value
+        elsif count.zero? && value
+          input << index
         end
       end
+      front = queue ? values.first : values.last
+      row = lambda do |name, indices|
+        cells = indices.map do |i|
+          active = ' aria-current="step"' if i == front
+          %(<li data-k="#{prefix}.#{i}"#{active}>#{CGI.escapeHTML(ops.fetch(i).last || raise)}</li>)
+        end
+        label = name == "input" ? "Input" : (queue ? "Queue" : "Values")
+        %(<div class="suada-#{part.name}-#{name}"><strong>#{label}</strong><ol>#{cells.join}</ol></div>)
+      end
       action = CGI.escapeHTML(ops.fetch(current).first)
-      %(#{row("Input", input)}<div class="suada-action">#{action}</div>#{row("Values", values)})
-    end
-
-    def row(name, values)
-      %(<div class="suada-stack-#{name.downcase}"><strong>#{name}</strong><ol>#{values.join}</ol></div>)
+      %(#{row.call("input", input)}<div class="suada-action">#{action}</div>#{row.call("values", values)})
     end
 
     def invalid(path, line, message, help)

@@ -66,6 +66,13 @@ RSpec.describe "suada lsp" do
     expect(request("suada/preview", point(13, 0))["html"]).to include(">enter<")
   end
 
+  it "previews the queue operation at the cursor" do
+    request("initialize")
+    open_document(@uri, "# Jobs\n::: {use=queue}\n~~~\nenqueue A\nenqueue B\ndequeue\n~~~\n:::\n")
+    expect(request("suada/preview", point(4, 0))["html"]).to include("enqueue B")
+    expect(request("suada/preview", point(5, 0))["html"]).to include(">dequeue<")
+  end
+
   it "gives the preview adjacent steps for motion inspection" do
     request("initialize")
     open_document(@uri, "# First\n\n+++\n\n# Second\n")

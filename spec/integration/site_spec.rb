@@ -163,8 +163,8 @@ RSpec.describe "the documentation site" do
             if (Math.abs(box.width - frame.clientWidth) > 2 || box.top > 1) failures.push("unused space");
             if (parseFloat(w.getComputedStyle(slide).fontSize) * box.width / slide.offsetWidth < #{minimum}) failures.push("small text");
             for (const [selector, pseudo] of [
-              [".suada-timeline li:not(:last-child), .suada-pipeline li + li, .suada-chain li + li, .suada-stack .suada-action", "::before"],
-              [".suada-timeline li, .suada-transform > :nth-child(2)", "::after"]
+              [".suada-timeline li:not(:last-child), .suada-pipeline li + li, .suada-chain li + li, :is(.suada-stack, .suada-queue) .suada-action", "::before"],
+              [".suada-timeline li, .suada-transform > :nth-child(2), .suada-linked-list li:not(:last-child), .suada-map td:first-child", "::after"]
             ]) {
               for (const el of slide.querySelectorAll(selector)) {
                 const style = w.getComputedStyle(el, pseudo);
