@@ -1,9 +1,16 @@
 module Suada
+  module PluginTest
+    def self.run: (Deck::Rendered) -> { version: String, versions: Hash[String, String], checks: Hash[String, bool] }
+  end
   def self.plugin: (String) { (Plugins::Registration) -> untyped } -> untyped
   class Plugins
+    class CachedImage < Fragment::Image
+    end
+
     EMPTY: Plugins
     NAME: Regexp
     OFFICIAL: Array[String]
+    STANDARD: Array[String]
     EXPORTS: Array[String]
     DEFINITIONS: Hash[String, ^(Registration) -> untyped]
     LOCK: Mutex
@@ -25,6 +32,10 @@ module Suada
     attr_reader names: Array[String]
     attr_reader slots: aliases
     attr_reader assets: Hash[String, String]
+    attr_reader public_assets: Hash[String, String]
+    attr_reader versions: Hash[String, String]
+    attr_reader capabilities: Hash[String, Array[String]]
+    def ensure_support!: (String) -> void
     attr_reader transitions: Array[String]
     attr_reader runtime_entries: Array[runtime_entry]
     attr_reader hooks: hooks
@@ -50,7 +61,8 @@ module Suada
       def transform: () { (Model::Deck, Context) -> Model::Deck } -> untyped
       def slot_type: (String, accepts: slot_kind) ?{ (Fragment::block) -> boolish } -> untyped
       def runtime: (String, ?transitions: Array[String]) -> untyped
-      def asset: (String) -> String
+      def supports: (*String) -> void
+      def asset: (String, ?public: bool) -> String
       private def add: (Symbol, String, Proc?, ?Array[String]) -> untyped
     end
     class Context

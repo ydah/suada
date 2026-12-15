@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 Suada.plugin "cards" do |plugin|
+  plugin.supports("html", "single-file", "static", "reduced", "public", "cards")
+  plugin.asset(File.join(__dir__, "private.txt"))
+  plugin.asset(File.join(__dir__, "icon.txt"), public: true)
   plugin.trusted_html
   plugin.slot_type("card", accepts: :blocks) { |fragment| fragment.kind == :paragraph }
   plugin.directive("card") { |input, ctx| ctx.paragraph("#{input.attrs.fetch(:value)}: #{input.source.strip}") }

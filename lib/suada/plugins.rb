@@ -18,11 +18,15 @@ module Suada
     NAME = /\A[a-z][a-z0-9]*(?:-[a-z0-9]+)*\z/
     OFFICIAL = %w[qr mermaid ruby-wasm].freeze
     EXPORTS = %w[pdf png webp pptx handout video].freeze
+    STANDARD = %w[public html single-file static reduced pdf png webp pptx handout video].freeze
     DEFINITIONS = {}
     LOCK = Mutex.new
     Input = Data.define(:source, :attrs, :line)
     SlotType = Data.define(:base, :predicate)
-    attr_reader :names, :slots, :assets, :runtime_entries, :hooks, :transitions
+    class CachedImage < Fragment::Image
+    end
+
+    attr_reader :names, :slots, :assets, :runtime_entries, :hooks, :transitions, :capabilities, :versions, :public_assets
 
     def self.for(path, settings)
       return EMPTY if settings.fetch(:plugins, []).empty?
@@ -51,6 +55,9 @@ module Suada
       @path = path
       @names = settings.fetch(:plugins, []).dup.freeze
       @slots = {}
+      @versions = {}
+      @capabilities = {}
+      @public_assets = {}
       @assets = {}
       @runtime_entries = []
       @transitions = Attributes::TRANSITIONS.dup
@@ -70,6 +77,7 @@ module Suada
             root, entry, version = spec.full_gem_path, "lib/suada-plugin-#{name}.rb", spec.version.to_s
             spec.activate
           end
+          @versions[name] = version.freeze
           api = Registration.new(self, name, version, root, path, settings.fetch(:trusted_html, []).include?(name))
           self.class.definition(name, root, entry).call(api)
         rescue LoadError, StandardError => e
@@ -80,12 +88,24 @@ module Suada
       hooks.freeze
       slots.freeze
       assets.freeze
+      public_assets.freeze
+      versions.freeze
+      capabilities.freeze
       transitions.freeze
       runtime_entries.each(&:freeze)
       runtime_entries.freeze
     end
 
     EMPTY = new("", {})
+
+    def ensure_support!(output)
+      names.each do |name|
+        supported = capabilities[name]
+        next if supported ? supported.include?(output) : output != "public"
+
+        raise BuildError.plugin(@path, nil, "plugin '#{name}' does not declare support for '#{output}'; choose a supported output or disable it")
+      end
+    end
 
     def run(kind, name, value, line = nil)
       api, callback = hooks.fetch(kind).fetch(name)
@@ -123,6 +143,13 @@ module Suada
         @registry.slots[name] = SlotType.new(accepts, predicate)
       end
 
+      def supports(*outputs)
+        unless !outputs.empty? && outputs.all? { |item| NAME.match?(item) } && !@registry.capabilities.key?(name)
+          raise ArgumentError, "declare supported outputs once, using lowercase names"
+        end
+        @registry.capabilities[name] = outputs.map(&:freeze).freeze
+      end
+
       def runtime(path, transitions: [])
         transitions.each do |name|
           raise ArgumentError, "invalid or duplicate transition '#{name}'" unless NAME.match?(name) && !@registry.transitions.include?(name)
@@ -134,16 +161,17 @@ module Suada
         file = File.realpath(File.join(@root, path))
         raise ArgumentError, "runtime escapes plugin directory" unless file.start_with?(File.realpath(@root) + "/") && File.file?(file)
 
-        src = asset(file)
+        src = asset(file, public: true)
         integrity = "sha256-#{Digest::SHA256.file(file).base64digest}"
         @registry.runtime_entries << { src:, integrity: }
       end
 
-      def asset(file)
+      def asset(file, public: false)
         basename = File.basename(file)
         raise ArgumentError, "unsupported asset filename '#{basename}'" unless /\A[a-zA-Z0-9][\w.-]*\z/.match?(basename) && File.file?(file)
         src = "assets/#{Digest::SHA256.file(file).hexdigest[0, 16]}-#{basename}"
         @registry.assets[src] = file
+        @registry.public_assets[src] = file if public
         src
       end
 
@@ -182,7 +210,7 @@ module Suada
         file = store(name) { bytes }
         raise ArgumentError, "invalid cached image" unless Digest::SHA256.file(file).hexdigest == File.basename(name, ".*")
 
-        Fragment::Image.new(line, alt, ".suada/cache/#{name}", {})
+        CachedImage.new(line, alt, ".suada/cache/#{name}", {})
       end
 
       def fragment(value)

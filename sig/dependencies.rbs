@@ -107,6 +107,10 @@ module Nokogiri
       def to_html: () -> String
     end
 
+    class Stream < Node
+      def children: () -> Array[Document]
+    end
+
     class Document < Node
       def internal_subset: () -> Node?
       def root: () -> Node?
@@ -142,11 +146,17 @@ module Process
 end
 
 module Psych
+  def self.parse_stream: (String) -> Nodes::Stream
   def self.parse: (String) -> (Nodes::Document | false)
 
   module Nodes
     class Node
       def start_line: () -> Integer
+      def start_column: () -> Integer
+    end
+
+    class Stream < Node
+      def children: () -> Array[Document]
     end
 
     class Document < Node
@@ -157,7 +167,12 @@ module Psych
       def children: () -> Array[Node]
     end
 
+    class Sequence < Node
+      def children: () -> Array[Node]
+    end
+
     class Scalar < Node
+      def quoted: () -> bool
       def tag: () -> String?
       def value: () -> String
     end

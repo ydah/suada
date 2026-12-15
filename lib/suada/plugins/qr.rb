@@ -3,6 +3,7 @@
 require "rqrcode_core"
 
 Suada.plugin "qr" do |plugin|
+  plugin.supports(*Suada::Plugins::STANDARD)
   plugin.fence "qr" do |code, ctx|
     text = code.source.chomp
     raise ArgumentError, "QR code is empty or exceeds 2,048 bytes" unless text.bytesize.between?(1, 2048)

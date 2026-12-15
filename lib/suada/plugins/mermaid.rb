@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 Suada.plugin "mermaid" do |plugin|
+  plugin.supports(*Suada::Plugins::STANDARD)
   plugin.fence "mermaid" do |code, ctx|
     renderer = ENV["SUADA_MERMAID_JS"]
     raise ArgumentError, "set SUADA_MERMAID_JS to an installed mermaid.min.js" unless renderer && File.file?(renderer)
