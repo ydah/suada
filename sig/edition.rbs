@@ -1,0 +1,84 @@
+module Suada
+  type routes = Hash[String, Hash[String, untyped]]
+  class Edition
+    class Selection < Data
+      def self.new: (String?, String?, routes, Hash[String, Array[Integer]], Hash[String, String], bool) -> Selection
+      attr_reader name: String?
+      attr_reader purpose: String?
+      attr_reader routes: routes
+      attr_reader files: Hash[String, String]
+      attr_reader keyframes: Hash[String, Array[Integer]]
+      attr_reader configured: bool
+    end
+    NO_NOTES: Array[Parser::Note]
+    EMPTY: Hash[String, untyped]
+    NAME: Regexp
+    @root: String
+    @chapters: Array[String]
+    @unsaved: Hash[String, String]
+    @configured: bool
+    @lines: Hash[String, Integer]
+    attr_reader path: String
+    attr_reader name: String?
+    attr_reader options: Hash[String, untyped]
+    attr_reader files: Hash[String, String]
+    attr_reader inputs: Array[String]
+    def initialize: (String, String?, Hash[String, String]) -> void
+    def selection: () -> Selection
+    def configured?: () -> bool
+    def purpose: () -> String?
+    def routes: () -> routes
+    def keyframes: () -> Hash[String, Array[Integer]]
+    def chapters: () -> Array[Source]
+    def select: (Deck::Parsed, Parser) -> Deck::Parsed
+    private
+    def configuration: () -> Hash[String, untyped]
+    def locate: (Psych::Nodes::Node, Array[String]) -> void
+    def check_fields: (Hash[untyped, untyped], Array[String]) -> void
+    def read_chapter: (String) -> Source
+    def check_order: (untyped, Hash[String, Integer], String) -> void
+    def check_routes: (Array[String]) -> void
+    def check_frames: (Array[Parser::Slide]) -> void
+    def invalid: (String, ?untyped, ?Integer?) -> bot
+  end
+
+  class CompilationContext
+    attr_reader edition: Edition
+    attr_reader resolver: SourceResolver
+    @source: Source
+    @unsaved: Hash[String, String]
+    def initialize: (Source, String?, Hash[String, String], SourceResolver::cache) -> void
+    def inputs: () -> Array[String]
+    def step_names: (Array[Parser::Slide]) -> Hash[String, Hash[String, Integer]]
+    def validate_links: (Deck::Rendered) -> void
+    def input_digest: (Array[String], Hash[String, String], Hash[String, String]) -> String
+  end
+
+  module Deck
+    class Rendered < Data
+      def edition: () -> String?
+      def purpose: () -> String?
+      def routes: () -> routes
+      def keyframes: () -> Hash[String, Array[Integer]]
+      def files: () -> Hash[String, String]
+      def rendering_digest: () -> String
+      def display_digest: () -> String
+      def plan_digest: () -> String
+    end
+  end
+
+  class BuildRecord
+    @deck: Deck::Rendered
+    @root: String
+    @dir: String
+    @file: String
+    @record: settings
+    def initialize: (Deck::Rendered, String) -> void
+    def prepare: (String) -> void
+    def save: () -> void
+    def verify: () -> void
+    private
+    def inventory: (String) -> Hash[String, [Integer, String]]
+    def reject: (String) -> bot
+  end
+end
