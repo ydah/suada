@@ -13,7 +13,8 @@ OUT = Pathname(ARGV.fetch(0, "_site")).expand_path
 DOCS = {
   "tutorial" => "Tutorial", "syntax" => "Syntax and layouts", "motion-catalog" => "Motion",
   "sources" => "Sources and traces", "inspection" => "Inspection", "stage" => "Rehearsal",
-  "editions" => "Editions and delivery", "recipes" => "Recipes", "api" => "API", "compatibility" => "Compatibility"
+  "editions" => "Editions and delivery", "recipes" => "Recipes", "cli" => "Command line",
+  "configuration" => "Configuration", "api" => "API", "compatibility" => "Compatibility"
 }.freeze
 THEMES = {
   "light" => ["Light", "A light canvas for everyday decks."],

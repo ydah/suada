@@ -4,6 +4,7 @@ require "json"
 require "nokogiri"
 require "open3"
 require "tmpdir"
+require "suada/cli"
 
 RSpec.describe "the documentation site" do
   it "links the tutorial to the layout reference and builds each gallery deck" do
@@ -19,6 +20,9 @@ RSpec.describe "the documentation site" do
       expect(tutorial.at_css('a[href="syntax.html#layout-contracts"]')).not_to be_nil
       reference = Nokogiri::HTML5(File.read(path.call("docs/syntax.html")))
       expect(reference.at_css("#layout-contracts").text).to eq("Layout contracts")
+
+      cli = Nokogiri::HTML5(File.read(path.call("docs/cli.html")))
+      expect(cli.css("h2").map(&:text)).to match_array(Suada::CLI::COMMANDS.keys.map { |name| "suada #{name}" })
 
       guides = Dir[File.expand_path("../../docs/*.md", __dir__)].map { |f| File.basename(f, ".md") + ".html" }
       expect(tutorial.css(".doc-nav a").map { |a| a["href"] }).to match_array(guides)
