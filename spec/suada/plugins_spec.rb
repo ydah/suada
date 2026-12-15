@@ -25,6 +25,55 @@ RSpec.describe "project plugins" do
     expect(File.read(output.assets.values.first)).to include("<svg", "<path")
   end
 
+  it "keeps generated images in the project cache when the fence is in a nested chapter" do
+    Dir.mkdir(File.join(@dir, "chapters"))
+    File.write(File.join(@dir, "suada.yml"), "chapters: [chapters/qr.md]\n")
+    File.write(File.join(@dir, "chapters/qr.md"), "# Links\n\n```qr\nhttps://example.org\n```\n")
+    output = deck("qr", "Introduction")
+    expect(output.assets.values.fetch(0)).to start_with(File.join(@dir, ".suada/cache/"))
+  end
+
+  it "restricts recorded Ruby output to an explicit run fence" do
+    runtime = File.join(@dir, "ruby.wasm")
+    File.binwrite(runtime, "\0asm")
+    old = ENV["SUADA_RUBY_WASM"]
+    ENV["SUADA_RUBY_WASM"] = runtime
+    markdown = "```ruby {run recorded='42'}\nputs 42\n```"
+    expect(deck("ruby-wasm", markdown).slides.first.html).to include('data-ruby-recorded="42"')
+    expect { deck("ruby-wasm", markdown.sub("run ", "")) }.to raise_error(Suada::BuildError, /run/)
+  ensure
+    ENV["SUADA_RUBY_WASM"] = old
+  end
+
+  it "cancels a pending run and resets to a fresh state after showing the recording" do
+    old = ENV["SUADA_RUBY_WASM"]
+    skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    require "suada/browser_output"
+    runtime = File.join(@dir, "ruby.wasm")
+    File.binwrite(runtime, "\0asm")
+    ENV["SUADA_RUBY_WASM"] = runtime
+    rendered = deck("ruby-wasm", "```ruby {run recorded='42'}\nputs 42\n```")
+    Suada::BrowserOutput.with_distribution(rendered, 1280, 720) do |page, _, single|
+      page.go_to(single)
+      expect(page.evaluate(<<~JS)).to eq(["Recorded result: 42", false, ""])
+        async () => {
+          for (let i = 0; i < 100 && !window.suadaTimeline; i++) await new Promise(r => setTimeout(r, 20));
+          const root = window.__suadaShadowRoots[0];
+          const [run, recorded, reset] = root.querySelectorAll('button');
+          const output = root.querySelector('output');
+          run.click();
+          recorded.click();
+          await new Promise(r => setTimeout(r, 100));
+          const fallback = output.textContent;
+          reset.click();
+          return [fallback, run.disabled, output.textContent];
+        }
+      JS
+    end
+  ensure
+    ENV["SUADA_RUBY_WASM"] = old
+  end
+
   it "requires operator trust for third party gems and rejects paths" do
     expect { deck("probe", "text") }.to raise_error(Suada::BuildError, /SUADA_TRUSTED_PLUGINS/)
     expect { deck("../probe", "text") }.to raise_error(Suada::BuildError, /plugin name/)
@@ -111,6 +160,43 @@ RSpec.describe "installed third-party plugins" do
     Bundler.with_unbundled_env do
       Open3.capture3(env, RbConfig.ruby, File.expand_path("../../exe/suada", __dir__), *args, chdir: @dir)
     end
+  end
+
+  it "honors capabilities and excludes private plugin assets from the public edition" do
+    path = File.join(@dir, "deck.md")
+    File.write(path, "---\nplugins: cards\n---\n<!-- {\"key\":\"intro\"} -->\n# Cards\n")
+    File.write(File.join(@dir, "suada.yml"), "editions:\n  web: {purpose: public, include: [intro]}\n")
+    out = File.join(@dir, "public")
+    _, err, status = cli("build", path, "--edition", "web", "-o", out)
+    expect(status.success?).to be(true), err
+    names = Dir.children(File.join(out, "assets"))
+    expect(names).to include(a_string_ending_with("-cards.js"), a_string_ending_with("-icon.txt"))
+    expect(names).not_to include(a_string_ending_with("-private.txt"))
+    _, err, status = cli("export", "video", path, "--edition", "web", "-o", File.join(@dir, "talk.mp4"))
+    expect(status.exitstatus).to eq(1)
+    expect(err).to match(/cards.*video/)
+  end
+
+  it "checks a packaged plugin through normal, reduced, static and embedded rendering" do
+    skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    path = File.join(@dir, "deck.md")
+    File.write(path, "---\nplugins: cards\ntransition: flip\n---\n# Start\n\n---\n\n# End\n")
+    stdout, err, status = cli("plugin-test", path)
+    expect(status.success?).to be(true), err
+    report = JSON.parse(stdout)
+    expect(report.fetch("checks")).to eq("normal" => true, "reduced" => true, "static" => true, "single-file" => true)
+    expect(report.fetch("versions")).to include("cards" => "1.0.0")
+  end
+
+  it "detects a missing print fallback even if the page count and slide titles still match" do
+    skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    path = File.join(@dir, "deck.md")
+    File.write(path, "---\nplugins: cards\n---\n# Start\n\n::: {card=Unit}\nImportant content\n:::\n")
+    Dir.mkdir(File.join(@dir, "css"))
+    File.write(File.join(@dir, "css", "print.css"), "@media print { .slot-body { display: none } }")
+    stdout, err, status = cli("plugin-test", path)
+    expect(status.exitstatus).to eq(1), err
+    expect(JSON.parse(stdout).fetch("checks")).to eq("normal" => true, "reduced" => true, "static" => false, "single-file" => true)
   end
 
   it "loads the installed entry point, sanitizes permitted HTML and emits a transformed model through a custom backend" do
