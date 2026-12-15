@@ -1,0 +1,18 @@
+.talk {
+  box-sizing: border-box; width: 100%; height: 100%;
+  padding: 72px 84px; background: #f6f5f1; color: #142136;
+  font: 36px/1.5 system-ui, sans-serif; line-break: strict;
+}
+.talk h1 { margin: 0;  font-size: 58px; font-weight: 720; letter-spacing: -.025em; }
+.talk footer { position: absolute; bottom: 36px; right: 84px; color: #42526b; font-size: 24px; }
+.talk pre { white-space: pre-wrap; tab-size: 2; font-size: 32px; }
+.talk .suada-g { display: inline-block; white-space: pre; }
+.talk .suada-mark { background: #ffdb71; }
+.talk .suada-code-line[data-dim] { color: #596579; }
+.talk .suada-code-line[data-line-number]::before { content: attr(data-line-number); margin-right: 1em; }
+.talk[data-slide-key="parse"] .slot-body {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 72px;
+}
+.talk[data-slide-key="parse"] p { margin: 0; padding: 28px; border-top: 3px solid #1b7567; background: #fff; }
+.talk[data-slide-key="parse"] p:nth-child(3) { grid-column: 1 / -1; background: #153b48; color: white; }
+.talk[data-slide-key="parse"] p > span[data-k] { display: inline-block; color: #135e54; font: 600 40px/1.6 monospace; }

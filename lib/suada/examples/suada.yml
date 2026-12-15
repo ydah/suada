@@ -1,0 +1,16 @@
+chapters: [parse.md, rest.md]
+editions:
+  stage:
+    purpose: stage
+    include: [intro, parse, walk, detail, close]
+    routes:
+      main:
+        slides: [intro, parse, walk, close]
+        budget: {intro: 1m, parse: 3m, walk: 3m, close: 2m}
+      short:
+        slides: [intro, parse, close]
+        budget: {intro: 1m, parse: 3m, close: 2m}
+  web:
+    purpose: public
+    include: [intro, parse, close]
+    keyframes: {parse: [3, 4, 6]}
