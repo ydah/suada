@@ -21,8 +21,12 @@ GUIDES = {
   "inspection" => "Inspection", "stage" => "Rehearsal", "editions" => "Editions and delivery",
   "recipes" => "Recipes", "compatibility" => "Compatibility"
 }.freeze
+EXAMPLES = {
+  "components" => "Component examples",
+  "standard-components" => "Standard components"
+}.freeze
 REFERENCE = {
-  "syntax" => "Syntax and layouts", "components" => "Component examples",
+  "syntax" => "Syntax and layouts", **EXAMPLES,
   "configuration" => "Configuration", "cli" => "Command line",
   "api" => "API", "diagnostics" => "Diagnostic codes"
 }.freeze
@@ -55,7 +59,7 @@ def write_page(file, title, content, section:, nav: "")
       <title>#{title} | Suada</title>
       <link rel="icon" href="#{root}suada.svg" type="image/svg+xml">
       <link rel="stylesheet" href="#{root}landing.css">
-      #{'<link rel="stylesheet" href="../examples.css">' if file == "docs/components.html"}
+      #{'<link rel="stylesheet" href="../examples.css">' if EXAMPLES.key?(File.basename(file, ".html"))}
       <script defer src="#{root}search.js"></script>
     </head>
     <body>
@@ -177,7 +181,7 @@ search = []
 pages = DOCS.to_h do |name, title|
   fragment = name == "diagnostics" ? diagnostics : render_markdown(ROOT.join("docs/#{name}.md"))
   search.concat(search_entries(name, title, fragment))
-  embed_components(fragment) if name == "components"
+  embed_components(fragment, name) if EXAMPLES.key?(name)
   toc = contents(fragment)
   sidebar = %(<nav class="toc" aria-label="On this page"><strong>On this page</strong>#{toc}</nav>) unless toc.empty?
   content = %(<article id="article">#{fragment.to_html}</article>#{sidebar})

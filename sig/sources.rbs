@@ -15,7 +15,7 @@ module Suada
     def inputs: () -> Array[String]
     def origins: (Array[Mapper::Frame], String) -> Array[origin]
     private
-    def collect: (Array[origin], Mapper::Frame, String, String) -> void
+    def collect: (Array[origin], Mapper::Frame, String, String, ?Mapper::assignments) -> void
     def resolve_slide: (Parser::Slide, String) -> Parser::Slide
     def resolve_part: (Fragment::block, String) -> Fragment::block
                     | (Fragment::part, String) -> Fragment::part

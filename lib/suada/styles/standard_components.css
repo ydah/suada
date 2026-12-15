@@ -1,0 +1,116 @@
+.suada-compare, .suada-transform, .suada-references {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1em;
+  overflow-wrap: anywhere;
+}
+.suada-compare > div {
+  border-top: .09em solid color-mix(in srgb, currentColor 35%, transparent);
+  padding-top: .5em;
+}
+.suada-compare > div + div { border-color: #119789; }
+.suada-compare > div > :first-child { font-size: 1.12em; margin: 0 0 .6em; }
+.suada-compare > div > :last-child { margin-bottom: 0; }
+
+.suada-hero, .suada-metric {
+  display: grid;
+  align-content: center;
+  text-align: center;
+  min-height: 6em;
+  gap: .55em;
+}
+.suada-hero > :first-child, .suada-metric > :first-child {
+  margin: 0;
+  font-size: 1.85em;
+  font-weight: 750;
+  letter-spacing: -.035em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.suada-metric > :first-child {
+  font-size: 3.2em;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, currentColor 52%, #099);
+}
+.suada-hero > :first-child + p, .suada-metric > :first-child + p { margin: 0; }
+
+.suada-transform {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: .6em;
+  align-items: center;
+  text-align: center;
+  min-height: 5em;
+}
+.suada-transform > div > :first-child { margin: 0; }
+.suada-transform > :nth-child(2) { font-weight: 650; }
+.suada-transform > :nth-child(2)::after { content: "⟶"; display: block; line-height: 1; }
+.suada-transform > :last-child {
+  background: color-mix(in srgb, #119789 15%, transparent);
+  border-radius: .2em;
+  padding: .55em .35em;
+}
+
+.suada-references { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.suada-references > img { width: 5.5em; object-fit: contain; }
+.suada-references a { color: inherit; text-decoration-color: #119789; text-underline-offset: .15em; }
+.suada-slide :is(.suada-timeline, .suada-steps, .suada-pipeline, .suada-references) > :is(ol, ul) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.suada-references li + li { margin-top: .6em; }
+
+.suada-timeline > :is(ol, ul) > li {
+  position: relative;
+  padding: 0 0 .75em 1.1em;
+  font-variant-numeric: tabular-nums;
+}
+.suada-timeline > :is(ol, ul) > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  inset: .72em auto -.72em .26em;
+  border-left: .05em solid #119789;
+}
+.suada-timeline > :is(ol, ul) > li::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: .42em;
+  width: .58em;
+  height: .58em;
+  border-radius: 50%;
+  background: #119789;
+}
+.suada-timeline strong { margin-right: .6em; }
+
+.suada-pipeline > :is(ol, ul) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5em 1.3em;
+  justify-content: center;
+}
+.suada-pipeline > :is(ol, ul) > li, .suada-steps > :is(ol, ul) > li {
+  position: relative;
+  padding: .3em .55em;
+  border-radius: .2em;
+}
+.suada-pipeline > :is(ol, ul) > li + li::before {
+  position: absolute;
+  left: -1.3em;
+  width: 1.3em;
+  text-align: center;
+  content: "→";
+  font-weight: normal;
+}
+.suada-steps > :is(ol, ul) { counter-reset: step; }
+.suada-steps > :is(ol, ul) > li::before {
+  counter-increment: step;
+  content: counter(step, decimal-leading-zero);
+  margin-inline-end: .7em;
+  font-variant-numeric: tabular-nums;
+}
+:is(.suada-pipeline, .suada-steps) li[aria-current="step"] {
+  font-weight: 750;
+  background: color-mix(in srgb, #119789 18%, transparent);
+  box-shadow: inset 0 -.08em #119789;
+}

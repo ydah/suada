@@ -181,6 +181,11 @@ module Suada
         css_files = checked.resolver.files(:css)
         css = Theme.build(css_files, checked.slides, checked.layouts, keys, tones.to_a, fonts: checked.resolver.font_urls, stylesheets:)
         css += "\n#{CodeComparison::STYLE}" if slides.any? { |slide| slide.html.include?(' data-compare="') }
+        Components::STYLES.each_key do |name|
+          next unless slides.any? { |slide| slide.html.include?(%( data-suada-style="#{name}")) }
+
+          css += "\n" + File.read(File.join(__dir__ || raise, "styles", "#{name}.css"))
+        end
         fonts = checked.resolver.font_assets
         if context.edition.purpose == "public"
           fonts = fonts.select { |name, _| css.include?(URI.encode_uri_component(File.basename(name))) }

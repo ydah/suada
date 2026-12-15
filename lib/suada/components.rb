@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
+require_relative "standard_components"
+
 module Suada
   class Components
+    STYLES = { "standard_components" => StandardComponents::NAMES }.freeze
     ELEMENTS = %w[div span p article aside header footer main nav section figure figcaption h1 h2 h3 h4 h5 h6
                   strong em b i small sub sup code pre kbd samp mark cite q blockquote ol ul li dl dt dd
                   table caption thead tbody tfoot tr th td br hr time details summary slot].freeze
@@ -11,13 +14,29 @@ module Suada
       @aliases = aliases
       @deck = deck
       @layouts = {}
+      @builtins = Set.new
     end
 
-    def assign(frame)
-      frame.assigned.each_value do |items|
+    def builtin?(name)
+      return false unless STYLES.values.any? { |names| names.include?(name) }
+
+      path = File.join(File.dirname(@deck), "components", "#{name}.html")
+      !File.exist?(path) && !File.symlink?(path)
+    end
+
+    def assign(frame, groups = frame.assigned.values)
+      groups.each do |items|
         items.each do |part|
           next unless part.is_a?(Fragment::Component)
 
+          if builtin?(part.name)
+            @builtins << part.name
+            assign(frame, [part.children])
+            next
+          end
+          if part.active
+            raise BuildError.for_frame(frame, @deck, :parse, part.line, "templates do not accept active", "remove active from the component")
+          end
           layout = @layouts[part.name] ||= load_template(part, frame)
           step = Parser::Step.new(frame.step.number, part.line, part.children, [], {})
           child = Mapper.assign(frame.source, step, layout, @deck, nil)
@@ -35,7 +54,8 @@ module Suada
       rescue BuildError
         true
       end
-      !changed.nil?
+      overrides = @builtins.reject! { |name| !builtin?(name) }
+      !changed.nil? || !overrides.nil?
     end
 
     private

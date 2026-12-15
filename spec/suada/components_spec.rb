@@ -117,4 +117,29 @@ RSpec.describe "typed components" do
       expect { compile(markdown) }.to raise_error(Suada::BuildError, /component/)
     end
   end
+
+  it "prefers local templates and reloads newly added overrides" do
+    File.write(@deck, "# Page\n::: {use=hero}\n## Welcome\n:::\n")
+    session = Suada::Pipeline::Session.new(@deck, preview: true)
+    expect(session.compile.css).to include(".suada-hero")
+    override = File.join(@dir, "components/hero.html")
+    File.write(override, File.read(@card).sub('component="card"', 'component="hero"'))
+    local = session.compile
+    expect(local.slides.first.html).to include('class="card"')
+    expect(local.css).not_to include(".suada-hero")
+    File.unlink(override)
+    expect(session.compile.slides.first.html).to include("suada-hero")
+  end
+
+  it "keeps nested template content, keys and source origins inside built-ins" do
+    deck = compile("# Page\n::: {use=compare k=pair}\n## A\n::: {use=card}\n### First\n:::\n## B\nSecond\n:::\n")
+    root = Nokogiri::HTML5.fragment(deck.slides.first.html)
+    expect(root.at_css('[data-k="pair"] article h3').text).to eq("First")
+    expect(deck.origins.map { |row| row.dig("declaredAt", "line") }).to include(4, 5)
+    expect(deck.inputs).to include(@card)
+  end
+
+  it "rejects active on a template" do
+    expect { compile("# Page\n::: {use=card active=1}\n## Title\n:::\n") }.to raise_error(Suada::BuildError, /active/)
+  end
 end

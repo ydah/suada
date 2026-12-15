@@ -114,6 +114,23 @@ RSpec.describe "the documentation site" do
     expect(slides.map { |slide| slide.fetch("html") }.join).to include("<table", "<video", "<audio", "<math", "data-component")
   end
 
+  it "shows a working example for every built-in in both manuals" do
+    manual = page("reference/manual.html")
+    switches = manual.css(".show-preview input").map { |input| input["name"] }
+    expect(switches.uniq).to eq(switches)
+    components = %w[standard-components].flat_map do |slug|
+      chapter = page("docs/#{slug}.html")
+      expect(chapter.at_css('link[href="../examples.css"]')).not_to be_nil
+      embeds = chapter.css("iframe").map { |frame| frame["srcdoc"] }
+      expect(manual.css("##{slug} iframe").map { |frame| frame["srcdoc"] }).to eq(embeds)
+      embeds.map do |html|
+        slide = JSON.parse(Nokogiri::HTML5(html).at_css("#suada-deck").text).fetch("slides").first
+        Nokogiri::HTML5.fragment(slide.fetch("html")).at_css("[data-component]")["data-component"]
+      end
+    end
+    expect(components).to match_array(Suada::Components::STYLES.values.flatten)
+  end
+
   it "keeps slide text readable after the embedded viewer scales the canvas" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     require "ferrum"

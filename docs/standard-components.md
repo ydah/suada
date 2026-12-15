@@ -1,0 +1,149 @@
+# Standard components
+
+These components work with the default slide layout. Copy an example into `deck.md` and run `suada preview deck.md`. A local template in `components/` takes precedence over a built-in component with the same name.
+
+## Compare
+
+Give each side a heading followed by its content. The second heading starts the right column. Code fences keep their normal syntax highlighting and [code attributes](syntax.md#motion-attributes).
+
+```markdown
+# Count the cups
+
+::: {use=compare}
+## Orders
+
+~~~ruby
+cups.size
+~~~
+
+## Cups
+
+~~~ruby
+cups.sum
+~~~
+:::
+```
+
+## Metric
+
+Put one value in a paragraph or heading. An optional second paragraph explains what the value measures.
+
+```markdown
+# Morning rush
+
+::: {use=metric}
+84%
+
+of orders were to go
+:::
+```
+
+## Timeline
+
+Write one list in chronological order. Use bold text for the date or time in each entry.
+
+```markdown
+# First batch
+
+::: {use=timeline}
+- **07:00** Heat water
+- **07:03** Grind beans
+- **07:05** Brew
+:::
+```
+
+## References
+
+List the resources people can open after the talk. To show a QR code beside the list, enable the [QR plugin](api.md#experimental-plugins) and add a QR fence. A regular image also works. For links alone, omit both the front matter and the QR fence.
+
+```markdown
+---
+plugins: qr
+---
+# Read more
+
+::: {use=references}
+- [Guide](https://ydah.github.io/suada/)
+- [Source](https://github.com/ydah/suada)
+
+~~~qr {alt="Suada guide"}
+https://ydah.github.io/suada/
+~~~
+:::
+```
+
+## Hero
+
+Use one heading or paragraph for the main point and an optional paragraph for context.
+
+```markdown
+# Takeaway
+
+::: {use=hero}
+## Count cups.
+
+One order can fill a tray.
+:::
+```
+
+## Transform
+
+Separate the input, operation and output with blank lines. Advance to the second step to follow the keyed value from the output to the next input.
+
+```markdown
+# Order total
+
+::: {use=transform}
+`2 + 3`
+
+Add
+
+[5]{k=cups}
+:::
+
++++ {carry}
+
+::: {use=transform}
+[5]{k=cups}
+
+× €3
+
+€15
+:::
+```
+
+## Pipeline
+
+Write the stages as a list. Use `active` to highlight a unique label, a [motion key](syntax.md#motion-attributes) on an item’s text, or a position starting at 1. Labels match regardless of case. Omit `active` to show the full route without a highlight.
+
+```markdown
+# From code to tree
+
+::: {use=pipeline active=parser}
+- Lexer
+- Parser
+- AST
+:::
+```
+
+## Steps
+
+A numbered outline shows the current task in context. Use the same `active` options as in a pipeline. Advance once to move the highlight.
+
+```markdown
+# Make an espresso
+
+::: {use=steps active=1}
+1. Grind
+2. Tamp
+3. Extract
+:::
+
++++ {carry}
+
+::: {use=steps active=2}
+1. Grind
+2. Tamp
+3. Extract
+:::
+```

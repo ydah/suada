@@ -67,7 +67,9 @@ module Suada
 
     Callout = Data.define(:line, :targets, :tone, :below, :inline_html)
 
-    class Component < Data.define(:line, :name, :key, :children)
+    class Component < Data.define(:line, :name, :key, :children, :active)
+      def initialize(line:, name:, key:, children:, active: nil) = super
+
       def kind = :component
       def html = nil
     end

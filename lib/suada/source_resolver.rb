@@ -51,8 +51,8 @@ module Suada
 
     private
 
-    def collect(rows, frame, file, prefix)
-      frame.assigned.each do |name, items|
+    def collect(rows, frame, file, prefix, groups = frame.assigned)
+      groups.each do |name, items|
         items.each_with_index do |part, index|
           slot = prefix + name
           position = { "key" => frame.source.key, "step" => frame.step.number, "slot" => slot, "ordinal" => index }
@@ -61,7 +61,10 @@ module Suada
           ref = @references[[file, part.line]] if part.is_a?(Fragment::Code)
           row.merge!(ref) if ref
           rows << row.freeze
-          collect(rows, frame.components.fetch(part), file, "#{slot}[#{index}].") if part.is_a?(Fragment::Component)
+          next unless part.is_a?(Fragment::Component)
+
+          child = frame.components[part]
+          collect(rows, child || frame, file, "#{slot}[#{index}].", child ? child.assigned : { "body" => part.children })
         end
       end
     end

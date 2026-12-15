@@ -211,7 +211,9 @@ module Suada
     end
 
     class Component < Data
-      def self.new: (Integer, String, String?, Array[block]) -> Component
+      def initialize: (line: Integer, name: String, key: String?, children: Array[block], ?active: String?) -> void
+      def self.new: (Integer, String, String?, Array[block], ?String?) -> Component
+      attr_reader active: String?
       attr_reader line: Integer
       attr_reader name: String
       attr_reader key: String?

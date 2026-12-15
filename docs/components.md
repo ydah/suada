@@ -2,6 +2,8 @@
 
 Each example pairs the source with its rendered slide in the [online manual](https://ydah.github.io/suada/docs/components.html). Switch between Preview and Code to compare the result with its Markdown. Use the arrows to step through changes.
 
+For side-by-side comparisons, timelines, metrics and process diagrams, see [standard components](standard-components.md).
+
 To try an example locally, start in an empty directory. Save the Markdown as `deck.md`, add any files named in the example and run `suada preview deck.md`. See the [syntax reference](syntax.md) for all supported attributes.
 
 ## Headings and inline styles

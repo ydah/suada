@@ -99,13 +99,16 @@ module Suada
   end
 
   class Components
+    STYLES: Hash[String, Array[String]]
+    @builtins: Set[String]
     ELEMENTS: Array[String]
     ATTRIBUTES: Array[String]
     @deck: String
     @aliases: Plugins::aliases
     @layouts: Hash[String, Layout]
     def initialize: (String, ?Plugins::aliases) -> void
-    def assign: (Mapper::Frame) -> void
+    def builtin?: (String) -> bool
+    def assign: (Mapper::Frame, ?Array[Array[Fragment::block]]) -> void
     def invalidate!: () -> bool
     private
     def resolve: (String) -> String?
@@ -213,6 +216,7 @@ module Suada
     def self?.slide_html: (Mapper::Frame, Integer, String, ImageResolver, ?preview: bool) -> Nokogiri::XML::Node
     def self?.render_slot: (SlotContract, Array[Fragment::block], Mapper::Frame, String, ImageResolver, ?preview: bool) -> String
     def self?.fill_slots: (Nokogiri::XML::Node, Mapper::Frame, String, ImageResolver, preview: bool) -> void
+    def self?.render_block: (Fragment::block, String, Mapper::Frame, String, ImageResolver, preview: bool) -> String
     def self?.render_component: (Fragment::Component, Mapper::Frame, String, ImageResolver, preview: bool) -> String
     def self?.scope_footnotes: (Nokogiri::XML::Node, Integer, Integer) -> void
     def self?.render_media: (Fragment::Media, Mapper::Frame, ImageResolver, ?preview: bool) -> String

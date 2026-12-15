@@ -41,8 +41,8 @@ def component_preview(title, blocks)
   end
 end
 
-def example_window(heading, blocks)
-  group = "example-#{heading['id']}"
+def example_window(heading, blocks, chapter)
+  group = "example-#{chapter}-#{heading['id']}"
   window = Nokogiri::HTML5.fragment(<<~HTML).at_css(".example-window")
     <div class="example-window">
       <div class="example-switch" role="radiogroup" aria-label="#{CGI.escapeHTML(heading.text)} view">
@@ -64,13 +64,13 @@ def example_window(heading, blocks)
   source.replace(window)
 end
 
-def embed_components(fragment)
+def embed_components(fragment, chapter)
   fragment.css("h2").each do |heading|
     blocks = heading.xpath("following-sibling::*").take_while { |node| node.name != "h2" }.select { |node| node.name == "pre" }
     unless blocks.last&.[]("lang") == "markdown" && blocks[0...-1].all? { |node| %w[html css].include?(node["lang"]) }
       raise "Expected optional HTML or CSS followed by one Markdown example in #{heading.text}"
     end
 
-    example_window(heading, blocks)
+    example_window(heading, blocks, chapter)
   end
 end

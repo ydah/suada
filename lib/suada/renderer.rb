@@ -79,9 +79,7 @@ module Suada
         section["style"] = [section["style"], background_style].compact.join(";")
       end
       fill_slots(section, slide, path, images, preview:)
-      if slide.assigned.values.any? { |items| items.any? { |part| part.is_a?(Fragment::Code) && part.attrs[:compare] } }
-        CodeComparison.apply(section, slide, path)
-      end
+      CodeComparison.apply(section, slide, path)
       slide.step.callouts.each do |call|
         node = Nokogiri::XML::Node.new("div", section.document)
         node["class"] = "suada-call"
@@ -123,13 +121,21 @@ module Suada
     end
 
     def render_component(part, slide, path, images, preview:)
-      child = slide.components.fetch(part)
-      root = child.layout.copy_section || raise
+      if (child = slide.components[part])
+        root = child.layout.copy_section || raise
+        fill_slots(root, child, path, images, preview:)
+      else
+        style = Components::STYLES.find { |_, names| names.include?(part.name) }&.first || raise
+        rendered = part.children.map { |item| render_block(item, "suada-code", slide, path, images, preview:) }
+        html = StandardComponents.render(part, slide, path, rendered)
+        root = Nokogiri::HTML5.fragment(html).at_css("div") || raise
+        root["data-component"] = part.name
+        root["data-suada-style"] = style
+      end
       if part.key
         root["data-k"] = part.key
         root["data-suada-line"] = part.line.to_s
       end
-      fill_slots(root, child, path, images, preview:)
       root.to_html
     end
 
@@ -192,17 +198,19 @@ module Suada
           preview ? html.sub("<pre", %(<pre data-suada-source="#{part.line}")) : html
         end.join
       in Array
-        contents = items.map do |part|
-          case part
-          when Fragment::Component then render_component(part, slide, path, images, preview:)
-          when Fragment::Image then render_image(part, slide, images, preview:)
-          when Fragment::Media then render_media(part, slide, images, preview:)
-          else
-            html = part.is_a?(Fragment::Code) ? render_code(part, css_class, slide, path) : part.html.to_s
-            preview ? html.sub(/\A<[a-z][\w-]*/i) { |tag| %(#{tag} data-suada-source="#{part.line}") } : html
-          end
-        end
+        contents = items.map { |part| render_block(part, css_class, slide, path, images, preview:) }
         %(<div class="#{css_class}">#{contents.join}</div>)
+      end
+    end
+
+    def render_block(part, css_class, slide, path, images, preview:)
+      case part
+      when Fragment::Component then render_component(part, slide, path, images, preview:)
+      when Fragment::Image then render_image(part, slide, images, preview:)
+      when Fragment::Media then render_media(part, slide, images, preview:)
+      else
+        html = part.is_a?(Fragment::Code) ? render_code(part, css_class, slide, path) : part.html.to_s
+        preview ? html.sub(/\A<[a-z][\w-]*/i) { |tag| %(#{tag} data-suada-source="#{part.line}") } : html
       end
     end
 

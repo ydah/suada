@@ -1,0 +1,94 @@
+# frozen_string_literal: true
+
+require "tmpdir"
+require "suada"
+
+RSpec.describe "standard components" do
+  def compile(markdown)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, markdown)
+      Suada.compile(path)
+    end
+  end
+
+  def render(name, body)
+    deck = compile("# Example\n::: {use=#{name}}\n#{body}\n:::\n")
+    Nokogiri::HTML5.fragment(deck.slides.first.html).at_css(".suada-#{name.split.first}")
+  end
+
+  it "preserves syntax highlighting and keyed content on each side of a comparison" do
+    pair = render("compare", <<~MARKDOWN)
+      ## Before
+
+      ~~~ruby {compare=before}
+      1 < 2
+      ~~~
+
+      ## After
+
+      ~~~ruby {compare=after}
+      1 < 3
+      ~~~
+
+      [Done]{k=result}
+    MARKDOWN
+    expect(pair.css("h2").map(&:text)).to eq(%w[Before After])
+    expect(pair.at_css("div:first-child pre code").text.strip).to eq("1 < 2")
+    expect(pair.at_css('pre[data-compare="after"] [data-change]').text).to eq("3")
+    expect(pair.at_css('div:last-child [data-k="result"]').text).to eq("Done")
+  end
+
+  it "renders the statement, figure, timeline and transformation as Markdown" do
+    expect(render("hero", "## Read **less**\n\nStart here.").at_css("h2 strong").text).to eq("less")
+    expect(render("metric", "87%\n\nCache hits").css("p").map(&:text)).to eq(["87%", "Cache hits"])
+    expect(render("timeline", "- **2011** Draft\n- **2012** Release").css("strong").map(&:text)).to eq(%w[2011 2012])
+    expect(render("transform", "`2 + 3`\n\nSum\n\n`5`").css("code").map(&:text)).to eq(["2 + 3", "5"])
+  end
+
+  it "highlights one top-level item by label, motion key or position" do
+    list = "- Lexer\n- **Parser**\n- [Generator]{k=emit}"
+    expect(render("pipeline active=parser", list).at_css('li[aria-current="step"] strong').text).to eq("Parser")
+    expect(render("pipeline active=emit", list).at_css('li[aria-current="step"]').text).to eq("Generator")
+    expect(render("steps active=2", "1. Plan\n2. Build").at_css('li[aria-current="step"]').text).to eq("Build")
+    expect(render("steps", list).at_css("[aria-current]")).to be_nil
+  end
+
+  it "supports an optional QR image alongside a reference list" do
+    deck = compile(<<~MARKDOWN)
+      ---
+      plugins: qr
+      ---
+      # Read more
+      ::: {use=references}
+      - [Docs](https://example.com/)
+
+      ~~~qr {alt="Open the docs"}
+      https://example.com/
+      ~~~
+      :::
+    MARKDOWN
+    root = Nokogiri::HTML5.fragment(deck.slides.first.html).at_css(".suada-references")
+    expect(root.at_css("a")["href"]).to eq("https://example.com/")
+    expect(deck.assets).to have_key(root.at_css('img[alt="Open the docs"]')["src"])
+  end
+
+  it "reports invalid shapes and missing or ambiguous active items at the opening fence" do
+    {
+      "compare" => "## Only one\n\ntext",
+      "metric" => "",
+      "hero" => "",
+      "transform" => "input\n\noutput",
+      "references" => "no list",
+      "timeline" => "no list",
+      "steps active=0" => "- One",
+      "steps active=1" => "no list",
+      "pipeline active=missing" => "- One",
+      "pipeline active=one" => "- One\n- One"
+    }.each do |name, body|
+      expect { render(name, body) }.to raise_error(Suada::BuildError, /#{name.split.first}/) do |err|
+        expect([err.line, err.slide_key]).to eq([2, "example"])
+      end
+    end
+  end
+end
