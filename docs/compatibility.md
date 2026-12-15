@@ -2,6 +2,23 @@
 
 Suada requires Ruby 3.4 or later. The gem builds static HTML, CSS and JavaScript. Chrome or Chromium is required on the machine that runs visual export and lint through Ferrum.
 
+## 1.1 checks
+
+Local checks used Ruby 3.4.13 on macOS 26.3 arm64, Chrome 159 and FFmpeg 9.0.2. The [packaged gem check](package-check.md) runs with isolated installed gems. The earlier matrix below remains historical.
+
+| Surface | Evidence | Still to verify |
+| --- | --- | --- |
+| Projection and recovery | Chrome tabs, HTTP and file URLs, [20 forced restarts](recovery-check.md) and [10,000 navigation operations](stage.md#navigation-stress-test) | A projector, an actual clicker, speaker output and p95 latency between devices on the venue LAN |
+| Editor and viewer | [100 saves per run](preview-check.md), inspector tests, Node extension tests and Chrome keyboard navigation | Interactive VS Code, two native Safari releases and Windows drive diagnostics |
+| Reader | Chrome at 320 CSS pixels, footnote focus return, keyboard captions and accessibility tree checks | VoiceOver, Narrator or NVDA, Orca speech and focus on physical devices |
+| PDF and media | Tagged PDF, text extraction, frame counts, synthetic audio, VTT and a silent local retake | Microphone timing and media playback on actual hardware |
+| PowerPoint | Archive structure, page and notes selection, image replacement and Morph boundaries | Import, font substitution and playback in PowerPoint and Keynote |
+| Plugins | Sample gem modes and recorded-result fallback | Actual Mermaid distribution and Ruby WASM reactor |
+
+The same compiler, fixture, source and edition tests were tried with Commonmarker 3.0.1. The nested list code example in `spec/suada/compiler_spec.rb` lost highlighted spans. Keep the existing `~> 2.10` requirement until that difference is resolved. Browser compatibility automation uses WebKit as a separate check from native Safari.
+
+## Historical 1.0 results
+
 The 1.0 acceptance matrix covers the two newest stable browser releases on the listed systems. A check records the browser and operating system actually used.
 
 | Browser | macOS | Windows | Linux |
