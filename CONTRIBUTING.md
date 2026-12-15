@@ -50,6 +50,8 @@ Run `bundle exec ruby site/build.rb tmp/site`, then `bundle exec ruby -rwebrick 
 Open [the local site](http://127.0.0.1:8000/). Rebuild after editing the source.
 
 Edit the Markdown in `docs/`. Register new pages in `GUIDES` or `REFERENCE` in [the site builder](site/build.rb). The builder generates the menu, search index and printable reference manual. The diagnostic list comes from `Suada::Diagnostics::EXPLANATIONS`.
+In [Component examples](docs/components.md), give each slide its own level-two heading. Place any HTML templates or CSS before the Markdown fence. The build compiles each example in a fresh directory and embeds its single-file viewer.
+
 Run `bundle exec rspec spec/integration/site_spec.rb` to check links and command coverage. The [Pages workflow](.github/workflows/pages.yml) deploys changes on `main`.
 
 ## Release Suada

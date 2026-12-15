@@ -3,6 +3,7 @@
 require "cgi/escape"
 require "commonmarker"
 require "json"
+require_relative "components"
 require_relative "home"
 require_relative "manual"
 require "fileutils"
@@ -21,7 +22,8 @@ GUIDES = {
   "recipes" => "Recipes", "compatibility" => "Compatibility"
 }.freeze
 REFERENCE = {
-  "syntax" => "Syntax and layouts", "configuration" => "Configuration", "cli" => "Command line",
+  "syntax" => "Syntax and layouts", "components" => "Component examples",
+  "configuration" => "Configuration", "cli" => "Command line",
   "api" => "API", "diagnostics" => "Diagnostic codes"
 }.freeze
 DOCS = GUIDES.merge(REFERENCE).freeze
@@ -174,6 +176,7 @@ search = []
 pages = DOCS.to_h do |name, title|
   fragment = name == "diagnostics" ? diagnostics : render_markdown(ROOT.join("docs/#{name}.md"))
   search.concat(search_entries(name, title, fragment))
+  embed_components(fragment) if name == "components"
   toc = contents(fragment)
   sidebar = %(<nav class="toc" aria-label="On this page"><strong>On this page</strong>#{toc}</nav>) unless toc.empty?
   content = %(<article id="article">#{fragment.to_html}</article>#{sidebar})

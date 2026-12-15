@@ -44,7 +44,7 @@ RSpec.describe "the documentation site" do
     expect(manual.text).to include(Suada::VERSION, "suada build", "Suada.compile", "suada.yml")
     expect(manual.css('script, link[rel="stylesheet"], img[src]')).to be_empty
     expect(manual.css("a[href]").map { |a| a["href"] }).to all(match(/\A(?:#|https:)/))
-    %w[syntax configuration cli api diagnostics].each do |slug|
+    %w[syntax components configuration cli api diagnostics].each do |slug|
       expect(index.at_css("a[href='../docs/#{slug}.html']")).not_to be_nil
       expect(manual.at_css("article##{slug}")).not_to be_nil
     end
@@ -81,6 +81,22 @@ RSpec.describe "the documentation site" do
         expect(destination.at_css("[id='#{anchor}']")).not_to be_nil, "#{name} links to #{href}"
       end
     end
+  end
+
+  it "renders the exact Markdown from each example in a self-contained Suada viewer" do
+    chapter = page("docs/components.html")
+    titles = chapter.css("h2").map(&:text)
+    expect(titles).not_to be_empty
+    expect(chapter.css('pre[lang="markdown"] + iframe').map { |frame| frame["title"] }).to eq(titles)
+    embeds = chapter.css("iframe").map { |frame| frame["srcdoc"] }
+    expect(page("reference/manual.html").css("#components iframe").map { |frame| frame["srcdoc"] }).to eq(embeds)
+    slides = embeds.map do |html|
+      payload = JSON.parse(Nokogiri::HTML5(html).at_css("#suada-deck").text)
+      expect(payload.fetch("slideCount")).to eq(1)
+      payload.fetch("slides").first
+    end
+    expect(slides.map { |slide| slide.fetch("steps") }.max).to be > 1
+    expect(slides.map { |slide| slide.fetch("html") }.join).to include("<table", "<video", "<audio", "<math", "data-component")
   end
 
   it "builds each gallery deck" do

@@ -2,6 +2,8 @@
 
 A deck is a UTF-8 Markdown file. Its first section can be YAML frontmatter. The rest contains slides, steps, and standalone speaker notes. The [quick start](../README.md#start-a-talk) shows how to open a deck.
 
+See the [component examples](components.md) for working slides with tables, code, math, media and custom templates.
+
 For multi-file projects see [chapters and editions](editions.md#select-the-content-first). To quote external code or generate a sequence of steps, see [sources and traces](sources.md).
 
 ## Deck settings
