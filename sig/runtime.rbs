@@ -23,8 +23,9 @@ module Suada
     def self.notes_for: (Deck::Rendered, Renderer::Slide, Renderer::Step) -> String
     def self.save_file: (String) { (String) -> void } -> void
     def self.cover: (Deck::Rendered, String) -> bool
-    def self.handout: (Deck::Rendered, String, String, ?notes: bool) -> void
+    def self.handout: (Deck::Rendered, String, String, ?steps: String, ?notes: bool) -> void
     def self.with_page: [T] (Deck::Rendered, String, String, ?print: bool, ?notes: bool) { (Ferrum::Page, Integer, Integer) -> T } -> T
+    def self.with_distribution: (Deck::Rendered, Integer, Integer) { (Ferrum::Page, String, String) -> void } -> void
     def self.launch_browser: (Integer, Integer, ?local_authority: String?) -> Ferrum::Browser
     def self.lint: (Deck::Rendered, String) -> Array[String]
 
@@ -33,7 +34,7 @@ module Suada
     def self.mark_private_pdf: (String) -> void
     def self.render_page: [T] (Deck::Rendered, String, Array[[Renderer::Slide, Renderer::Step]], ?print: bool, ?notes: bool) { (Ferrum::Page, Integer, Integer) -> T } -> T
     def self.print_html: (Deck::Rendered, Manifest::manifest, Array[[Renderer::Slide, Renderer::Step]], print: bool, notes: bool) -> String
-    def self.open_page: [T] (String, String, Integer, Integer) { (Ferrum::Page) -> T } -> T
+    def self.open_page: [T] (String, String, Integer, Integer, ?single: String?) { (Ferrum::Page) -> T } -> T
   end
 
   module EditablePptx
@@ -58,9 +59,9 @@ module Suada
     COLOR_MAP: String
     CONTENT: String
 
-    def self.write: (Deck::Rendered, String, String, ?steps: String, ?notes: bool, ?editable: bool) -> void
+    def self.write: (Deck::Rendered, String, String, ?steps: String, ?notes: bool, ?editable: bool, ?mixed: bool, ?report: String?) -> void
     private
-    def self.each_slide: (Deck::Rendered, String, String, bool, Integer, Integer) { (Renderer::Slide, Renderer::Step, String, String?) -> void } -> void
+    def self.each_slide: (Deck::Rendered, String, String, bool, Integer, Integer, bool, Array[settings]) { (Renderer::Slide, Renderer::Step, String, String?) -> void } -> void
     def self.add: (Zip::OutputStream, String, String) -> void
     def self.relationships: (Zip::OutputStream, String, String, Array[Array[String]]) -> void
     def self.page: (String, String, ?String, ?String, ?String) -> String
@@ -69,21 +70,45 @@ module Suada
     def self.note_shape: (String) -> String
   end
 
+  class VideoTracks
+    @duration: Integer
+    attr_reader captions: String?
+    attr_reader chapters: String
+    def initialize: (Deck::Rendered, Array[VideoExport::Visit], Integer, ?audio: String?, ?captions: String?) -> void
+    private
+    def check_audio: (String, Integer) -> void
+    def read_captions: (String) -> String
+    def cue: (Integer, Integer, String) -> String
+    def timestamp: (Integer) -> String
+  end
   module VideoExport
+    class Visit < Data
+      attr_reader index: Integer
+      attr_reader step: Integer
+      attr_reader frames: Integer
+      attr_reader direction: Integer
+      attr_reader blackout: bool
+      def self.new: (Integer, Integer, Integer, Integer, bool) -> Visit
+    end
+    def self.visits: (Deck::Rendered, String, Integer) -> Array[Visit]
+    def self.invalid_run: (String) -> bot
     CODECS: Hash[String, Array[String]]
-    def self.write: (Deck::Rendered, String, String, fps: Integer, hold: Float) -> void
+    def self.write: (Deck::Rendered, String, String, fps: Integer, hold: Float, ?run: String?, ?audio: String?, ?captions: String?, ?chapters: bool) -> void
 
     private
 
-    def self.capture: (Deck::Rendered, String, Integer, Float) { (String) -> untyped } -> void
-    def self.encode: (Array[String], String, String, Integer) { (IO) -> untyped } -> void
+    def self.capture: (Deck::Rendered, String, Integer, Float, Array[Visit]?) { (String) -> untyped } -> void
+    def self.encode: (Array[String], String, String, Integer, String?) { (IO) -> untyped } -> void
   end
 
   module CLI
-    type options = { theme: String, dir: String, port: Integer, open: bool, ?out: String,
+    type options = { ?team: bool, ?follow: String, ?report: String, ?mixed: bool, ?base_url: String, ?left: String, ?right: String, ?run: String, ?audio: String, ?captions: String, ?chapters: bool, ?licenses: String, ?formats: Array[String], ?edition: String, ?route: String, ?limit: String, ?from: String, ?resume: String,
+                     ?recoverable: bool, ?record_run: bool, ?reader: bool, ?offline: bool, ?visual: String, ?reserve_bottom: Integer,
+                     ?key: String, ?split: Integer, ?range: String, ?map: bool, ?check: bool, ?update: bool, theme: String, dir: String, port: Integer, open: bool, ?out: String,
                      ?root: String, ?export: String, ?editable: bool, ?notes: bool, ?fps: Integer, ?hold: Float, ?steps: String, ?single_file: String, ?manifest_version: Integer, ?watch: bool, ?format: String, ?explain: String, ?editor: String, ?remote: bool, ?snapshot: bool, ?diff: bool, ?screen: String, ?dry_run: bool, ?notes_mode: String }
 
     COMMANDS: Hash[String, String]
+    EDITION_COMMANDS: Array[String]
     DIAGNOSTIC_COMMANDS: Array[String]
 
     def self.start: (Array[String]) -> Integer
@@ -97,6 +122,7 @@ module Suada
     def self.build: (String, options) -> Integer
     def self.layouts: (String, options) -> Integer
     def self.export: (String, options) -> Integer
+    def self.warn_unselected: (Deck::Rendered) -> void
     def self.inspect_deck: (String, String, options) -> Integer
     def self.diagnostic_output: (BuildError, options?, color: bool) -> String
     def self.doctor: () -> void
@@ -159,13 +185,21 @@ module Suada
     @revision: Integer
     @ended: bool
 
-    def initialize: (WEBrick::HTTPServer, String) -> void
-    def links: (String) -> { controller: String, viewer: String }
+    @stage: StageSession?
+    @co: String?
+    @timekeeper: String?
+    @follower: String?
+    @public: String
+    @public_files: Set[String]
+    def initialize: (WEBrick::HTTPServer, String, ?stage: StageSession?, ?team: bool, ?follow: Deck::Rendered?) -> void
+    def links: (String) -> Hash[Symbol, String]
     def announce: (Integer) -> String
     def serve: (WEBrick::HTTPRequest, WEBrick::HTTPResponse) -> void
 
     private
 
+    def timekeeper: (StageSession, String, WEBrick::HTTPRequest, WEBrick::HTTPResponse) -> void
+    def follower: (StageSession, String, WEBrick::HTTPRequest, WEBrick::HTTPResponse) -> void
     def command: (String, WEBrick::HTTPRequest, WEBrick::HTTPResponse) -> void
     def valid_state?: (untyped) -> bool
     def point?: (untyped) -> bool
@@ -174,12 +208,12 @@ module Suada
   end
 
   class Server
-    type mode = :preview | :present
+    type mode = :preview | :present | :rehearse
     ASSETS: String
     PREVIEW_ASSETS: Array[String]
 
     class PreviewState
-      type changes = { slides: Array[String], css: bool, manifest: bool }
+      type changes = { slides: Array[String], css: bool, manifest: bool, ?steps: Hash[String, Hash[String, Integer]] }
       type status = { gen: Integer, revision: Integer, runtime_generation: Integer, error: String?, ?changed: changes?, ?diagnostics: Array[untyped] }
 
       @lock: Mutex
@@ -199,11 +233,17 @@ module Suada
 
     @path: String
     @mode: mode
+    @edition: String?
+    @stage: StageSession?
+    @options: { route: String?, recoverable: bool, record_run: bool, resume: String?, from: String?, limit: String? }
     @remote: bool
+    @team: bool
+    @follow: String?
     @session: RemoteSession?
     @editor: String?
     @runtime_cache: Watcher::cache
     @runtime: Watcher::fingerprints?
+    @origins: Array[SourceResolver::origin]?
     @slide_html: Hash[String, String]?
     @css: String?
     @manifest: Manifest::manifest?
@@ -211,8 +251,8 @@ module Suada
     @cache: String
     @http: WEBrick::HTTPServer
 
-    def self.run: (String, mode: mode, ?port: Integer?, ?open_browser: bool, ?editor: String?, ?remote: bool) -> void
-    def initialize: (String, mode, ?editor: String?, ?remote: bool) -> void
+    def self.run: (String, mode: mode, ?port: Integer?, ?open_browser: bool, ?editor: String?, ?remote: bool, ?edition: String?, ?route: String?, ?recoverable: bool, ?resume: String?, ?record_run: bool, ?from: String?, ?limit: String?, ?team: bool, ?follow: String?) -> void
+    def initialize: (String, mode, ?editor: String?, ?remote: bool, ?edition: String?, ?route: String?, ?recoverable: bool, ?resume: String?, ?record_run: bool, ?from: String?, ?limit: String?, ?team: bool, ?follow: String?) -> void
     def run: (Integer?, bool) -> void
 
     private
@@ -226,7 +266,7 @@ module Suada
     def preview_html: (Integer) -> String
     def serve: (WEBrick::HTTPRequest, WEBrick::HTTPResponse) -> void
     def local_post?: (WEBrick::HTTPRequest) -> bool
-    def open_source: (String?, WEBrick::HTTPResponse) -> void
+    def open_source: (String?, WEBrick::HTTPResponse, ?String?, ?String?) -> void
     def json: (WEBrick::HTTPResponse, PreviewState::status) -> void
     def launch: (String) -> void
   end

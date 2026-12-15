@@ -102,7 +102,9 @@ Use `![Diagram](images/model.png){width=40% fit=contain}` to size a standalone i
 
 A standalone `![Demo](video/demo.mp4)` or `![Narration](audio/talk.mp3)` goes to the `media` slot. Suada uses the description as the accessible name and shows native playback controls. Video accepts MP4, WebM and OGV. Audio accepts MP3, M4A, OGG and WAV. Like images, media and slide backgrounds must be local files inside the deck directory and are copied into the distribution.
 
-Add `{play}` to start playback when the audience or preview opens that step. Moving to another step stops playback. The browser may require a gesture before it plays sound. Presenter previews, thumbnails and print views leave playback to the user.
+Add `{play}` to start playback when the audience or preview opens that step. Moving to another step stops playback. The browser may require a gesture before it plays sound. Presenter previews and thumbnails do not start playback.
+
+Use `![The stack now holds E](demo.mp4){captions=ja.vtt lang=ja poster=result.png}` to supply a local UTF-8 WebVTT caption track and a still image. These attributes work for audio too. The language tag is optional. Tab to the captions button and press Enter to toggle captions. Static exports show the description and the poster when supplied. In [stage mode](stage.md), press M to pause media and show the fallback. Check that the description conveys the result even without sound or animation.
 
 Enclose inline math in `$…$` and display math in `$$…$$`. Suada renders native MathML at build time. Use letters, numbers, Unicode math symbols, balanced parentheses or brackets, and braces to group terms. Use `^` and `_` for scripts, `\frac{a}{b}` for fractions, and `\sqrt{x}` for square roots. Supported named symbols are `\alpha`, `\beta`, `\gamma`, `\delta`, `\theta`, `\pi`, `\sigma`, `\times`, `\cdot`, `\pm`, `\le`, `\ge`, `\neq`, `\to`, and `\infty`. Escape a literal dollar as `\$` or put it in a code span.
 
@@ -214,7 +216,7 @@ Set `--suada-morph-duration` or `--suada-enter-lag` on a slide to adjust its tim
 
 ## Diagnostics
 
-Build errors and layout warnings exit with status 1. Invalid options exit with 2. Unexpected errors exit with 3. A publisher returns the delegated deployment's exit status after the distribution passes validation.
+Build and inspection errors exit with status 1. Warning-only lint and preflight results exit with status 0. Invalid options exit with 2. Unexpected errors exit with 3. A publisher returns the delegated deployment's exit status after the distribution passes validation.
 
 `suada build DECK --format json` writes a versioned diagnostic object to standard error on a build failure. Each diagnostic has an `SU` code with four digits, the message, a source span when available, and a hint for correcting the error. The default `human` format prints a source location and a hint. See the [JSON diagnostic schema](../lib/suada/schemas/diagnostics.json).
 

@@ -12,14 +12,21 @@ require_relative "server"
 module Suada
   module CLI
     COMMANDS = {
-      "build" => "[DECK] [-o DIR | --single-file FILE] [--watch] [--manifest-version 2|3]", "check" => "[DECK]", "layouts" => "[DECK] [--explain KEY[/STEP] | --snapshot | --diff]",
+      "compare" => "[DECK] --left NAME --right NAME",
+      "trace" => "INPUT --key KEY -o FILE [--split N] [--range START-END] [--map]",
+      "translations" => "[DECK] --target FILE [--update]",
+      "plugin-test" => "[DECK]",
+      "snippets" => "[DECK] --check|--update",
+      "rehearse" => "[DECK] [--route NAME] [--from KEY] [--limit TIME] [--recoverable] [--resume ID] [--remote] [--team] [--follow-edition NAME]",
+      "build" => "[DECK] [-o DIR | --single-file FILE] [--watch] [--reader] [--base-url URL] [--manifest-version 2|3]", "check" => "[DECK]", "layouts" => "[DECK] [--explain KEY[/STEP] | --snapshot | --diff]",
       "new" => "NAME [--theme light|dark|talk]", "preview" => "[DECK] [--port N] [--no-open] [--editor NAME]",
-      "present" => "[DECK] [--port N] [--no-open] [--remote]", "export" => "pdf|png|webp|pptx|handout|video [DECK] -o PATH [--steps last|all] [--notes] [--editable] [--fps N] [--hold 1.5s]",
-      "lint" => "[DECK]", "preflight" => "[DECK] [--screen WIDTHxHEIGHT]", "publish" => "[DECK] [--dir DIR] -- COMMAND [ARG...]",
+      "present" => "[DECK] [--port N] [--no-open] [--remote] [--team] [--follow-edition NAME] [--route NAME] [--recoverable] [--resume ID] [--record-run] [--limit TIME]", "export" => "bundle|pdf|png|webp|pptx|handout|video [DECK] -o PATH [--steps last|all|keyframes] [--notes] [--editable] [--mixed] [--report FILE] [--fps N] [--hold 1.5s] [--run ID] [--audio FILE] [--captions FILE] [--chapters] [--formats LIST] [--licenses FILE]",
+      "lint" => "[DECK]", "preflight" => "[DECK] [--screen WIDTHxHEIGHT] [--offline] [--report FILE] [--reserve-bottom PX]", "publish" => "[DECK] [--dir DIR] -- COMMAND [ARG...]",
       "lsp" => "", "mcp" => "[--root DIRECTORY]", "doctor" => "", "explain" => "CODE", "model" => "[DECK]",
       "migrate" => "[DECK] [--dry-run] [--notes legacy|step]", "version" => "", "help" => "[COMMAND]"
     }.freeze
-    DIAGNOSTIC_COMMANDS = %w[build check layouts present export lint preflight publish model migrate].freeze
+    EDITION_COMMANDS = %w[plugin-test build check layouts preview present rehearse export lint preflight publish model snippets].freeze
+    DIAGNOSTIC_COMMANDS = %w[translations plugin-test trace snippets rehearse build check layouts present export lint preflight publish model migrate].freeze
 
     def self.start(argv)
       args = argv.dup
@@ -47,6 +54,7 @@ module Suada
 
       parser(cmd, options).parse!(args)
       raise UsageError, "too many arguments for #{cmd}" if args.size > 1
+      raise UsageError, "trace requires INPUT" if cmd == "trace" && args.empty?
       raise UsageError, "new requires NAME" if cmd == "new" && args.empty?
       raise UsageError, "explain requires a diagnostic code" if cmd == "explain" && args.empty?
       raise UsageError, "mcp takes --root DIRECTORY" if cmd == "mcp" && !args.empty?
@@ -71,10 +79,11 @@ module Suada
     def self.usage(cmd)
       if COMMANDS.key?(cmd)
         format = " [--format #{Diagnostics::FORMATS.join('|')}]" if DIAGNOSTIC_COMMANDS.include?(cmd)
-        return "Usage: suada #{cmd} #{COMMANDS.fetch(cmd)}#{format}".rstrip
+        edition = " [--edition NAME]" if EDITION_COMMANDS.include?(cmd)
+        return "Usage: suada #{cmd} #{COMMANDS.fetch(cmd)}#{edition}#{format}".rstrip
       end
 
-      "Usage: suada COMMAND [options]\n" + COMMANDS.map { |name, args| "  suada #{name} #{args}".rstrip }.join("\n")
+      "Usage: suada COMMAND [options]\n" + COMMANDS.keys.map { |name| usage(name).sub("Usage: ", "  ") }.join("\n")
     end
 
     def self.help(cmd)
@@ -86,13 +95,60 @@ module Suada
 
     def self.parser(cmd, opts)
       OptionParser.new do |p|
-        p.on("-o PATH", "--out PATH") { |v| opts[:out] = v } if %w[build export].include?(cmd)
+        p.on("-o PATH", "--out PATH") { |v| opts[:out] = v } if %w[build export trace].include?(cmd)
+        p.on("--edition NAME") { |v| opts[:edition] = v } if EDITION_COMMANDS.include?(cmd)
+        if cmd == "compare"
+          p.on("--left NAME") { |v| opts[:left] = v }
+          p.on("--right NAME") { |v| opts[:right] = v }
+        end
+        if cmd == "trace"
+          p.on("--key KEY") { |v| opts[:key] = v }
+          p.on("--split N", Integer) { |v| opts[:split] = v }
+          p.on("--range RANGE") { |v| opts[:range] = v }
+          p.on("--map") { opts[:map] = true }
+        end
+        if cmd == "translations"
+          p.on("--target FILE") { |v| opts[:target] = v }
+          p.on("--update") { opts[:update] = true }
+        end
+        if cmd == "snippets"
+          p.on("--check") { opts[:check] = true }
+          p.on("--update") { opts[:update] = true }
+        end
+        if %w[rehearse present].include?(cmd)
+          p.on("--remote") { opts[:remote] = true }
+          p.on("--team") { opts[:team] = true }
+          p.on("--follow-edition NAME") { |v| opts[:follow] = v }
+          p.on("--route NAME") { |v| opts[:route] = v }
+          p.on("--limit TIME") { |v| opts[:limit] = v }
+          p.on("--from KEY") { |v| opts[:from] = v } if cmd == "rehearse"
+          p.on("--record-run") { opts[:record_run] = true }
+          p.on("--recoverable") { opts[:recoverable] = true }
+          p.on("--resume ID") { |v| opts[:resume] = v }
+        end
+        if cmd == "preflight"
+          p.on("--offline") { opts[:offline] = true }
+          p.on("--visual FILE", "--report FILE") { |v| opts[:visual] = v }
+          p.on("--reserve-bottom PX", Integer) { |v| opts[:reserve_bottom] = v }
+        end
         if cmd == "export"
           kind = opts.fetch(:export)
-          p.on("--steps MODE", %w[last all]) { |v| opts[:steps] = v } if %w[pdf png webp pptx].include?(kind)
-          p.on("--editable") { opts[:editable] = true } if kind == "pptx"
+          if kind == "bundle"
+            p.on("--formats LIST", Array) { |v| opts[:formats] = v }
+            p.on("--licenses FILE") { |v| opts[:licenses] = v }
+          end
+          p.on("--steps MODE", %w[last all keyframes]) { |v| opts[:steps] = v } if %w[pdf png webp pptx handout].include?(kind)
+          if kind == "pptx"
+            p.on("--editable") { opts[:editable] = true }
+            p.on("--mixed") { opts[:mixed] = true }
+            p.on("--report FILE") { |v| opts[:report] = v }
+          end
           p.on("--notes") { opts[:notes] = true } if %w[pdf pptx handout].include?(kind)
           if kind == "video"
+            p.on("--audio FILE") { |v| opts[:audio] = v }
+            p.on("--captions FILE") { |v| opts[:captions] = v }
+            p.on("--chapters") { opts[:chapters] = true }
+            p.on("--run ID") { |v| opts[:run] = v }
             p.on("--fps N", Integer) { |v| opts[:fps] = v }
             p.on("--hold DURATION") do |v|
               raise UsageError, "--hold expects seconds (e.g. 1.5s)" unless /\A\d+(?:\.\d+)?s?\z/.match?(v)
@@ -101,6 +157,8 @@ module Suada
           end
         end
         if cmd == "build"
+          p.on("--base-url URL") { |v| opts[:base_url] = v }
+          p.on("--reader") { opts[:reader] = true }
           p.on("--watch") { opts[:watch] = true }
           p.on("--single-file FILE") { |v| opts[:single_file] = v }
           p.on("--manifest-version VERSION", %w[2 3]) { |v| opts[:manifest_version] = v.to_i }
@@ -108,7 +166,6 @@ module Suada
         if DIAGNOSTIC_COMMANDS.include?(cmd)
           p.on("--format FORMAT", Diagnostics::FORMATS) { |format| opts[:format] = format }
         end
-        p.on("--remote") { opts[:remote] = true } if cmd == "present"
         p.on("--editor NAME", %w[vscode cursor zed idea]) { |name| opts[:editor] = name } if cmd == "preview"
         p.on("--theme THEME") { |v| opts[:theme] = v } if cmd == "new"
         if cmd == "layouts"
@@ -123,7 +180,7 @@ module Suada
           p.on("--dry-run") { opts[:dry_run] = true }
           p.on("--notes MODE", %w[legacy step]) { |mode| opts[:notes_mode] = mode }
         end
-        if %w[preview present].include?(cmd)
+        if %w[preview present rehearse].include?(cmd)
           p.on("--port N", Integer) do |port|
             raise UsageError, "port must be between 0 and 65535" unless port.between?(0, 65_535)
 
@@ -136,12 +193,33 @@ module Suada
 
     def self.run(cmd, path, opts, delegated)
       case cmd
+      when "compare"
+        require_relative "delivery"
+        raise UsageError, "choose --left and --right editions" unless opts[:left] && opts[:right]
+        puts JSON.pretty_generate(Delivery.compare(Suada.compile(path, edition: opts[:left]), Suada.compile(path, edition: opts[:right])))
+      when "trace"
+        require_relative "trace"
+        raise UsageError, "trace requires --key KEY and -o FILE" unless opts[:out] && opts[:key]
+        Trace.write(path, key: opts.fetch(:key), out: opts.fetch(:out), split: opts[:split], range: opts[:range], map: opts[:map] ? $stdout : nil)
+      when "translations"
+        require_relative "translations"
+        target = opts.fetch(:target) { raise UsageError, "translations requires --target FILE" }
+        return Translations.compare(Suada.compile(path), Suada.compile(target), update: !!opts[:update]) ? 0 : 1
+      when "plugin-test"
+        require_relative "plugin_test"
+        report = PluginTest.run(Suada.compile(path, edition: opts[:edition]))
+        puts JSON.pretty_generate(report)
+        return report.fetch(:checks).values.all? ? 0 : 1
+      when "snippets"
+        require_relative "snippets"
+        raise UsageError, "choose --check or --update" if !!opts[:check] == !!opts[:update]
+        return Snippets.check(Suada.compile(path, edition: opts[:edition]), update: !!opts[:update]) ? 0 : 1
       when "new" then Scaffold.create(path, theme: opts.fetch(:theme))
       when "lsp"
         require_relative "lsp"
         return LSP.new.run
       when "check"
-        errors = Suada.diagnostics(path)
+        errors = Suada.diagnostics(path, edition: opts[:edition])
         format = opts.fetch(:format, "human")
         warn Diagnostics.report(errors, format:) if !errors.empty? || %w[json sarif].include?(format)
         return errors.empty? ? 0 : 1
@@ -154,19 +232,22 @@ module Suada
       when "doctor"
         doctor
       when "model"
-        puts Suada.model(path).to_json
+        puts Suada.model(path, edition: opts[:edition]).to_json
       when "migrate"
         require_relative "migration"
         text = Migration.run(path, dry_run: !!opts[:dry_run], notes: opts[:notes_mode])
         opts[:dry_run] ? print(text) : puts("migrated #{path}")
       when "build" then return build(path, opts)
       when "layouts" then return layouts(path, opts)
-      when "preview", "present"
-        Server.run(path, mode: cmd == "preview" ? :preview : :present, port: opts[:port], open_browser: opts[:open], editor: opts[:editor], remote: opts.fetch(:remote, false))
+      when "preview", "present", "rehearse"
+        mode = cmd.to_sym #: Server::mode
+        Server.run(path, mode:, port: opts[:port], open_browser: opts[:open], editor: opts[:editor],
+                   remote: opts.fetch(:remote, false), edition: opts[:edition],
+                   **opts.slice(:route, :limit, :from, :record_run, :recoverable, :resume, :team, :follow))
       when "publish"
         raise UsageError, "publish requires -- COMMAND" if delegated.empty?
 
-        return Publisher.run(Suada.compile(path), opts.fetch(:dir), delegated)
+        return Publisher.run(Suada.compile(path, edition: opts[:edition]), opts.fetch(:dir), delegated)
       when "export" then return export(path, opts)
       when "lint", "preflight" then return inspect_deck(cmd, path, opts)
       else raise UsageError, "invalid arguments for #{cmd}"
@@ -179,14 +260,16 @@ module Suada
       manifest_version = opts.fetch(:manifest_version, 2)
       raise UsageError, "choose either -o DIR or --single-file FILE" if file && opts[:out]
 
-      compiler = Pipeline::Session.new(path)
+      raise UsageError, "--base-url requires directory output" if file && opts[:base_url]
+      compiler = Pipeline::Session.new(path, edition: opts[:edition])
       compile_once = lambda do
         deck = compiler.compile
+        warn_unselected(deck)
         if file
-          Emitter::Static.single_file(deck, file, manifest_version:)
+          Emitter::Static.single_file(deck, file, manifest_version:, reader: !!opts[:reader])
           puts "built #{deck.slides.size} slides → #{file}"
         else
-          result = Emitter::Distribution.write(deck, out: opts.fetch(:out, "dist"), manifest_version:)
+          result = Emitter::Distribution.write(deck, out: opts.fetch(:out, "dist"), manifest_version:, reader: !!opts[:reader], record: true, base_url: opts[:base_url])
           puts "built #{result.slide_count} slides → #{result.out_dir}/"
         end
         deck.inputs
@@ -204,7 +287,7 @@ module Suada
       choices = [opts[:explain], opts[:snapshot], opts[:diff]].compact
       raise UsageError, "choose one of --explain, --snapshot, and --diff" if choices.size > 1
 
-      deck = Suada.compile(path)
+      deck = Suada.compile(path, edition: opts[:edition])
       return layout_snapshot(deck, write: !!opts[:snapshot]) if opts[:snapshot] || opts[:diff]
 
       if (key = opts[:explain])
@@ -224,21 +307,30 @@ module Suada
     def self.export(path, opts)
       kind = opts.fetch(:export)
       out = opts.fetch(:out) { raise UsageError, "export #{kind} requires -o PATH" }
-      deck = Suada.compile(path)
+      deck = Suada.compile(path, edition: opts[:edition])
+      warn_unselected(deck)
+      deck.plugins.ensure_support!(kind) unless kind == "bundle"
+      raise UsageError, "public editions cannot include --notes" if opts[:notes] && deck.purpose == "public"
       if File.file?(out) && deck.inputs.any? { |file| File.identical?(out, file) }
         raise UsageError, "export output would overwrite a deck input: #{out}"
       end
       notes = !!opts[:notes]
       case kind
+      when "bundle"
+        require_relative "delivery"
+        formats = opts.fetch(:formats, Delivery::FORMATS)
+        formats.each { |format| deck.plugins.ensure_support!(format == "html" ? "single-file" : format) }
+        Delivery.bundle(deck, out, formats, licenses: opts[:licenses])
       when "pdf" then BrowserOutput.pdf(deck, path, out, steps: opts.fetch(:steps, "last"), notes:)
       when "png", "webp" then BrowserOutput.images(deck, path, out, steps: opts.fetch(:steps, "last"), format: kind)
       when "pptx"
         require_relative "pptx"
-        Pptx.write(deck, path, out, steps: opts.fetch(:steps, "all"), notes:, editable: opts.fetch(:editable, false))
-      when "handout" then BrowserOutput.handout(deck, path, out, notes:)
+        Pptx.write(deck, path, out, steps: opts.fetch(:steps, "all"), notes:, editable: opts.fetch(:editable, false), mixed: !!opts[:mixed], report: opts[:report])
+      when "handout" then BrowserOutput.handout(deck, path, out, steps: opts.fetch(:steps, "last"), notes:)
       when "video"
         require_relative "video_export"
-        VideoExport.write(deck, path, out, fps: opts.fetch(:fps, 30), hold: opts.fetch(:hold, 1.5))
+        VideoExport.write(deck, path, out, fps: opts.fetch(:fps, 30), hold: opts.fetch(:hold, 1.5), run: opts[:run],
+                          audio: opts[:audio], captions: opts[:captions], chapters: !!opts[:chapters])
       else
         raise UsageError, "unknown export format '#{kind}'" unless deck.plugins.hooks.fetch(:backend).key?(kind)
         deck.plugins.run(:backend, kind, { rendered: deck, model: Model.from_rendered(deck), out:, options: opts })
@@ -246,9 +338,18 @@ module Suada
       0
     end
 
+    def self.warn_unselected(deck)
+      warn "No --edition selected. Output includes all non-draft slides." if deck.project.configured && !deck.edition
+    end
+
     def self.inspect_deck(cmd, path, opts)
-      deck = Pipeline::Session.new(path, preview: true).compile
-      findings = cmd == "lint" ? Lint.run(deck, path) : Preflight.run(deck, path, screen: opts[:screen])
+      deck = Pipeline::Session.new(path, preview: true, edition: opts[:edition]).compile
+      findings = if cmd == "lint"
+                   Lint.run(deck, path)
+                 else
+                   Preflight.run(deck, path, screen: opts[:screen], offline: !!opts[:offline], visual: opts[:visual],
+                                 reserve_bottom: opts.fetch(:reserve_bottom, 0))
+                 end
       format = opts.fetch(:format, "human")
       warn Diagnostics.report(findings, format:) if !findings.empty? || %w[json sarif].include?(format)
       if cmd == "preflight" && format == "human"

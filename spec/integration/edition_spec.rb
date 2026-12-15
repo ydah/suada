@@ -66,4 +66,185 @@ RSpec.describe "Edition compilation" do
     expect(deck.slides.first.notes).to eq("秘密")
     expect(Suada::Emitter::Static.outline(deck)).not_to include("秘密")
   end
+
+  it "selects before rendering in all APIs and never includes speaker data in a public deck" do
+    deck = Suada.compile(@path, edition: "web")
+    expect(deck.slides.map(&:key)).to eq(%w[a c])
+    expect(deck.slides.map(&:notes)).to eq(["", ""])
+    expect(Suada.model(@path, edition: "web").slides.map(&:key)).to eq(%w[a c])
+    expect(Suada.diagnostics(@path, edition: "web")).to be_empty
+    expect(deck.assets).to be_empty
+    expect(Suada::BrowserOutput.selected_steps(deck, "last").size).to eq(2)
+    expect(Suada::BrowserOutput.selected_steps(deck, "all").size).to eq(5)
+    expect(Suada::BrowserOutput.selected_steps(deck, "keyframes").map { |_, step| step.number }).to eq([2, 2, 3])
+    expect(Suada.compile(@path, edition: "stage").routes.dig("main", "budget", "a")).to eq("3m")
+    expect(Suada.build(@path, out: @out, edition: "web", reader: true).slide_count).to eq(2)
+    expect(JSON.parse(File.read("#{@out}/manifest.json"))["slides"].map { |s| s["hasNotes"] }).to eq([false, false])
+    expect(File.read("#{@out}/read.html")).to include("#c/2", "日本語")
+    expect(Dir.glob("#{@out}/slides/*").size).to eq(2)
+    expect(Dir.glob("#{@out}/assets/*")).to be_empty
+    expect(Suada::CLI.start(%W[build #{@path} --edition web --reader --single-file #{@dir}/one.html])).to eq(0)
+    html = File.read("#{@dir}/one.html")
+    expect(html).to include("日本語", "type=\"search\"")
+    %w[秘密 手元だけ private.png Draft].each { |word| expect(html).not_to include(word) }
+    expect { expect(Suada::CLI.start(%W[export pdf #{@path} --edition web --notes -o x.pdf])).to eq(2) }.to output(/notes/).to_stderr
+  end
+
+  it "rejects broken selections at the configuration line including unsaved edits" do
+    session = Suada::Pipeline::Session.new(@path, edition: "web")
+    %w[unknown d a,a c,a].push("").each do |keys|
+      yaml = File.read(@config).sub("a, c", keys)
+      expect { session.compile(unsaved: { @config => yaml }) }.to raise_error(Suada::BuildErrors) { |e|
+        expect([e.code, e.file, e.line]).to eq(["SU0240", @config, 4])
+      }
+    end
+    File.write(@config, "editions:\n  web: {}\n  web: {}")
+    expect(Suada.diagnostics(@path, edition: "web").first.line).to eq(3)
+  end
+
+  it "combines complete chapters, resolves named destinations and catches stale references" do
+    chapter = File.join(@dir, "end.md")
+    File.write(chapter, "<!-- {\"key\":\"end\",\"first_step\":\"start\"} -->\n# End\n+++ {name=answer}\n# Answer")
+    File.write(@config, "chapters: [end.md]\n")
+    File.write(@path, "# A\n\n[Go](#end/@answer)")
+    deck = Suada.compile(@path)
+    expect(deck.step_names).to eq("end" => { "start" => 1, "answer" => 2 })
+    expect(deck.inputs).to include(chapter)
+    File.write(chapter, File.read(chapter).sub("name=answer", "name=other"))
+    expect(Suada.diagnostics(@path).first.code).to eq("SU0221")
+    File.write(chapter, File.read(chapter).sub("name=other", "name=start"))
+    expect(Suada.diagnostics(@path).first.file).to eq(chapter)
+  end
+
+  it "checks the exact generated inventory and inputs before delegating publish" do
+    deck = Suada.compile(@path, edition: "web")
+    Suada::Emitter::Distribution.write(deck, out: @out, cover: false, record: true)
+    publish = -> { Suada::Publisher.run(Suada.compile(@path, edition: "web"), @out, [RbConfig.ruby, "-e", "exit 7"]) }
+    expect(publish.call).to eq(7)
+    File.write("#{@out}/extra", "old")
+    expect { publish.call }.to raise_error(Suada::BuildError, /extra/)
+    File.unlink("#{@out}/extra")
+    File.write(@path, File.read(@path).sub("秘密", "new"))
+    changed = Suada.compile(@path, edition: "web")
+    expect(changed.display_digest).to eq(deck.display_digest)
+    expect(changed.input_digest).not_to eq(deck.input_digest)
+    expect { publish.call }.to raise_error(Suada::BuildError, /input/)
+  end
+end
+
+RSpec.describe "Edition boundaries" do
+  around do |example|
+    Dir.mktmpdir do |dir|
+      @dir = dir
+      @path = File.join(dir, "deck.md")
+      @config = File.join(dir, "suada.yml")
+      File.write(@path, <<~MARKDOWN)
+        <!-- {"key":"a","section":"internal","time":"2m"} -->
+        # [Secret]{k=origin}
+
+        ---
+
+        <!-- {"key":"b"} -->
+        # Opening
+
+        ---
+
+        <!-- {"key":"c","section":"Finish","time":"1m"} -->
+        # Conclusion
+      MARKDOWN
+      File.write(@config, <<~YAML)
+        editions:
+          web:
+            purpose: public
+            include: [b, c]
+          stage:
+            purpose: stage
+            include: [b, c]
+      YAML
+      example.run
+    end
+  end
+
+  it "drops private section labels, resets the cover, cuts gaps and rejects lost motion origins" do
+    stage = Suada.compile(@path, edition: "stage")
+    expect(stage.settings[:sections].first).to include("name" => "internal", "start" => 0, "end" => 0)
+    deck = Suada.compile(@path, edition: "web")
+    expect(Suada::Manifest.for(deck, version: 3)).to include(title: "Opening", slideCount: 2)
+    expect(deck.settings[:sections]).to eq([{ "name" => "Finish", "plannedMs" => 60_000, "start" => 1, "end" => 1 }])
+    File.write(@path, File.read(@path).sub('"key":"b"', '"key":"b","transition":"morph"').sub("# Opening", "# [Next]{k=next from=origin}"))
+    expect(Suada.compile(@path).slides.size).to eq(3)
+    expect { Suada.compile(@path, edition: "web") }.to raise_error(Suada::BuildError, /origin/)
+  end
+
+  it "never reintroduces drafts through replacement files" do
+    File.write(@config, File.read(@config).sub("purpose: public", "purpose: public\n    replace: {b: answer.md}"))
+    File.write("#{@dir}/answer.md", "<!-- {\"key\":\"b\",\"draft\":true} -->\n# Hidden")
+    expect { Suada.compile(@path, edition: "web") }.to raise_error(Suada::BuildError, /replacement/)
+    File.write("#{@dir}/answer.md", "<!-- {\"key\":\"b\"} -->\n# Explained\n<!-- memo -->")
+    expect(Suada.compile(@path, edition: "web").slides.first).to have_attributes(title: "Explained", notes: "")
+  end
+
+  it "reports missing layouts at the declaring chapter and honors unsaved text" do
+    chapter = File.join(@dir, "chapter.md")
+    File.write(@config, "chapters: [chapter.md]")
+    File.write(chapter, "<!-- {\"key\":\"last\",\"layout\":\"gone\"} -->\n# Last")
+    errors = Suada.diagnostics(@path)
+    expect(errors.first.file).to eq(chapter)
+    expect(errors.first.diagnostic.span.column).to be_positive
+    session = Suada::Pipeline::Session.new(@path)
+    expect(session.compile(unsaved: {chapter => "# Done"}).slides.last.title).to eq("Done")
+  end
+
+  it "rejects changed files, wrong editions, and paths containing the local receipt" do
+    deck = Suada.compile(@path, edition: "web")
+    expect { Suada::Emitter::Distribution.write(deck, out: @dir, record: true, cover: false) }.to raise_error(Suada::BuildError)
+    dir = File.join(@dir, "site")
+    Suada::Emitter::Distribution.write(deck, out: dir, record: true, cover: false)
+    command = [RbConfig.ruby, "-e", "exit 77"]
+    expect { Suada::Publisher.run(Suada.compile(@path, edition: "stage"), dir, command) }.to raise_error(Suada::UsageError)
+    File.write("#{dir}/outline.html", "X")
+    expect { Suada::Publisher.run(deck, dir, command) }.to raise_error(Suada::BuildError, /outline/)
+  end
+end
+
+RSpec.describe "Public references" do
+  it "rebuilds section metadata from replacement slides and checks bare slide links" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, "<!-- {\"key\":\"a\",\"section\":\"secret\",\"time\":\"9m\"} -->\n# Intro\n\n---\n\n<!-- {\"key\":\"b\"} -->\n# B")
+      File.write("#{dir}/public.md", "<!-- {\"key\":\"a\",\"section\":\"Public\",\"time\":\"2m\"} -->\n# Hello\n\n[Next](#b)")
+      config = "editions:\n  web:\n    purpose: public\n    include: [a, b]\n    replace: {a: public.md}"
+      File.write("#{dir}/suada.yml", config)
+      deck = Suada.compile(path, edition: "web")
+      expect(deck.settings[:sections].first).to include("name" => "Public", "plannedMs" => 120_000)
+      expect(deck.settings[:time]).to eq(120_000)
+      File.write("#{dir}/suada.yml", config.sub("[a, b]", "[a]"))
+      expect { Suada.compile(path, edition: "web") }.to raise_error(Suada::BuildError, /#b/)
+    end
+  end
+
+  it "keeps reader footnotes local, returns focus and searches at 320px" do
+    skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    require "ferrum"
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, "<!-- {\"key\":\"a\"} -->\n# Hello\n\n日本語[^1] [step](#a/@two)\n\n[^1]: 詳細\n\n+++ {carry name=two}\n\n`parse.y++`")
+      Suada::Emitter::Static.single_file(Suada.compile(path), "#{dir}/talk.html", reader: true)
+      browser = Ferrum::Browser.new(window_size: [320, 640])
+      page = browser.create_page
+      page.command("Emulation.setDeviceMetricsOverride", width: 320, height: 640, deviceScaleFactor: 1, mobile: true)
+      page.go_to("file://#{dir}/talk.html")
+      page.evaluate("document.querySelector('#reader').showPopover()")
+      expect(page.evaluate("document.documentElement.scrollWidth <= 320")).to be(true)
+      expect(page.evaluate("new Set([...document.querySelectorAll('[id]')].map(n=>n.id)).size === document.querySelectorAll('[id]').length")).to be(true)
+      page.evaluate("document.querySelector('#reader [data-footnote-ref]').click()")
+      expect(page.evaluate("document.activeElement.textContent")).to include("詳細")
+      page.evaluate("document.querySelector('#reader [data-footnote-backref]').click()")
+      expect(page.evaluate("document.activeElement.hasAttribute('data-footnote-ref')")).to be(true)
+      page.evaluate("const q=document.querySelector('#reader input');q.value='parse.y++';q.dispatchEvent(new Event('input'))")
+      expect(page.evaluate("document.querySelectorAll('#reader article:not([hidden])').length")).to eq(1)
+    ensure
+      browser&.quit
+    end
+  end
 end
