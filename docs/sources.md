@@ -150,3 +150,11 @@ puts 6 * 7
 Use matching explicit slide keys across the two decks. For multi-step slides, set `first_step` and name each subsequent step with `+++ {name=…}`. Run `suada translations ja.md --target en.md` to report missing, extra, identical and stale states as JSON. Each new pair starts as stale. Review both decks and then run `suada translations ja.md --target en.md --update` to accept all matching pairs.
 
 The file `en.md.suada-translation.lock` stores digests of titles, visible text and links for the last reviewed pair of decks. Changes on either side require review. The check exits with status 1 for missing, extra or stale states. Identical text alone is informational. Suada never fills untranslated content or edits either manuscript.
+
+## Rename a slide across editions
+
+Open the root deck in an editor connected to `suada lsp`. Rename an explicit slide key to preview coordinated edits to chapter links, edition settings, replacement manuscripts and local CSS selectors, including edition-specific stylesheets. The server uses open documents in preference to disk copies. Clients that support versioned edits can reject stale changes. Suada refuses a conflicting key, including one inferred from another chapter's heading.
+
+## Check a plugin's print fallback
+
+Run `suada plugin-test deck.md` on a deck that exercises the plugin. The static check uses Chrome's print styles to verify page order, slide keys, step numbers, visible text in populated slots and decoded images. Audio and video must have been replaced with static content. Review the printed pages as well, since a visible fallback can still omit important details.

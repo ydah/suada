@@ -12,6 +12,7 @@ module Suada
     @documents: Hash[String, Document]
     @published: Hash[String, published]
     @shutdown: bool
+    @versioned_edits: bool
     def self.uri: (String) -> String
     def initialize: (?IO, ?IO) -> void
     def run: () -> Integer
@@ -54,7 +55,18 @@ module Suada
       @rendered: Suada::Deck::Rendered?
       attr_reader errors: Array[BuildError]
       def initialize: (String, String, Integer) -> void
-      def compile: (?Hash[String, String]) -> void
+      @dependencies: Array[String]?
+      @config_open: bool
+      @edition_files: Array[String]
+      @edition_error: String?
+      private def load_edition_files: (String, Hash[String, String]) -> void
+      def uses_slide_key?: (String) -> bool
+      def compile: (?Hash[String, String], ?Hash[String, String]) -> void
+      def depends_on?: (String) -> bool
+      def references: () -> Array[String]
+      def source_locations: (Document, params, bool) -> Array[object]
+      def local_slides: () -> Array[Parser::Slide]
+      def motion_candidates: (Parser::Slide?, Parser::Step?, bool) -> Array[String]
       def stylesheets: () -> Array[String]
       def slide_step: (params) -> [Parser::Slide, Parser::Step]?
       def hover: (params) -> object?
@@ -74,7 +86,9 @@ module Suada
       end
       ATTRS: Regexp
       attr_reader tokens: Array[Token]
-      def initialize: (String, bool) -> void
+      def initialize: (String, bool, ?config: bool) -> void
+      private def edition_keys: (Psych::Nodes::Node?, Array[String], Array[String]) -> void
+      private def edition_reference: (Psych::Nodes::Scalar, Array[String]) -> void
       private def markdown: (String) -> void
       private def attributes: (String, Integer) -> void
       private def css_rules: (Array[Crass::node]) -> void

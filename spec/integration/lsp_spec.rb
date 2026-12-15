@@ -47,7 +47,7 @@ RSpec.describe "suada lsp" do
     send_message(method, params, id: 1)
     loop do
       response = receive
-      return response.fetch("result") if response.key?("id")
+      return response.fetch("result") { raise response.inspect } if response.key?("id")
     end
   end
 
@@ -57,6 +57,12 @@ RSpec.describe "suada lsp" do
 
   def pos(line, character) = { line:, character: }
   def point(line, character, uri = @uri) = { textDocument: { uri: }, position: pos(line, character) }
+
+  it "gives the preview adjacent steps for motion inspection" do
+    request("initialize")
+    open_document(@uri, "# First\n\n+++\n\n# Second\n")
+    expect(request("suada/preview", point(4, 1))).to include("html" => include("Second"), "previous" => include("First"))
+  end
 
   it "recovers from invalid JSON and rejects split UTF-16 edits without losing the buffer" do
     @input.write("Content-Length: 1\r\n\r\n{")
@@ -117,5 +123,120 @@ RSpec.describe "suada lsp" do
     expect(File.read(@path)).to eq("# On disk\n")
     expect(request("shutdown")).to be_nil
     send_message("exit")
+  end
+  it "follows excerpt definitions and source references with unsaved UTF-16 files" do
+    source = File.join(@dir, "🙂.rb")
+    File.write(source, "unused\n  puts 'disk'\n")
+    source_uri = Suada::LSP.uri(source)
+    open_document(@uri, "# Title\n\n```ruby {src=🙂.rb range=2 dedent}\n```\n")
+    expect(receive.dig("params", "diagnostics")).to be_empty
+    definition = request("textDocument/definition", point(2, 16))
+    expect(definition.first).to include("uri" => source_uri)
+    expect(definition.first.dig("range", "start")).to eq("line" => 1, "character" => 2)
+    open_document(source_uri, "unused\n  puts '😀'\n")
+    expect(request("suada/preview", point(2, 0)).fetch("html")).to include("😀")
+    references = request("textDocument/references", point(1, 4, source_uri))
+    expect(references.first.fetch("uri")).to eq(@uri)
+    expect(references.first.dig("range", "start", "line")).to eq(2)
+  end
+
+  it "offers present call targets and reachable past from targets only" do
+    open_document(@uri, <<~DECK)
+      # Title
+      [a]{k=first}
+
+      +++ {carry}
+
+      [b]{k=second from=first}
+
+      ::: {call=second}
+      A caption
+      :::
+
+      +++ {carry}
+
+      [c]{k=future}
+    DECK
+    expect(receive.dig("params", "diagnostics")).to be_empty
+    from = request("textDocument/completion", point(5, 18)).map { |item| item["label"] }
+    call = request("textDocument/completion", point(7, 10)).map { |item| item["label"] }
+    expect(from).to eq(["first"])
+    expect(call).to eq(["second"])
+  end
+
+  it "proposes one coordinated slide rename across the root, chapter, CSS and edition references" do
+    chapter = File.join(@dir, "part.md")
+    config = File.join(@dir, "suada.yml")
+    css = File.join(@dir, "css", "custom.css")
+    Dir.mkdir(File.dirname(css))
+    File.write(chapter, "<!-- {\"key\":\"parse\",\"first_step\":\"start\"} -->\n# Parser\n")
+    File.write(config, "chapters: [part.md]\neditions:\n  web:\n    purpose: public\n    include: [intro, parse]\n")
+    File.write(css, "[data-slide-key=parse] { color: red }")
+    open_document(@uri, "<!-- {\"key\":\"intro\"} -->\n# Intro\n\n[Read](#parse/@start)\n")
+    expect(receive.dig("params", "diagnostics")).to be_empty
+    changes = request("textDocument/rename", point(3, 9).merge(newName: "rule")).fetch("changes")
+    expect(changes.keys).to match_array([@uri, *[chapter, config, css].map { |path| Suada::LSP.uri(path) }])
+    expect(changes.values.flatten.map { |item| item["newText"] }).to eq(["rule"] * 4)
+    expect(File.read(config)).to include("intro, parse")
+  end
+
+  it "uses document versions for a rename spanning unsaved edition settings" do
+    request("initialize", { capabilities: { workspace: { workspaceEdit: { documentChanges: true } } } })
+    open_document(@uri, "<!-- {\"key\":\"intro\"} -->\n# Intro\n")
+    expect(receive.dig("params", "diagnostics")).to be_empty
+    config = Suada::LSP.uri(File.join(@dir, "suada.yml"))
+    open_document(config, "editions:\n  web: { purpose: public, include: [intro] }\n")
+    result = request("textDocument/rename", point(0, 15).merge(newName: "start"))
+    edits = result.fetch("documentChanges")
+    expect(edits.map { |edit| edit["textDocument"] }).to match_array(
+      [{ "uri" => @uri, "version" => 1 }, { "uri" => config, "version" => 1 }]
+    )
+    expect(edits.flat_map { |edit| edit["edits"] }.map { |edit| edit["newText"] }).to eq(["start", "start"])
+  end
+
+  it "includes replacement manuscripts and edition stylesheet directories in versioned edits from either side" do
+    request("initialize", { capabilities: { workspace: { workspaceEdit: { documentChanges: true } } } })
+    config = Suada::LSP.uri(File.join(@dir, "suada.yml"))
+    Dir.mkdir(File.join(@dir, "web"))
+    replacement = Suada::LSP.uri(File.join(@dir, "web", "intro.md"))
+    sheet = File.join(@dir, "web", "theme.css")
+    File.write(sheet, "/* saved */")
+    css = Suada::LSP.uri(sheet)
+    other = File.join(@dir, "web", "other.css")
+    File.write(other, "[data-slide-key=intro] { color: red }")
+    open_document(@uri, "<!-- {\"key\":\"intro\"} -->\n# Intro\n")
+    open_document(config, <<~YAML)
+      editions:
+        web:
+          purpose: public
+          include: [intro]
+          replace: {intro: web/intro.md}
+          css: web
+    YAML
+    open_document(replacement, "<!-- {\"key\":\"intro\"} -->\n# Reader\n\n[Top](#intro/1)\n")
+    open_document(css, "[data-slide-key=intro] { color: blue }")
+    [point(0, 15), point(0, 15, replacement), point(0, 17, css)].each do |position|
+      edits = request("textDocument/rename", position.merge(newName: "start")).fetch("documentChanges")
+      expect(edits.to_h { |e| [e.dig("textDocument", "uri"), [e.dig("textDocument", "version"), e.fetch("edits").size]] })
+        .to eq(@uri => [1, 1], config => [1, 2], replacement => [1, 2], css => [1, 1], Suada::LSP.uri(other) => [nil, 1])
+    end
+  end
+
+  it "rejects a rename that would require editing a replacement outside the project" do
+    File.symlink(__FILE__, File.join(@dir, "outside.md"))
+    File.write(File.join(@dir, "suada.yml"), "editions:\n  web: {purpose: public, include: [intro], replace: {intro: outside.md}}\n")
+    open_document(@uri, "<!-- {\"key\":\"intro\"} -->\n# Intro\n")
+    expect(receive.dig("params", "diagnostics")).to be_empty
+    send_message("textDocument/rename", point(0, 15).merge(newName: "start"), id: 1)
+    expect(receive.dig("error", "message")).to match(/inside the deck/)
+  end
+
+  it "checks for collisions with inferred slide keys in another chapter" do
+    File.write(File.join(@dir, "part.md"), "# Summary\n")
+    File.write(File.join(@dir, "suada.yml"), "chapters: [part.md]\n")
+    open_document(@uri, "<!-- {\"key\":\"intro\"} -->\n# Intro\n")
+    expect(receive.dig("params", "diagnostics")).to be_empty
+    send_message("textDocument/rename", point(0, 15).merge(newName: "summary"), id: 1)
+    expect(receive.dig("error", "message")).to include("already exists")
   end
 end

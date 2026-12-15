@@ -7,22 +7,53 @@ module Suada
       ATTRS = /([a-z][a-z0-9-]*)=(?:"((?:\\.|[^"\\])*)"|'([^']*)'|([^\s{}'"]+))/
       attr_reader :tokens
 
-      def initialize(text, css)
+      def initialize(text, css, config: false)
         @tokens = []
-        if css
+        if config
+          root = Psych.parse(text)
+          edition_keys(root.root, text.lines, []) if root
+        elsif css
           css_rules(Crass::Parser.new(text).parse_component_values)
         else
           markdown(text)
         end
+      rescue Psych::Exception
+        raise ArgumentError, "invalid edition configuration"
       end
 
       private
+
+      def edition_keys(node, lines, scope)
+        case node
+        when Psych::Nodes::Mapping
+          node.children.each_slice(2) do |key, value|
+            next unless key.is_a?(Psych::Nodes::Scalar)
+            if scope.first == "editions" && %w[budget keyframes replace].include?(scope.last)
+              edition_reference(key, lines)
+            else
+              edition_keys(value, lines, [*scope, key.value])
+            end
+          end
+        when Psych::Nodes::Sequence
+          return unless scope.first == "editions" && %w[include slides].include?(scope.last)
+          node.children.each { |item| edition_reference(item, lines) if item.is_a?(Psych::Nodes::Scalar) }
+        end
+      end
+
+      def edition_reference(node, lines)
+        return unless Attributes::KEY.match?(node.value)
+        start = lines.take(node.start_line).sum(&:length) + node.start_column
+        start += 1 if node.quoted
+        add(:slide, node.value, start, false)
+      end
 
       def markdown(text)
         lines = text.lines
         excluded = {} #: Hash[Integer, bool]
         code_headers = Set.new #: Set[Integer]
         literal = Hash.new { |h, k| h[k] = [] } #: Hash[Integer, Array[Range[Integer]]]
+        starts = [0]
+        lines.each { |row| starts << (starts.last + row.length) }
         Commonmarker.parse(text).walk do |node|
           pos = node.source_position
           first, last = pos.fetch(:start_line), pos.fetch(:end_line)
@@ -32,6 +63,15 @@ module Suada
               code_headers << first
             elsif node.type == :html_block && first == last && lines.fetch(first - 1, "").match?(/\A\s*<!--\s*\{/)
               excluded.delete(first)
+            end
+          elsif node.type == :link && first == last && node.url.start_with?("#")
+            row = lines.fetch(first - 1)
+            column = pos[:start_column] - 1
+            link = row.byteslice(column...pos[:end_column]).to_s
+            match = /\]\(#([a-z0-9-]+)(?:\/[@a-z0-9-]+)?\)\z/.match(link)
+            if match
+              start = starts.fetch(first - 1) + row.byteslice(0, column).to_s.length
+              add(:slide, match[1].to_s, start + match.begin(1).to_i, false)
             end
           elsif node.type == :code
             (first..last).each do |n|

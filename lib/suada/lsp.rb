@@ -12,7 +12,7 @@ module Suada
     CAPABILITIES = {
       positionEncoding: "utf-16", textDocumentSync: { openClose: true, change: 2 },
       completionProvider: { triggerCharacters: ["=", '"', "{"] }, hoverProvider: true,
-      definitionProvider: true, renameProvider: true, codeActionProvider: true, documentSymbolProvider: true
+      definitionProvider: true, referencesProvider: true, renameProvider: true, codeActionProvider: true, documentSymbolProvider: true
     }.freeze
 
     def self.uri(path)
@@ -27,6 +27,7 @@ module Suada
       @documents = {}
       @published = {}
       @shutdown = false
+      @versioned_edits = false
     end
 
     def run
@@ -107,39 +108,36 @@ module Suada
       end
       doc = @documents[uri]
       point = params["position"]
-      if %w[textDocument/completion textDocument/hover textDocument/definition textDocument/rename suada/preview].include?(method)
+      if %w[textDocument/completion textDocument/hover textDocument/definition textDocument/references textDocument/rename suada/preview].include?(method)
         raise ArgumentError, "invalid position" unless point.is_a?(Hash)
         doc&.offset(point)
       end
       case method
-      when "initialize" then { capabilities: CAPABILITIES, serverInfo: { name: "suada", version: VERSION } }
+      when "initialize"
+        @versioned_edits = params.dig("capabilities", "workspace", "workspaceEdit", "documentChanges") == true
+        { capabilities: CAPABILITIES, serverInfo: { name: "suada", version: VERSION } }
       when "initialized", "$/cancelRequest" then nil
       when "shutdown" then @shutdown = true; nil
       when "textDocument/didOpen"
-        kind = URI.parse(uri).path.to_s.downcase.end_with?(".css") ? Document : Deck
+        kind = URI.parse(uri).path.to_s.downcase.end_with?(".md", ".markdown", ".suada") ? Deck : Document
         doc = kind.new(uri, meta.fetch("text"), meta.fetch("version"))
         @documents[uri] = doc
-        if doc.is_a?(Deck)
-          refresh(doc)
-        else
-          owners(doc).each { |deck| refresh(deck) }
-        end
+        refresh(doc) if doc.is_a?(Deck)
+        owners(doc).each { |deck| refresh(deck) }
       when "textDocument/didChange"
         if doc && doc.change(params.fetch("contentChanges"), meta.fetch("version"))
-          doc.is_a?(Deck) ? refresh(doc) : owners(doc).each { |deck| refresh(deck) }
+          refresh(doc) if doc.is_a?(Deck)
+          owners(doc).each { |deck| refresh(deck) }
         end
       when "textDocument/didClose"
         @documents.delete(uri)
-        if doc.is_a?(Deck)
-          publish(doc, {})
-        elsif doc
-          owners(doc).each { |deck| refresh(deck) }
-        end
+        publish(doc, {}) if doc.is_a?(Deck)
+        owners(doc).each { |deck| refresh(deck) } if doc
       when "textDocument/documentSymbol" then doc.is_a?(Deck) ? doc.symbols : []
       when "textDocument/completion" then doc.is_a?(Deck) ? doc.completion(point) : []
       when "textDocument/hover" then doc.hover(point) if doc.is_a?(Deck)
       when "suada/preview" then doc.preview(point) if doc.is_a?(Deck)
-      when "textDocument/definition", "textDocument/rename"
+      when "textDocument/definition", "textDocument/references", "textDocument/rename"
         navigation(doc, point, method, params["newName"]) if doc
       when "textDocument/codeAction"
         area = params.fetch("range")
@@ -152,12 +150,12 @@ module Suada
     end
 
     def document_for(path)
-      @documents.values.find { |doc| doc.path == path } || Document.new(LSP.uri(path), File.read(path, Document::LIMIT + 1, encoding: "utf-8"))
+      @documents.values.find { |doc| doc.path == path } || Document.new(LSP.uri(path), File.binread(path, Document::LIMIT + 1).to_s.force_encoding(Encoding::UTF_8))
     end
 
     def refresh(deck)
       stylesheets = @documents.values.select(&:css?).to_h { |css| [css.path, css.text] }
-      deck.compile(stylesheets)
+      deck.compile(stylesheets, @documents.values.to_h { |d| [d.path, d.text] })
       grouped = {} #: published
       deck.errors.each do |error|
         value = error.diagnostic
@@ -201,7 +199,7 @@ module Suada
     end
 
     def owners(doc)
-      @documents.values.filter_map { |d| d if d.is_a?(Deck) && d.stylesheets.include?(doc.path) }
+      @documents.values.filter_map { |d| d if d.is_a?(Deck) && d != doc && d.depends_on?(doc.path) }
     end
 
     def neighboring_deck(doc)
@@ -212,29 +210,31 @@ module Suada
         source = document_for(path)
         deck = Deck.new(source.uri, source.text, 0)
         deck.compile
-        return deck if deck.stylesheets.include?(doc.path)
+        return deck if deck.depends_on?(doc.path)
       end
       nil
     end
 
     def navigation(doc, point, method, new_name)
+      decks = owners(doc)
+      decks << doc if doc.is_a?(Deck)
+      unless method == "textDocument/rename"
+        sources = decks.flat_map { |deck| deck.source_locations(doc, point, method == "textDocument/references") }
+        return sources.uniq unless sources.empty?
+      end
       token = doc.token_at(point)
       return unless token
-      decks = if doc.is_a?(Deck)
-                [doc]
-              else
-                owners(doc)
-              end
       if decks.empty? && doc.css? && (deck = neighboring_deck(doc))
         decks << deck
       end
-      docs = (decks + decks.flat_map(&:stylesheets).uniq.map { |file| document_for(file) }).uniq(&:uri)
+      docs = (decks + decks.flat_map(&:references).uniq.map { |file| document_for(file) }).uniq(&:uri)
       locations = docs.flat_map do |source|
         source.tokens.filter_map do |t|
           next unless t.kind == token.kind && t.name == token.name
           [t, { uri: source.uri, range: source.range(t.start, t.finish) }] #: [Keys::Token, object]
         end
       end
+      return locations.map(&:last) if method == "textDocument/references"
       definitions = locations.select { |t, _| t.definition }
       if method == "textDocument/definition"
         if definitions.empty? && token.kind == :slide
@@ -248,12 +248,19 @@ module Suada
       end
       return if definitions.empty?
       raise ArgumentError, "invalid explicit key" unless new_name.is_a?(String) && Attributes::KEY.match?(new_name)
-      if new_name != token.name && decks.any? { |deck| deck.tokens.any? { |t| t.definition && t.kind == token.kind && t.name == new_name } }
+      occupied = token.kind == :slide && decks.any? { |deck| deck.uses_slide_key?(new_name) }
+      occupied ||= docs.any? { |source| source.tokens.any? { |t| t.definition && t.kind == token.kind && t.name == new_name } }
+      if new_name != token.name && occupied
         raise ArgumentError, "key '#{new_name}' already exists"
       end
       changes = {} #: Hash[String, Array[object]]
       locations.each { |_, loc| (changes[loc[:uri]] ||= []) << { range: loc[:range], newText: new_name } }
-      { changes: }
+      return { changes: } unless @versioned_edits
+
+      edits = changes.map do |uri, ranges|
+        { textDocument: { uri:, version: @documents[uri]&.version }, edits: ranges }
+      end
+      { documentChanges: edits }
     end
   end
 end
