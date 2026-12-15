@@ -56,6 +56,7 @@ def write_manual(path, chapters)
       table { border-collapse:collapse; font-size:.92em; line-height:1.45; width:100% }
       td,th { padding:.5em; border-bottom:1px solid #ccd1e0; text-align:left; vertical-align:top }
       th { border-bottom-color:#121934 }
+      tbody th { white-space:nowrap }
       @page { margin:17mm }
       @media print {
         body { padding:0; max-width:none; font-size:10pt; line-height:1.4 }
