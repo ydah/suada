@@ -5,6 +5,31 @@ require "suada"
 require "suada/server"
 
 RSpec.describe "preview generations" do
+  it "opens only the selected lines of quoted sources, scoped to the current generation" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      snippet = File.join(dir, "example.rb")
+      File.write(snippet, "ignored\nvalue\n")
+      File.write(path, "# First\n\n```ruby {src=example.rb range=2}\n```\n")
+      server = Suada::Server.new(path, :preview, editor: "vscode")
+      server.instance_variable_set(:@cache, dir)
+      server.send(:publish_preview, Suada.compile(path))
+      metadata = JSON.parse(File.read(File.join(dir, "gen-1", "inspect.json")))
+      expect(metadata.fetch("origins")).to include(a_hash_including("kind" => "code", "source" => include("file" => "example.rb")))
+      expect(metadata.fetch("accepts").fetch("code")).to eq(["code"])
+      open_line = lambda do |line, generation|
+        res = WEBrick::HTTPResponse.new(WEBrick::Config::HTTP)
+        server.send(:open_source, line, res, "example.rb", generation)
+        res.status
+      end
+      expect(Process).to receive(:spawn).once.with("code", "--goto", "#{File.realpath(snippet)}:2", out: File::NULL, err: File::NULL).and_return(42)
+      allow(Process).to receive(:detach).with(42)
+      expect(open_line.call("1", "1")).to eq(400)
+      expect(open_line.call("2", "0")).to eq(400)
+      expect(open_line.call("2", "1")).to eq(204)
+    end
+  end
+
   it "reports the affected CSS, slide keys, and manifest separately" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
@@ -25,6 +50,27 @@ RSpec.describe "preview generations" do
       expect(publish.call).to eq(slides: ["two"], css: false, manifest: false)
       File.write(path, File.read(path) + "\n---\n\n# Third\n")
       expect(publish.call.fetch(:manifest)).to be(true)
+    end
+  end
+
+  it "resolves Alt-clicks on a chapter using that slide's declaration file" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      chapter = File.join(dir, "part.md")
+      File.write(path, "# Main\n")
+      File.write(chapter, "<!-- {\"key\":\"chapter\"} -->\n# Part\n")
+      File.write(File.join(dir, "suada.yml"), "chapters: [part.md]\n")
+      server = Suada::Server.new(path, :preview, editor: "vscode")
+      server.instance_variable_set(:@cache, dir)
+      server.instance_variable_set(:@http, double(config: { Port: 1234 }))
+      server.send(:publish_preview, Suada.compile(path))
+      req = double(path: "/__suada/source", request_method: "POST", query: { "line" => "2", "key" => "chapter", "gen" => "1" })
+      allow(req).to receive(:[]).with("origin").and_return("http://127.0.0.1:1234")
+      res = WEBrick::HTTPResponse.new(WEBrick::Config::HTTP)
+      expect(Process).to receive(:spawn).with("code", "--goto", "#{File.realpath(chapter)}:2", out: File::NULL, err: File::NULL).and_return(42)
+      allow(Process).to receive(:detach).with(42)
+      server.send(:serve, req, res)
+      expect(res.status).to eq(204)
     end
   end
 

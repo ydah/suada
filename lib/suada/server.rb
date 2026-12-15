@@ -7,11 +7,12 @@ require "shellwords"
 require "webrick"
 require_relative "watcher"
 require_relative "remote_session"
+require_relative "stage_session"
 
 module Suada
   class Server
     ASSETS = File.expand_path("assets", __dir__ || raise)
-    PREVIEW_ASSETS = %w[preview.html preview.js viewer.js motion.js].map { |name| File.join(ASSETS, name) }.freeze
+    PREVIEW_ASSETS = %w[preview.html preview.js viewer.js motion.js inspector.js lint.js].map { |name| File.join(ASSETS, name) }.freeze
 
     class PreviewState
       def initialize
@@ -55,14 +56,19 @@ module Suada
       end
     end
 
-    def self.run(path, mode:, port: 0, open_browser: true, editor: nil, remote: false)
-      new(path, mode, editor:, remote:).run(port, open_browser)
+    def self.run(path, mode:, port: 0, open_browser: true, editor: nil, remote: false, edition: nil, **options)
+      new(path, mode, editor:, remote:, edition:, **options).run(port, open_browser)
     end
 
-    def initialize(path, mode, editor: nil, remote: false)
+    def initialize(path, mode, editor: nil, remote: false, edition: nil, route: nil, recoverable: false, record_run: false, resume: nil, from: nil, limit: nil, team: false, follow: nil)
       @path = File.expand_path(path)
       @mode = mode
-      @remote = mode == :present && remote
+      @remote = mode != :preview && remote
+      raise UsageError, "--team and --follow-edition require --remote" if (team || follow) && !@remote
+
+      @team, @follow = team, follow
+      @edition = edition
+      @options = {route:, recoverable:, record_run: record_run || mode == :rehearse, resume:, from:, limit:}
       @editor = editor
       @runtime_cache = {}
       @state = PreviewState.new
@@ -90,17 +96,30 @@ module Suada
       @http = WEBrick::HTTPServer.new(BindAddress: @remote ? "0.0.0.0" : "127.0.0.1", Port: port, AccessLog: [],
                                       Logger: WEBrick::Log.new($stderr, WEBrick::Log::WARN))
       worker = nil
-      if @mode == :present
-        publish_present(Suada.compile(@path))
-        @session = RemoteSession.new(@http, @cache) if @remote
+      if @mode != :preview
+        deck = Suada.compile(@path, edition: @edition)
+        if (@team || @follow) && deck.purpose != "stage"
+          raise UsageError, "select a stage edition to share the presentation"
+        end
+        if (name = @follow)
+          follow = Suada.compile(@path, edition: name)
+          raise UsageError, "--follow-edition requires a public edition" unless follow.purpose == "public"
+        end
+        if deck.purpose == "stage" || @options.values.any?
+          stage = StageSession.new(deck, **@options)
+          @stage = stage
+          worker = Thread.new { loop { sleep 0.05; stage.snapshot(controller: false) } }
+        end
+        publish_present(deck)
+        @session = RemoteSession.new(@http, @cache, stage: @stage, team: @team, follow:) if @remote
       else
         File.write(File.join(@cache, "index.html"), preview_html(0))
-        copy_assets(@cache, %w[viewer.js motion.js preview.js])
+        copy_assets(@cache, %w[viewer.js motion.js preview.js inspector.js lint.js])
         worker = Thread.new { watch_preview }
         @state.wait(0, 0) # First success or build error.
       end
       @http.mount_proc("/") { |request, response| serve(request, response) }
-      page = @mode == :present ? "presenter.html" : ""
+      page = @mode != :preview ? "presenter.html" : ""
       url = "http://127.0.0.1:#{@http.config[:Port]}/#{page}"
       if (session = @session)
         url = session.announce(@http.config.fetch(:Port))
@@ -117,7 +136,7 @@ module Suada
     end
 
     def watch_preview
-      compiler = Pipeline::Session.new(@path, preview: true)
+      compiler = Pipeline::Session.new(@path, preview: true, edition: @edition)
       diagnostics = [] #: Array[untyped]
       formatter = lambda do |error|
         errors = error.is_a?(BuildErrors) ? error.errors : [error]
@@ -140,12 +159,17 @@ module Suada
       target = File.join(@cache, "gen-#{next_gen}")
       Emitter::Distribution.write(rendered, out: target, cover: false)
       File.write(File.join(target, "index.html"), preview_html(next_gen))
-      copy_assets(target, %w[preview.js])
+      copy_assets(target, %w[preview.js inspector.js lint.js])
+      inspection = { origins: rendered.origins, layouts: rendered.layouts.to_h { |layout| [layout.name, (layout.copy_section || raise).to_html] },
+                     traces: rendered.traces, accepts: ACCEPTS }
+      File.write(File.join(target, "inspect.json"), JSON.generate(inspection))
       write_notes(rendered, target)
       slide_html = rendered.slides.to_h { |slide| [slide.key, slide.html] }
       manifest = Manifest.for(rendered)
       changed = { slides: slide_html.keys.select { |key| @slide_html&.[](key) != slide_html[key] },
                   css: @css != rendered.css, manifest: @manifest != manifest } #: PreviewState::changes
+      changed[:steps] = rendered.step_names unless rendered.step_names.empty?
+      @origins = rendered.origins
       @slide_html, @css, @manifest = slide_html, rendered.css, manifest
       runtime = Watcher.fingerprint(PREVIEW_ASSETS, cache: @runtime_cache)
       runtime_generation = @runtime && runtime != @runtime ? next_gen : @state.status.fetch(:runtime_generation)
@@ -159,10 +183,26 @@ module Suada
       Emitter::Distribution.write(rendered, out: @cache, cover: false)
       copy_assets(@cache, %w[present.html presenter.html shell.js presenter.js presentation-tools.js presentation-sync.js presentation.css])
       write_notes(rendered, @cache)
+      copy_assets(@cache, %w[stage.js stage-panel.js]) if @stage
+      %w[present.html presenter.html].each do |name|
+        path = File.join(@cache, name)
+        html = File.read(path)
+        html.sub!("<head>", '<head><link rel="suada-steps" href="steps.json">') unless rendered.step_names.empty?
+        if @stage
+          html.sub!("<html ", "<html data-stage ")
+          html.sub!('id="stage"', 'id="stage" class="blackout"') if name == "present.html"
+        end
+        File.write(path, html)
+      end
     end
 
     def write_notes(rendered, dir)
-      File.write(File.join(dir, "notes.json"), Manifest.notes_json(rendered))
+      notes = Manifest.notes_json(rendered)
+      if @stage
+        search = rendered.slides.to_h { |slide| [slide.key, Nokogiri::HTML5.fragment(slide.html).text] }
+        notes = JSON.generate(JSON.parse(notes).merge("search" => search))
+      end
+      File.write(File.join(dir, "notes.json"), notes)
     end
 
     def copy_assets(dir, files)
@@ -179,6 +219,12 @@ module Suada
       return session.serve(req, res) if session
 
       res["Cache-Control"] = "no-store"
+      stage = @stage
+      if stage && %w[/stage /runs].include?(req.path)
+        return res.status = 403 unless req["host"] == "127.0.0.1:#{@http.config[:Port]}"
+
+        return StageTransport.serve(stage, req, res, controller: true)
+      end
       case req.path
       when "/__suada/status"
         json(res, @state.status)
@@ -188,9 +234,15 @@ module Suada
       when "/__suada/source"
         return res.status = 403 unless @mode == :preview && local_post?(req)
 
-        open_source(req.query["line"], res)
+        file = req.query["file"]
+        if (key = req.query["key"])
+          origin = @origins&.find { |row| row.dig("position", "key") == key }
+          file = origin&.dig("declaredAt", "file")
+          file = nil if file == File.basename(@path)
+        end
+        open_source(req.query["line"], res, file, req.query["gen"])
       when "/__suada/close"
-        return res.status = 403 unless @mode == :present && local_post?(req)
+        return res.status = 403 unless @mode != :preview && local_post?(req)
 
         res.status = 204
         @http.shutdown
@@ -205,7 +257,7 @@ module Suada
             req.script_name = "/__suada/gen/#{gen}"
             req.path_info = match[2]
             root = File.join(@cache, "gen-#{gen}")
-          elsif %w[/ /index.html /preview.js /viewer.js /motion.js].include?(req.path)
+          elsif %w[/ /index.html /preview.js /viewer.js /motion.js /inspector.js /lint.js].include?(req.path)
             root = File.join(@cache, "gen-#{generation}") if generation.positive?
           else
             return res.status = 404
@@ -221,9 +273,22 @@ module Suada
       req.request_method == "POST" && req["origin"] == "http://127.0.0.1:#{@http.config[:Port]}"
     end
 
-    def open_source(line, res)
+    def open_source(line, res, file = nil, generation = nil)
+      return res.status = 400 if generation && generation != @state.status.fetch(:gen).to_s
       return res.status = 400 unless line && /\A[1-9]\d{0,8}\z/.match?(line)
-      return res.status = 400 unless File.foreach(@path).each_with_index.any? { |_, i| i + 1 == line.to_i }
+      path = @path
+      if file
+        allowed = @origins&.any? do |row|
+          (row.dig("declaredAt", "file") == file && row.dig("declaredAt", "line") == line.to_i) ||
+            (row.dig("source", "file") == file && row.dig("source", "lines").include?(line.to_i))
+        end
+        return res.status = 400 unless generation && allowed
+
+        root = File.realpath(File.dirname(@path))
+        path = File.realpath(file, root)
+        return res.status = 400 unless path.start_with?(root + "/") && File.file?(path)
+      end
+      return res.status = 400 unless File.foreach(path).each_with_index.any? { |_, i| i + 1 == line.to_i }
 
       editor = @editor
       command = editor ? [editor] : Shellwords.split(ENV.fetch("EDITOR", ""))
@@ -236,10 +301,10 @@ module Suada
       args = case File.basename(program)
              when "vscode", "code", "cursor"
                program = "code" if program == "vscode"
-               ["--goto", "#{@path}:#{line}"]
-             when "zed" then ["#{@path}:#{line}"]
-             when "idea" then ["--line", line, @path]
-             else ["+#{line}", @path]
+               ["--goto", "#{path}:#{line}"]
+             when "zed" then ["#{path}:#{line}"]
+             when "idea" then ["--line", line, path]
+             else ["+#{line}", path]
              end
       Process.detach(Process.spawn(program, *command, *args, out: File::NULL, err: File::NULL))
       res.status = 204

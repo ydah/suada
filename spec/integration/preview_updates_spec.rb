@@ -42,6 +42,26 @@ RSpec.describe "live preview updates in Chrome" do
       wait_for { File.exist?(opened) }
       line = File.readlines(path).index { |text| text.start_with?("# [Two]") } + 1
       expect(File.read(opened)).to eq("+#{line}\n#{path}")
+      page.at_css("#inspect-toggle").click
+      wait_for { page.evaluate("document.querySelector('#inspect-results')?.textContent.includes('two/2')") }
+      page.execute("document.querySelector('#inspect-camera').click()")
+      wait_for { page.evaluate("!!document.querySelector('#inspect-camera-guide')") }
+      page.at_css("#inspect-arrangement summary").click
+      expect(page.evaluate("document.querySelector('#inspect-layouts').textContent")).to include("overflow")
+      page.execute("document.querySelector('#inspect-layouts button').click()")
+      expect(page.evaluate("document.querySelector('#inspect-suggestion').textContent")).to include("text preserved", "overflow")
+      page.execute("document.querySelector('#inspect-suggest').scrollIntoView({block:'center'})")
+      page.at_css("#inspect-suggest").click
+      expect(page.evaluate("document.querySelector('#inspect-suggestion').textContent")).not_to be_empty
+      page.execute("document.querySelector('#inspect-animation summary').scrollIntoView({block:'center'})")
+      page.at_css("#inspect-animation summary").click
+      page.execute("document.querySelector('#inspect-motion').scrollIntoView({block:'center'})")
+      page.at_css("#inspect-motion").click
+      wait_for { page.evaluate("Number(document.querySelector('#inspect-seek')?.max) > 0") }
+      expect(page.evaluate("document.querySelector('#inspect-keys').textContent")).to include("persist", "title")
+      page.at_css("#inspect-toggle").click
+      wait_for { page.evaluate("#{root}.querySelectorAll('.suada-slide').length") == 1 }
+      page.execute("window.originalSlide = #{root}.querySelector('section')")
       expect(page.evaluate("document.querySelectorAll('#overview .suada-host').length")).to eq(0)
       page.keyboard.type("o")
       wait_for { page.evaluate("document.querySelectorAll('#overview .suada-host').length") > 0 }
@@ -79,6 +99,14 @@ RSpec.describe "live preview updates in Chrome" do
       page.keyboard.type(:escape)
       page.keyboard.type(:right)
       wait_for { page.evaluate("location.hash") == "#slide-3" }
+      named = "<!-- {\"key\":\"named\"} -->\n# Parse\n\n+++ {carry name=add}\n\nSum"
+      write_slides.call(named)
+      wait_for { page.evaluate("location.hash") == "#named" }
+      page.keyboard.type(:right)
+      wait_for { page.evaluate("location.hash") == "#named/@add" }
+      write_slides.call(named.sub("+++ {carry name=add}", "+++ {carry}\n\nShift\n\n+++ {carry name=add}"))
+      wait_for { page.evaluate("Suada.state().step === 3") }
+      expect(page.evaluate("location.hash")).to eq("#named/@add")
     ensure
       chrome&.quit
       reader&.close
