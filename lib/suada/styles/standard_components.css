@@ -204,3 +204,54 @@
   font-size: 1.28em;
   font-weight: 750;
 }
+
+:is(.suada-layers, .suada-checklist) > :is(ol, ul) {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: .24em;
+}
+:is(.suada-layers, .suada-checklist) li > p { margin: 0; }
+.suada-layers li {
+  padding: .28em .6em;
+  text-align: center;
+  font-weight: 650;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+.suada-layers li[aria-current] {
+  background: color-mix(in srgb, #119789 24%, transparent);
+  box-shadow: inset .12em 0 #119789;
+}
+.suada-checklist li { position: relative; padding-left: 1.5em; }
+.suada-checklist input[type="checkbox"] {
+  appearance: none;
+  position: absolute;
+  inset: .18em auto auto 0;
+  width: 1em;
+  height: 1em;
+  margin: 0;
+  border: .075em solid currentColor;
+  border-radius: .2em;
+  font: inherit;
+  color: inherit;
+  opacity: 1;
+}
+.suada-checklist input:checked { background: currentColor; }
+.suada-checklist input:checked::before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  background: var(--suada-background, #faf9f5);
+  clip-path: polygon(0 49%, 14% 35%, 37% 58%, 86% 9%, 100% 23%, 37% 86%);
+}
+.suada-code-result > pre { margin: 0; font-size: 1em; }
+.suada-code-result > pre + pre {
+  border-top: .04em solid color-mix(in srgb, currentColor 32%, transparent);
+  margin-top: .65em;
+  padding-top: .45em;
+  font-weight: 700;
+}
+.suada-quote blockquote { margin: 0; font-size: 1.55em; line-height: 1.22; }
+.suada-quote p { margin: 0; }
+.suada-quote figcaption { margin-top: 1em; font-weight: 550; }

@@ -82,6 +82,36 @@ RSpec.describe "standard components" do
     expect(wall.at_css("pre + p strong").text).to eq("Render once")
   end
 
+  it "selects a layer by label, key or position" do
+    %w[service api 2].each do |active|
+      layers = render("layers active=#{active}", "- UI\n- [Service]{k=api}\n- Storage")
+      expect(layers.css('li[aria-current="step"]').map(&:text)).to eq(["Service"])
+    end
+  end
+
+  it "turns checklist markers into read-only checkboxes without losing formatting or keys" do
+    list = render("checklist", "- [x] [**Test**]{k=test}\n- [ ] Deploy\n- [X] Review")
+    boxes = list.css('li input[type="checkbox"][disabled]')
+    expect(boxes.map { |box| box.key?("checked") }).to eq([true, false, true])
+    expect(boxes.map { |box| box["aria-label"] }).to eq(%w[Test Deploy Review])
+    expect(list.at_css('[data-k="test"] strong').text).to eq("Test")
+    expect(list.text).not_to match(/\[[xX ]\]/)
+  end
+
+  it "pairs highlighted source with literal output" do
+    pair = render("code-result", "~~~ruby\nputs '<b>'\n~~~\n\n~~~\n<b>\n~~~")
+    expect(pair.css("pre").map { |pre| pre.text.strip }).to eq(["puts '<b>'", "<b>"])
+    expect(pair.at_css("pre code span")).not_to be_nil
+    expect(pair.at_css("b")).to be_nil
+  end
+
+  it "keeps the optional attribution outside the quotation" do
+    quote = render("quote", "> Less is more.\n\n**Ada**")
+    expect(quote.at_css("blockquote").text.strip).to eq("Less is more.")
+    expect(quote.at_css("figcaption strong").text).to eq("Ada")
+    expect(render("quote", "> Hello").at_css("figcaption")).to be_nil
+  end
+
   it "supports an optional QR image alongside a reference list" do
     deck = compile(<<~MARKDOWN)
       ---
@@ -107,6 +137,11 @@ RSpec.describe "standard components" do
       "chain active=4" => "- A\n- B",
       "exclusions" => "no list",
       "code-wall" => "only a caption",
+      "code-result" => "~~~\nonly source\n~~~",
+      "layers" => "- a\n  - b",
+      "checklist" => "- [x] Done\n- Missing marker",
+      "checklist active=1" => "- [ ] Open",
+      "quote" => "no quotation",
       "metric" => "",
       "hero" => "",
       "transform" => "input\n\noutput",

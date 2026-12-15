@@ -2,15 +2,16 @@
 
 module Suada
   module StandardComponents
-    NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall].freeze
+    NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall
+               layers checklist code-result quote].freeze
 
     def self.render(part, frame, path, rendered)
       invalid = lambda do |help|
         raise BuildError.for_frame(frame, path, :accepts, part.line, "invalid content for '#{part.name}'", help)
       end
       active = part.active
-      if active && !%w[pipeline steps chain].include?(part.name)
-        invalid.call("use active only on a pipeline, steps list or chain")
+      if active && !%w[pipeline steps chain layers].include?(part.name)
+        invalid.call("use active only on a pipeline, steps list, chain or layers")
       end
 
       kinds = part.children.map(&:kind)
@@ -33,6 +34,26 @@ module Suada
         body = rendered.map { |html| "<div>#{html}</div>" }.join
       when "code-wall"
         invalid.call("write one code block followed by a short caption") unless kinds == %i[code paragraph]
+      when "code-result"
+        invalid.call("write two code blocks for the source and its output") unless kinds == %i[code code]
+      when "quote"
+        unless kinds == [:blockquote] || kinds == %i[blockquote paragraph]
+          invalid.call("write one block quote followed by an optional attribution paragraph")
+        end
+        credit = "<figcaption>#{rendered.last}</figcaption>" if rendered.size == 2
+        body = "<figure>#{rendered.first}#{credit}</figure>"
+      when "checklist"
+        invalid.call("write a Markdown task list") unless kinds == [:list]
+        list = Nokogiri::HTML5.fragment(body)
+        list.css("li").each do |item|
+          box = item.at_css('input[type="checkbox"][disabled]')
+          label = item.text.strip
+          if item.at_css("li") || !box || label.empty?
+            invalid.call("start each item in a flat list with [x] or [ ] followed by a label")
+          end
+          box["aria-label"] = label
+        end
+        body = list.to_html
       when "exclusions"
         invalid.call("write one flat list of excluded choices") unless kinds == [:list]
         list = Nokogiri::HTML5.fragment(body)
@@ -43,14 +64,19 @@ module Suada
           item.add_child(strike)
         end
         body = list.to_html
-      when "timeline", "pipeline", "steps", "chain"
+      when "timeline", "pipeline", "steps", "chain", "layers"
         invalid.call("write one Markdown list") unless kinds == [:list]
-        if active
+        if active || part.name == "layers"
           list = Nokogiri::HTML5.fragment(body)
-          current = current_item(list, active)
-          invalid.call("set active to a unique label, motion key or item number starting at 1") unless current
-          current["aria-current"] = "step"
-          body = list.to_html
+          if part.name == "layers" && (list.at_css("li li") || list.css("li").any? { |item| item.text.strip.empty? })
+            invalid.call("use a flat list with a label for each layer")
+          end
+          if active
+            current = current_item(list, active)
+            invalid.call("set active to a unique label, motion key or item number starting at 1") unless current
+            current["aria-current"] = "step"
+            body = list.to_html
+          end
         end
       end
       %(<div class="suada-#{part.name}">#{body}</div>)

@@ -13,7 +13,7 @@ section.suada-slide {
   letter-spacing: -.016em;
   print-color-adjust: exact;
 }
-.suada-slide:has(.code pre, .suada-compare, .suada-code-wall, [data-suada-style="structures"], .suada-stopwatch, audio) {
+.suada-slide:has(.code pre, .suada-compare, .suada-code-wall, .suada-code-result, .suada-layers, [data-suada-style="structures"], .suada-stopwatch, audio) {
   --suada-background: var(--ink);
   --suada-foreground: var(--paper);
   --accent: #75efcc;
@@ -236,3 +236,21 @@ section.suada-slide {
 }
 .suada-slide .suada-stopwatch button::before { color: var(--accent); }
 .suada-slide .suada-stopwatch button[aria-pressed="true"] { color: var(--accent); background: transparent; }
+
+.suada-slide .suada-layers { width: 82%; margin-inline: auto; font-size: 66px; }
+.suada-slide .suada-layers li { background: #263558; }
+.suada-slide .suada-layers li[aria-current] { background: var(--accent); color: var(--ink); box-shadow: none; }
+.suada-slide .suada-checklist { font-size: 78px; font-weight: 550; line-height: 1.36; }
+.suada-slide .suada-checklist input:checked { color: var(--accent); }
+.suada-slide .suada-code-result > pre { font-size: 76px; }
+.suada-slide .suada-code-result > pre > code { line-height: inherit; }
+.suada-slide .suada-code-result > pre + pre {
+  font-size: 130px;
+  color: var(--accent);
+  border-color: #536082;
+  line-height: 1;
+  margin-top: .36em;
+  padding-top: .3em;
+}
+.suada-slide .suada-quote blockquote { font-size: 133px; line-height: 1; }
+.suada-slide .suada-quote figcaption { margin-top: .75em; font-size: 58px; }

@@ -221,3 +221,72 @@ ORDER BY day DESC LIMIT 30
 One query.
 :::
 ```
+
+## Layers
+
+List the layers from top to bottom in one flat list. Set `active` by label, motion key or position as in a [pipeline](#pipeline). Advance to follow the lookup from the API to the database.
+
+```markdown
+# Order lookup
+
+::: {use=layers active=API}
+- Kiosk
+- API
+- Database
+:::
+
++++ {carry}
+
+::: {use=layers active=Database}
+- Kiosk
+- API
+- Database
+:::
+```
+
+## Checklist
+
+Start each item in a flat list with `[x]` for a completed task or `[ ]` for a pending one. The checkboxes are read-only during a talk.
+
+```markdown
+# Opening shift
+
+::: {use=checklist}
+- [x] Heat the water
+- [x] Grind the beans
+- [ ] Pull a shot
+:::
+```
+
+## Code result
+
+Write two code blocks. Put the source in the first and the output in the second. Suada displays the output you supply.
+
+```markdown
+# Cups sold
+
+::: {use=code-result}
+~~~ruby
+cups = [2, 1, 3]
+puts cups.sum
+~~~
+
+~~~
+6
+~~~
+:::
+```
+
+## Quote
+
+Write a block quote. To credit the speaker, leave a blank line and add a paragraph underneath.
+
+```markdown
+# At the counter
+
+::: {use=quote}
+> Same as yesterday?
+
+The morning barista
+:::
+```
