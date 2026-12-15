@@ -12,7 +12,11 @@ module Suada
     KEY = { type: "string", description: "Slide key, such as intro" }.freeze
     STEP = { type: "integer", minimum: 1, description: "One-based step number" }.freeze
     POSITION = { "path" => PATH, "key" => KEY, "step" => STEP }.freeze
+    PUBLIC_DECK = { "path" => PATH, "edition" => { type: "string", description: "Public edition name" } }.freeze
+    ADDRESS = { type: "string", description: "key/step or key/@name" }.freeze
     TOOLS = {
+      "public_outline" => ["Read a public edition without notes.", PUBLIC_DECK],
+      "compare_steps" => ["Compare two rendered steps of a public edition.", PUBLIC_DECK.merge("left" => ADDRESS, "right" => ADDRESS)],
       "check" => ["Check a deck and return its versioned JSON diagnostics.", { "path" => PATH }],
       "layouts" => ["List layout names, priorities and slot contracts for a deck.", { "path" => PATH }],
       "explain" => ["Explain how Suada selected the layout at a slide and step.", POSITION],
@@ -117,6 +121,17 @@ module Suada
 
       path = deck_path(args.fetch("path"))
       case name
+      when "public_outline", "compare_steps"
+        require_relative "delivery"
+        deck = Suada.compile(path, edition: args.fetch("edition"))
+        raise UsageError, "Choose a public edition" unless deck.purpose == "public"
+        return text(JSON.generate(Delivery.summary(deck))) if name == "public_outline"
+
+        left = Delivery.step(deck, args.fetch("left"))
+        right = Delivery.step(deck, args.fetch("right"))
+        keys = left.fetch(:elements).keys | right.fetch(:elements).keys
+        changed = keys.reject { |key| left.fetch(:elements)[key] == right.fetch(:elements)[key] }
+        text(JSON.generate(left:, right:, changed:))
       when "check" then text(Diagnostics.json(Suada.diagnostics(path), base_dir: @root))
       when "layouts"
         parsed = Deck::Parsed.parse(Source.read(path), errors: Diagnostics::Collection.new(path))
@@ -138,6 +153,7 @@ module Suada
         { content: [{ type: "image", mimeType: "image/png", data: image }] }
       end
     rescue BuildError => e
+      return text("Cannot compile the public edition").merge(isError: true) if %w[compare_steps public_outline].include?(name)
       text(Diagnostics.json(e.is_a?(BuildErrors) ? e.errors : [e], base_dir: @root)).merge(isError: true)
     rescue UsageError => e
       text(e.message).merge(isError: true)

@@ -7,6 +7,8 @@ module Suada
     PATH: parameter
     KEY: parameter
     STEP: parameter
+    PUBLIC_DECK: Hash[String, parameter]
+    ADDRESS: parameter
     POSITION: Hash[String, parameter]
     TOOLS: Hash[String, [String, Hash[String, parameter]]]
     @root: String
