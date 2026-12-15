@@ -118,4 +118,52 @@ RSpec.describe "source excerpts" do
     expect(check.call(true)).to be(true)
     expect(check.call).to be(true)
   end
+
+  it "aligns before and after excerpts without inserting copyable labels, line numbers, or gap text" do
+    root = File.dirname(@path)
+    Dir.mkdir(File.join(root, "layouts"))
+    File.write(File.join(root, "layouts/compare.html"), <<~HTML)
+      <section><slot name="title" accepts="inline" arity="1"></slot>
+      <div><slot name="code" accepts="code" arity="2"></slot></div></section>
+    HTML
+    left = "a\nb\nkeep\nold 👩‍💻\nend\n"
+    right = "b\na\nkeep\nnew 👩‍💻\nextra\nend\n"
+    File.write(@src, left)
+    File.write(File.join(root, "other.rb"), right)
+    File.write(@path, <<~MD)
+      # Compare
+
+      ```text {src=sample.rb range=all lines compare=before cite=https://example.org/tree#L1}
+      ```
+
+      ```text {src=other.rb range=all lines compare=after}
+      ```
+    MD
+    result = Suada.compile(@path)
+    expect(result.css).to include("attr(data-sign)")
+    node = Nokogiri::HTML5.fragment(result.slides.first.html)
+    expect(node.css("pre").map(&:text)).to eq([left, right])
+    expect(node.at_css("a")["href"]).to eq("https://example.org/tree#L1")
+    expect(node.css("[data-diff=move]").length).to eq(2)
+    expect(node.at_css("[data-diff=add]").text).to eq("extra")
+    expect(node.css("[data-gap]").map(&:text)).to include("end")
+    expect(node.css("[data-change]").map(&:text).join).to eq("oldnew")
+    File.write(@path, File.read(@path).sub("https://example.org/tree#L1", "file:///private.txt"))
+    expect { Suada.compile(@path) }.to raise_error(Suada::BuildError, /cite/)
+  end
+
+  it "keeps ordinary mapped origins available through the direct compiler stages" do
+    File.write(@path, "# Test\n")
+    parsed = Suada::Deck::Parsed.parse(Suada::Source.read(@path))
+    layouts = Suada.compile(@path).layouts
+    mapped = Suada::Deck::Mapped.map(parsed, layouts)
+    checked = Suada::Deck::Checked.check(mapped)
+    result = Suada::Deck::Rendered.render(checked)
+    expect(result.origins.first.dig("declaredAt", "file")).to eq("deck.md")
+  end
+
+  it "collects excerpt failures on different slides in the diagnostics pass" do
+    File.write(@path, ["one", "two"].map { |id| "# #{id}\n\n```ruby {src=missing.rb range=1}\n```\n" }.join("\n---\n\n"))
+    expect(Suada.diagnostics(@path).map(&:slide_number)).to eq([1, 2])
+  end
 end

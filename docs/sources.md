@@ -46,3 +46,31 @@ Only an explicit `cite=https://example.org/reduce.rb#L12-L14` adds a public link
 `Suada.compile("deck.md").origins` maps each slide key, step, slot, and zero-based ordinal to its declaration. Quoted blocks also list the source lines and removed prefixes. This table stays in memory and out of the distribution. The language server supports Go to Definition on the fence and Find References from a source line. Open documents may supply unsaved text via `Pipeline::Session#compile(unsaved: {absolute_path => text})`.
 
 `suada snippets deck.md --update` stores file and excerpt digests in `suada-snippets.lock`. Use explicit slide keys. Name the steps and add `k` to individual code blocks for stable identity across edits. Keep the prior text in the private `.suada/snippets.json` cache out of version control and public directories. Running `--check` leaves both files untouched. Changes outside the selected lines are informational. If the local cache is absent, Suada can detect changes but cannot display the previous excerpt. To stop pinning, stop running the check and remove these two files. A project has one lock, so use the same edition each time.
+
+### Compare two files
+
+Use a layout that accepts two code blocks. For instance, save the following as `layouts/compare.html` in a new deck.
+
+```html
+<section>
+  <h1><slot name="title" accepts="inline" arity="1"></slot></h1>
+  <div class="comparison">
+    <slot name="code" accepts="code" arity="2"></slot>
+  </div>
+</section>
+```
+
+Set `.comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 1em }` in the theme. Omit citation links inside the grid, or put the two code blocks in separate named slots.
+
+````markdown
+<!-- {"key":"change","layout":"compare"} -->
+# Review a change
+
+```ruby {src=before.rb range=all compare=before lines}
+```
+
+```ruby {src=after.rb range=all compare=after lines}
+```
+````
+
+The signs indicate insertion (+), deletion (−), movement (↕), or replacement (~). Suada matches unchanged lines first, tracks unique moves, and highlights changed graphemes in paired replacements. Ambiguous repeated lines have no move identity. Line numbers, signs, and alignment gaps stay outside the code text. The existing 2,000-grapheme limit applies to each compared block. Use shorter ranges and repeat the pair with a new `focus` for successive steps.
