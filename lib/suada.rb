@@ -9,18 +9,18 @@ require_relative "suada/model"
 require_relative "suada/emitter/distribution"
 
 module Suada
-  def self.compile(path = "deck.md")
-    Pipeline.compile(path)
+  def self.compile(path = "deck.md", edition: nil)
+    Pipeline.compile(path, edition:)
   end
 
-  def self.diagnostics(path = "deck.md")
-    Pipeline::Session.new(path).compile
+  def self.diagnostics(path = "deck.md", edition: nil)
+    Pipeline::Session.new(path, edition:).compile
     []
   rescue BuildErrors => error
     error.errors
   end
 
-  def self.build(path = "deck.md", out: "dist")
-    Emitter::Distribution.write(compile(path), out: out)
+  def self.build(path = "deck.md", out: "dist", edition: nil, reader: false)
+    Emitter::Distribution.write(compile(path, edition:), out:, reader:, record: true)
   end
 end

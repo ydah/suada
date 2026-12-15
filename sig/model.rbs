@@ -1,5 +1,5 @@
 module Suada
-  def self.model: (?string) -> Model::Deck
+  def self.model: (?string, ?edition: String?) -> Model::Deck
 
   module Model
     type entered = { key: String, in: String, delay: Integer }

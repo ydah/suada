@@ -1,8 +1,8 @@
 module Suada
   VERSION: String
-  def self.diagnostics: (?string path) -> Array[BuildError]
-  def self.compile: (?string path) -> Deck::Rendered
-  def self.build: (?string path, ?out: string | Pathname) -> Emitter::Distribution::Result
+  def self.diagnostics: (?string path, ?edition: String?) -> Array[BuildError]
+  def self.compile: (?string path, ?edition: String?) -> Deck::Rendered
+  def self.build: (?string path, ?edition: String?, ?reader: bool, ?out: string | Pathname) -> Emitter::Distribution::Result
 
   module OutputLock
     def self.synchronize: [T] (String) { () -> T } -> T
@@ -12,16 +12,19 @@ module Suada
     module Static
       MARKER: String
       MIME: Hash[String, String]
-      def self.index: (Deck::Rendered, ?cover: bool) -> String
-      def self.single_file: (Deck::Rendered, String, ?manifest_version: Integer) -> void
+      def self.reader: (Deck::Rendered, ?embedded: bool, ?base_url: String?) -> String
+      def self.public_base: (String) -> String
+      def self.index: (Deck::Rendered, ?base_url: String?, ?cover: bool, ?reader: bool) -> String
+      def self.single_file: (Deck::Rendered, String, ?manifest_version: Integer, ?reader: bool) -> void
       def self.outline: (Deck::Rendered) -> String
-      def self.handout: (Deck::Rendered, thumbnails: Array[String], ?notes: bool) -> String
+      def self.handout: (Deck::Rendered, thumbnails: Array[String], ?frames: Array[[Renderer::Slide, Renderer::Step]], ?notes: bool) -> String
       def self.generated?: (String) -> bool
       def self.save: (String, String) -> void
       private
       def self.data_uri: (String, String) -> String
       def self.content: (Renderer::Step) -> [String, String]
-      def self.sections: (Deck::Rendered, ?thumbnails: Array[String]?, ?notes: bool) -> String
+      def self.section: (Renderer::Slide, Array[Renderer::Step], ?image: String?, ?notes: bool) -> String
+      def self.sections: (Deck::Rendered) -> String
       def self.document: (Deck::Rendered, String, String) -> String
     end
     module Distribution
@@ -34,15 +37,15 @@ module Suada
                     | (out_dir: Pathname, slide_count: Integer) -> Result
       end
 
-      def self.write: (Deck::Rendered rendered, out: string | Pathname, ?cover: bool, ?manifest_version: Integer) -> Result
+      def self.write: (Deck::Rendered rendered, out: string | Pathname, ?cover: bool, ?manifest_version: Integer, ?reader: bool, ?record: bool, ?base_url: String?) -> Result
 
       private
 
-      def self.install: (String, Pathname) -> void
-      def self.replace_files: (String, Pathname) -> void
+      def self.install: (String, Pathname, Deck::Rendered?) -> void
+      def self.replace_files: (String, Pathname, BuildRecord?) -> void
       def self.generated_names: (String, Pathname, bool) -> Array[String]
       def self.check_ownership: (Pathname, Array[String], Hash[String, untyped]?) -> void
-      def self.swap: (String, Pathname, Array[String]) -> void
+      def self.swap: (String, Pathname, Array[String], BuildRecord?) -> void
     end
   end
 end

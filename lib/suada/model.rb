@@ -31,8 +31,9 @@ module Suada
           current = key_nodes(root)
           motion = plan(step, step.transition == "morph" ? previous : {}, current, root["data-stagger"].to_i)
           previous = current
-          span = source_span(rendered.path, root, nil)
-          content = slots(root, rendered.path, span, "#{slide.key}/#{step.number}")
+          file = rendered.files.fetch(slide.key, rendered.path)
+          span = source_span(file, root, nil)
+          content = slots(root, file, span, "#{slide.key}/#{step.number}")
           Step.new(step.number, step.layout, step.transition, step.auto, content,
                    notes.fetch(step.number, []).map(&:text).join("\n\n"), motion, span)
         end
@@ -114,7 +115,7 @@ module Suada
     private_class_method :key_nodes, :plan, :slots, :slot_name, :model_node, :source_span
   end
 
-  def self.model(path = "deck.md")
-    Model.from_rendered(Pipeline::Session.new(path, preview: true).compile)
+  def self.model(path = "deck.md", edition: nil)
+    Model.from_rendered(Pipeline::Session.new(path, preview: true, edition:).compile)
   end
 end
