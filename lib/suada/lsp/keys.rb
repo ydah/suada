@@ -42,7 +42,7 @@ module Suada
 
       def edition_reference(node, lines)
         return unless Attributes::KEY.match?(node.value)
-        start = lines.take(node.start_line).sum(&:length) + node.start_column
+        start = lines.take(node.start_line.to_i).sum(&:length) + node.start_column.to_i
         start += 1 if node.quoted
         add(:slide, node.value, start, false)
       end

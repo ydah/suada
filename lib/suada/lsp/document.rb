@@ -10,7 +10,7 @@ module Suada
         raise ArgumentError, "invalid document" unless uri.is_a?(String) && text.is_a?(String) && (version.nil? || version.is_a?(Integer))
         parsed = URI.parse(uri)
         raise ArgumentError, "expected a local file URI" unless parsed.scheme == "file" && [nil, "", "localhost"].include?(parsed.host)
-        @path = URI::DEFAULT_PARSER.unescape(parsed.path.to_s)
+        @path = URI::RFC2396_PARSER.unescape(parsed.path.to_s)
         raise ArgumentError, "expected an absolute path" unless @path.start_with?("/") && !@path.include?("\0")
         @path = @path.delete_prefix("/") if Gem.win_platform? && %r{\A/[A-Za-z]:/}.match?(@path)
         @uri = uri

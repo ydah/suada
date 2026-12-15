@@ -38,7 +38,7 @@ module Suada
 
       fail_at(source, 2, "frontmatter must be a flat mapping") unless mapping.is_a?(Psych::Nodes::Mapping)
       mapping.children.each_slice(2) do |key, node|
-        line = (key || raise).start_line + 2
+        line = (key || raise).start_line.to_i + 2
         fail_at(source, line, "expected a setting name") unless key.is_a?(Psych::Nodes::Scalar)
         name = key.value
         unless KEYS.include?(name)

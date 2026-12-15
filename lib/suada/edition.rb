@@ -98,7 +98,8 @@ module Suada
       text = @unsaved.fetch(path) { AssetResolver.read(path) }
       stream = Psych.parse_stream(text)
       invalid("expected a single YAML document") if stream.children.size > 1
-      root = stream.children.first&.root
+      document = stream.children.first
+      root = document.root if document.is_a?(Psych::Nodes::Document)
       locate(root, []) if root
       config = Psych.safe_load(text, freeze: true)
       invalid("suada.yml must be a mapping") unless config.is_a?(Hash)
@@ -114,7 +115,7 @@ module Suada
       node.children.each_slice(2) do |k, v|
         invalid("expected a string key") unless k.is_a?(Psych::Nodes::Scalar)
         key = k.value
-        line = k.start_line + 1
+        line = k.start_line.to_i + 1
         invalid("duplicate setting '#{key}'", key, line) unless seen.add?(key)
         @lines[key] = line if scope.empty? || scope == ["editions"] || scope[1] == name
         locate(v || raise, [*scope, key])

@@ -172,7 +172,7 @@ module Suada
       def rewrite_font(url, start, finish)
         return if url.match?(%r{\A(?:[a-z][a-z\d+.-]*:|//)}i)
         match = %r{\A(?:\.\.?/)?fonts/([^/?#]+)\z}.match(url)
-        file = URI::DEFAULT_PARSER.unescape(match[1] || raise) if match
+        file = URI::RFC2396_PARSER.unescape(match[1] || raise) if match
         destination = @fonts[file] if file
         error(start, "missing packaged font '#{url}'", "place the font in fonts/ and reference ../fonts/filename") unless destination
         @edits << [start, finish, destination]

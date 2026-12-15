@@ -31,7 +31,7 @@ module Suada
       if src.match?(%r{\A(?:/|[a-z][a-z0-9+.\-]*:)|[?#\\\x00]}i)
         fail_asset!(src, line, slide, "expected a local relative #{kind} path")
       end
-      local = URI::DEFAULT_PARSER.unescape(src)
+      local = URI::RFC2396_PARSER.unescape(src)
       if !local.valid_encoding? || local.match?(%r{\A(?:/|[a-z][a-z0-9+.\-]*:)|[?#\\\x00]}i)
         fail_asset!(src, line, slide, "invalid #{kind} path")
       end
