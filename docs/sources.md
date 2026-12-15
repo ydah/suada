@@ -144,3 +144,9 @@ puts 6 * 7
 ````
 
 **Show recording** cancels a pending run and labels the saved result. **Reset** clears the result and cancels any pending run. The recorded text is part of the distributed HTML. Omit the attribute to keep only **Run Ruby**.
+
+## Check a translated deck
+
+Use matching explicit slide keys across the two decks. For multi-step slides, set `first_step` and name each subsequent step with `+++ {name=…}`. Run `suada translations ja.md --target en.md` to report missing, extra, identical and stale states as JSON. Each new pair starts as stale. Review both decks and then run `suada translations ja.md --target en.md --update` to accept all matching pairs.
+
+The file `en.md.suada-translation.lock` stores digests of titles, visible text and links for the last reviewed pair of decks. Changes on either side require review. The check exits with status 1 for missing, extra or stale states. Identical text alone is informational. Suada never fills untranslated content or edits either manuscript.

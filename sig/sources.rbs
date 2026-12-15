@@ -28,3 +28,46 @@ module Suada
     def common_indent: (Array[String]) -> String
   end
 end
+
+module Suada
+  class Snippets
+    VERSION: String
+    type entry = Hash[String, untyped]
+    @deck: Deck::Rendered
+    @root: String
+    @lock: String
+    @private: String
+    @cache: String
+    @io: IO
+    def self.check: (Deck::Rendered, ?update: bool, ?io: IO) -> bool
+    def initialize: (Deck::Rendered, IO) -> void
+    def check: (bool) -> bool
+    private
+    def records: (Hash[String, String]) -> Hash[String, entry]
+    def diff: (String, String) -> void
+    def load_entries: (String) -> entry
+    def save: (String, Hash[String, String] | Hash[String, entry]) -> void
+    def fail_at: (String) -> bot
+  end
+end
+
+module Suada
+  module CodeComparison
+    STYLE: String
+    SIGNS: Hash[String, String]
+    def self?.apply: (Nokogiri::XML::Node, Mapper::Frame, String) -> void
+    def self?.gap: (Nokogiri::XML::Node?, Integer) -> void
+    def self?.annotate: (Array[Nokogiri::XML::Node], Array[Nokogiri::XML::Node], Set[String]) -> void
+    def self?.mark: (Nokogiri::XML::Node, String) -> void
+    def self?.highlight: (Nokogiri::XML::Node, Set[Integer]) -> void
+  end
+end
+
+module Suada
+  module Translations
+    VERSION: String
+    def self.compare: (Deck::Rendered, Deck::Rendered, ?update: bool) -> bool
+    private def self.load_review: (String) -> Hash[String, Array[String]]
+    private def self.index: (Deck::Rendered) -> Hash[String, String]
+  end
+end
