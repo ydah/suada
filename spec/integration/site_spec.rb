@@ -4,47 +4,91 @@ require "json"
 require "nokogiri"
 require "open3"
 require "tmpdir"
+require "suada"
 require "suada/cli"
 
 RSpec.describe "the documentation site" do
-  it "links the tutorial to the layout reference and builds each gallery deck" do
-    Dir.mktmpdir do |dir|
-      script = File.expand_path("../../site/build.rb", __dir__)
-      output, status = Open3.capture2e(RbConfig.ruby, script, dir)
-      expect(status.success?).to be(true), output
+  before(:context) do
+    @site = Pathname(Dir.mktmpdir)
+    script = File.expand_path("../../site/build.rb", __dir__)
+    output, status = Open3.capture2e(RbConfig.ruby, script, @site.to_s)
+    raise output unless status.success?
+  end
 
-      path = ->(name) { File.join(dir, name) }
-      landing = Nokogiri::HTML5(File.read(path.call("index.html")))
-      expect(landing.at_css("a.guide")["href"]).to eq("./docs/")
-      tutorial = Nokogiri::HTML5(File.read(path.call("docs/index.html")))
-      expect(tutorial.at_css('a[href="syntax.html#layout-contracts"]')).not_to be_nil
-      reference = Nokogiri::HTML5(File.read(path.call("docs/syntax.html")))
-      expect(reference.at_css("#layout-contracts").text).to eq("Layout contracts")
+  after(:context) { FileUtils.remove_entry(@site) }
 
-      cli = Nokogiri::HTML5(File.read(path.call("docs/cli.html")))
-      expect(cli.css("h2").map(&:text)).to match_array(Suada::CLI::COMMANDS.keys.map { |name| "suada #{name}" })
+  def page(path)
+    @pages ||= {}
+    @pages[path] ||= Nokogiri::HTML5(@site.join(path).read)
+  end
 
-      guides = Dir[File.expand_path("../../docs/*.md", __dir__)].map { |f| File.basename(f, ".md") + ".html" }
-      expect(tutorial.css(".doc-nav a").map { |a| a["href"] }).to match_array(guides)
-      guides.each do |guide|
-        page = Nokogiri::HTML5(File.read(path.call("docs/#{guide}")))
-        page.css("article a[href]").each do |a|
-          href = a["href"]
-          next if href.match?(%r{\Ahttps?://})
+  it "links the demo to the tutorial, layout reference and manual" do
+    landing = page("index.html")
+    expect(landing.at_css("a.guide")["href"]).to eq("./docs/")
+    expect(landing.at_css('link[rel="icon"]')["href"]).to eq("./suada.svg")
+    expect(@site.join("suada.svg").read).to eq(File.read(File.expand_path("../../docs/images/suada.svg", __dir__)))
+    expect(landing.at_css('a[href="./reference/"]')).not_to be_nil
+    steps = JSON.parse(@site.join("manifest.json").read)["slides"][0]["steps"]
+    expect(landing.css(".source [data-step]").size).to eq(steps)
+    expect(page("docs/index.html").at_css('a[href="syntax.html#layout-contracts"]')).not_to be_nil
+    expect(page("docs/syntax.html").at_css("#layout-contracts").text).to eq("Layout contracts")
+    expect(@site.join("docs/e2e-checklist.html").read).to include("stage.html")
+  end
 
-          file, anchor = href.split("#", 2)
-          destination = file.empty? ? page : Nokogiri::HTML5(File.read(path.call("docs/#{file}")))
-          expect(destination.at_css("[id='#{anchor}']")).not_to be_nil, "#{guide} links to #{href}" if anchor
-        end
+  it "covers every command and diagnostic in the web and standalone references" do
+    cli = page("docs/cli.html")
+    expect(cli.css("h2").map(&:text)).to match_array(Suada::CLI::COMMANDS.keys.map { |name| "suada #{name}" })
+    index = page("reference/index.html")
+    expect(index.at_css('a[download]')["href"]).to eq("manual.html")
+    manual = page("reference/manual.html")
+    expect(manual.text).to include(Suada::VERSION, "suada build", "Suada.compile", "suada.yml")
+    expect(manual.css('script, link[rel="stylesheet"], img[src]')).to be_empty
+    expect(manual.css("a[href]").map { |a| a["href"] }).to all(match(/\A(?:#|https:)/))
+    %w[syntax configuration cli api diagnostics].each do |slug|
+      expect(index.at_css("a[href='../docs/#{slug}.html']")).not_to be_nil
+      expect(manual.at_css("article##{slug}")).not_to be_nil
+    end
+    Suada::Diagnostics::EXPLANATIONS.each do |code, explanation|
+      expect(page("docs/diagnostics.html").at_css("##{code}").text).to include(explanation)
+      expect(manual.at_css("#diagnostics-#{code}").text).to include(explanation)
+    end
+  end
+
+  it "resolves every guide, search result, asset and internal link under a project subdirectory" do
+    guides = Dir[File.expand_path("../../docs/*.md", __dir__)].map { |f| File.basename(f, ".md") + ".html" }
+    guides << "diagnostics.html"
+    expect(page("docs/index.html").css(".doc-nav a").map { |a| a["href"] }).to match_array(guides)
+    results = JSON.parse(@site.join("search.json").read).map { |entry| entry.fetch("url") }
+    expect(results).to include("docs/cli.html#suada-build", "docs/diagnostics.html#SU0813")
+    @site.glob("{index.html,docs/*.html,reference/*.html,gallery/index.html}").each do |file|
+      name = file.relative_path_from(@site).to_s
+      doc = page(name)
+      ids = doc.css("[id]").map { |node| node["id"] }
+      expect(ids).to eq(ids.uniq), name
+      links = doc.css("[href],[src]").map { |node| node["href"] || node["src"] }
+      links.concat(results) if name == "index.html"
+      links.each do |href|
+        next if href.start_with?("https://")
+
+        path, anchor = href.split("#", 2)
+        target = path.empty? ? file : file.dirname.join(path).cleanpath
+        target = target.join("index.html") if target.directory?
+        expect(target.to_s).to start_with("#{@site}/")
+        expect(target.file?).to be(true), "#{name} links to #{href}"
+        next unless anchor
+
+        destination = page(target.relative_path_from(@site).to_s)
+        expect(destination.at_css("[id='#{anchor}']")).not_to be_nil, "#{name} links to #{href}"
       end
-      expect(File.read(path.call("docs/e2e-checklist.html"))).to include("stage.html")
-      gallery = Nokogiri::HTML5(File.read(path.call("gallery/index.html")))
-      links = gallery.css(".example-title").map { |anchor| anchor["href"] }
-      expect(links).to contain_exactly(*%w[eclipse/ motion/ motion-v2/ math/ content/ light/ dark/ talk/])
-      links.each do |link|
-        manifest = JSON.parse(File.read(path.call("gallery/#{link}manifest.json")))
-        expect(manifest.fetch("slides")).not_to be_empty
-      end
+    end
+  end
+
+  it "builds each gallery deck" do
+    links = page("gallery/index.html").css(".example-title").map { |anchor| anchor["href"] }
+    expect(links).to contain_exactly(*%w[eclipse/ motion/ motion-v2/ math/ content/ light/ dark/ talk/])
+    links.each do |link|
+      manifest = JSON.parse(@site.join("gallery", link, "manifest.json").read)
+      expect(manifest.fetch("slides")).not_to be_empty
     end
   end
 end

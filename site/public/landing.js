@@ -18,6 +18,9 @@ async function start() {
     const target = step;
     if (!await draw(0, target, direction)) return;
     position.textContent = `Step ${target} of ${count}`;
+    for (const block of document.querySelectorAll(".source [data-step]")) {
+      block.classList.toggle("active", Number(block.dataset.step) === target);
+    }
     prev.disabled = target === 1;
     next.disabled = target === count;
   }
