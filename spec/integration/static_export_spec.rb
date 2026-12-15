@@ -4,6 +4,7 @@ require "tmpdir"
 require "open3"
 require "timeout"
 require "ferrum"
+require "suada/cli"
 
 RSpec.describe "static exports" do
   around do |example|
@@ -106,6 +107,61 @@ RSpec.describe "static exports" do
                                     "publish", @path, "--dir", output, "--", RbConfig.ruby, "-e", "exit 7", chdir: @dir)
     expect(status.exitstatus).to eq(1)
     expect(err).to include("prior.pdf")
+  end
+
+  it "pairs the text and image of each selected handout frame in source order" do
+    File.write(@path, <<~MD)
+      <!-- {"key":"calc"} -->
+      # Start
+      +++
+      # Working
+      Intermediate equation.
+      <!-- Private hint -->
+      +++
+      # Answer
+
+      ---
+
+      <!-- {"key":"finish"} -->
+      # End
+    MD
+    File.write(File.join(@dir, "suada.yml"), <<~YAML)
+      editions:
+        talk:
+          purpose: stage
+          include: [calc, finish]
+          keyframes: {calc: [2, 3]}
+    YAML
+    allow(Suada::BrowserOutput).to receive(:each_image) do |rendered, _, steps:, &capture|
+      Suada::BrowserOutput.selected_steps(rendered, steps).each do |slide, step|
+        capture.call(slide, step, "#{slide.number}/#{step.number}")
+      end
+    end
+    target = File.join(@dir, "handout.html")
+    {
+      "last" => [%w[Answer End], %w[1/3 2/1]],
+      "keyframes" => [%w[Working Answer End], %w[1/2 1/3 2/1]],
+      "all" => [%w[Start Working Answer End], %w[1/1 1/2 1/3 2/1]]
+    }.each do |mode, (headings, images)|
+      expect(Suada::CLI.start(%W[export handout #{@path} --edition talk --steps #{mode} --notes -o #{target}])).to eq(0)
+      doc = Nokogiri::HTML5(File.read(target))
+      expect(doc.css("section h2").map(&:text)).to eq(headings)
+      expect(doc.css("section img").map { |img| img["src"].split(",").last.unpack1("m0") }).to eq(images)
+      expect(doc.text.include?("Intermediate equation.")).to eq(mode != "last")
+      expect(doc.text.scan("Private hint").size).to eq(1)
+    end
+  end
+
+  it "captures each step for HTML handouts without publishing notes" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    target = File.join(@dir, "handout.html")
+    expect(Suada::CLI.start(%W[export handout #{@path} --steps all -o #{target}])).to eq(0)
+    doc = Nokogiri::HTML5(File.read(target))
+    images = doc.css("section img").map { |img| img["src"] }
+    expect(images.uniq.size).to eq(3)
+    expect(images).to all(start_with("data:image/png;base64,iVBOR"))
+    expect(doc.text).to include("First step description.", "Final item")
+    expect(doc.text).not_to include("confidential")
   end
 
   it "opens over file:// and can advance with its source directory removed" do
