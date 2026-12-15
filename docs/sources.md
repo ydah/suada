@@ -121,3 +121,14 @@ Skipped,,ms,10,disabled,1
 ```
 
 Each row becomes a step with a bar, a measurement table, and a highlighted code line. Use one unit, nonnegative numbers, a positive trial count, and a valid focus line. Quote multiline code as a CSV string. The scale uses the maximum across the full file, even when selecting a subset. Empty values display as N/A. Zero remains a measured value.
+
+### Produce traces outside Suada
+
+The [example adapter gem](../lib/suada/examples/adapter) accepts two unsigned integers separated by a plus sign. It records shifts and reductions in the same format as the hand-written example. From the copied example directory, run the following commands.
+
+```sh
+ruby adapter/lib/suada-sum-trace.rb "17 + 17" > addition.json
+suada trace addition.json --key addition -o addition.md
+```
+
+To package the adapter separately, run `gem build suada-sum-trace.gemspec` from the adapter directory. Keep parser-specific dependencies and checks for valid reductions in the adapter.
