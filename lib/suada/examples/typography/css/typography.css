@@ -1,0 +1,12 @@
+.suada-slide { line-break: strict; overflow-wrap: anywhere; text-spacing-trim: trim-start; }
+.suada-slide h1 { text-wrap: balance; }
+.opening, .ending, .diagram { display: grid; align-content: center; justify-items: center; text-align: center; }
+.opening h1 { font-size: 96px; }
+.quotation blockquote { border-inline-start: 12px solid #29648a; padding-inline-start: 1em; font-size: 46px; }
+.contrast { display: grid; grid-template-columns: 1fr 1fr; gap: 1em; align-content: center; }
+.contrast h1 { grid-column: span 2; }
+.contrast article { border-block-start: 6px solid #29648a; }
+.code pre { font-size: 36px; }
+.table table { margin: 2em auto; font-size: 40px; }
+.ending { background: #15324a; color: #fff; }
+.ending h1 { color: #9be0ce; }

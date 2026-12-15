@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="340" viewBox="0 0 800 340">
+  <path d="M400 80L140 250M400 80V250M400 80L660 250" fill="none" stroke="#29648a" stroke-width="5"/>
+  <g text-anchor="middle" font-size="58" fill="#15324a">
+    <text x="400" y="62">E</text>
+    <text x="140" y="312">E(1)</text><text x="400" y="312">+</text><text x="660" y="312">2</text>
+  </g>
+</svg>
