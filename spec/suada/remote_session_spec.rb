@@ -67,6 +67,9 @@ RSpec.describe "remote presentation access" do
   it "streams state to a connected viewer and replays the latest state on reconnection" do
     payload = {type: "state", sender: "a", key: "one", step: 1, direction: 0,
                timer: {elapsed: 0, since: nil, sections: {}}, overlay: {black: true, laser: nil, strokes: []}}
+    payload[:overlay][:zoom] = 2
+    expect(request(@control + "state", method: "POST", body: JSON.generate(payload)).status).to eq(400)
+    payload[:overlay][:zoom] = true
     messages = Queue.new
     writer = Object.new
     writer.define_singleton_method(:write) { |chunk| messages.push(chunk) }

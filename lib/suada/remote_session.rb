@@ -5,17 +5,35 @@ require "securerandom"
 require "socket"
 require "rqrcode_core"
 require "webrick"
+require_relative "stage_transport"
 
 module Suada
   class RemoteSession
     PRIVATE_FILES = %w[notes.json presenter.html presenter.js].freeze
-    PUBLIC_FILES = %w[present.html manifest.json suada.css motion.js viewer.js shell.js presentation-tools.js presentation-sync.js presentation.css].freeze
+    PUBLIC_FILES = %w[present.html manifest.json suada.css motion.js viewer.js shell.js presentation-tools.js presentation-sync.js presentation.css steps.json stage.js stage-panel.js].freeze
     MAX_BYTES = 131_072
 
-    def initialize(http, dir)
+    def initialize(http, dir, stage: nil, team: false, follow: nil)
+      @stage = stage
       @http, @dir = http, dir
       @controller = SecureRandom.urlsafe_base64(24)
       @viewer = SecureRandom.urlsafe_base64(24)
+      if team || follow
+        raise UsageError, "choose a stage edition" unless stage
+        if follow
+          raise UsageError, "choose a public edition for followers" unless follow.purpose == "public"
+
+          @follower = SecureRandom.urlsafe_base64(24)
+          @public = File.join(dir, "follow")
+          Emitter::Distribution.write(follow, out: @public, cover: false, reader: true)
+          @public_files = Dir.glob("**/*", base: @public).select { |file| File.file?(File.join(@public, file)) }.to_set
+        end
+        if team
+          @co = SecureRandom.urlsafe_base64(24)
+          @timekeeper = SecureRandom.urlsafe_base64(24)
+        end
+        stage.share(team, follow)
+      end
       @files = (PUBLIC_FILES + Dir.glob("{assets,slides}/*", base: dir)).to_set
       @lock = Mutex.new
       @changed = ConditionVariable.new
@@ -25,7 +43,11 @@ module Suada
     end
 
     def links(origin)
-      { controller: "#{origin}/r/#{@controller}/presenter.html", viewer: "#{origin}/r/#{@viewer}/present.html" }
+      urls = { controller: "#{origin}/r/#{@controller}/presenter.html", viewer: "#{origin}/r/#{@viewer}/present.html" } #: Hash[Symbol, String]
+      urls[:copresenter] = "#{origin}/r/#{@co}/presenter.html" if @co
+      urls[:timekeeper] = "#{origin}/r/#{@timekeeper}/timekeeper.html" if @timekeeper
+      urls[:follow] = "#{origin}/r/#{@follower}/index.html" if @follower
+      urls
     end
 
     def announce(port)
@@ -56,11 +78,19 @@ module Suada
       return res.status = 403 unless match
 
       token, path = match[1], match[2]
-      controller = token == @controller
+      controller = token == @controller || token == @co
+      seat = token == @co ? "copresenter" : "controller"
+      stage = @stage
+      return timekeeper(stage, path, req, res) if stage && token == @timekeeper
+      return follower(stage, path, req, res) if stage && token == @follower
       return res.status = 403 unless controller || token == @viewer
 
+      if stage
+        return StageTransport.serve(stage, req, res, controller:, seat:) if %w[stage runs].include?(path)
+        return res.status = 403 if %w[state events].include?(path)
+      end
       if %w[state close].include?(path)
-        return res.status = 403 unless controller && req.request_method == "POST" && req["origin"] == "http://#{req["host"]}"
+        return res.status = 403 unless token == @controller && req.request_method == "POST" && req["origin"] == "http://#{req["host"]}"
 
         return command(path, req, res)
       end
@@ -77,8 +107,8 @@ module Suada
         return res.status = 404
       end
       if %w[presenter.html present.html].include?(path)
-        role = path == "presenter.html" ? "controller" : "viewer"
-        audience = role == "controller" ? %( data-audience="../#{@viewer}/present.html") : ""
+        role = path == "presenter.html" ? seat : "viewer"
+        audience = role != "viewer" ? %( data-audience="../#{@viewer}/present.html") : ""
         res.content_type = "text/html; charset=utf-8"
         res.body = File.read(File.join(@dir, path)).sub("<html ", %(<html data-session="#{role}"#{audience} ))
       else
@@ -87,6 +117,39 @@ module Suada
     end
 
     private
+
+    def timekeeper(stage, path, req, res)
+      if req.request_method == "GET" && path == "timekeeper.html"
+        res.content_type = "text/html; charset=utf-8"
+        res.body = File.read(File.join(__dir__ || raise, "assets", "timekeeper.html"))
+      elsif req.request_method == "GET" && path == "timing"
+        res.content_type = "application/json"
+        res.body = JSON.generate(stage.timing)
+      elsif req.request_method == "POST" && req["origin"] == "http://#{req["host"]}" && %w[wrap hold clear].include?(path)
+        stage.timing(path)
+        res.status = 204
+      else
+        res.status = 403
+      end
+    end
+
+    def follower(stage, path, req, res)
+      return res.status = 403 unless req.request_method == "GET"
+
+      if path == "position"
+        res.content_type = "application/json"
+        res.body = JSON.generate(stage.shared_position)
+      elsif path == "index.html"
+        res.content_type = "text/html; charset=utf-8"
+        html = File.read(File.join(@public, path))
+        script = File.read(File.join(__dir__ || raise, "assets", "follow.js"))
+        res.body = html.sub(%r{<script type="module">.*?</script>}m) { %(<script type="module">#{script}</script>) }
+      elsif @public_files.include?(path)
+        WEBrick::HTTPServlet::DefaultFileHandler.new(@http, File.join(@public, path)).service(req, res)
+      else
+        res.status = 403
+      end
+    end
 
     def command(path, req, res)
       if path == "close"
@@ -120,7 +183,8 @@ module Suada
       timer, overlay = state.values_at("timer", "overlay")
       return false unless timer.is_a?(Hash) && timer.keys.sort == %w[elapsed sections since] && timer["elapsed"].is_a?(Numeric)
       return false unless (timer["since"].nil? || timer["since"].is_a?(Numeric)) && timer["sections"].is_a?(Hash) && timer["sections"].values.all?(Numeric)
-      return false unless overlay.is_a?(Hash) && overlay.keys.sort == %w[black laser strokes] && [true, false].include?(overlay["black"])
+      return false unless overlay.is_a?(Hash) && overlay.except("zoom").keys.sort == %w[black laser strokes] && [true, false].include?(overlay["black"])
+      return false unless [true, false].include?(overlay.fetch("zoom", false))
       return false unless overlay["laser"].nil? || point?(overlay["laser"])
 
       strokes = overlay["strokes"]

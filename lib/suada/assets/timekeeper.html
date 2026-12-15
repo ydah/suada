@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timekeeper</title>
+<style>
+body{color:#f1f2f4;background:#15171a;font:1.1rem system-ui;text-align:center;margin:10vh 1rem}
+output{display:block;font-size:clamp(2rem,12vw,7rem);font-variant-numeric:tabular-nums}
+button{font:inherit;padding:.8rem;background:#292d32;border:1px solid #747880;border-radius:.3rem;color:inherit;cursor:pointer;margin:.3rem}
+</style></head>
+<body><h1>Time remaining</h1><output>Connecting</output><p role="status"></p>
+<button value="wrap">Wrap up</button><button value="hold">Hold</button><button value="clear">Clear cue</button>
+<script type="module">
+const status = document.querySelector("p");
+async function refresh() {
+  try {
+    const response = await fetch("timing");
+    if (!response.ok) throw new Error();
+    const state = await response.json();
+    const seconds = Math.floor(Math.abs(state.remainingMs) / 1000);
+    document.querySelector("output").textContent = state.remainingMs == null ? "No limit" :
+      (state.remainingMs < 0 ? "−" : "") + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2,"0");
+    status.textContent = (state.running ? "Running" : "Paused") + " · " + (state.cue || "No cue");
+  } catch { status.textContent = "Disconnected"; }
+}
+for (const button of document.querySelectorAll("button")) button.onclick = async () => {
+  try {
+    const response = await fetch(button.value, {method:"POST"});
+    if (!response.ok) throw new Error();
+    await refresh();
+  } catch { status.textContent = "Cue could not be sent"; }
+};
+refresh();
+setInterval(refresh, 1000);
+</script></body></html>
