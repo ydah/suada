@@ -163,7 +163,7 @@ RSpec.describe "the documentation site" do
             if (Math.abs(box.width - frame.clientWidth) > 2 || box.top > 1) failures.push("unused space");
             if (parseFloat(w.getComputedStyle(slide).fontSize) * box.width / slide.offsetWidth < #{minimum}) failures.push("small text");
             for (const [selector, pseudo] of [
-              [".suada-timeline li:not(:last-child), .suada-pipeline li + li, .suada-chain li + li, :is(.suada-stack, .suada-queue) .suada-action", "::before"],
+              [".suada-timeline li:not(:last-child), .suada-pipeline li + li, .suada-chain li + li, .suada-branch li, .suada-anatomy td + td, :is(.suada-stack, .suada-queue) .suada-action", "::before"],
               [".suada-timeline li, .suada-transform > :nth-child(2), .suada-linked-list li:not(:last-child), .suada-map td:first-child", "::after"]
             ]) {
               for (const el of slide.querySelectorAll(selector)) {
@@ -171,7 +171,7 @@ RSpec.describe "the documentation site" do
                 if (style.display === "none" || style.content !== '""') failures.push("missing or text connector");
               }
             }
-            const nodes = [...slide.querySelectorAll(".suada-transform > div, .suada-pipeline li")];
+            const nodes = [...slide.querySelectorAll(".suada-transform > div, .suada-pipeline li, .suada-branch li")];
             const positions = nodes.map(el => {
               const rect = el.getBoundingClientRect();
               return [rect.left, rect.width, rect.top + rect.height / 2].map(Math.round);

@@ -3,15 +3,16 @@
 module Suada
   module StandardComponents
     NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall
-               layers checklist code-result quote bars matrix].freeze
+               layers checklist code-result quote bars matrix branch shortcuts anatomy].freeze
+    SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy].freeze
 
     def self.render(part, frame, path, rendered)
       invalid = lambda do |help|
         raise BuildError.for_frame(frame, path, :accepts, part.line, "invalid content for '#{part.name}'", help)
       end
       active = part.active
-      if active && !%w[pipeline steps chain layers matrix].include?(part.name)
-        invalid.call("use active only with pipeline, steps, chain, layers or matrix")
+      if active && !SELECTABLE.include?(part.name)
+        invalid.call("active is supported by #{SELECTABLE.join(', ')}")
       end
 
       kinds = part.children.map(&:kind)
@@ -36,24 +37,9 @@ module Suada
         invalid.call("write one code block followed by a short caption") unless kinds == %i[code paragraph]
       when "code-result"
         invalid.call("write two code blocks for the source and its output") unless kinds == %i[code code]
-      when "bars", "matrix"
+      when "bars", "matrix", "shortcuts", "anatomy"
         invalid.call("write one Markdown table") unless kinds == [:table]
-        table = Nokogiri::HTML5.fragment(body)
-        rows = table.css("tbody tr").to_a
-        columns = table.css("thead th").count
-        if columns < 2 || rows.empty?
-          invalid.call("include a header, at least two columns and at least one data row")
-        end
-        if part.name == "bars"
-          invalid.call("use two columns for labels and values") unless columns == 2
-          scale_bars(table) { invalid.call("give each bar a label and a nonnegative decimal number") }
-        elsif active
-          unless /\A[1-9]\d*\z/.match?(active) && active.to_i <= rows.size
-            invalid.call("select a data row from 1 through #{rows.size}")
-          end
-          rows.fetch(active.to_i - 1)["aria-current"] = "step"
-        end
-        body = table.to_html
+        body = render_table(part.name, active, body, &invalid)
       when "quote"
         unless kinds == [:blockquote] || kinds == %i[blockquote paragraph]
           invalid.call("write one block quote followed by an optional attribution paragraph")
@@ -82,12 +68,19 @@ module Suada
           item.add_child(strike)
         end
         body = list.to_html
-      when "timeline", "pipeline", "steps", "chain", "layers"
-        invalid.call("write one Markdown list") unless kinds == [:list]
-        if active || part.name == "layers"
+      when "timeline", "pipeline", "steps", "chain", "layers", "branch"
+        if part.name == "branch"
+          invalid.call("write a question followed by a list of outcomes") unless kinds == %i[paragraph list]
+        elsif kinds != [:list]
+          invalid.call("write one Markdown list")
+        end
+        flat = %w[layers branch].include?(part.name)
+        if active || flat
           list = Nokogiri::HTML5.fragment(body)
-          if part.name == "layers" && (list.at_css("li li") || list.css("li").any? { |item| item.text.strip.empty? })
-            invalid.call("use a flat list with a label for each layer")
+          if flat
+            items = list.css("li")
+            invalid.call("use a flat list of labels") if list.at_css("li li") || items.any? { |item| item.text.strip.empty? }
+            invalid.call("give at least two outcomes") if part.name == "branch" && items.count < 2
           end
           if active
             current = current_item(list, active)
@@ -100,8 +93,39 @@ module Suada
       %(<div class="suada-#{part.name}">#{body}</div>)
     end
 
+    def self.render_table(name, active, body)
+      table = Nokogiri::HTML5.fragment(body)
+      rows = table.css("tbody tr").to_a
+      columns = table.css("thead th").count
+      yield "include at least two columns and one data row" if columns < 2 || rows.empty?
+      unless name == "matrix"
+        yield "use two columns" unless columns == 2
+        yield "fill in each cell" if table.css("tbody td").any? { |cell| cell.text.strip.empty? }
+      end
+      if active
+        unless /\A[1-9]\d*\z/.match?(active) && active.to_i <= rows.size
+          yield "select a data row from 1 through #{rows.size}"
+        end
+        rows.fetch(active.to_i - 1)["aria-current"] = "step"
+      end
+      case name
+      when "bars"
+        scale_bars(table) { yield "give each bar a label and a nonnegative decimal number" }
+      when "shortcuts"
+        rows.each do |row|
+          keys = row.css("td:first-child code")
+          if keys.none? || keys.any? { |key| key.text.strip.empty? }
+            yield "wrap keys in backticks and describe the action in the second column"
+          end
+          keys.each { |key| key.name = "kbd" }
+        end
+      when "anatomy"
+        yield "give at least two parts, each with a caption" if rows.size < 2
+      end
+      table.to_html
+    end
+
     def self.scale_bars(table)
-      yield if table.css("tbody td:first-child").any? { |label| label.text.strip.empty? }
       cells = table.css("tbody td:last-child").to_a
       values = cells.map do |cell|
         text = cell.text.strip
@@ -126,6 +150,6 @@ module Suada
       end
       matches.first if matches.one?
     end
-    private_class_method :scale_bars, :current_item
+    private_class_method :render_table, :scale_bars, :current_item
   end
 end

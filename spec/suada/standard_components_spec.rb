@@ -138,6 +138,43 @@ RSpec.describe "standard components" do
     expect { render("matrix", table) }.to raise_error(Suada::BuildError, /matrix/)
   end
 
+  def expect_invalid(name, *bodies)
+    bodies.each do |body|
+      expect { render(name, body) }.to raise_error(Suada::BuildError, /#{name.split.first}/) do |err|
+        expect([err.line, err.kind]).to eq([2, :accepts])
+      end
+    end
+  end
+
+  it "marks a branch by label, key or position below the question" do
+    %w[retry again 2].each do |active|
+      branch = render("branch active=#{active}", "**Ready?**\n\n- Ship\n- [Retry]{k=again}")
+      expect(branch.at_css("p strong").text).to eq("Ready?")
+      expect(branch.css('li[aria-current="step"]').map(&:text)).to eq(["Retry"])
+    end
+  end
+
+  it "turns shortcut keys into kbd elements and preserves code in descriptions" do
+    shortcuts = render("shortcuts", table + "| `Ctrl` + `K` | Open `menu` |\n| `Esc` | Close |")
+    expect(shortcuts.css("td:first-child kbd").map(&:text)).to eq(%w[Ctrl K Esc])
+    expect(shortcuts.at_css("td:last-child code").text).to eq("menu")
+  end
+
+  it "selects a part by row number and preserves its formatted meaning" do
+    anatomy = render("anatomy active=2", table + "| Path | File |\n| Query | **Filters** |")
+    expect(anatomy.at_css('tbody tr[aria-current="step"] strong').text).to eq("Filters")
+  end
+
+  it "rejects incomplete branches, missing keys and malformed part tables" do
+    wide = "| A | B | C |\n|---|---|---|\n| `a` | b | c |\n| `d` | e | f |"
+    expect_invalid("branch", "- A\n- B", "Pick\n\n- A", "Pick\n\n- A\n  - B\n- C", "Pick\n\n- A\n- ")
+    expect_invalid("branch active=a", "Pick\n\n- A\n- A")
+    expect_invalid("shortcuts", table, wide, table + "| `a` | First |\n| b | Second |")
+    expect_invalid("shortcuts active=1", table + "| `a` | First |")
+    expect_invalid("anatomy", table, wide, table + "| A | One |", table + "| A | One |\n| | Two |", table + "| A | One |\n| B | |")
+    expect_invalid("anatomy active=A", table + "| A | One |\n| B | Two |")
+  end
+
   it "supports an optional QR image alongside a reference list" do
     deck = compile(<<~MARKDOWN)
       ---

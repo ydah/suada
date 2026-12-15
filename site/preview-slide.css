@@ -265,3 +265,18 @@ section.suada-slide {
 .suada-slide .suada-bars td:last-child { font-weight: 700; }
 .suada-slide .suada-matrix :is(th, td) { padding: .24em .42em; }
 .suada-slide .suada-matrix tr[aria-current] { background: var(--accent); color: white; box-shadow: none; }
+
+.suada-slide .suada-branch { font-size: 78px; }
+.suada-slide .suada-branch > p { letter-spacing: -.03em; }
+.suada-slide .suada-branch li { background: #e7eafa; font-weight: 600; }
+.suada-slide .suada-branch li[aria-current] { background: var(--blue); color: white; box-shadow: none; }
+.suada-slide .suada-shortcuts :is(th, td) { padding: .22em 0; }
+.suada-slide .suada-shortcuts :first-child:is(th, td) { width: 32%; }
+.suada-slide .suada-shortcuts kbd { color: var(--ink); background: #ffbc98; }
+.suada-slide:has(.suada-anatomy) {
+  --suada-background: var(--ink);
+  --suada-foreground: var(--paper);
+  --accent: #75efcc;
+}
+.suada-slide .suada-anatomy table { font-size: 64px; }
+.suada-slide .suada-anatomy td:first-child { border-radius: .1em; }

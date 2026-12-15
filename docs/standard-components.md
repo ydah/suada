@@ -2,6 +2,8 @@
 
 These components work with the default slide layout. Copy an example into `deck.md` and run `suada preview deck.md`. To match the previews, save the [demo stylesheet](https://ydah.github.io/suada/reference/slides.css) as `css/slides.css` in a new project. A local template in `components/` takes precedence over a built-in component with the same name.
 
+Until the next release, Branch, Shortcuts and Anatomy require [Suada from the `main` branch](tutorial.md).
+
 ## Compare
 
 Give each side a heading followed by its content. The second heading starts the right column. Code fences keep their normal syntax highlighting and [code attributes](syntax.md#motion-attributes).
@@ -320,5 +322,61 @@ Compare options in a table with at least two columns and one data row. Set `acti
 | Tea   | No   | €3    |
 | Latte | Yes  | €4    |
 | Mocha | Yes  | €5    |
+:::
+```
+
+## Branch
+
+Write a question, leave a blank line, then list at least two outcomes without nesting. As in [Pipeline](#pipeline), `active` selects an outcome by label, motion key or position starting at 1. Advance once to highlight the other answer.
+
+```markdown
+# Take the order
+
+::: {use=branch active=1}
+For here?
+
+- Yes · Mug
+- No · Cup
+:::
+
++++ {carry}
+
+::: {use=branch active=2}
+For here?
+
+- Yes · Mug
+- No · Cup
+:::
+```
+
+## Shortcuts
+
+Use a two-column table with one shortcut per row. Wrap each key in backticks in the first column. For a combination, write `` `Ctrl` + `K` ``. Describe the action in the second column.
+
+```markdown
+# Presenter keys
+
+::: {use=shortcuts}
+| Keys | Action    |
+| ---- | --------- |
+| `B`  | Blackout  |
+| `Z`  | Zoom      |
+| `?`  | Shortcuts |
+:::
+```
+
+## Anatomy
+
+Split an expression into at least two parts. Pair each part with a short caption in a two-column table. The rows appear from left to right. Set `active` to highlight a part, counting from 1 after the header.
+
+```markdown
+# Request line
+
+::: {use=anatomy active=2}
+| Part     | Meaning |
+| -------- | ------- |
+| GET      | Method  |
+| /orders  | Path    |
+| HTTP/1.1 | Version |
 :::
 ```

@@ -1,8 +1,10 @@
 module Suada
   module StandardComponents
     NAMES: Array[String]
+    SELECTABLE: Array[String]
     def self.render: (Fragment::Component, Mapper::Frame, String, Array[String]) -> String
     private
+    def self.render_table: (String, String?, String) { (String) -> bot } -> String
     def self.scale_bars: (Nokogiri::XML::DocumentFragment) { () -> bot } -> void
     def self.current_item: (Nokogiri::XML::DocumentFragment, String) -> Nokogiri::XML::Node?
   end
