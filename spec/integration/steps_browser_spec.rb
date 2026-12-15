@@ -524,6 +524,13 @@ RSpec.describe "step navigation in the browser" do
   end
 
   it "follows a remote controller across isolated browser contexts and restores a reconnecting viewer" do
+    path = File.join(@dir, "intro.html")
+    question = <<~HTML
+      <div data-component="reveal" data-suada-style="interactive">
+        <p>Two plus two?</p><button hidden>Show answer</button><p>Four</p>
+      </div>
+    HTML
+    File.write(path, File.read(path).sub("</section>", "#{question}</section>"))
     manifest_path = File.join(@dir, "manifest.json")
     manifest = JSON.parse(File.read(manifest_path))
     Dir.mkdir(File.join(@dir, "slides"))
@@ -540,6 +547,11 @@ RSpec.describe "step navigation in the browser" do
     @page.go_to(urls.fetch(:controller))
     viewer.go_to(urls.fetch(:viewer))
     wait_for { @page.evaluate("document.querySelector('#audience')?.onclick !== null") && viewer.evaluate("location.hash") == "#intro" }
+    answer = "document.querySelector('#stage .suada-host').shadowRoot.querySelector('[data-component=reveal] p:last-child')"
+    expect(viewer.evaluate("#{answer}.hidden")).to be(true)
+    viewer.evaluate("#{answer}.previousElementSibling.click()")
+    expect(viewer.evaluate("#{answer}.hidden")).to be(false)
+    expect(@page.evaluate("#{answer}.hidden")).to be(true)
     @page.keyboard.type(:right)
     wait_for { viewer.evaluate("location.hash") == "#intro/2" }
     viewer.keyboard.type(:right)

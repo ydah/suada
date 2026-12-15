@@ -2,6 +2,8 @@
 
 Click a control in the preview or focus it with Tab and press Space or Enter. These controls work offline in a single-file HTML export. Each window has its own state, so operate the controls in the window your audience sees.
 
+With `--remote`, viewers can try the controls on their own screens. Their clicks do not change anyone else's view or advance the presentation.
+
 ## Time a demonstration
 
 Click the stopwatch or press **T** to start, pause or resume. Advance to the second step to see the same elapsed time. The clock shows minutes and seconds.

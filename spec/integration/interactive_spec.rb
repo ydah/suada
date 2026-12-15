@@ -98,7 +98,9 @@ RSpec.describe "interactive slide components" do
     page.evaluate("now = 9000; clock().click(); now = 11000")
     Timeout.timeout(5) { sleep 0.02 until page.evaluate("clock().textContent === '00:00' && clock().ariaPressed === 'false'") }
     expect(page.evaluate("clock().click(); [clock().textContent, clock().ariaPressed]")).to eq(["00:03", "true"])
-    expect(page.evaluate("reveal().click(); [reveal().ariaExpanded, answer().hidden]")).to eq(["true", false])
+    page.evaluate("window.addEventListener('keydown', e => { if (e.key === 'Enter') window.advanced = true }); reveal().focus()")
+    page.keyboard.type(:enter)
+    expect(page.evaluate("[reveal().ariaExpanded, answer().hidden, !!window.advanced]")).to eq(["true", false, false])
     expect(page.evaluate("reveal().click(); answer().hidden")).to be(true)
     expect(page.evaluate("pick(); window.firstPick = choice(); pick(); [firstPick, choice()]")).to contain_exactly("Tea", "Coffee")
     page.evaluate("reveal().click(); Suada.navigate('next')")
