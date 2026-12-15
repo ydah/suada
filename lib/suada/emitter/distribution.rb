@@ -6,6 +6,7 @@ require "tmpdir"
 require "pathname"
 require_relative "../output_lock"
 require_relative "static"
+require_relative "../build_record"
 
 module Suada
   module Emitter
@@ -13,7 +14,8 @@ module Suada
       ASSETS = File.expand_path("../assets", __dir__ || raise)
       Result = Data.define(:out_dir, :slide_count)
 
-      def self.write(rendered, out:, cover: true, manifest_version: 2)
+      def self.write(rendered, out:, cover: true, manifest_version: 2, reader: false, record: false, base_url: nil)
+        rendered.plugins.ensure_support!("html")
         path = Pathname(out)
         manifest = Manifest.for(rendered, version: manifest_version)
         FileUtils.mkdir_p(path.dirname)
@@ -37,36 +39,42 @@ module Suada
           File.write(File.join(stage, "suada.css"), rendered.css)
           FileUtils.cp(%w[viewer.js motion.js].map { |f| File.join(ASSETS, f) }, stage)
           File.binwrite(File.join(stage, "outline.html"), Static.outline(rendered))
+          File.binwrite(File.join(stage, "read.html"), Static.reader(rendered, base_url:)) if reader
+          unless rendered.step_names.empty?
+            File.write(File.join(stage, "steps.json"), JSON.generate(rendered.step_names))
+          end
           if cover
             require_relative "../browser_output"
             cover = BrowserOutput.cover(rendered, stage)
           end
-          File.binwrite(File.join(stage, "index.html"), Static.index(rendered, cover: cover))
-          install(stage, path)
+          File.binwrite(File.join(stage, "index.html"), Static.index(rendered, cover:, reader:, base_url:))
+          install(stage, path, record && rendered.purpose == "public" ? rendered : nil)
         end
         Result.new(path, rendered.slides.size)
       rescue SystemCallError => e
         raise BuildError.new(kind: :asset, message: e.message, file: path.to_s, help: "choose a writable output directory")
       end
 
-      def self.install(stage, path)
+      def self.install(stage, path, record)
         if path.symlink? || (path.exist? && !path.directory?)
           raise UsageError, "output must be a directory: #{path}"
         end
         FileUtils.mkdir_p(path)
         OutputLock.synchronize(path.to_s) do
-          replace_files(stage, path)
+          receipt = BuildRecord.new(record, path.to_s) if record
+          receipt&.prepare(stage)
+          replace_files(stage, path, receipt)
         end
       end
 
-      def self.replace_files(stage, path)
+      def self.replace_files(stage, path, receipt)
         previous = path.join("manifest.json")
         prior = JSON.parse(previous.read) if previous.file? && !previous.symlink?
         owned = prior.is_a?(Hash) && prior["generator"] == "suada"
         generated = generated_names(stage, path, owned)
         collisions = generated.select { |name| path.join(name).exist? || path.join(name).symlink? }
         check_ownership(path, collisions, (prior if owned))
-        swap(stage, path, collisions)
+        swap(stage, path, collisions, receipt)
       rescue JSON::ParserError
         raise UsageError, "output contains an invalid manifest: #{previous}"
       end
@@ -79,7 +87,17 @@ module Suada
         end
         generated << "outline.html"
         index = path.join("index.html")
-        old_cover = owned && Static.generated?(index.to_s) && index.read.include?('<meta property="og:image" content="og.png">')
+        %w[read.html steps.json].each do |name|
+          marker = name == "read.html" ? 'href="read.html"' : 'rel="suada-steps"'
+          old = owned && Static.generated?(index.to_s) && index.read.include?(marker)
+          next unless old || File.exist?(File.join(stage, name))
+          file = path.join(name)
+          if file.symlink? || (file.exist? && !(old && file.file?))
+            raise UsageError, "output contains an existing file: #{file}"
+          end
+          generated << name
+        end
+        old_cover = owned && Static.generated?(index.to_s) && index.read.match?(%r{<meta property="og:image" content="(?:https?://[^"]+/)?og\.png">})
         if old_cover || File.exist?(File.join(stage, "og.png"))
           image = path.join("og.png")
           if (image.exist? || image.symlink?) && !(old_cover && image.file? && !image.symlink?)
@@ -116,7 +134,7 @@ module Suada
         end
       end
 
-      def self.swap(stage, path, collisions)
+      def self.swap(stage, path, collisions, receipt)
         Dir.mktmpdir(".suada-previous-", path.dirname) do |backup|
           moved = [] #: Array[String]
           installed = [] #: Array[String]
@@ -129,6 +147,7 @@ module Suada
               File.rename(File.join(stage, name), path.join(name))
               installed << name
             end
+            receipt&.save
           rescue SystemCallError
             installed.each { |name| File.rename(path.join(name), File.join(stage, name)) }
             moved.each { |name| File.rename(File.join(backup, name), path.join(name)) }
