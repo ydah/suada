@@ -43,6 +43,7 @@ An installed `suada-plugin-NAME` gem registers itself in `lib/suada-plugin-NAME.
 
 ```ruby
 Suada.plugin "caption" do |plugin|
+  plugin.supports("html", "single-file", "static", "reduced", "public")
   plugin.fence "caption" do |input, context|
     context.paragraph(input.source)
   end
@@ -52,6 +53,12 @@ end
 The registry supports `fence`, `directive`, `slot_type`, `lint`, `transform`, `backend` and `runtime`. Return a supported Suada fragment from a fence or directive. `transform` receives a deck model and can return an updated model for `suada model`, v3 planning and custom exports. Register a browser runtime with `plugin.runtime("lib/runtime.js", transitions: ["example"])`. The runtime is a standalone ES module whose default export receives `window.Suada`. Use `on` for events and `registerTransition` for declared transition names. Suada includes an integrity digest when it packages the module.
 
 See the [example plugin gem](../spec/fixtures/plugins/suada-plugin-cards) for slot predicates, a custom output backend, a lint rule and a browser runtime.
+
+Declare supported outputs once with `plugin.supports`. The standard names are `html`, `single-file`, `static`, `reduced`, `public`, `pdf`, `png`, `webp`, `pptx`, `handout` and `video`. Add custom backend names to this list when registering them. Suada rejects an undeclared export before writing it. Older plugins without a declaration work in ordinary decks. A public edition requires every plugin to declare `public`.
+
+Register an additional file with `plugin.asset(path)`. Only `plugin.asset(path, public: true)` and runtime modules are automatically packaged for public editions. Review these files for private data, even when some slides are excluded.
+
+Run `suada plugin-test deck.md` on a small deck with your plugin enabled. It requires Chrome and returns JSON with plugin versions and check results. The browser visits every step and revisits the first in normal, reduced motion and single-file modes. Static mode checks the print page count. Also verify your plugin's expected text, behavior and appearance in its own tests.
 
 ## Compatibility defaults
 
