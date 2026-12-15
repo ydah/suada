@@ -37,7 +37,11 @@ module Suada
         invalid.call("write one flat list of excluded choices") unless kinds == [:list]
         list = Nokogiri::HTML5.fragment(body)
         invalid.call("use a flat list") if list.at_css("li li")
-        list.css("li").each { |item| item.inner_html = "<del>#{item.inner_html}</del>" }
+        list.css("li").each do |item|
+          strike = Nokogiri::XML::Node.new("del", item.document)
+          item.children.each { |child| strike.add_child(child.remove) }
+          item.add_child(strike)
+        end
         body = list.to_html
       when "timeline", "pipeline", "steps", "chain"
         invalid.call("write one Markdown list") unless kinds == [:list]
