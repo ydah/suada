@@ -2,7 +2,7 @@
 
 Each example pairs the source with its rendered slide in the [online manual](https://ydah.github.io/suada/docs/components.html). Switch between Preview and Code to compare the result with its Markdown. Use the arrows to step through changes.
 
-For side-by-side comparisons, timelines, metrics and process diagrams, see [standard components](standard-components.md). For individual diagram elements, see [arrows and shapes](diagrams.md). See [data structures](structures.md) to draw arrays, linked lists, maps and trees or replay stack and queue operations. Use a [stopwatch](stopwatch.md) to time a live demo.
+For comparisons, timelines, charts, checklists and code with output, see [standard components](standard-components.md). For individual diagram elements, see [arrows and shapes](diagrams.md). See [data structures](structures.md) to draw arrays, linked lists, maps and trees or replay stack and queue operations. Use a [stopwatch](stopwatch.md) to time a live demo.
 
 To try an example locally, start in an empty directory. Save the Markdown as `deck.md` and add any files named in the example. For the same typography and colors, save the [demo stylesheet](https://ydah.github.io/suada/reference/slides.css) as `css/slides.css`. Run `suada preview deck.md`. See the [syntax reference](syntax.md) for all supported attributes.
 

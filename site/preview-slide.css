@@ -254,3 +254,7 @@ section.suada-slide {
 }
 .suada-slide .suada-quote blockquote { font-size: 133px; line-height: 1; }
 .suada-slide .suada-quote figcaption { margin-top: .75em; font-size: 58px; }
+
+.suada-slide .suada-bars td:last-child { font-weight: 700; }
+.suada-slide .suada-matrix :is(th, td) { padding: .24em .42em; }
+.suada-slide .suada-matrix tr[aria-current] { background: var(--accent); color: white; box-shadow: none; }

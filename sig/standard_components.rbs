@@ -3,6 +3,7 @@ module Suada
     NAMES: Array[String]
     def self.render: (Fragment::Component, Mapper::Frame, String, Array[String]) -> String
     private
+    def self.scale_bars: (Nokogiri::XML::DocumentFragment) { () -> bot } -> void
     def self.current_item: (Nokogiri::XML::DocumentFragment, String) -> Nokogiri::XML::Node?
   end
 end

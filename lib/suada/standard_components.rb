@@ -3,15 +3,15 @@
 module Suada
   module StandardComponents
     NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall
-               layers checklist code-result quote].freeze
+               layers checklist code-result quote bars matrix].freeze
 
     def self.render(part, frame, path, rendered)
       invalid = lambda do |help|
         raise BuildError.for_frame(frame, path, :accepts, part.line, "invalid content for '#{part.name}'", help)
       end
       active = part.active
-      if active && !%w[pipeline steps chain layers].include?(part.name)
-        invalid.call("use active only on a pipeline, steps list, chain or layers")
+      if active && !%w[pipeline steps chain layers matrix].include?(part.name)
+        invalid.call("use active only with pipeline, steps, chain, layers or matrix")
       end
 
       kinds = part.children.map(&:kind)
@@ -36,6 +36,24 @@ module Suada
         invalid.call("write one code block followed by a short caption") unless kinds == %i[code paragraph]
       when "code-result"
         invalid.call("write two code blocks for the source and its output") unless kinds == %i[code code]
+      when "bars", "matrix"
+        invalid.call("write one Markdown table") unless kinds == [:table]
+        table = Nokogiri::HTML5.fragment(body)
+        rows = table.css("tbody tr").to_a
+        columns = table.css("thead th").count
+        if columns < 2 || rows.empty?
+          invalid.call("include a header, at least two columns and at least one data row")
+        end
+        if part.name == "bars"
+          invalid.call("use two columns for labels and values") unless columns == 2
+          scale_bars(table) { invalid.call("give each bar a label and a nonnegative decimal number") }
+        elsif active
+          unless /\A[1-9]\d*\z/.match?(active) && active.to_i <= rows.size
+            invalid.call("select a data row from 1 through #{rows.size}")
+          end
+          rows.fetch(active.to_i - 1)["aria-current"] = "step"
+        end
+        body = table.to_html
       when "quote"
         unless kinds == [:blockquote] || kinds == %i[blockquote paragraph]
           invalid.call("write one block quote followed by an optional attribution paragraph")
@@ -82,6 +100,21 @@ module Suada
       %(<div class="suada-#{part.name}">#{body}</div>)
     end
 
+    def self.scale_bars(table)
+      yield if table.css("tbody td:first-child").any? { |label| label.text.strip.empty? }
+      cells = table.css("tbody td:last-child").to_a
+      values = cells.map do |cell|
+        text = cell.text.strip
+        yield unless /\A\d+(?:\.\d+)?\z/.match?(text) && text.to_f.finite?
+        text.to_f
+      end
+      maximum = values.max || raise
+      cells.each_with_index do |cell, index|
+        width = maximum.zero? ? 0 : (values.fetch(index) / maximum * 100).round(4)
+        cell["style"] = "--suada-bar: #{width}%"
+      end
+    end
+
     def self.current_item(list, active)
       items = list.xpath("./*/li").to_a
       if /\A\d+\z/.match?(active)
@@ -93,6 +126,6 @@ module Suada
       end
       matches.first if matches.one?
     end
-    private_class_method :current_item
+    private_class_method :scale_bars, :current_item
   end
 end

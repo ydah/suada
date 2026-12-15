@@ -179,6 +179,13 @@ RSpec.describe "the documentation site" do
             initialPositions ||= JSON.stringify(positions);
             if (initialPositions !== JSON.stringify(positions)) failures.push("moving columns");
             if (positions.some(p => Math.abs(p[2] - positions[0][2]) > 1)) failures.push("misaligned nodes");
+            for (const chart of slide.querySelectorAll(".suada-bars")) {
+              const cells = [...chart.querySelectorAll("tbody td:last-child")];
+              const widths = cells.map(cell => parseFloat(w.getComputedStyle(cell, "::before").width));
+              const values = cells.map(cell => Number(cell.textContent));
+              const scale = Math.max(...widths) / Math.max(...values);
+              if (!(scale > 0) || widths.some((width, i) => Math.abs(width - values[i] * scale) > 1)) failures.push("incorrect bar scale");
+            }
             for (const el of slide.querySelectorAll("*")) {
               const r = el.getBoundingClientRect();
               if (r.width && r.height && Math.max(box.left-r.left, box.top-r.top, r.right-box.right, r.bottom-box.bottom) > 1) {

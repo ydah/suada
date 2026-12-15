@@ -112,6 +112,32 @@ RSpec.describe "standard components" do
     expect(render("quote", "> Hello").at_css("figcaption")).to be_nil
   end
 
+  let(:table) { "| Item | Count |\n| --- | --- |\n" }
+
+  it "scales bars to the largest value and handles all-zero series" do
+    bars = render("bars", table + "| A | 1.5 |\n| B | 3 |")
+    cells = bars.css("tbody td:last-child")
+    expect(cells.map(&:text)).to eq(%w[1.5 3])
+    expect(cells.first["style"]).to match(/--suada-bar:\s*50(?:\.0+)?%/)
+    expect(cells.last["style"]).to match(/--suada-bar:\s*100(?:\.0+)?%/)
+    expect(render("bars", table + "| A | 0 |").at_css("td:last-child")["style"]).to match(/--suada-bar:\s*0(?:\.0+)?%/)
+  end
+
+  it "counts matrix rows from one, excluding the header" do
+    body = table + "| A | 1 |\n| B | 2 |"
+    expect(render("matrix active=2", body).at_css('tbody tr[aria-current="step"] td').text).to eq("B")
+    expect(render("matrix", body).at_css("[aria-current]")).to be_nil
+  end
+
+  it "rejects malformed chart data and missing matrix rows" do
+    [table, table + "| | 4 |", table + "| A | -2 |", table + "| A | 3px |", "| A | B | C |\n|---|---|---|\n| a | 1 | 2 |"].each do |body|
+      expect { render("bars", body) }.to raise_error(Suada::BuildError, /bars/) do |err|
+        expect(err.kind).to eq(:accepts)
+      end
+    end
+    expect { render("matrix", table) }.to raise_error(Suada::BuildError, /matrix/)
+  end
+
   it "supports an optional QR image alongside a reference list" do
     deck = compile(<<~MARKDOWN)
       ---
@@ -142,6 +168,9 @@ RSpec.describe "standard components" do
       "checklist" => "- [x] Done\n- Missing marker",
       "checklist active=1" => "- [ ] Open",
       "quote" => "no quotation",
+      "bars active=1" => table + "| A | 1 |",
+      "matrix" => "| Name |\n| --- |\n| A |",
+      "matrix active=2" => table + "| A | 1 |",
       "metric" => "",
       "hero" => "",
       "transform" => "input\n\noutput",

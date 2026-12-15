@@ -290,3 +290,35 @@ Write a block quote. To credit the speaker, leave a blank line and add a paragra
 The morning barista
 :::
 ```
+
+## Bars
+
+Use a two-column table with a header and at least one data row. Give each bar a label and a nonnegative number. Put units in the header. The largest value fills the available width. If all values are zero, only the labels and numbers appear.
+
+```markdown
+# First hour
+
+::: {use=bars}
+| Drink | Cups |
+| ----- | ---- |
+| Latte | 32   |
+| Mocha | 24   |
+| Tea   | 12   |
+:::
+```
+
+## Matrix
+
+Compare options in a table with at least two columns and one data row. Set `active` to highlight a row, counting from 1 after the header.
+
+```markdown
+# Choose a drink
+
+::: {use=matrix active=2}
+| Drink | Milk | Price |
+| ----- | ---- | ----- |
+| Tea   | No   | €3    |
+| Latte | Yes  | €4    |
+| Mocha | Yes  | €5    |
+:::
+```

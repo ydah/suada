@@ -255,3 +255,26 @@
 .suada-quote blockquote { margin: 0; font-size: 1.55em; line-height: 1.22; }
 .suada-quote p { margin: 0; }
 .suada-quote figcaption { margin-top: 1em; font-weight: 550; }
+
+:is(.suada-bars, .suada-matrix) table { width: 100%; font-variant-numeric: tabular-nums; }
+.suada-bars table { display: grid; grid-template-columns: auto 1fr auto; column-gap: .55em; }
+.suada-bars :is(thead, tbody, tr, td:last-child) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.suada-bars :is(th, td) { text-align: left; padding: .32em 0; border: 0; }
+.suada-bars :is(th, td):last-child { grid-column: 2 / -1; text-align: right; }
+.suada-bars td:last-child::before {
+  content: "";
+  height: .62em;
+  width: var(--suada-bar);
+  background: var(--accent, #119789);
+}
+.suada-matrix :is(th, td) { text-align: center; }
+.suada-matrix :is(th, td):first-child { text-align: left; font-weight: 650; }
+.suada-matrix tr[aria-current] {
+  background: color-mix(in srgb, #119789 20%, transparent);
+  box-shadow: inset .12em 0 #119789;
+}
