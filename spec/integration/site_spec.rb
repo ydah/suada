@@ -155,12 +155,30 @@ RSpec.describe "the documentation site" do
           const failures = [];
           if (toggle.right > frame.getBoundingClientRect().left + control.left) failures.push("controls overlap");
           const host = doc.querySelector(".suada-host").shadowRoot;
+          let initialPositions;
           for (let step = 1; step <= w.Suada.state().steps; step++) {
             await w.suadaTimeline.show(0, step);
             const slide = host.querySelector(".suada-frame").lastElementChild;
             const box = slide.getBoundingClientRect();
             if (Math.abs(box.width - frame.clientWidth) > 2 || box.top > 1) failures.push("unused space");
             if (parseFloat(w.getComputedStyle(slide).fontSize) * box.width / slide.offsetWidth < #{minimum}) failures.push("small text");
+            for (const [selector, pseudo] of [
+              [".suada-timeline li:not(:last-child), .suada-pipeline li + li, .suada-chain li + li, .suada-stack .suada-action", "::before"],
+              [".suada-timeline li, .suada-transform > :nth-child(2)", "::after"]
+            ]) {
+              for (const el of slide.querySelectorAll(selector)) {
+                const style = w.getComputedStyle(el, pseudo);
+                if (style.display === "none" || style.content !== '""') failures.push("missing or text connector");
+              }
+            }
+            const nodes = [...slide.querySelectorAll(".suada-transform > div, .suada-pipeline li")];
+            const positions = nodes.map(el => {
+              const rect = el.getBoundingClientRect();
+              return [rect.left, rect.width, rect.top + rect.height / 2].map(Math.round);
+            });
+            initialPositions ||= JSON.stringify(positions);
+            if (initialPositions !== JSON.stringify(positions)) failures.push("moving columns");
+            if (positions.some(p => Math.abs(p[2] - positions[0][2]) > 1)) failures.push("misaligned nodes");
             for (const el of slide.querySelectorAll("*")) {
               const r = el.getBoundingClientRect();
               if (r.width && r.height && Math.max(box.left-r.left, box.top-r.top, r.right-box.right, r.bottom-box.bottom) > 1) {

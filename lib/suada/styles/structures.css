@@ -59,7 +59,16 @@
 }
 .suada-stack { gap: .5em; max-width: 13em; margin-inline: auto; }
 .suada-stack .suada-action { text-align: start; margin: 0 0 0 4em; font-family: inherit; }
-.suada-stack .suada-action::before { content: "↓"; margin-inline: .65em; color: #119789; }
+.suada-stack .suada-action::before {
+  content: "";
+  width: .5em;
+  height: .76em;
+  background: currentColor;
+  clip-path: polygon(42% 0, 58% 0, 58% 77%, 88% 57%, 100% 66%, 50% 100%, 0 66%, 12% 57%, 42% 77%);
+  display: inline-block;
+  margin-inline: .65em;
+  color: #119789;
+}
 .suada-stack > :is(.suada-stack-input, .suada-stack-values) {
   display: grid;
   grid-template-columns: 4em 1fr;

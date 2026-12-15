@@ -35,15 +35,29 @@
 .suada-hero > :first-child + p, .suada-metric > :first-child + p { margin: 0; }
 
 .suada-transform {
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(3em, 24%) minmax(0, 1fr);
   gap: .6em;
   align-items: center;
   text-align: center;
   min-height: 5em;
 }
 .suada-transform > div > :first-child { margin: 0; }
-.suada-transform > :nth-child(2) { font-weight: 650; }
-.suada-transform > :nth-child(2)::after { content: "⟶"; display: block; line-height: 1; }
+.suada-transform > :nth-child(2) {
+  display: grid;
+  grid-template-rows: 1fr auto 1fr;
+  font-weight: 650;
+  min-width: 0;
+}
+.suada-transform > :nth-child(2) > :first-child { align-self: end; margin-bottom: .25em; }
+.suada-transform > :nth-child(2)::after,
+.suada-pipeline > :is(ol, ul) > li + li::before {
+  content: "";
+  display: block;
+  height: .54em;
+  background: currentColor;
+  clip-path: polygon(0 42%, calc(100% - .17em) 42%, calc(100% - .37em) 12%, calc(100% - .3em) 0,
+    100% 50%, calc(100% - .3em) 100%, calc(100% - .37em) 88%, calc(100% - .17em) 58%, 0 58%);
+}
 .suada-transform > :last-child {
   background: color-mix(in srgb, #119789 15%, transparent);
   border-radius: .2em;
@@ -86,7 +100,9 @@
 .suada-pipeline > :is(ol, ul) {
   display: flex;
   flex-wrap: wrap;
-  gap: .5em 1.3em;
+  --gap: 1.9em;
+  gap: .5em var(--gap);
+  align-items: center;
   justify-content: center;
 }
 .suada-pipeline > :is(ol, ul) > li, .suada-steps > :is(ol, ul) > li {
@@ -96,11 +112,10 @@
 }
 .suada-pipeline > :is(ol, ul) > li + li::before {
   position: absolute;
-  left: -1.3em;
-  width: 1.3em;
-  text-align: center;
-  content: "→";
-  font-weight: normal;
+  top: 50%;
+  left: calc(var(--gap) / -2);
+  width: calc(var(--gap) - .7em);
+  transform: translate(-50%, -50%);
 }
 .suada-steps > :is(ol, ul) { counter-reset: step; }
 .suada-steps > :is(ol, ul) > li::before {
@@ -125,7 +140,7 @@
 }
 .suada-chain > :is(ol, ul) {
   flex-direction: column;
-  gap: .85em;
+  gap: 1em;
   font-size: clamp(1em, 1.5em, 76px);
   min-height: 6em;
 }
@@ -137,12 +152,15 @@
   font-variant-numeric: tabular-nums;
 }
 .suada-chain > :is(ol, ul) > li + li::before {
-  content: "↓";
+  content: "";
+  width: .5em;
+  height: .76em;
+  background: currentColor;
+  clip-path: polygon(42% 0, 58% 0, 58% 77%, 88% 57%, 100% 66%, 50% 100%, 0 66%, 12% 57%, 42% 77%);
   position: absolute;
-  inset: auto 0 100%;
-  text-align: center;
-  font-size: .75em;
-  font-weight: 500;
+  left: 50%;
+  bottom: calc(100% + .12em);
+  transform: translateX(-50%);
 }
 .suada-chain [aria-current] {
   background: #ffda70;

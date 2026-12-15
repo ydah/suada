@@ -114,15 +114,31 @@ Add
 
 ## Pipeline
 
-Write the stages as a list. Use `active` to highlight a unique label, a [motion key](syntax.md#motion-attributes) on an item’s text, or a position starting at 1. Labels match regardless of case. Omit `active` to show the full route without a highlight.
+Write the stages as a list. Use `active` to highlight a unique label, a [motion key](syntax.md#motion-attributes) on an item’s text, or a position starting at 1. Labels match regardless of case. Omit `active` to show the full route without a highlight. Advance to follow the source through the compiler.
 
 ```markdown
-# From code to tree
+# Compiler stages
+
+::: {use=pipeline active=lexer}
+- Lexer
+- Parser
+- Emitter
+:::
+
++++ {carry}
 
 ::: {use=pipeline active=parser}
 - Lexer
 - Parser
-- AST
+- Emitter
+:::
+
++++ {carry}
+
+::: {use=pipeline active=emitter}
+- Lexer
+- Parser
+- Emitter
 :::
 ```
 

@@ -138,27 +138,50 @@ section.suada-slide {
 .suada-slide .suada-compare pre { font-size: 82px; }
 .suada-slide .suada-references a { text-decoration-color: currentColor; font-size: 78px; }
 .suada-slide .suada-references img { width: 398px; }
-.suada-slide .suada-transform { font-size: 76px; }
-.suada-slide .suada-transform > :last-child {
-  color: white;
-  background: var(--blue);
-  border-radius: 0;
+.suada-slide .suada-transform { font-size: 74px; }
+.suada-slide :is(.suada-transform > :first-child, .suada-transform > :last-child, .suada-pipeline li) {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-height: 2.25em;
+  padding: .28em;
+  background: #e7eafa;
+  border-radius: .12em;
 }
+.suada-slide .suada-transform > :nth-child(2) { color: var(--accent); }
+.suada-slide .suada-transform > :nth-child(2) p { font-size: .8em; }
 .suada-slide .suada-transform > :last-child [data-k] { color: inherit; }
-.suada-slide .suada-timeline > ul > li {
-  padding: .28em 0;
-  border-top: 3px solid;
+.suada-slide .suada-timeline > :is(ul, ol) > li {
   font-size: 72px;
+  padding: 0 0 .8em 4.55em;
 }
-.suada-slide .suada-timeline > ul > li::before, .suada-slide .suada-timeline > ul > li::after { display: none; }
-.suada-slide .suada-timeline strong { color: var(--accent); margin-right: 1.5em; }
+.suada-slide .suada-timeline > :is(ul, ol) > li:last-child { padding-bottom: 0; }
+.suada-slide .suada-timeline > :is(ul, ol) > li:not(:last-child)::before {
+  inset: .62em auto -.62em 3.5em;
+  transform: translateX(-50%);
+  border-color: #a7b4ef;
+}
+.suada-slide .suada-timeline > :is(ul, ol) > li::after {
+  top: .62em;
+  left: 3.5em;
+  transform: translate(-50%, -50%);
+  background: var(--accent);
+}
+.suada-slide .suada-timeline strong:first-child {
+  position: absolute;
+  left: 0;
+  color: var(--accent);
+}
+.suada-slide .suada-transform > :last-child,
 .suada-slide :is(.suada-pipeline, .suada-steps) li[aria-current] {
   background: var(--blue);
   color: white;
   box-shadow: none;
   border-radius: .12em;
 }
-.suada-slide .suada-pipeline { font-size: 66px; }
+.suada-slide .suada-pipeline { font-size: 60px; }
+.suada-slide .suada-pipeline > :is(ol, ul) { --gap: 2.25em; }
+.suada-slide .suada-pipeline li { flex: 1 1 0; font-weight: 600; }
 .suada-slide .suada-pipeline li::before { color: var(--ink); }
 .suada-slide .suada-steps li { font-size: 72px; }
 .suada-slide .suada-steps li::before { opacity: .75; }

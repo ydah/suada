@@ -154,11 +154,11 @@ Advance to swap the two tasks. Matching [motion keys](syntax.md#motion-attribute
 ```markdown
 # Change the order
 
-[Brew coffee]{k=brew} → [Warm milk]{k=milk}
+First [brew coffee]{k=brew}, then [warm milk]{k=milk}.
 
 +++ {carry}
 
-[Warm milk]{k=milk} → [Brew coffee]{k=brew}
+First [warm milk]{k=milk}, then [brew coffee]{k=brew}.
 ```
 
 ## Highlights
