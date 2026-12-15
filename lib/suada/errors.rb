@@ -18,12 +18,10 @@ module Suada
     attr_reader :kind, :diagnostic
 
     def initialize(kind:, message:, help:, code: CODES.fetch(kind, "SU0000"), severity: "error", file: nil, line: nil, slide_number: nil,
-                   slide_key: nil, step_number: nil)
+                   slide_key: nil, step_number: nil, related: [], fixes: [])
       super(message)
       @kind = kind
       span = Span.new(file:, line:, column: nil, end_line: nil, end_column: nil)
-      related = [] #: Array[Span]
-      fixes = [] #: Array[untyped]
       @diagnostic = Diagnostic.new(code:, severity:, span:, message:, help:, related: related.freeze, fixes: fixes.freeze,
                                    slide_number:, slide_key:, step_number:)
     end
@@ -47,7 +45,8 @@ module Suada
     def step_number = diagnostic.step_number
 
     def with_slide(number, key, step = step_number)
-      self.class.new(kind:, code:, severity:, message:, help:, file:, line:, slide_number: number, slide_key: key, step_number: step)
+      self.class.new(kind:, code:, severity:, message:, help:, file:, line:, slide_number: number, slide_key: key, step_number: step,
+                     related: diagnostic.related, fixes: diagnostic.fixes)
     end
   end
 
@@ -85,7 +84,8 @@ module Suada
       first = errors.fetch(0)
       @errors = errors.freeze
       super(kind: first.kind, code: first.code, message: first.message, help: first.help, file: first.file,
-            line: first.line, slide_number: first.slide_number, slide_key: first.slide_key, step_number: first.step_number)
+            line: first.line, slide_number: first.slide_number, slide_key: first.slide_key, step_number: first.step_number,
+            related: first.diagnostic.related, fixes: first.diagnostic.fixes)
     end
   end
 end

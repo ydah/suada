@@ -16,6 +16,12 @@ module Suada
       "SU0102" => "Unknown frontmatter setting. Remove the key or use a supported spelling from the diagnostic help.",
       "SU0200" => "Invalid deck syntax. Check the reported Markdown block, attributes, or step boundary.",
       "SU0210" => "Raw HTML is not allowed. Use Markdown or move the HTML into a layout. Put speaker comments on their own line.",
+      "SU0220" => "Invalid source excerpt. Use an empty fence with a local UTF-8 src and exactly one range or region.",
+      "SU0221" => "Check unique step names and link destinations within the selected edition.",
+      "SU0240" => "Check suada.yml, explicit slide keys, ordering, routes and budgets.",
+      "SU0903" => "Distribution files or inputs differ from the recorded build. Rebuild the public edition.",
+      "SU0904" => "Only use recorded visits with matching display content in the selected edition.",
+      "SU0230" => "Invalid trace. Check frame IDs and token references against the trace data.",
       "SU0300" => "Invalid layout. Use a single section root and declare unique slots that accept the intended content.",
       "SU0301" => "Invalid slot contract. Use a valid name and one of the supported accepts and arity values.",
       "SU0400" => "Could not select a layout. Run suada layouts to see the available layouts and their contracts.",
@@ -91,7 +97,8 @@ module Suada
     def self.json(errors, base_dir: Dir.pwd)
       diagnostics = errors.map do |error|
         diagnostic = error.diagnostic
-        diagnostic.to_h.merge(span: diagnostic.span.to_h.merge(file: relative_file(error, base_dir)&.to_s))
+        related = diagnostic.related.map { |span| span.to_h.merge(file: relative_file(span, base_dir)&.to_s) }
+        diagnostic.to_h.merge(span: diagnostic.span.to_h.merge(file: relative_file(error, base_dir)&.to_s), related:)
       end
       JSON.generate(version: VERSION, diagnostics:)
     end
