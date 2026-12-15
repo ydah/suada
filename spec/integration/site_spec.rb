@@ -118,7 +118,7 @@ RSpec.describe "the documentation site" do
     manual = page("reference/manual.html")
     switches = manual.css(".show-preview input").map { |input| input["name"] }
     expect(switches.uniq).to eq(switches)
-    components = %w[standard-components structures].flat_map do |slug|
+    components = %w[standard-components structures stopwatch].flat_map do |slug|
       chapter = page("docs/#{slug}.html")
       expect(chapter.at_css('link[href="../examples.css"]')).not_to be_nil
       embeds = chapter.css("iframe").map { |frame| frame["srcdoc"] }

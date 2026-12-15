@@ -127,6 +127,12 @@ module Suada
       else
         style = Components::STYLES.find { |_, names| names.include?(part.name) }&.first || raise
         html = case style
+               when "stopwatch"
+                 unless part.children.empty? && !part.active
+                   raise BuildError.for_frame(slide, path, :accepts, part.line, "stopwatch takes no content or active attribute",
+                                              "use an empty stopwatch group")
+                 end
+                 '<div class="suada-stopwatch"><button type="button" disabled>00:00</button></div>'
                when "structures" then Structures.render(part, slide, path)
                else
                  rendered = part.children.map { |item| render_block(item, "suada-code", slide, path, images, preview:) }

@@ -1,0 +1,28 @@
+.suada-stopwatch button {
+  display: flex;
+  align-items: center;
+  gap: .32em;
+  margin: .32em auto;
+  padding: .12em .36em;
+  border: 2px solid currentColor;
+  border-radius: .25em;
+  background: transparent;
+  color: inherit;
+  font: 650 3em/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.suada-stopwatch button:enabled { cursor: pointer; }
+.suada-stopwatch button:focus-visible { outline: 4px solid currentColor; outline-offset: 6px; }
+.suada-stopwatch button[aria-pressed="true"] { background: color-mix(in srgb, #119789 15%, transparent); }
+.suada-stopwatch button::before {
+  content: "";
+  border-block: .24em solid transparent;
+  border-inline-start: .38em solid currentColor;
+}
+.suada-stopwatch button[aria-pressed="true"]::before {
+  box-sizing: border-box;
+  width: .38em;
+  height: .48em;
+  border-block: 0;
+  border-inline: .13em solid currentColor;
+}

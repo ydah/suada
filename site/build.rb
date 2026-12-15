@@ -24,7 +24,8 @@ GUIDES = {
 EXAMPLES = {
   "components" => "Component examples",
   "standard-components" => "Standard components",
-  "structures" => "Data structures"
+  "structures" => "Data structures",
+  "stopwatch" => "Stopwatch"
 }.freeze
 REFERENCE = {
   "syntax" => "Syntax and layouts", **EXAMPLES,
