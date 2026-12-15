@@ -25,7 +25,7 @@ module Suada
         rescue ArgumentError => e
           raise BuildError.for_frame(frame, path, :motion, part.line, "#{name} #{e.message}", "specify a unique substring or a line:column range")
         end
-        render_tokens(code, clusters, marks, part.attrs.fetch(:wipe, "").split, part.attrs.keys.intersect?(%i[focus lines diff]))
+        render_tokens(code, clusters, marks, part.attrs.fetch(:wipe, "").split, part.attrs.keys.intersect?(%i[focus lines diff compare]))
       end
 
       def render_text(span)

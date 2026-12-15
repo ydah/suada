@@ -4,6 +4,7 @@ require "cgi/escape"
 require "rouge"
 require_relative "image_resolver"
 require_relative "motion/glyphs"
+require_relative "code_comparison"
 
 module Suada
   module Renderer
@@ -78,6 +79,9 @@ module Suada
         section["style"] = [section["style"], background_style].compact.join(";")
       end
       fill_slots(section, slide, path, images, preview:)
+      if slide.assigned.values.any? { |items| items.any? { |part| part.is_a?(Fragment::Code) && part.attrs[:compare] } }
+        CodeComparison.apply(section, slide, path)
+      end
       slide.step.callouts.each do |call|
         node = Nokogiri::XML::Node.new("div", section.document)
         node["class"] = "suada-call"
@@ -214,7 +218,17 @@ module Suada
       src = CGI.escapeHTML(images.resolve(media.src, media.line, slide, extensions:))
       play = " data-play" if media.play
       line = %( data-suada-source="#{media.line}") if preview
-      %(<#{media.element} src="#{src}" aria-label="#{CGI.escapeHTML(media.alt)}" controls preload="none"#{play}#{line}></#{media.element}>)
+      if (image = media.attrs[:poster])
+        poster = CGI.escapeHTML(images.resolve(image, media.line, slide))
+        attribute = media.element == "video" ? "poster" : "data-poster"
+        fallback = %( #{attribute}="#{poster}")
+      end
+      if (captions = media.attrs[:captions])
+        url = images.resolve(captions, media.line, slide, extensions: [".vtt"])
+        lang = CGI.escapeHTML(media.attrs.fetch(:lang, "und"))
+        track = %(<track kind="captions" src="#{CGI.escapeHTML(url)}" srclang="#{lang}" label="#{lang}" default>)
+      end
+      %(<#{media.element} src="#{src}" aria-label="#{CGI.escapeHTML(media.alt)}" controls preload="none"#{play}#{line}#{fallback}>#{track}</#{media.element}>)
     end
 
     def render_code(part, css_class, slide, path)
@@ -233,15 +247,21 @@ module Suada
         pre["data-ruby-wasm"] = wasm
         pre["data-ruby-worker"] = part.attrs.fetch(:ruby_worker)
         pre["data-ruby-source"] = part.source
+        pre["data-ruby-recorded"] = part.attrs[:recorded] if part.attrs[:recorded]
       end
       pre["data-suada-line"] = part.line.to_s unless part.attrs.empty?
       if part.attrs[:glyphs]
         pre["data-suada-glyphs"] = ""
         pre["data-suada-flow"] = "" if part.attrs[:flow]
-        Motion::Glyphs.render(code, slide, path, part)
       end
-      code_lines(code, slide, path, part) if part.attrs.keys.intersect?(%i[focus lines diff])
-      pre.to_html
+      pre["data-compare"] = part.attrs[:compare] if part.attrs[:compare]
+      Motion::Glyphs.render(code, slide, path, part) if part.attrs[:glyphs] || part.attrs[:compare]
+      code_lines(code, slide, path, part) if part.attrs.keys.intersect?(%i[focus lines diff compare])
+      cite = part.attrs[:cite]
+      return pre.to_html unless cite
+
+      url = CGI.escapeHTML(cite)
+      %(#{pre.to_html}<a class="suada-citation" href="#{url}">#{url}</a>)
     end
 
     def code_lines(code, slide, path, part)
