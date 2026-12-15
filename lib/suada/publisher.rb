@@ -10,6 +10,10 @@ module Suada
     def self.run(deck, dir, command)
       raise UsageError, "publish requires -- COMMAND [ARG...]" if command.empty?
 
+      if deck.project.configured
+        raise UsageError, "publish requires --edition with purpose public" unless deck.purpose == "public"
+        BuildRecord.new(deck, dir).verify
+      end
       manifest = File.join(dir, "manifest.json")
       reject_file(manifest) unless File.file?(manifest) && !File.symlink?(manifest)
       data = JSON.parse(File.binread(manifest))
