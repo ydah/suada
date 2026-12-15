@@ -16,7 +16,7 @@ module Suada
     ADDRESS = { type: "string", description: "key/step or key/@name" }.freeze
     TOOLS = {
       "public_outline" => ["Read a public edition without notes.", PUBLIC_DECK],
-      "compare_steps" => ["Compare two rendered steps of a public edition.", PUBLIC_DECK.merge("left" => ADDRESS, "right" => ADDRESS)],
+      "compare_steps" => ["Compare two rendered steps of a public edition.", PUBLIC_DECK.merge("left" => ADDRESS, "right" => ADDRESS, "visual" => { type: "boolean", description: "Count changed pixels using local Chrome" })],
       "check" => ["Check a deck and return its versioned JSON diagnostics.", { "path" => PATH }],
       "layouts" => ["List layout names, priorities and slot contracts for a deck.", { "path" => PATH }],
       "explain" => ["Explain how Suada selected the layout at a slide and step.", POSITION],
@@ -90,7 +90,7 @@ module Suada
 
     def list
       TOOLS.map do |name, (description, properties)|
-        { name:, description:, inputSchema: { type: "object", properties:, required: properties.keys, additionalProperties: false } }
+        { name:, description:, inputSchema: { type: "object", properties:, required: properties.keys - ["visual"], additionalProperties: false } }
       end
     end
 
@@ -109,12 +109,18 @@ module Suada
 
     def invoke(name, args)
       properties = TOOLS.fetch(name).last
-      unless args.is_a?(Hash) && args.keys.sort == properties.keys.sort
+      unless args.is_a?(Hash) && (args.keys - properties.keys).empty? && (properties.keys - args.keys - ["visual"]).empty?
         raise UsageError, "Expected arguments: #{properties.keys.join(', ')}"
       end
       properties.each do |key, schema|
+        next if key == "visual" && !args.key?(key)
+
         value = args.fetch(key)
-        valid = schema[:type] == "integer" ? value.is_a?(Integer) && value.positive? : value.is_a?(String)
+        valid = case schema[:type]
+                when "integer" then value.is_a?(Integer) && value.positive?
+                when "boolean" then [true, false].include?(value)
+                else value.is_a?(String)
+                end
         raise UsageError, "Invalid #{key}: expected #{schema.fetch(:type)}" unless valid
       end
       return text(File.read(SYNTAX, encoding: "UTF-8")) if name == "syntax"
@@ -127,11 +133,14 @@ module Suada
         raise UsageError, "Choose a public edition" unless deck.purpose == "public"
         return text(JSON.generate(Delivery.summary(deck))) if name == "public_outline"
 
-        left = Delivery.step(deck, args.fetch("left"))
-        right = Delivery.step(deck, args.fetch("right"))
+        frames = %w[left right].map { |key| Delivery.frame(deck, args.fetch(key)) }
+        left = Delivery.step(frames.fetch(0))
+        right = Delivery.step(frames.fetch(1))
         keys = left.fetch(:elements).keys | right.fetch(:elements).keys
         changed = keys.reject { |key| left.fetch(:elements)[key] == right.fetch(:elements)[key] }
-        text(JSON.generate(left:, right:, changed:))
+        result = { left:, right:, changed: } #: settings
+        result[:changedPixels] = BrowserOutput.changed_pixels(deck, frames) if args["visual"]
+        text(JSON.generate(result))
       when "check" then text(Diagnostics.json(Suada.diagnostics(path), base_dir: @root))
       when "layouts"
         parsed = Deck::Parsed.parse(Source.read(path), errors: Diagnostics::Collection.new(path))

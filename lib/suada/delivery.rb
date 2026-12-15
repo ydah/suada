@@ -22,12 +22,17 @@ module Suada
         left: a, right: b, assets: [assets(left), assets(right)] }
     end
 
-    def self.step(deck, address)
+    def self.frame(deck, address)
       key, dest = address.split("/", 2)
       number = dest&.start_with?("@") ? deck.step_names.dig(key, dest.delete_prefix("@")) : Integer(dest.to_s, 10, exception: false)
       slide = deck.slides.find { |s| s.key == key }
       raise UsageError, "Unknown step" unless slide && number && number.between?(1, slide.steps.size)
-      step = slide.steps.fetch(number - 1)
+      [slide, slide.steps.fetch(number - 1)]
+    end
+
+    def self.step(frame)
+      slide, step = frame
+      key, number = slide.key, step.number
       doc = Nokogiri::HTML5.fragment(step.html)
       { key:, number:, text: doc.text, layout: step.layout,
         elements: doc.css("[data-k]").to_h { |el| [el["data-k"], { text: el.text, parent: el.ancestors.first&.text }] },

@@ -18,6 +18,8 @@ module Suada
     def self.pdf: (Deck::Rendered, String, String, ?steps: String, ?notes: bool) -> void
     def self.images: (Deck::Rendered, String, String, steps: String, format: String) -> void
     def self.selected_steps: (Deck::Rendered, String) -> Array[[Renderer::Slide, Renderer::Step]]
+    def self.changed_pixels: (Deck::Rendered, Array[[Renderer::Slide, Renderer::Step]]) -> Integer
+    def self.with_captures: [T] (Deck::Rendered, Array[[Renderer::Slide, Renderer::Step]]) { (Ferrum::Page, Array[String]) -> T } -> T
     def self.step_png: (Deck::Rendered, Renderer::Slide, Renderer::Step) -> String
     def self.each_image: (Deck::Rendered, String, ?steps: String, ?format: String) { (Renderer::Slide, Renderer::Step, String) -> void } -> void
     def self.notes_for: (Deck::Rendered, Renderer::Slide, Renderer::Step) -> String

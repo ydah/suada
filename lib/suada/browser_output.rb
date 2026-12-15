@@ -37,16 +37,43 @@ module Suada
       end
     end
 
+    def self.changed_pixels(deck, frames)
+      with_captures(deck, frames) do |page, images|
+        page.evaluate(<<~JS, images)
+          async images => {
+            const [a, b] = await Promise.all(images.map(async data => {
+              const img = new Image();
+              img.src = "data:image/png;base64," + data;
+              await img.decode();
+              const ctx = new OffscreenCanvas(img.width, img.height).getContext("2d");
+              ctx.drawImage(img, 0, 0);
+              return new Uint32Array(ctx.getImageData(0, 0, img.width, img.height).data.buffer);
+            }));
+            let count = 0;
+            for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) count++;
+            return count;
+          }
+        JS
+      end
+    end
+
     def self.step_png(deck, slide, step)
+      with_captures(deck, [[slide, step]]) { |_, images| images.fetch(0) }
+    end
+
+    def self.with_captures(deck, frames)
       manifest = Manifest.for(deck)
       if manifest.fetch(:canvasWidth) * manifest.fetch(:canvasHeight) > 16_777_216
         raise UsageError, "MCP step captures support canvases up to 16 megapixels"
       end
       Dir.mktmpdir("suada-step-") do |dir|
         Emitter::Distribution.write(deck, out: dir, cover: false)
-        render_page(deck, dir, [[slide, step]]) do |page, width, height|
-          clip = { x: 0, y: 0, width:, height:, scale: 1 }
-          page.command("Page.captureScreenshot", format: "png", clip:).fetch("data")
+        render_page(deck, dir, frames) do |page, width, height|
+          images = frames.each_index.map do |i|
+            clip = { x: 0, y: i * height, width:, height:, scale: 1 }
+            page.command("Page.captureScreenshot", format: "png", clip:, captureBeyondViewport: true).fetch("data")
+          end
+          yield page, images
         end
       end
     end
@@ -309,7 +336,7 @@ module Suada
         end
       end
     end
-    private_class_method :render_page, :print_html, :open_page
+    private_class_method :with_captures, :render_page, :print_html, :open_page
 
     def self.launch_browser(width, height, local_authority: nil)
       begin

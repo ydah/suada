@@ -39,6 +39,16 @@ RSpec.describe "Delivering a technical talk" do
     expect { Suada::StageSession.new(@deck, route: "main") }.to raise_error(Suada::UsageError, /stage/)
   end
 
+  it "measures changed pixels only inside the requested public frames" do
+    skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    mcp = Suada::MCP.new(@dir)
+    args = { "path" => "deck.md", "edition" => "web", "left" => "parse/3", "right" => "parse/@shift-plus", "visual" => true }
+    result = mcp.send(:invoke, "compare_steps", args)
+    expect(JSON.parse(result.dig(:content, 0, :text)).fetch("changedPixels")).to be_positive
+    expect(result.to_s).not_to include(@dir)
+    expect(mcp.send(:invoke, "compare_steps", args.merge("edition" => "stage"))).to include(isError: true)
+  end
+
   it "compares selected text, links and assets before handing off a bundle" do
     expect { expect(Suada::CLI.start(%W[compare #{@path} --left stage --right web])).to eq(0) }.to output(/"removed".*walk/m).to_stdout
     expect(Suada::CLI.start(%W[export bundle #{@path} --edition web -o #{@dir}/delivery --formats html])).to eq(0)

@@ -5,6 +5,8 @@
 ## Authoring
 
 - [Syntax reference](https://github.com/ydah/suada/blob/main/docs/syntax.md) covers Markdown, slots, steps, themes and motion.
+- [Source excerpts and traces](https://github.com/ydah/suada/blob/main/docs/sources.md) covers external code, recorded input and deterministic Markdown.
+- [Editions](https://github.com/ydah/suada/blob/main/docs/editions.md) explains how to select a public deck. Omitting `--edition` includes skipped slides.
 - [Complete step example](https://github.com/ydah/suada/blob/main/spec/fixtures/decks/steps/deck.md) shows a keyed slide with two steps.
 - [CLI reference](https://github.com/ydah/suada/blob/main/README.md) describes installation and commands.
 
@@ -12,4 +14,5 @@
 
 - Run `suada check deck.md --format json`. Read the JSON report from stderr. Each diagnostic identifies its code, source span and suggested repair.
 - Start `suada mcp --root /path/to/decks` for stdio tools. Use `syntax` for the installed version, `layouts` for the deck's contracts, `check` after editing, `explain` for layout selection and `render_step` for a PNG.
+- Use `public_outline` and `compare_steps` with an explicit public edition for audience-facing content. Keep full models, diagnostics, rehearsal logs and edition comparisons private.
 - [Generation evaluation](https://github.com/ydah/suada/tree/main/eval) contains prompts and a reproducible one-repair evaluation.

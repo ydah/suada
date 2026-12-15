@@ -3,7 +3,8 @@ module Suada
     FORMATS: Array[String]
     def self.summary: (Deck::Rendered) -> Array[settings]
     def self.compare: (Deck::Rendered, Deck::Rendered) -> settings
-    def self.step: (Deck::Rendered, String) -> settings
+    def self.frame: (Deck::Rendered, String) -> [Renderer::Slide, Renderer::Step]
+    def self.step: ([Renderer::Slide, Renderer::Step]) -> settings
     def self.assets: (Deck::Rendered) -> settings
     def self.credits: (Deck::Rendered, String?) -> Hash[String, String?]
     def self.bundle: (Deck::Rendered, String, Array[String], ?licenses: String?) -> void

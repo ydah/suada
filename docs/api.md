@@ -6,6 +6,26 @@
 
 `Suada.model(path)` returns the versioned `suada.model/1` representation. Use `suada model deck.md` to inspect the same data as JSON. The model includes private notes, source locations and slot contents. Use it within a trusted workspace.
 
+### Compile an edition
+
+`Suada.compile`, `Suada.diagnostics`, `Suada.model` and `Suada.build` accept an optional `edition:` keyword. The edition is selected before layout and motion. Omit it to include all non-draft slides. Review [edition configuration](editions.md) before distributing a deck.
+
+```ruby
+deck = Suada.compile("deck.md", edition: "web")
+p deck.step_names.dig("parse", "shift-plus") # 4
+Suada.build("deck.md", out: "dist/web", edition: "web", reader: true)
+
+session = Suada::Pipeline::Session.new("deck.md", edition: "stage")
+draft = session.compile(unsaved: { File.expand_path("rest.md") => edited_markdown })
+p draft.origins
+```
+
+Use the same session for successive edits. The unsaved map contains absolute filenames and UTF-8 text. Keep source origins, input paths, models and comparison reports private. The rendered deck exposes separate `input_digest`, `display_digest` and `plan_digest` values. A speaker-note edit invalidates a build receipt but leaves the projected content unchanged.
+
+### Public MCP tools
+
+Pass a workspace-relative Markdown `path` and a public `edition` to `public_outline` for a list of slide keys, titles, step counts, text, links and media. For `compare_steps`, also pass `left` and `right`, for example `"parse/3"` and `"parse/@shift-plus"`. The response includes the two layouts, text, render hashes and changed element keys. Add `"visual": true` to measure `changedPixels` in Chrome with Ferrum. This counts exact raster differences at the deck canvas size. Results depend on local fonts. The two tools reject stage editions. Existing authoring tools still work with the full workspace.
+
 ## Manifest
 
 `suada build deck.md --manifest-version 3` writes the public v3 manifest. The default is v2. Both versions include canvas dimensions, slide keys, step counts and fragment paths. V3 also includes each step's `persist`, `enter`, `exit` and `derive` lists in `plans`, alongside `notesVersion` and `plugins`. `hasNotes` indicates that a slide has notes. The manifest contains no note text.
@@ -58,7 +78,7 @@ Declare supported outputs once with `plugin.supports`. The standard names are `h
 
 Register an additional file with `plugin.asset(path)`. Only `plugin.asset(path, public: true)` and runtime modules are automatically packaged for public editions. Review these files for private data, even when some slides are excluded.
 
-Run `suada plugin-test deck.md` on a small deck with your plugin enabled. It requires Chrome and returns JSON with plugin versions and check results. The browser visits every step and revisits the first in normal, reduced motion and single-file modes. Static mode checks the print page count. Also verify your plugin's expected text, behavior and appearance in its own tests.
+Run `suada plugin-test deck.md` on a small deck with your plugin enabled. It requires Chrome and returns JSON with plugin versions and check results. The browser visits every step and revisits the first in normal, reduced motion and single-file modes. See the [print fallback checks](sources.md#check-a-plugins-print-fallback) for page order, visible content and images. Also verify your plugin's expected text, behavior and appearance in its own tests.
 
 ## Compatibility defaults
 
