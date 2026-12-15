@@ -1,16 +1,25 @@
 module Suada
   module Lint
     type row = { "rule" => String, "message" => String, ?"file" => String, ?"line" => Integer?,
-                 ?"slide" => Integer, ?"key" => String, ?"step" => Integer }
+                 ?"status" => String, ?"slide" => Integer, ?"key" => String, ?"step" => Integer }
     RULES: Hash[String, [String, String, String]]
-    def self.run: (Deck::Rendered, String) -> Array[BuildError]
+    def self.run: (Deck::Rendered, String, ?projection: Preflight::projection?, ?measurements: Array[row]?) -> Array[BuildError]
+    private def self.compare_modes: (Ferrum::Page, Array[row]) -> void
     private def self.configuration: (String, ?Array[String]) -> Hash[String, String]
+  end
+
+  module Offline
+    type visit = { "format" => String, "key" => String, "slide" => Integer, "step" => Integer,
+                   "status" => String, "errors" => Array[String], "links" => Array[String] }
+    def self.walk: (Deck::Rendered, Integer, Integer) -> Array[visit]
   end
 
   module Preflight
     RESOURCE: Regexp
     CSS_RESOURCE: Regexp
-    def self.run: (Deck::Rendered, String, ?screen: String?) -> Array[BuildError]
+    type projection = { width: Integer, height: Integer, scale: Float, offsetX: Float, offsetY: Float, reservedBottom: Float }
+    def self.projection: (Integer, Integer, String?, ?Integer) -> projection
+    def self.run: (Deck::Rendered, String, ?screen: String?, ?visual: String?, ?offline: bool, ?reserve_bottom: Integer) -> Array[BuildError]
     private def self.finding: (Deck::Rendered, String, String, String, String) -> BuildError
   end
 end

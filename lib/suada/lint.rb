@@ -13,15 +13,31 @@ module Suada
       "word-count" => ["SU0805", "warning", "put details into notes or divide the step"],
       "font-not-loaded" => ["SU0806", "warning", "install the font or include it with the theme"],
       "unused-layout" => ["SU0807", "warning", "remove the unused layout or select it on a slide"],
-      "heavy-motion" => ["SU0808", "warning", "split up the animated text"]
+      "heavy-motion" => ["SU0808", "warning", "split up the animated text"],
+      "reserved-area" => ["SU0814", "warning", "move the content above the reserved screen area"]
     }.freeze
 
-    def self.run(deck, path)
+    def self.run(deck, path, projection: nil, measurements: nil)
       plugin_rules = deck.plugins.hooks.fetch(:lint).keys
       severities = configuration(path, plugin_rules)
-      script = File.read(File.join(__dir__ || raise, "assets", "lint.js"))
+      script = File.read(File.join(__dir__ || raise, "assets", "lint.js")).sub("export function", "function")
       rows = BrowserOutput.with_page(deck, path, "all") do |page, width, _height|
-        builtins = page.evaluate("const width = #{width};\n#{script}")
+        builtins = page.evaluate(<<~JS) #: Array[row]
+          (() => {
+            #{script}
+            return [...document.querySelectorAll(".suada-page > .suada-slide")].flatMap(slide =>
+              inspectSlide(slide, #{width}, #{JSON.generate(projection || {})}, #{!measurements.nil?}));
+          })()
+        JS
+        if measurements
+          measurements.concat(builtins)
+          compare_modes(page, measurements)
+          measurements.each do |row|
+            key = row["key"]
+            row["file"] = deck.files.fetch(key, deck.path) if key
+          end
+        end
+        builtins = builtins.select { |item| item["status"] == "fail" }.uniq { |item| item.values_at("key", "step", "rule") }
         plugin_rules.each do |rule|
           findings = deck.plugins.run(:lint, rule, page)
           unless findings.is_a?(Array) && findings.all? { |item| item.is_a?(Hash) && item["message"].is_a?(String) }
@@ -43,11 +59,37 @@ module Suada
         severity = severities.fetch(rule, default)
         next if severity == "off"
 
+        key = row["key"]
+        file = key ? deck.files.fetch(key, deck.path) : deck.path
         BuildError.new(kind: :lint, code:, severity:, message: row.fetch("message"), help:,
-                       file: row["file"] || deck.path, line: row["line"], slide_number: row["slide"],
+                       file: row["file"] || file, line: row["line"], slide_number: row["slide"],
                        slide_key: row["key"], step_number: row["step"])
       end
     end
+
+    def self.compare_modes(page, measurements)
+      page.evaluate(<<~JS)
+        window.suadaVisible = [...document.querySelectorAll(".suada-slide *")].filter(element =>
+          [...element.childNodes].some(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim()) &&
+          element.checkVisibility({opacityProperty: true, visibilityProperty: true}));
+        true
+      JS
+      %w[reduced print].each do |mode|
+        features = [{ name: "prefers-reduced-motion", value: mode == "reduced" ? "reduce" : "no-preference" }]
+        page.command("Emulation.setEmulatedMedia", media: mode == "print" ? "print" : "screen", features:)
+        measurements.concat(page.evaluate(<<~JS))
+          window.suadaVisible.filter(element => !element.checkVisibility({opacityProperty: true, visibilityProperty: true}))
+            .map(element => {
+              const slide = element.closest(".suada-slide");
+              return {rule: "content-loss", status: "fail", mode: "#{mode}", message: "text hidden in #{mode} mode",
+                key: slide.dataset.slideKey, step: Number(slide.dataset.step), target: element.closest("[data-k]")?.dataset.k,
+                line: Number(element.closest("[data-suada-line]")?.dataset.suadaLine) || null};
+            })
+        JS
+      end
+      page.command("Emulation.setEmulatedMedia", media: "")
+    end
+    private_class_method :compare_modes
 
     def self.configuration(path, plugin_rules = [])
       config = File.join(File.dirname(File.expand_path(path)), "suada.yml")
