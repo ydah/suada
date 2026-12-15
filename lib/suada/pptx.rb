@@ -16,7 +16,12 @@ module Suada
     COLOR_MAP = %(<p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" tx1="dk1" tx2="dk2" hlink="hlink" folHlink="folHlink"/>)
     CONTENT = "application/vnd.openxmlformats-officedocument.presentationml."
 
-    def self.write(deck, path, target, steps: "all", notes: false, editable: false)
+    def self.write(deck, path, target, steps: "all", notes: false, editable: false, mixed: false, report: nil)
+      raise UsageError, "--mixed requires --editable" if mixed && !editable
+      if report && (File.expand_path(target) == File.expand_path(report) || File.symlink?(report) || deck.inputs.any? { |input| File.identical?(input, report) })
+        raise UsageError, "choose a separate file for the PowerPoint report"
+      end
+      pages = [] #: Array[settings]
       begin
         require "zip"
       rescue LoadError
@@ -30,7 +35,7 @@ module Suada
           zip.comment = Manifest::PRIVATE_NOTES_MARKER if notes
           parts = {} #: Hash[String, String]
           count = 0
-          each_slide(deck, path, steps, editable, width, height) do |slide, step, xml, png|
+          each_slide(deck, path, steps, editable, width, height, mixed, pages) do |slide, step, xml, png|
             count += 1
             n = count
             parts["slides/slide#{n}"] = "slide"
@@ -75,24 +80,52 @@ module Suada
           XML
         end
       end
+      if report
+        BrowserOutput.save_file(report) { |temp| File.write(temp, JSON.pretty_generate(version: "suada.pptx/1", pages:)) }
+      end
     end
 
-    def self.each_slide(deck, path, steps, editable, width, height)
+    def self.each_slide(deck, path, steps, editable, width, height, mixed, pages)
       unless editable
         BrowserOutput.each_image(deck, path, steps:) do |slide, step, png|
+          pages << { key: slide.key, step: step.number, mode: "image", losses: ["editable text"] }
           yield slide, step, page("sld", picture(width, height, slide.title)), png
         end
         return
       end
 
       model = Model.from_rendered(deck)
-      BrowserOutput.with_page(deck, path, steps) do |browser, _, _|
+      BrowserOutput.with_page(deck, path, steps) do |browser, w, h|
+        previous_text = false
+        previous_index = previous_number = -1
         BrowserOutput.selected_steps(deck, steps).each_with_index do |(slide, step), index|
+          losses = browser.evaluate(<<~JS, index) #: Array[String]
+            index => {
+              const slide = document.querySelectorAll(".suada-page > .suada-slide")[index];
+              const losses = ["math","table","img","svg","audio","video"].filter(selector => slide.querySelector(selector));
+              const styles = [slide, ...slide.querySelectorAll("*")].map(node => getComputedStyle(node));
+              if (styles.some(style => style.backgroundImage !== "none")) losses.push("background");
+              if (styles.some(style => style.transform !== "none")) losses.push("transform");
+              return losses;
+            }
+          JS
+          image = mixed && !losses.empty?
+          pages << { key: slide.key, step: step.number, mode: image ? "image" : "editable", losses: }
+          if image
+            clip = { x: 0, y: index * h, width: w, height: h, scale: 1 }
+            png = browser.command("Page.captureScreenshot", format: "png", clip:, captureBeyondViewport: true).fetch("data")
+            yield slide, step, page("sld", picture(width, height, slide.title)), png.unpack1("m0")
+            previous_text = false
+            next
+          end
           model_slide = model.slides.fetch(slide.index)
           source = model_slide.steps.fetch(step.number - 1)
           background, shapes = EditablePptx.measure(browser, index, source)
           incoming = steps == "last" ? model_slide.steps.fetch(0) : source
-          transition = EditablePptx::MORPH if index.positive? && incoming.transition == "morph"
+          adjacent = slide.index == previous_index ? step.number == previous_number + 1 : slide.index == previous_index + 1
+          transition = previous_text && adjacent && incoming.transition == "morph" ? EditablePptx::MORPH : ""
+          previous_text = true
+          previous_index, previous_number = slide.index, step.number
           yield slide, step, page("sld", shapes, transition.to_s, "", background), nil
         end
       end
