@@ -70,7 +70,7 @@ module Suada
       return if @log_failed
 
       if event && @meta["record"]
-        File.open(File.join(@dir, "events.jsonl"), File::WRONLY | File::APPEND | File::CREAT | File::NOFOLLOW, 0o600) do |file|
+        File.open(File.join(@dir, "events.jsonl"), "a", 0o600, flags: File::NOFOLLOW) do |file|
           file.puts(JSON.generate(event))
           file.fsync
         end
