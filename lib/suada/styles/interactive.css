@@ -1,0 +1,77 @@
+:is(.suada-countdown, .suada-reveal, .suada-picker) > button {
+  border: 0;
+  border-radius: .2em;
+  padding: .38em .78em;
+  background: var(--suada-foreground, #20241f);
+  color: var(--suada-background, #faf9f5);
+  font: 650 1em/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+:is(.suada-countdown, .suada-reveal, .suada-picker) > button:focus-visible {
+  outline: .08em solid var(--suada-foreground, #20241f);
+  outline-offset: .1em;
+}
+.suada-countdown > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .2em;
+  margin: .35em auto;
+  padding: 0 .12em .14em;
+  border-radius: 0;
+  font-size: 3em;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  background: linear-gradient(to right, var(--accent, #119789) calc(100% * var(--remaining, 1)), color-mix(in srgb, currentColor 20%, transparent) 0)
+    bottom / 100% .055em no-repeat;
+}
+.suada-countdown > button:disabled { cursor: default; }
+.suada-countdown > button:enabled::before {
+  content: "";
+  width: .34em;
+  height: .42em;
+  background: var(--accent, currentColor);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.suada-countdown > button[aria-pressed="true"]::before {
+  clip-path: polygon(0 0, 36% 0, 36% 100%, 64% 100%, 64% 0, 100% 0, 100% 100%, 0 100%);
+}
+.suada-countdown > button[data-finished] { color: var(--accent, #119789); }
+
+.suada-reveal {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: .8em;
+  overflow-wrap: anywhere;
+}
+.suada-reveal > p, .suada-picker li p { margin: 0; }
+.suada-reveal > p:first-child { grid-column: 1 / -1; font-size: 1.5em; font-weight: 650; }
+.suada-reveal > button[hidden] + p { grid-column: 1 / -1; }
+.suada-reveal > button { min-width: 8.5em; }
+.suada-reveal > p:last-child { color: var(--accent, currentColor); }
+
+.suada-picker { text-align: center; }
+.suada-picker > :is(ol, ul) {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .24em;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.suada-picker li {
+  padding: .32em .72em;
+  border: .04em solid;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.suada-picker li[aria-current="true"] {
+  background: var(--suada-foreground, #20241f);
+  color: var(--suada-background, #faf9f5);
+  border-color: var(--suada-foreground, #20241f);
+  text-decoration: underline;
+  text-underline-offset: .14em;
+}
+.suada-picker > button { margin-top: 1em; }

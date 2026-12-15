@@ -18,7 +18,7 @@ section.suada-slide {
   --suada-foreground: var(--paper);
   --accent: #75efcc;
 }
-.suada-slide:has(blockquote, .suada-metric, .suada-references, [data-component="notice"]) {
+.suada-slide:has(blockquote, .suada-metric, .suada-references, .suada-countdown, [data-component="notice"]) {
   --suada-background: var(--blue);
   --suada-foreground: white;
   --accent: #e1ff8c;
@@ -69,7 +69,7 @@ section.suada-slide {
   text-wrap: pretty;
 }
 .suada-slide .body > div > p > code { white-space: nowrap; color: #1c32a5; font-weight: 700; }
-.suada-slide:has(.suada-hero, .suada-metric, blockquote, .suada-stopwatch, [data-component="notice"]) > h1 {
+.suada-slide:has(.suada-hero, .suada-metric, blockquote, .suada-stopwatch, .suada-countdown, [data-component="notice"]) > h1 {
   font-size: 54px;
   line-height: 1.2;
   letter-spacing: -.025em;
@@ -236,6 +236,13 @@ section.suada-slide {
 }
 .suada-slide .suada-stopwatch button::before { color: var(--accent); }
 .suada-slide .suada-stopwatch button[aria-pressed="true"] { color: var(--accent); background: transparent; }
+.suada-slide .suada-countdown button { margin: 0 auto; font-size: 264px; letter-spacing: -.025em; }
+.suada-slide .suada-reveal > p:first-child { font-size: 84px; }
+.suada-slide .suada-reveal code { color: var(--blue); white-space: nowrap; }
+.suada-slide :is(.suada-reveal, .suada-picker) > button { font-size: 58px; }
+.suada-slide .suada-reveal > button { background: var(--blue); }
+.suada-slide:has(.suada-picker) { --suada-background: #ffbc98; }
+.suada-slide .suada-picker li { flex: 1; font-size: 84px; padding: .32em .2em; }
 
 .suada-slide .suada-layers { width: 82%; margin-inline: auto; font-size: 66px; }
 .suada-slide .suada-layers li { background: #263558; }

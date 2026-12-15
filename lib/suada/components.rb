@@ -3,12 +3,13 @@
 require_relative "standard_components"
 require_relative "structures"
 require_relative "diagram"
+require_relative "interactive"
 
 module Suada
   class Components
     STYLES = {
       "standard_components" => StandardComponents::NAMES, "structures" => Structures::NAMES,
-      "diagram" => Diagram::NAMES, "stopwatch" => %w[stopwatch]
+      "diagram" => Diagram::NAMES, "stopwatch" => %w[stopwatch], "interactive" => Interactive::NAMES
     }.freeze
     ELEMENTS = %w[div span p article aside header footer main nav section figure figcaption h1 h2 h3 h4 h5 h6
                   strong em b i small sub sup code pre kbd samp mark cite q blockquote ol ul li dl dt dd

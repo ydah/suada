@@ -1,0 +1,6 @@
+module Suada
+  module Interactive
+    NAMES: Array[String]
+    def self.render: (Fragment::Component, Mapper::Frame, String, Array[String]) -> String
+  end
+end

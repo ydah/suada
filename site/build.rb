@@ -26,7 +26,7 @@ EXAMPLES = {
   "standard-components" => "Standard components",
   "diagrams" => "Arrows and shapes",
   "structures" => "Data structures",
-  "stopwatch" => "Stopwatch"
+  "stopwatch" => "Live controls"
 }.freeze
 REFERENCE = {
   "syntax" => "Syntax and layouts", **EXAMPLES,
