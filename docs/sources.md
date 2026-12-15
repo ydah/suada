@@ -94,3 +94,17 @@ Use `--range 8-20` for a one-based subset or `--split 100` to start a new slide 
 Add `--map` to print a JSON list of the original event numbers, IDs and generated links. Keep this mapping with your local project files.
 
 The final Markdown reference definition holds a checksum. You can edit the generated deck as an ordinary source file. Regenerating over hand edits stops with SU0230. Generate to a separate file and compare the changes. Other SU0230 messages identify invalid input or a failing frame.
+
+### Replay terminal output
+
+Use a JSON file containing saved commands, output, and exit statuses.
+
+```json
+{
+  "version": "suada.terminal/1",
+  "title": "Test run",
+  "commands": [{"id":"test","command":"ruby test.rb","output":"1 test passed","exit":0}]
+}
+```
+
+Each command produces three independently viewable states, ending with the exit status. Suada strips terminal control sequences and displays plain text. It never invokes the commands. Remove private data from the log before importing it.
