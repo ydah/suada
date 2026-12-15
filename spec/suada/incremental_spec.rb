@@ -148,6 +148,23 @@ RSpec.describe "incremental compilation" do
     expect(session.compile).to eq(Suada::Pipeline::Session.new(@path, preview: true).compile)
   end
 
+  it "rebases multiline preview tags with quoted angle brackets while preserving literal attributes and code" do
+    html = <<~'HTML'
+      <p title="😀 < x > 0" data-example=' data-suada-line="11"'
+         data-suada-line="23">literal data-suada-line="42"</p>
+      <p title='example <i data-suada-line="15">' data-suada-line="23">Text</p>
+      <pre data-suada-line="32"><code>&lt;q data-suada-line="65"&gt;</code></pre>
+    HTML
+    shifted = html.gsub('line="23"', 'line="21"').sub('line="32"', 'line="30"')
+    expect(Suada::Parser::SourceLines.html(html, -2)).to eq(shifted)
+    expect(Suada::Parser::SourceLines.html(shifted, 2)).to eq(html)
+  end
+
+  it "recognizes a source attribute when the tag wraps immediately before it" do
+    html = "<section title=\"1 > 0 and 0 < 1\"\ndata-suada-line=\"9\">Word</section>"
+    expect(Suada::Parser::SourceLines.html(html, 1)).to eq(html.sub('line="9"', 'line="10"'))
+  end
+
   it "propagates changed automatic and glyph keys as far as a later morph consumes them" do
     text = <<~MARKDOWN
       ---
