@@ -107,6 +107,8 @@ RSpec.describe "suada CLI" do
 
     expect(status.exitstatus).to eq(0)
     expect(out).to include("SU0402", "Multiple layouts match", '"layout"')
+    expect(cli("explain", "SU0813").first).to include("SU0813", "offline", "rebuild")
+    expect(cli("explain", "SU0814").first).to include("SU0814", "reserved", "above")
     expect(cli("explain", "SU9999").last.exitstatus).to eq(2)
   end
 

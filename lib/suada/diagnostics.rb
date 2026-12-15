@@ -49,6 +49,8 @@ module Suada
       "SU0810" => "The canvas is larger than the venue screen. Select a smaller canvas or confirm the scaling.",
       "SU0811" => "The deck has an external resource. Bundle a local copy to present without a network.",
       "SU0812" => "The deck has no private speaker notes. Add comments wherever the presenter needs a reminder.",
+      "SU0813" => "A step failed to load offline. Check its local resources and rebuild both the directory and single-file outputs.",
+      "SU0814" => "Content overlaps a reserved area. Move it above the bottom margin or clear of the speaker video.",
       "SU1000" => "Plugin activation or execution failed. Check the project selection, installed gem, and operator permissions.",
       "SU0900" => "Publish verification failed. Build a fresh distribution before running the publish command.",
       "SU0901" => "A private speaker note appears in the distribution. Remove the copied text before publishing.",
