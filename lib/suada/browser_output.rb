@@ -39,22 +39,26 @@ module Suada
 
     def self.changed_pixels(deck, frames)
       with_captures(deck, frames) do |page, images|
-        page.evaluate(<<~JS, images)
-          async images => {
-            const [a, b] = await Promise.all(images.map(async data => {
-              const img = new Image();
-              img.src = "data:image/png;base64," + data;
-              await img.decode();
-              const ctx = new OffscreenCanvas(img.width, img.height).getContext("2d");
-              ctx.drawImage(img, 0, 0);
-              return new Uint32Array(ctx.getImageData(0, 0, img.width, img.height).data.buffer);
-            }));
-            let count = 0;
-            for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) count++;
-            return count;
-          }
-        JS
+        pixel_difference(page, images)
       end
+    end
+
+    def self.pixel_difference(page, images)
+      page.evaluate(<<~JS, images)
+        async images => {
+          const [a, b] = await Promise.all(images.map(async data => {
+            const img = new Image();
+            img.src = "data:image/png;base64," + data;
+            await img.decode();
+            const ctx = new OffscreenCanvas(img.width, img.height).getContext("2d");
+            ctx.drawImage(img, 0, 0);
+            return new Uint32Array(ctx.getImageData(0, 0, img.width, img.height).data.buffer);
+          }));
+          let count = 0;
+          for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) count++;
+          return count;
+        }
+      JS
     end
 
     def self.step_png(deck, slide, step)

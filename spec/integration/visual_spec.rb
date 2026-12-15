@@ -121,13 +121,19 @@ RSpec.describe Suada::Preflight do
         page.evaluate("new Promise(resolve => { const ready = () => window.suadaTimeline ? resolve(true) : requestAnimationFrame(ready); ready(); })")
         duration = page.evaluate("suadaTimeline.show(0, 2, 1)")
         expect(duration).to be_positive
+        capture = lambda do
+          page.evaluate("new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))")
+          page.command("Page.captureScreenshot", format: "png").fetch("data")
+        end
         shots = [0, duration / 2, duration].map do |ms|
           page.evaluate("suadaTimeline.seek(#{ms})")
-          Digest::SHA256.hexdigest(page.screenshot(format: :png, encoding: :binary))
+          capture.call
         end
-        expect(shots.uniq.size).to eq(3)
+        shots.combination(2) { |pair| expect(Suada::BrowserOutput.pixel_difference(page, pair)).to be_positive }
         page.evaluate("suadaTimeline.show(0, 2, 0)")
-        expect(Digest::SHA256.hexdigest(page.screenshot(format: :png, encoding: :binary))).to eq(shots.last)
+        # Composited glyph edges can differ from a direct cut on Linux.
+        difference = Suada::BrowserOutput.pixel_difference(page, [shots.last, capture.call])
+        expect(difference).to be < 1280 * 720 * 0.001
         state = page.evaluate(<<~JS)
           (() => {
             const slide = document.querySelector(".suada-host").shadowRoot.querySelector("section");
