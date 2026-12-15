@@ -57,6 +57,21 @@ RSpec.describe "step navigation in the browser" do
     audience
   end
 
+  it "lets Space activate the focused stopwatch without toggling the presentation timer" do
+    File.write(File.join(@dir, "intro.html"), <<~HTML)
+      <section class="suada-slide" data-step="1" data-transition="cut">
+        <div class="suada-stopwatch" data-component="stopwatch" data-suada-style="stopwatch"><button type="button" disabled>00:00</button></div>
+      </section>
+      <section class="suada-slide" data-step="2" data-transition="cut"><h1>Next</h1></section>
+    HTML
+    @page.go_to("#{@url}/presenter.html#intro")
+    wait_for { @page.evaluate("!!(window.clockButton = document.querySelector('#stage .suada-host')?.shadowRoot.querySelector('.suada-stopwatch button:enabled'))") }
+    @page.evaluate("clockButton.focus()")
+    @page.keyboard.type(:space)
+    expect(@page.evaluate("clockButton.ariaPressed")).to eq("true")
+    expect(@page.evaluate("document.querySelector('#timer').ariaPressed")).not_to eq("true")
+  end
+
   it "opens a step by its hash, navigates across slides and fetches each fragment once" do
     @page.go_to("#{@url}/#intro/2")
     wait_for { current_title == "intro 2" }
