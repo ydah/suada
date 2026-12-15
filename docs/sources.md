@@ -108,3 +108,16 @@ Use a JSON file containing saved commands, output, and exit statuses.
 ```
 
 Each command produces three independently viewable states, ending with the exit status. Suada strips terminal control sequences and displays plain text. It never invokes the commands. Remove private data from the log before importing it.
+
+### Show measurements
+
+For a `.csv` input, install the optional `csv` gem. Keep the header in this order.
+
+```csv
+category,value,unit,trials,code,focus
+Before,30,ms,10,slow_path,1
+After,0,ms,10,fast_path,1
+Skipped,,ms,10,disabled,1
+```
+
+Each row becomes a step with a bar, a measurement table, and a highlighted code line. Use one unit, nonnegative numbers, a positive trial count, and a valid focus line. Quote multiline code as a CSV string. The scale uses the maximum across the full file, even when selecting a subset. Empty values display as N/A. Zero remains a measured value.
