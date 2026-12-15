@@ -53,7 +53,7 @@
 .example-window :is(.sb, .s, .s1, .s2, .nl) { color: #056754; }
 .example-window .ge { font-style: italic; }
 @media screen {
-  article:has(.example-window) pre code { font-size: 1rem; }
+  article:has(.example-window) pre code { font: 1rem/1.55 Menlo, Consolas, "DejaVu Sans Mono", monospace; }
   .example-window:has(.show-preview :checked) pre,
   .example-window:has(.show-code :checked) iframe { display: none; }
   .example-window:has(.show-code :checked)::before {
