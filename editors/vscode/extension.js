@@ -15,7 +15,7 @@ async function activate(context) {
   ];
   client = new LanguageClient('suada', 'Suada', {
     command: 'suada', args: ['lsp']
-  }, { documentSelector: [...deckSelector, { scheme: 'file', language: 'css' }] });
+  }, { documentSelector: [...deckSelector, { scheme: 'file', language: 'css' }, { scheme: 'file', pattern: '**/suada.yml' }] });
   await client.start();
 
   let panel, source, timer, generation = 0;
@@ -33,7 +33,7 @@ async function activate(context) {
         result.assets = Object.fromEntries(Object.entries(result.assets).map(([key, value]) =>
           [key, panel.webview.asWebviewUri(vscode.Uri.parse(value)).toString()]));
       }
-      await panel.webview.postMessage({ slide: result });
+      await panel.webview.postMessage({ slide: result, generation: ticket, selected: source.selection.active.line });
     }, 50);
   }
 
@@ -56,7 +56,7 @@ async function activate(context) {
     webview.onDidReceiveMessage(async message => {
       if (message.ready) { update(); return; }
       const line = message.line;
-      if (!source || !Number.isInteger(line) || line < 0 || line >= source.document.lineCount) return;
+      if (message.generation !== generation || !source || !Number.isInteger(line) || line < 0 || line >= source.document.lineCount) return;
       const editor = await vscode.window.showTextDocument(source.document, source.viewColumn);
       const position = new vscode.Position(line, 0);
       editor.selection = new vscode.Selection(position, position);
@@ -65,11 +65,13 @@ async function activate(context) {
     webview.html = `<!doctype html><html><head>
       <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src ${webview.cspSource} data:; media-src ${webview.cspSource}; font-src ${webview.cspSource}; base-uri 'none'; form-action 'none'">
       <style>body{margin:0;padding:0;overflow:hidden}main{transform-origin:top left}p{padding:1em}</style>
-      </head><body><main></main><script nonce="${nonce}" src="${script}"></script></body></html>`;
+      </head><body><main></main><aside style="position:fixed;bottom:0;background:var(--vscode-editor-background);max-height:40vh;overflow:auto">
+        <label>Motion <input id="seek" type="range" min="0" max="100" value="100" disabled></label>
+        <span id="status"></span></aside><script nonce="${nonce}" src="${script}"></script></body></html>`;
   }), vscode.window.onDidChangeTextEditorSelection(event => {
     if (event.textEditor === source) update();
   }), vscode.workspace.onDidChangeTextDocument(event => {
-    if (source && event.document === source.document) update();
+    if (source) update();
   }));
 }
 

@@ -27,12 +27,28 @@ function safeNode(node, assets) {
   return copy;
 }
 
+let generation = 0;
+const seek = document.querySelector('#seek'), status = document.querySelector('#status');
+
+function render(html, assets) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  content.replaceChildren();
+  for (const child of template.content.childNodes) content.appendChild(safeNode(child, assets));
+}
+
 function fit() {
   canvas.style.transform = `scale(${Math.min(innerWidth / canvas.offsetWidth, innerHeight / canvas.offsetHeight)})`;
 }
 window.addEventListener('resize', fit);
 window.addEventListener('message', event => {
+  if (event.data.generation < generation) return;
+  generation = event.data.generation;
   const slide = event.data.slide;
+  status.replaceChildren();
+  seek.disabled = true;
+  seek.value = 100;
+  seek.oninput = null;
   content.replaceChildren();
   if (!slide) {
     style.textContent = '';
@@ -44,14 +60,45 @@ window.addEventListener('message', event => {
   canvas.style.height = slide.height + 'px';
   content.style.height = '100%';
   style.textContent = slide.css;
-  const template = document.createElement('template');
-  template.innerHTML = slide.html;
-  for (const child of template.content.childNodes) content.appendChild(safeNode(child, slide.assets));
+  canvas.style.transform = '';
+  const before = new Map();
+  if (slide.previous) {
+    render(slide.previous, slide.assets);
+    for (const node of content.querySelectorAll('[data-k]')) before.set(node.dataset.k, node.getBoundingClientRect());
+  }
+  render(slide.html, slide.assets);
+  const frame = canvas.getBoundingClientRect();
+  const moves = [];
+  for (const node of content.querySelectorAll('[data-suada-line]')) {
+    const row = Number(node.dataset.suadaLine) - 1;
+    const rect = node.getBoundingClientRect();
+    if (row === event.data.selected) node.style.outline = '3px solid #008bdd';
+    if (rect.left < frame.left - 1 || rect.top < frame.top - 1 || rect.right > frame.right + 1 ||
+        rect.bottom > frame.bottom + 1 || node.scrollWidth > node.clientWidth + 1) {
+      const button = document.createElement('button');
+      button.textContent = 'Overflow · line ' + (row + 1);
+      button.onclick = () => host.postMessage({line: row, generation});
+      status.append(button);
+    }
+  }
+  if (slide.previous && content.firstElementChild?.dataset.transition === 'morph') {
+    for (const node of content.querySelectorAll('[data-k]')) {
+      if (node.parentElement.closest('[data-k]')) continue;
+      const prev = before.get(node.dataset.from || node.dataset.k), rect = node.getBoundingClientRect();
+      const start = prev ? {translate: (prev.x - rect.x) + 'px ' + (prev.y - rect.y) + 'px'} : {opacity: 0};
+      const animation = node.animate([start, {}], {duration: 100});
+      animation.pause();
+      moves.push(animation);
+    }
+    seek.disabled = moves.length === 0;
+    seek.oninput = () => moves.forEach(animation => { animation.currentTime = seek.valueAsNumber; });
+    seek.oninput();
+  }
   fit();
 });
 content.addEventListener('click', event => {
   if (!event.altKey) return;
   const element = event.target.closest('[data-suada-line]');
-  if (element) host.postMessage({ line: Number(element.dataset.suadaLine) - 1 });
+  if (element) host.postMessage({ line: Number(element.dataset.suadaLine) - 1, generation });
 });
 host.postMessage({ ready: true });
