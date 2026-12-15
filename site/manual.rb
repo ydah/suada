@@ -36,6 +36,7 @@ def write_manual(path, chapters)
     <html lang="en"><head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:image/svg+xml;base64,#{[ROOT.join("docs/images/suada.svg").binread].pack("m0")}">
     <title>Suada reference manual · #{Suada::VERSION}</title>
     <style>
       body { margin:auto; max-width:52rem; padding:clamp(1rem,5vw,4rem); color:#121934; background:white;

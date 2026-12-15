@@ -41,6 +41,8 @@ RSpec.describe "the documentation site" do
     index = page("reference/index.html")
     expect(index.at_css('a[download]')["href"]).to eq("manual.html")
     manual = page("reference/manual.html")
+    icon = manual.at_css('link[rel="icon"]')
+    expect(icon&.[]("href")).to eq("data:image/svg+xml;base64,#{[@site.join("suada.svg").binread].pack("m0")}")
     expect(manual.text).to include(Suada::VERSION, "suada build", "Suada.compile", "suada.yml")
     expect(manual.css('script, link[rel="stylesheet"], img[src]')).to be_empty
     expect(manual.css("a[href]").map { |a| a["href"] }).to all(match(/\A(?:#|https:)/))
@@ -68,7 +70,7 @@ RSpec.describe "the documentation site" do
       links = doc.css("[href],[src]").map { |node| node["href"] || node["src"] }
       links.concat(results) if name == "index.html"
       links.each do |href|
-        next if href.start_with?("https://")
+        next if href.start_with?("https://", "data:image/svg+xml;base64,")
 
         path, anchor = href.split("#", 2)
         target = path.empty? ? file : file.dirname.join(path).cleanpath
