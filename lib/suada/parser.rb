@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "frontmatter"
+require_relative "components"
 require_relative "parser/block_classifier"
 require_relative "parser/slot_fence"
 require_relative "parser/footnotes"
@@ -26,7 +27,8 @@ module Suada
 
     attr_reader :plugins, :moved
 
-    def initialize(source, settings, plugins: nil)
+    def initialize(source, settings, plugins: nil, components: Components.new(source.path))
+      @components = components
       @source = source
       @settings = settings
       @options = { extension: EXTENSIONS, render: { hardbreaks: settings.fetch(:breaks), unsafe: false } }
@@ -53,7 +55,7 @@ module Suada
     end
 
     def chapter(source, offset = 0, errors: Diagnostics::FailFast)
-      Parser.new(source, @settings.merge(body_start_line: 1), plugins: @plugins).parse_file(offset:, errors:)
+      Parser.new(source, @settings.merge(body_start_line: 1), plugins: @plugins, components: @components).parse_file(offset:, errors:)
     end
 
     def sections(slides, settings = @settings)
@@ -115,7 +117,7 @@ module Suada
               slide = parse_slide(range, offset, number, protected_lines)
             end
             cache[number] = CachedSlide.new(offset, text, slide) if cache && text
-            result << slide
+            result << expand_structures(slide)
           rescue BuildError => error
             errors.add(error)
             break if errors.errors.size >= Diagnostics::Collection::LIMIT
@@ -139,6 +141,18 @@ module Suada
         protected_lines.merge((first + from - 1)..(first + to - 1))
       end
       protected_lines
+    end
+
+    def expand_structures(slide)
+      return slide if slide.settings[:draft]
+
+      steps = Structures.expand(slide.steps, @source.path) { |part| @components.builtin?(part.name) }
+      return slide if steps.equal?(slide.steps)
+
+      @moved.delete(slide.number)
+      slide.with(steps:)
+    rescue BuildError => error
+      raise error.with_slide(slide.number, slide.key)
     end
 
     def parse_slide(lines, first, number, protected_lines)

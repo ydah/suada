@@ -1,0 +1,70 @@
+.suada-tree, .suada-traversal, .suada-stack {
+  display: grid;
+  align-content: center;
+  font-size: clamp(1em, 1.35em, 60px);
+  min-height: 6em;
+}
+.suada-slide :is(.suada-tree, .suada-traversal, .suada-stack) :is(ol, ul) {
+  display: flex;
+  justify-content: center;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+:is(.suada-tree, .suada-traversal) li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding-inline: .3em;
+}
+:is(.suada-tree, .suada-traversal) li li { padding-top: .9em; }
+:is(.suada-tree, .suada-traversal) li li::before,
+:is(.suada-tree, .suada-traversal) li li::after,
+.suada-node:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  height: .45em;
+  border-left: .045em solid color-mix(in srgb, currentColor 48%, transparent);
+}
+:is(.suada-tree, .suada-traversal) li li::before { top: .45em; }
+:is(.suada-tree, .suada-traversal) li li::after {
+  inset: .45em 0 auto;
+  height: 0;
+  border-left: 0;
+  border-top: .045em solid color-mix(in srgb, currentColor 48%, transparent);
+}
+:is(.suada-tree, .suada-traversal) li li:first-child::after { left: 50%; }
+:is(.suada-tree, .suada-traversal) li li:last-child::after { right: 50%; }
+.suada-node, .suada-stack li {
+  position: relative;
+  border-radius: .22em;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  padding: .16em .58em;
+  overflow-wrap: anywhere;
+}
+.suada-node:not(:last-child)::after { top: 100%; }
+.suada-node p { margin: 0; }
+.suada-node[aria-current], .suada-stack-values li:last-child {
+  background: color-mix(in srgb, #119789 18%, transparent);
+  box-shadow: inset 0 -.08em #119789;
+  font-weight: 750;
+}
+.suada-action {
+  margin: .5em auto 0;
+  text-align: center;
+  font-family: ui-monospace, monospace;
+}
+.suada-stack { gap: .5em; max-width: 13em; margin-inline: auto; }
+.suada-stack .suada-action { text-align: start; margin: 0 0 0 4em; font-family: inherit; }
+.suada-stack .suada-action::before { content: "↓"; margin-inline: .65em; color: #119789; }
+.suada-stack > :is(.suada-stack-input, .suada-stack-values) {
+  display: grid;
+  grid-template-columns: 4em 1fr;
+  align-items: center;
+}
+.suada-stack strong { font-size: .8em; }
+.suada-slide .suada-stack ol { justify-content: start; gap: .25em; flex-wrap: wrap; }
+.suada-stack ol:empty::before { content: "∅"; padding: .16em .58em; }

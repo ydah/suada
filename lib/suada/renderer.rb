@@ -126,8 +126,12 @@ module Suada
         fill_slots(root, child, path, images, preview:)
       else
         style = Components::STYLES.find { |_, names| names.include?(part.name) }&.first || raise
-        rendered = part.children.map { |item| render_block(item, "suada-code", slide, path, images, preview:) }
-        html = StandardComponents.render(part, slide, path, rendered)
+        html = case style
+               when "structures" then Structures.render(part, slide, path)
+               else
+                 rendered = part.children.map { |item| render_block(item, "suada-code", slide, path, images, preview:) }
+                 StandardComponents.render(part, slide, path, rendered)
+               end
         root = Nokogiri::HTML5.fragment(html).at_css("div") || raise
         root["data-component"] = part.name
         root["data-suada-style"] = style

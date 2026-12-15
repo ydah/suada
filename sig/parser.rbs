@@ -265,6 +265,7 @@ module Suada
     type cache = Hash[Integer, CachedSlide]
     EXTENSIONS: Hash[Symbol, bool | nil]
     @source: Source
+    @components: Components
     @settings: settings
     @options: Commonmarker::options
     @classifier: BlockClassifier
@@ -310,7 +311,8 @@ module Suada
     end
 
     attr_reader plugins: Plugins
-    def initialize: (Source source, Hash[Symbol, untyped] settings, ?plugins: Plugins?) -> void
+    def initialize: (Source source, Hash[Symbol, untyped] settings, ?plugins: Plugins?, ?components: Components) -> void
+    def expand_structures: (Slide) -> Slide
     attr_reader moved: Hash[Integer, Slide]
     def slides: (?cache: cache?, ?errors: Diagnostics::_Errors, ?chapters: Array[Source], ?files: Hash[String, String]) -> Array[Slide]
     def sections: (Array[Slide], ?settings) -> void

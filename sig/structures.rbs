@@ -1,0 +1,18 @@
+module Suada
+  module Structures
+    NAMES: Array[String]
+    type event = [String, Nokogiri::XML::Node]
+    type operation = [String, Integer, String?]
+
+    def self?.expand: (Array[Parser::Step], String) { (Fragment::Component) -> bool } -> Array[Parser::Step]
+    def self?.render: (Fragment::Component, Mapper::Frame, String) -> String
+    def self?.selected: (Fragment::Component, String, Integer) -> Integer
+    def self?.tree: (Fragment::Component, String) -> Nokogiri::XML::DocumentFragment
+    def self?.render_tree: (Fragment::Component, String) -> String
+    def self?.visit: (Nokogiri::XML::Node, Array[event], Fragment::Component, String) -> void
+    def self?.operations: (Fragment::Component, String) -> Array[operation]
+    def self?.render_stack: (Fragment::Component, Mapper::Frame, String) -> String
+    def self?.row: (String, Array[String]) -> String
+    def self?.invalid: (String, Integer, String, String) -> bot
+  end
+end

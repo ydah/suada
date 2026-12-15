@@ -23,7 +23,8 @@ GUIDES = {
 }.freeze
 EXAMPLES = {
   "components" => "Component examples",
-  "standard-components" => "Standard components"
+  "standard-components" => "Standard components",
+  "structures" => "Data structures"
 }.freeze
 REFERENCE = {
   "syntax" => "Syntax and layouts", **EXAMPLES,
