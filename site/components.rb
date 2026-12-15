@@ -46,10 +46,8 @@ def example_window(heading, blocks, chapter)
   window = Nokogiri::HTML5.fragment(<<~HTML).at_css(".example-window")
     <div class="example-window">
       <div class="example-switch" role="radiogroup" aria-label="#{CGI.escapeHTML(heading.text)} view">
-        <label class="show-preview"><input type="radio" name="#{group}" checked>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M12 18v3M8 21h8"/></svg>Preview</label>
-        <label class="show-code"><input type="radio" name="#{group}">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>Code</label>
+        <label class="show-preview"><input type="radio" name="#{group}" checked><span>Preview</span></label>
+        <label class="show-code"><input type="radio" name="#{group}"><span>Code</span></label>
       </div>
       <iframe class="example-preview" loading="lazy"></iframe>
     </div>

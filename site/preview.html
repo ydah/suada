@@ -1,13 +1,13 @@
 <style>
-  body { background: #eff2f9 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Ccircle cx='8' cy='8' r='.9' fill='%23cbd3e4'/%3E%3C/svg%3E"); color: #364361; }
-  #stage { inset: 52px 5vw 0; width: 90vw; aspect-ratio: 16 / 9; margin: auto; border-radius: 5px; box-shadow: 0 1px 3px #1420461a, 0 6px 16px #14204612; background: white; }
-  nav { inset: 0 0 auto; height: 52px; padding: 0 10px; gap: 3px; justify-content: end; background: white; color: inherit; border-radius: 0; border-bottom: 1px solid #dce1ed; }
-  button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border-radius: 7px; }
+  body { background: white; color: #364361; }
+  #stage { inset: 0 0 52px; }
+  nav { inset: auto 0 0; height: 52px; padding: 0 8px; gap: 0; justify-content: end; background: white; color: inherit; border-radius: 0; border-top: 1px solid #dce1ed; }
+  button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 7px; }
   button:enabled:hover { background: #edf1ff; color: #243fc0; }
   button:disabled { color: #b2bbcd; cursor: default; }
   button:focus-visible { outline: 2px solid #243fc0; }
   button svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  #step { font-size: 1rem; font-variant-numeric: tabular-nums; font-weight: 550; }
+  #step { font-size: .9375rem; font-variant-numeric: tabular-nums; font-weight: 550; }
   #step b { font-weight: inherit; }
   [data-to="next"] + button { margin-left: 8px; position: relative; }
   [data-to="next"] + button::before { content:""; position:absolute; left:-6px; height:18px; border-left:1px solid #dce1ed; }
@@ -15,15 +15,18 @@
   #outline button { width: auto; padding: 0 .75rem; }
   #outline::backdrop { background: #12193444; }
   @media (max-width: 430px) {
-    nav { gap: 0; padding: 0 4px; }
-    button { width: 32px; height: 40px; }
+    nav { padding: 0 4px; }
+    button { width: 36px; }
     #step span, [data-to="next"] + button::before { display: none; }
     [data-to="next"] + button { margin-left: 0; }
   }
+  @media (max-width: 300px) {
+    button { width: 32px; }
+    #step { font-size: .875rem; }
+  }
   @media print {
-    body { background: white; }
     nav { display: none; }
-    #stage { inset: 0; width: 100%; box-shadow: none; }
+    #stage { inset: 0; }
   }
 </style>
 <nav aria-label="Slide controls">

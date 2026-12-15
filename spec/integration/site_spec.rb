@@ -131,7 +131,7 @@ RSpec.describe "the documentation site" do
     expect(components).to match_array(Suada::Components::STYLES.values.flatten)
   end
 
-  it "keeps slide text readable after the embedded viewer scales the canvas" do
+  it "fits each slide and its controls at every step, including on narrow screens" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     require "ferrum"
     require "timeout"
@@ -142,17 +142,35 @@ RSpec.describe "the documentation site" do
       tab.command("Emulation.setDeviceMetricsOverride", width:, height: 900, deviceScaleFactor: 1, mobile: false)
       tab.go_to("file://#{@site}/reference/manual.html")
       Timeout.timeout(10) do
-        sleep 0.05 until tab.evaluate('[...document.querySelectorAll(".example-preview")].every(f => f.contentWindow.Suada?.state().step === 1)')
+        sleep 0.05 until tab.evaluate('[...document.querySelectorAll(".example-preview")].every(f => f.contentWindow.suadaTimeline && f.contentWindow.Suada?.state().step === 1)')
       end
-      sizes = tab.evaluate(<<~JS)
-        [...document.querySelectorAll(".example-preview")].map(frame => {
-          const slide = frame.contentDocument.querySelector(".suada-host").shadowRoot.querySelector(".suada-slide");
-          const scale = slide.getBoundingClientRect().width / slide.offsetWidth;
-          return parseFloat(frame.contentWindow.getComputedStyle(slide).fontSize) * scale;
-        })
+      errors = tab.evaluate(<<~JS)
+        Promise.all([...document.querySelectorAll(".example-preview")].map(async frame => {
+          const w = frame.contentWindow, doc = frame.contentDocument;
+          const group = frame.closest(".example-window");
+          const toggle = group.querySelector(".example-switch").getBoundingClientRect();
+          const control = doc.querySelector("nav button").getBoundingClientRect();
+          const failures = [];
+          if (toggle.right > frame.getBoundingClientRect().left + control.left) failures.push("controls overlap");
+          const host = doc.querySelector(".suada-host").shadowRoot;
+          for (let step = 1; step <= w.Suada.state().steps; step++) {
+            await w.suadaTimeline.show(0, step);
+            const slide = host.querySelector(".suada-frame").lastElementChild;
+            const box = slide.getBoundingClientRect();
+            if (Math.abs(box.width - frame.clientWidth) > 2 || box.top > 1) failures.push("unused space");
+            if (parseFloat(w.getComputedStyle(slide).fontSize) * box.width / slide.offsetWidth < #{minimum}) failures.push("small text");
+            for (const el of slide.querySelectorAll("*")) {
+              const r = el.getBoundingClientRect();
+              if (r.width && r.height && Math.max(box.left-r.left, box.top-r.top, r.right-box.right, r.bottom-box.bottom) > 1) {
+                failures.push("step " + step + " clips " + el.tagName);
+                break;
+              }
+            }
+          }
+          return failures.map(issue => frame.title + " " + issue);
+        }))
       JS
-      expect(sizes).not_to be_empty
-      expect(sizes).to all(be >= minimum)
+      expect(errors.flatten).to be_empty, "#{width}px: #{errors.flatten.join(', ')}"
     end
   ensure
     browser&.quit

@@ -4,48 +4,46 @@
   margin-block: 1.35rem 2rem;
   overflow: hidden;
   border: 1px solid #d7deea;
-  border-radius: .85rem;
+  border-radius: .625rem;
   background: #fff;
-  box-shadow: 0 2px 4px #18285408;
 }
 .example-switch, .example-switch label { display: flex; align-items: center; }
 .example-switch {
   position: absolute;
-  top: 0;
-  left: 1rem;
-  gap: 1.25rem;
-  font: 550 1rem system-ui, sans-serif;
+  bottom: 8px;
+  left: 12px;
+  height: 36px;
+  padding-inline: 3px;
+  border-radius: 8px;
+  background: #f0f3f8;
+  font: 550 .9375rem/30px system-ui, sans-serif;
   color: #505d75;
 }
 .example-switch label {
   position: relative;
-  gap: .45rem;
-  height: 52px;
-  box-sizing: border-box;
-  border-block: 2px solid transparent;
+  height: 44px;
   cursor: pointer;
 }
-.example-switch svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.example-switch span { padding-inline: 14px; border-radius: 6px; }
 .example-switch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.example-switch label:hover, .example-switch label:has(:checked) { color: #243fc0; }
-.example-switch label:has(:checked) { border-bottom-color: currentColor; }
-.example-switch label:has(:focus-visible)::after {
-  content: "";
-  position: absolute;
-  inset: 6px -5px;
-  outline: 2px solid #243fc0;
-  border-radius: .25rem;
+.example-switch label:hover { color: #121934; }
+.example-switch :checked + span {
+  background: white;
+  color: #243fc0;
+  box-shadow: 0 1px 3px #12193424;
 }
-.example-preview { display: block; width: 100%; height: calc(58cqw + 52px); border: 0; }
+.example-switch :focus-visible + span { outline: 2px solid #243fc0; }
+.example-preview { display: block; width: 100%; height: calc(56.25cqw + 52px); border: 0; }
 .example-window pre {
   box-sizing: border-box;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: #f6f8fc;
-  margin: 52px 0 0;
-  min-height: 58cqw;
+  margin: 0 0 52px;
+  height: 56.25cqw;
+  overflow: auto;
   border: 0;
-  border-top: 1px solid #dce1ed;
+  border-bottom: 1px solid #dce1ed;
   border-radius: 0;
   padding: clamp(1rem, 4cqw, 1.7rem);
   color: #25304a;
@@ -61,19 +59,19 @@
   .example-window:has(.show-code :checked)::before {
     content: "deck.md";
     position: absolute;
-    top: 0;
+    bottom: 0;
     right: 1rem;
     color: #505d75;
     font: .94rem/52px ui-monospace, monospace;
   }
 }
-@container (max-width: 26rem) {
-  .example-switch { left: .75rem; gap: .85rem; font-size: .94rem; }
-  .example-switch svg { display: none; }
+@container (max-width: 360px) {
+  .example-switch { left: 6px; font-size: .875rem; }
+  .example-switch span { padding-inline: 7px; }
 }
 @media print {
-  .example-window { overflow: visible; border: 0; box-shadow: none; }
+  .example-window { overflow: visible; border: 0; }
   .example-switch { display: none; }
-  .example-window pre { min-height: 0; margin: 0 0 .75rem; }
+  .example-window pre { height: auto; overflow: visible; margin: 0 0 .75rem; }
   .example-preview { height: 56.25cqw; break-inside: avoid; }
 }
