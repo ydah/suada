@@ -1,0 +1,13 @@
+{
+  "version": "suada.trace/1",
+  "title": "1 + 2 をどう読むか",
+  "tokens": {"n1": "1", "op": "+", "n2": "2", "e1": "E(1)", "e2": "E(1+2)", "end": "$"},
+  "frames": [
+    {"id": "start",      "stack": [],                 "input": ["n1","op","n2","end"], "action": "最初の数値を見る"},
+    {"id": "shift-one",  "stack": ["n1"],             "input": ["op","n2","end"],      "action": "1 を shift"},
+    {"id": "reduce-one", "stack": ["e1"],             "input": ["op","n2","end"],      "action": "E → N で reduce"},
+    {"id": "shift-plus", "stack": ["e1","op"],        "input": ["n2","end"],           "action": "+ を shift"},
+    {"id": "shift-two",  "stack": ["e1","op","n2"],   "input": ["end"],                "action": "2 を shift"},
+    {"id": "reduce-sum", "stack": ["e2"],             "input": ["end"],                "action": "E → E + N で reduce"}
+  ]
+}

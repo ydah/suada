@@ -74,3 +74,23 @@ Set `.comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 1em }` in
 ````
 
 The signs indicate insertion (+), deletion (−), movement (↕), or replacement (~). Suada matches unchanged lines first, tracks unique moves, and highlights changed graphemes in paired replacements. Ambiguous repeated lines have no move identity. Line numbers, signs, and alignment gaps stay outside the code text. The existing 2,000-grapheme limit applies to each compared block. Use shorter ranges and repeat the pair with a new `focus` for successive steps.
+
+## Generate ordinary Markdown
+
+`suada trace INPUT --key parse -o parse.md` validates the Markdown before replacing the output file. The [example JSON](../lib/suada/examples/expr.json) records the state after every parser action. Token IDs stay stable when a token moves between input and stack. A frame has a unique `id`, ordered `stack` and `input` arrays, and a single-line `action`. Each token can appear once per frame. Use separate IDs for identical text. The converter validates structure and references. The producer remains responsible for the grammar and reductions.
+
+Optional `nodes` maps IDs to labels, `edges` lists parent-child ID pairs, and `focus` lists visible IDs to mark. Cycles, missing endpoints, and multiple parents stop generation. For example, a frame may contain the following fields in addition to its stack, input, ID and action.
+
+```json
+{
+  "nodes": {"sum": "+", "left": "E", "right": "E"},
+  "edges": [["sum", "left"], ["sum", "right"]],
+  "focus": ["right"]
+}
+```
+
+Use `--range 8-20` for a one-based subset or `--split 100` to start a new slide after every hundred frames. A slide supports up to 200 steps. Each new slide starts from the complete current state. With `--split 100`, event 101 is `#parse-2/1`. Use `deck.step_names` to look up each generated name. For the sample, `#parse/4` and `#parse/@shift-plus` both show the operator on the stack.
+
+Add `--map` to print a JSON list of the original event numbers, IDs and generated links. Keep this mapping with your local project files.
+
+The final Markdown reference definition holds a checksum. You can edit the generated deck as an ordinary source file. Regenerating over hand edits stops with SU0230. Generate to a separate file and compare the changes. Other SU0230 messages identify invalid input or a failing frame.

@@ -1,0 +1,39 @@
+module Suada
+  class Trace
+    NAME: Regexp
+    SIGNATURE: Regexp
+    @file: String
+    @key: String
+    @event: Integer?
+    @ids: Set[String]
+    @tokens: Hash[String, String]
+    @title: String
+    def self.write: (String, key: String, out: String, ?split: Integer?, ?range: String?, ?map: IO?) -> String
+    def initialize: (String, String) -> void
+    def write: (String, Integer?, String?, IO?) -> String
+    private
+    def read_frames: () -> untyped
+    def terminal: (untyped) -> Array[Hash[String | Symbol, String]]
+    def benchmark: (String) -> Array[Hash[String | Symbol, String]]
+    def fenced: (String, ?String?) -> String
+    def bounds: (String?, Integer) -> [Integer, Integer]
+    def validate: (String, Integer, Integer) -> void
+    def install: (String, String) -> void
+    def render: (untyped, String, Integer) -> String
+    def tree: (Hash[String, String], untyped, Array[String]) -> Array[String]
+    def keyed: (String, String, Array[String]) -> String
+    def labels: (untyped) -> Hash[String, String]
+    def literal: (untyped) -> String
+    def fail_at: (String) -> bot
+  end
+end
+
+class CSV
+  class MalformedCSVError < RuntimeError
+  end
+  def self.parse: (String, headers: true) -> untyped
+end
+
+module SuadaSumTrace
+  def self.parse: (String) -> Hash[String, untyped]
+end
