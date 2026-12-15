@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
+require "uri"
 require_relative "../attributes"
 
 module Suada
   class Parser
     module CodeAttributes
-      OPTIONS = { glyphs: :flag, k: :key, from: :key, flow: :flag, wipe: :string,
+      OPTIONS = { src: :string, range: :string, region: :key, dedent: :flag, cite: :string, compare: %w[before after],
+                  glyphs: :flag, k: :key, from: :key, flow: :flag, wipe: :string,
                   focus: :string, lines: :flag, diff: :flag, out: %w[fade sink none], in: %w[fade rise draw none], delay: 0..5000 }.freeze
 
       def self.parse(raw, path, line, fences = [])
@@ -18,10 +20,25 @@ module Suada
         allowed = OPTIONS.dup
         if language && fences.include?(language)
           allowed[:alt] = :string
-          allowed[:run] = :flag if language == "ruby"
+          allowed.merge!(run: :flag, recorded: :string) if language == "ruby"
         end
         allowed.default_proc = ->(_, key) { :string if /\Amark-[a-z0-9-]+\z/.match?(key) }
         attrs = Attributes.parse(body, allowed:, file: path, line:)
+        if attrs.keys.intersect?(%i[src range region dedent cite]) &&
+           (!attrs[:src] || attrs.slice(:range, :region).size != 1 || fences.include?(language))
+          raise BuildError.new(kind: :parse, code: "SU0220", file: path, line:, message: "invalid source excerpt",
+                               help: "use src with either range or region on a regular code fence, without run")
+        end
+        error(path, line, "recorded needs the run attribute") if attrs[:recorded] && !attrs[:run]
+        if (cite = attrs[:cite])
+          begin
+            url = URI.parse(cite)
+            error(path, line, "cite must be a public HTTPS URL") unless url.is_a?(URI::HTTPS) && url.host && !url.userinfo
+          rescue URI::InvalidURIError
+            error(path, line, "invalid cite URL")
+          end
+        end
+        error(path, line, "compare needs a regular code fence without diff") if attrs[:compare] && (attrs[:diff] || fences.include?(language))
         required = attrs.keys.find { |name| name.to_s.start_with?("mark-") || %i[from flow].include?(name) }
         if required && !attrs[:glyphs]
           raise BuildError.new(kind: :motion, file: path, line:, message: "#{required} needs the glyphs attribute",

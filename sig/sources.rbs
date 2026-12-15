@@ -1,0 +1,30 @@
+module Suada
+  class SourceResolver
+    type origin = Hash[String, untyped]
+    type cache = Hash[Integer, Parser::Slide]
+    MARKER: Regexp
+    SOURCE_OPTIONS: Array[Symbol]
+    @root: String
+    @files: Hash[String, String]
+    @unsaved: Hash[String, String]
+    @cache: cache
+    @sources: Hash[String, Array[String]]
+    @references: Hash[[String, Integer], origin]
+    def initialize: (String, ?Hash[String, String], ?Hash[String, String], ?cache) -> void
+    def resolve: (Deck::Parsed, ?errors: Diagnostics::_Errors) -> Deck::Parsed
+    def inputs: () -> Array[String]
+    def origins: (Array[Mapper::Frame], String) -> Array[origin]
+    private
+    def collect: (Array[origin], Mapper::Frame, String, String) -> void
+    def resolve_slide: (Parser::Slide, String) -> Parser::Slide
+    def resolve_part: (Fragment::block, String) -> Fragment::block
+                    | (Fragment::part, String) -> Fragment::part
+    def rebase: (String, String) -> String
+    def relative: (String) -> String
+    def excerpt: (Fragment::Code, String) -> Fragment::Code
+    def read: (String) -> Array[String]
+    def selection: (Array[String], settings) -> Array[Integer]
+    def region: (Array[String], String) -> Array[Integer]
+    def common_indent: (Array[String]) -> String
+  end
+end
