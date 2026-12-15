@@ -114,3 +114,75 @@
   background: color-mix(in srgb, #119789 18%, transparent);
   box-shadow: inset 0 -.08em #119789;
 }
+
+.suada-slide :is(.suada-chain, .suada-exclusions) > :is(ol, ul) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.suada-chain > :is(ol, ul) {
+  flex-direction: column;
+  gap: .85em;
+  font-size: clamp(1em, 1.5em, 76px);
+  min-height: 6em;
+}
+.suada-chain > :is(ol, ul) > li {
+  position: relative;
+  padding: .05em .45em;
+  line-height: 1.15;
+  border-radius: .18em;
+  font-variant-numeric: tabular-nums;
+}
+.suada-chain > :is(ol, ul) > li + li::before {
+  content: "↓";
+  position: absolute;
+  inset: auto 0 100%;
+  text-align: center;
+  font-size: .75em;
+  font-weight: 500;
+}
+.suada-chain [aria-current] {
+  background: #ffda70;
+  color: #20241f;
+  font-weight: 700;
+}
+.suada-chain [aria-current]::before { color: var(--suada-foreground, #20241f); }
+.suada-exclusions > :is(ol, ul) {
+  flex-wrap: wrap;
+  gap: 1em;
+  min-height: 4em;
+  font-size: 1.35em;
+  font-weight: 650;
+}
+.suada-exclusions del { text-decoration: line-through #e45247 .11em; }
+.suada-code-wall {
+  display: grid;
+  align-items: center;
+  min-height: 6em;
+  isolation: isolate;
+  overflow-wrap: anywhere;
+}
+.suada-code-wall > :is(pre, p) { grid-area: 1 / 1; margin: 0; }
+.suada-code-wall > pre {
+  justify-self: center;
+  max-width: 100%;
+  line-height: 1.28;
+  font-size: clamp(.78em, 1.1em, 54px);
+  opacity: .58;
+  min-width: 0;
+}
+.suada-code-wall > p {
+  z-index: 1;
+  justify-self: center;
+  text-align: center;
+  padding: .27em .65em;
+  border: 2px solid currentColor;
+  border-radius: .24em;
+  box-shadow: .12em .12em 0 currentColor;
+  background: var(--suada-background, #faf9f5);
+  font-size: 1.28em;
+  font-weight: 750;
+}

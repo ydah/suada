@@ -54,6 +54,20 @@ RSpec.describe "standard components" do
     expect(render("steps", list).at_css("[aria-current]")).to be_nil
   end
 
+  it "tracks an intermediate result and marks excluded choices without losing inline formatting" do
+    chain = render("chain active=middle", "1. A\n2. [B]{k=middle}\n3. C")
+    expect(chain.at_css('[aria-current="step"] [data-k="middle"]').text).to eq("B")
+    exclusions = render("exclusions", "- **Loops**\n- `goto`")
+    expect(exclusions.css("li > del").map(&:text)).to eq(%w[Loops goto])
+    expect(exclusions.at_css("del code").text).to eq("goto")
+  end
+
+  it "places the takeaway over escaped code" do
+    wall = render("code-wall", "~~~html\n<b>text</b>\n~~~\n\n**Render once**")
+    expect(wall.at_css("pre").text.strip).to eq("<b>text</b>")
+    expect(wall.at_css("pre + p strong").text).to eq("Render once")
+  end
+
   it "supports an optional QR image alongside a reference list" do
     deck = compile(<<~MARKDOWN)
       ---
@@ -76,6 +90,9 @@ RSpec.describe "standard components" do
   it "reports invalid shapes and missing or ambiguous active items at the opening fence" do
     {
       "compare" => "## Only one\n\ntext",
+      "chain active=4" => "- A\n- B",
+      "exclusions" => "no list",
+      "code-wall" => "only a caption",
       "metric" => "",
       "hero" => "",
       "transform" => "input\n\noutput",

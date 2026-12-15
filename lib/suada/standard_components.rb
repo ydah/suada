@@ -2,15 +2,15 @@
 
 module Suada
   module StandardComponents
-    NAMES = %w[compare metric timeline references hero transform pipeline steps].freeze
+    NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall].freeze
 
     def self.render(part, frame, path, rendered)
       invalid = lambda do |help|
         raise BuildError.for_frame(frame, path, :accepts, part.line, "invalid content for '#{part.name}'", help)
       end
       active = part.active
-      if active && !%w[pipeline steps].include?(part.name)
-        invalid.call("use active only on a pipeline or steps list")
+      if active && !%w[pipeline steps chain].include?(part.name)
+        invalid.call("use active only on a pipeline, steps list or chain")
       end
 
       kinds = part.children.map(&:kind)
@@ -31,7 +31,15 @@ module Suada
       when "transform"
         invalid.call("write three blocks for the input, operation and output") unless kinds.size == 3
         body = rendered.map { |html| "<div>#{html}</div>" }.join
-      when "timeline", "pipeline", "steps"
+      when "code-wall"
+        invalid.call("write one code block followed by a short caption") unless kinds == %i[code paragraph]
+      when "exclusions"
+        invalid.call("write one flat list of excluded choices") unless kinds == [:list]
+        list = Nokogiri::HTML5.fragment(body)
+        invalid.call("use a flat list") if list.at_css("li li")
+        list.css("li").each { |item| item.inner_html = "<del>#{item.inner_html}</del>" }
+        body = list.to_html
+      when "timeline", "pipeline", "steps", "chain"
         invalid.call("write one Markdown list") unless kinds == [:list]
         if active
           list = Nokogiri::HTML5.fragment(body)

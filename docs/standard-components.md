@@ -147,3 +147,59 @@ A numbered outline shows the current task in context. Use the same `active` opti
 3. Extract
 :::
 ```
+
+## Chain
+
+Show intermediate results in order, with an arrow between each pair. Set `active` by label, key or position. Moving the highlight between steps keeps the other values in place.
+
+```markdown
+# Fold constants
+
+::: {use=chain active=2}
+1. `2 + 3 × 4`
+2. `2 + 12`
+3. `14`
+:::
+
++++ {carry}
+
+::: {use=chain active=3}
+1. `2 + 3 × 4`
+2. `2 + 12`
+3. `14`
+:::
+```
+
+## Exclusions
+
+List the choices you ruled out. Each item in the flat list gets a strike through it. State the restriction in the title so it also makes sense when read aloud.
+
+```markdown
+# No extra tools
+
+::: {use=exclusions}
+- Scripts
+- Plugins
+- APIs
+:::
+```
+
+## Code wall
+
+Place a short takeaway over a code sample. Use this when the audience only needs the conclusion. To explain individual lines, use a [code block](components.md) instead.
+
+```markdown
+# Sales by day
+
+::: {use=code-wall}
+~~~sql
+SELECT day, SUM(total) AS sales
+FROM orders WHERE paid = TRUE
+AND created_at >= '2026-01-01'
+GROUP BY day HAVING SUM(total)>0
+ORDER BY day DESC LIMIT 30
+~~~
+
+One query.
+:::
+```
