@@ -1,0 +1,92 @@
+module Suada
+  type stage_data = Hash[String, untyped]
+  module StageTransport
+    def self.serve: (StageSession, WEBrick::HTTPRequest, WEBrick::HTTPResponse, controller: bool, ?seat: String) -> void
+  end
+
+  class RunStore
+    FILES: Array[String]
+    @meta: stage_data
+    @parent: String
+    @dir: String
+    @root: String
+    @log_failed: bool?
+    attr_reader id: String
+    attr_reader warning: String?
+    attr_reader saved_at: Integer?
+    def initialize: (Deck::Rendered, String?) -> void
+    def start: (Deck::Rendered, String, Integer?, bool) -> void
+    def restore: () -> stage_data
+    def reconcile: (Integer) -> void
+    def save: (stage_data, stage_data?, checkpoint: bool, ?complete: bool) -> void
+    def history: () -> Array[stage_data]
+    def statistics: (String) -> stage_data
+    def delete: (String) -> void
+    private
+    def directory: (String) -> String
+    def read: (String, String) -> stage_data?
+    def atomic_write: (String, stage_data) -> void
+  end
+
+  class StagePlan
+    attr_reader routes: Hash[String, Array[String]]
+    attr_reader titles: Hash[String, String]
+    attr_reader budgets: Hash[String, Hash[String, Integer?]]
+    @slides: Hash[String, Renderer::Slide]
+    @index: Hash[String, Integer]
+    @sections: Array[Manifest::section]
+    def initialize: (Deck::Rendered) -> void
+    def position: (String, ?Integer) -> stage_data
+    def resolve: (stage_data, String, String) -> stage_data?
+    def direction: (stage_data, stage_data) -> Integer
+    def delay: (stage_data) -> Integer?
+    def section: (String) -> String?
+    def section_budget: (String) -> Array[Integer]
+    def remaining: (String, String?, stage_data, stage_data) -> Integer?
+  end
+
+  class StageSession
+    VERSION: String
+    EMPTY: stage_data
+    @deck: Deck::Rendered
+    @plan: StagePlan
+    @store: RunStore
+    @clock: ^() -> Integer
+    @lock: Mutex
+    @commands: Set[String]
+    @operator: String?
+    @cue: String?
+    @follow: Deck::Rendered?
+    @shared_position: stage_data?
+    @epoch: String
+    @overlay: stage_data
+    @direction: Integer
+    @recoverable: bool
+    @record: bool
+    @saved: Integer
+    @names: Hash[String, Hash[String, Integer]]
+    @state: stage_data
+    @statistics: stage_data
+    @since: Integer?
+    @auto: Integer?
+    def initialize: (Deck::Rendered, ?route: String?, ?record_run: bool, ?recoverable: bool, ?resume: String?, ?limit: String?, ?from: String?, ?clock: ^() -> Integer) -> void
+    def snapshot: (?controller: bool) -> stage_data
+    def share: (bool, Deck::Rendered?) -> void
+    def timing: (?String?) -> stage_data
+    def shared_position: () -> stage_data?
+    def command: (stage_data, ?seat: String) -> stage_data
+    def history: () -> Array[stage_data]
+    private
+    def update_follow: () -> void
+    def restore: (String?) -> void
+    def tick: () -> void
+    def view: (bool) -> stage_data
+    def apply: (stage_data) -> void
+    def reset: () -> void
+    def advance: (String, String) -> void
+    def move: (stage_data, String) -> void
+    def schedule: () -> void
+    def commit: (String, String) -> void
+    def validated_overlay: (untyped) -> stage_data
+  end
+end
