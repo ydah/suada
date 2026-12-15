@@ -166,7 +166,8 @@ RSpec.describe "rehearsal and recovery in Chrome" do
         eventually { audience.evaluate("location.hash") == "#intro" }
         audience.keyboard.type(:right)
         eventually { page.evaluate("location.hash") == "#intro/@question" }
-        page.at_css("#stage-controls summary").click
+        page.evaluate("document.querySelector('#stage-controls > summary').click()")
+        eventually { page.evaluate("document.querySelector('#stage-controls').open") }
         expect(page.at_css("#agenda").text).to include("unmeasured")
         page.at_css("#find-slide").focus
         page.keyboard.type("associative")
@@ -185,10 +186,10 @@ RSpec.describe "rehearsal and recovery in Chrome" do
             };
           })()
         JS
-        page.at_css("#detour").click
+        page.evaluate("document.querySelector('#detour').click()")
         eventually { audience.evaluate("window.dropped") }
         eventually { audience.evaluate("location.hash") == "#detail" }
-        page.at_css("#return").click
+        page.evaluate("document.querySelector('#return').click()")
         eventually { audience.evaluate("location.hash") == "#intro/@question" }
       end
       id = Dir.children(File.join(dir, ".suada", "runs")).first
@@ -200,9 +201,10 @@ RSpec.describe "rehearsal and recovery in Chrome" do
         eventually { page.at_css("#project") }
         page.evaluate("document.querySelector('#project').click()")
         eventually { !audience.evaluate("document.querySelector('#stage').classList.contains('blackout')") }
-        page.at_css("#stage-controls summary").click
+        page.evaluate("document.querySelector('#stage-controls > summary').click()")
+        eventually { page.evaluate("document.querySelector('#stage-controls').open") }
         page.evaluate("document.querySelector('#route').value='short'")
-        page.at_css("#adopt").click
+        page.evaluate("document.querySelector('#adopt').click()")
         eventually { page.evaluate("document.querySelector('#next .suada-host').dataset.slideKey") == "close" }
         expect(audience.evaluate("location.hash")).to eq("#intro/@question")
         page.at_css('[data-to="next"]').click
