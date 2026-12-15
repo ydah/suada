@@ -7,7 +7,7 @@ require_relative "../planned_time"
 module Suada
   class Parser
     module PageSettings
-      KEYS = %w[key layout section time skip draft transition variant background].freeze
+      KEYS = %w[key first_step layout section time skip draft transition variant background].freeze
 
       def self.parse(comment, file, line, transitions = Attributes::TRANSITIONS)
         fields = JSON.parse(comment)
@@ -15,6 +15,7 @@ module Suada
         error(file, line, "unknown page setting '#{invalid.first}'") unless invalid.empty?
         fields.each do |name, value|
           valid = case name
+                  when "first_step" then value.is_a?(String) && /\A[a-z][a-z0-9-]*\z/.match?(value)
                   when "key", "variant" then value.is_a?(String) && Attributes::KEY.match?(value)
                   when "transition" then transitions.include?(value)
                   when "section", "layout", "background" then value.is_a?(String) && !value.strip.empty?
