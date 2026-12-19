@@ -1,21 +1,14 @@
 <h1 align="center">
-  <a href="https://ydah.github.io/suada/"><img src="docs/images/suada.svg" width="58" alt=""><br>Suada</a>
+  <a href="https://ydah.github.io/suada/"><img src="docs/images/suada.svg" width="80" alt=""></a><br>
+  suada
 </h1>
 
 <p align="center"><strong>Write slides in Markdown, shape them with HTML and CSS, and reveal them one step at a time.</strong></p>
 
 <p align="center">
   <a href="https://rubygems.org/gems/suada"><img src="https://img.shields.io/gem/v/suada?style=flat-square&amp;label=gem&amp;color=319e8c&amp;logo=rubygems&amp;logoColor=white" alt="RubyGems version"></a>
-  <a href="https://rubygems.org/gems/suada"><img src="https://img.shields.io/gem/dt/suada?style=flat-square&amp;label=downloads&amp;color=4d69af" alt="Total RubyGems downloads"></a>
   <a href="suada.gemspec"><img src="https://img.shields.io/badge/Ruby-3.4%2B-cc342d?style=flat-square&amp;logo=ruby&amp;logoColor=white" alt="Ruby &gt;= 3.4"></a>
   <a href="https://github.com/ydah/suada/actions/workflows/main.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/suada/main.yml?style=flat-square&amp;branch=main&amp;label=CI" alt="CI status"></a>
-  <a href="LICENSE.txt"><img src="https://img.shields.io/badge/license-MIT-356aa0?style=flat-square" alt="MIT license"></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/ydah/suada/actions/workflows/codeql.yml"><img src="https://img.shields.io/github/actions/workflow/status/ydah/suada/codeql.yml?style=flat-square&amp;branch=main&amp;label=CodeQL" alt="CodeQL status"></a>
-  <a href="https://ydah.github.io/suada/reference/"><img src="https://img.shields.io/badge/documentation-reference-317a66?style=flat-square" alt="Documentation"></a>
-  <a href="https://github.com/ydah/suada/issues"><img src="https://img.shields.io/github/issues/ydah/suada?style=flat-square&amp;label=issues" alt="Open issues"></a>
 </p>
 
 <p align="center">
