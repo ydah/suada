@@ -18,7 +18,7 @@ Gem::Specification.new do |spec|
   spec.files = Dir["lib/**/*", "exe/*", "sig/**/*.rbs", "README.md", "LICENSE.txt", "docs/*.md", "docs/images/suada.svg", "llms.txt"].select { |f| File.file?(f) }.sort
   spec.bindir = "exe"
   spec.executables = ["suada"]
-  spec.add_dependency "commonmarker", "~> 2.10"
+  spec.add_dependency "commonmarker", ">= 2.10", "< 4.0"
   spec.add_dependency "crass", "~> 1.0", ">= 1.0.8"
   spec.add_dependency "nokogiri", "~> 1.19"
   spec.add_dependency "rouge", "~> 5.1"
