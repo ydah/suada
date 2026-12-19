@@ -3,7 +3,7 @@
 source "https://rubygems.org"
 gemspec
 
-gem "ferrum", "~> 0.21"
+gem "ferrum", "~> 1.0"
 gem "rake", "~> 13.4"
 gem "rbs", "~> 4.3"
 gem "rspec", "~> 3.13"
