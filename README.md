@@ -1,5 +1,5 @@
 <h1 align="center">
-  <a href="https://ydah.github.io/suada/"><img src="docs/images/suada.svg" width="80" alt=""></a><br>
+  <a href="https://ydah.github.io/suada/"><img src="docs/images/suada.svg" width="58" alt=""></a><br>
   suada
 </h1>
 
