@@ -114,7 +114,7 @@ module Suada
       end
 
       def automatic_units(root)
-        candidates = root.css("h1,h2,h3,h4,h5,h6,p,li,blockquote,table,pre,img,span[class],[data-suada-line]")
+        candidates = root.css("h1,h2,h3,h4,h5,h6,p,li,blockquote,.markdown-alert,table,pre,img,span[class],[data-suada-line]")
         # The candidates arrive in document order. Once selected, an outer item moves its entire subtree.
         # @type var selected: Set[_Node]
         selected = Set.new

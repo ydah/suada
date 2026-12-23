@@ -194,6 +194,7 @@ module Suada
         css_files = checked.resolver.files(:css)
         css = Theme.build(css_files, checked.slides, checked.layouts, keys, tones.to_a, fonts: checked.resolver.font_urls, stylesheets:)
         css += "\n#{CodeComparison::STYLE}" if slides.any? { |slide| slide.include?(' data-compare="') }
+        css += "\n" + File.read(File.join(__dir__ || raise, "styles", "alerts.css")) if slides.any? { |slide| slide.include?('class="markdown-alert ') }
         components = checked.slides.flat_map(&:component_layouts).map(&:file)
         Components::STYLES.each_key do |name|
           next unless slides.any? { |slide| slide.include?(%( data-suada-style="#{name}")) }

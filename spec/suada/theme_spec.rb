@@ -21,6 +21,19 @@ RSpec.describe Suada::Theme do
     file
   end
 
+  it "styles alerts only in decks that use them and reports the slide line inside one" do
+    expect(Suada.compile(@deck).css).not_to include("markdown-alert")
+    File.write(@deck, "# A\n\n> [!WARNING] Back <up>\n> Keep [this]{k=copy}.\n\n> [!OTHER]\n> plain\n")
+    deck = Suada.compile(@deck)
+    body = Nokogiri::HTML5.fragment(deck.slides.first.html).at_css(".slot-body")
+    expect(body.at_css(".markdown-alert-warning > .markdown-alert-title").text).to eq("Back <up>")
+    expect(body.at_css(".markdown-alert [data-k=copy]").text).to eq("this")
+    expect(body.at_css("blockquote").text.strip).to eq("[!OTHER]\nplain")
+    expect(deck.css).to include(":where(.markdown-alert)")
+    File.write(@deck, "# A\n\n> [!TIP]\n> <b>raw</b>\n")
+    expect { Suada.compile(@deck) }.to raise_error(Suada::BuildError) { |error| expect([error.code, error.line]).to eq(["SU0210", 4]) }
+  end
+
   it "keeps nested selectors scoped through layers, containers and selector lists" do
     css = <<~CSS
       @layer demo {

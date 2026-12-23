@@ -1,0 +1,15 @@
+:where(.markdown-alert) {
+  --alert: #2f7de1;
+  margin-block: .8em;
+  padding: .6em .9em;
+  border-inline-start: .22em solid var(--alert);
+  border-radius: .2em;
+  background: color-mix(in srgb, var(--alert) 12%, transparent);
+}
+:where(.markdown-alert-tip) { --alert: #1f9d55; }
+:where(.markdown-alert-important) { --alert: #8b5cf6; }
+:where(.markdown-alert-warning) { --alert: #c98a04; }
+:where(.markdown-alert-caution) { --alert: #dc3f3f; }
+:where(.markdown-alert > *) { margin-block: 0 .4em; }
+:where(.markdown-alert > :last-child) { margin-block-end: 0; }
+:where(.markdown-alert-title) { font-weight: 700; color: color-mix(in srgb, var(--alert) 65%, currentColor); }

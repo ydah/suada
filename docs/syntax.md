@@ -30,7 +30,7 @@ Frontmatter starts and ends with a line containing `---`. The opening delimiter 
 
 ## Slides and steps
 
-A top-level Markdown thematic break starts a new slide. Use `---` on its own line with blank lines around it. A Setext underline stays part of its heading. Top-level slide content supports headings, paragraphs, lists, block quotes, tables, code blocks, standalone images and media, and footnotes. Raw HTML is unsupported in deck Markdown.
+A top-level Markdown thematic break starts a new slide. Use `---` on its own line with blank lines around it. A Setext underline stays part of its heading. Top-level slide content supports headings, paragraphs, lists, block quotes, [alerts](#alerts), tables, code blocks, standalone images and media, and footnotes. Raw HTML is unsupported in deck Markdown.
 
 Use one standalone HTML comment containing a JSON object to configure a slide. Put the comment in the first step, outside slot and callout groups.
 
@@ -72,6 +72,17 @@ The following is the complete [steps fixture](../spec/fixtures/decks/steps/deck.
 - Start with 2.
 - Add 3.
 ```
+
+## Alerts
+
+Start a block quote with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` to show it as a colored box. Text after the marker replaces the default title.
+
+```markdown
+> [!WARNING] Before you start
+> Back up the database.
+```
+
+An alert goes wherever a block quote is accepted. Your CSS can restyle it through the `markdown-alert`, `markdown-alert-warning` and `markdown-alert-title` classes. Set `--alert` to change the accent color.
 
 ## Layout contracts
 

@@ -23,7 +23,7 @@ module Suada
       def notes = speaker_notes.map(&:text).join("\n\n")
     end
     CachedSlide = Data.define(:offset, :text, :slide)
-    EXTENSIONS = { header_ids: nil, table: true, autolink: true, strikethrough: true, footnotes: true, math_dollars: true }.freeze
+    EXTENSIONS = { header_ids: nil, table: true, autolink: true, strikethrough: true, footnotes: true, math_dollars: true, alerts: true }.freeze
 
     attr_reader :plugins, :moved
 

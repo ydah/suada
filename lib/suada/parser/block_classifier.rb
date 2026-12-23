@@ -10,7 +10,7 @@ module Suada
   class Parser
     class BlockClassifier
       BLOCKS = { paragraph: Fragment::Paragraph, list: Fragment::List, block_quote: Fragment::Blockquote,
-                 table: Fragment::Table }.freeze
+                 alert: Fragment::Blockquote, table: Fragment::Table }.freeze
       NO_HIGHLIGHTER = { syntax_highlighter: nil }.freeze
       IMAGE_OPTIONS = { width: :string, height: :string, fit: %w[contain cover fill none scale-down] }.freeze
       MEDIA_OPTIONS = { play: :flag, captions: :string, lang: :string, poster: :string }.freeze
@@ -58,7 +58,7 @@ module Suada
         else
           klass = BLOCKS[node.type]
           error(line, "unsupported Markdown construct '#{node.type}'", RAW_HELP) unless klass
-          html = if %i[list block_quote].include?(node.type) && node.walk.any? { |child| child.type == :code_block }
+          html = if %i[list block_quote alert].include?(node.type) && node.walk.any? { |child| child.type == :code_block }
                    node.to_html(options: @options)
                  else
                    node.to_html(options: @options, plugins: NO_HIGHLIGHTER)
