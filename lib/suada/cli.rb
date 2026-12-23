@@ -64,7 +64,9 @@ module Suada
       raise UsageError, "mcp takes --root DIRECTORY" if cmd == "mcp" && !args.empty?
       raise UsageError, "#{cmd} takes no arguments" if %w[doctor lsp].include?(cmd) && !args.empty?
 
-      run(cmd, args.first || "deck.md", options, delegated)
+      path = args.first || "deck.md"
+      path = File.join(path, "deck.md") if COMMANDS.fetch(cmd).include?("[DECK]") && File.directory?(path)
+      run(cmd, path, options, delegated)
     rescue BuildError => e
       $stderr.puts diagnostic_output(e, options, color: !!color)
       1
@@ -435,6 +437,8 @@ module Suada
       changed = (old.keys | placements.keys).select { |key| old[key] != placements[key] }
       changed.each { |key| puts "#{key}: #{old[key] || '(none)'} -> #{placements[key] || '(none)'}" }
       changed.empty? ? 0 : 1
+    rescue Errno::ENOENT
+      raise UsageError, "no layout snapshot to compare with\nrun suada layouts --snapshot first"
     rescue SystemCallError, JSON::ParserError => e
       raise UsageError, "cannot use layout snapshot: #{e.message}"
     end

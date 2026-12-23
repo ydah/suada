@@ -97,6 +97,7 @@ RSpec.describe "remote presentation startup" do
     Dir.mktmpdir do |dir|
       allow(WEBrick::HTTPServer).to receive(:new) { |config| throw :bound, config.fetch(:BindAddress) }
       path = File.join(dir, "deck.md")
+      File.write(path, "# A\n")
       [
         [[:present, false], "127.0.0.1"],
         [[:preview, true], "127.0.0.1"],

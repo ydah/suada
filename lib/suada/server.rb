@@ -83,6 +83,7 @@ module Suada
     end
 
     def run(port, open_browser)
+      Source.read(@path) unless File.file?(@path) # Report a mistyped path now instead of waiting for the file.
       parent = File.join(File.dirname(@path), ".suada")
       cache = File.join(parent, "#{@mode}-cache")
       [parent, cache].each do |dir|

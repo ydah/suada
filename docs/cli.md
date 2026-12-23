@@ -2,7 +2,7 @@
 
 Run `suada help` for the installed command list. In a Bundler project, prefix commands with `bundle exec`. The examples that use editions assume the [parser talk](editions.md) with `stage` and `web` defined in `suada.yml`.
 
-`[DECK]` is an optional path to a UTF-8 Markdown file. It defaults to `deck.md` in the working directory. Brackets denote optional arguments. Replace uppercase words with values. Input and output arguments are file or directory paths. Only the protocol servers read requests from stdin. A delegated publish command inherits the terminal streams.
+`[DECK]` is an optional path to a UTF-8 Markdown file. It defaults to `deck.md` in the working directory. A directory selects the `deck.md` inside it. Brackets denote optional arguments. Replace uppercase words with values. Input and output arguments are file or directory paths. Only the protocol servers read requests from stdin. A delegated publish command inherits the terminal streams.
 
 | Shared option | Applies to | Effect |
 | --- | --- | --- |

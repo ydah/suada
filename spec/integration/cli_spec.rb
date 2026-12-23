@@ -114,6 +114,15 @@ RSpec.describe "suada CLI" do
     end
   end
 
+  it "opens deck.md in a directory and reports a missing deck without starting a preview" do
+    File.write(File.join(@dir, "deck.md"), "# A\n")
+    expect(cli("check", @dir)).to match(["", "", have_attributes(exitstatus: 0)])
+    Dir.mkdir(File.join(@dir, "empty"))
+    expect(cli("preview", "--no-open", "empty").values_at(1, 2).then { |error, status| [error.lines.first, status.exitstatus] })
+      .to eq(["error: empty/deck.md: No such file or directory\n", 1])
+    expect(Dir.children(File.join(@dir, "empty"))).to be_empty
+  end
+
   it "reports a port that is already in use" do
     File.write(File.join(@dir, "deck.md"), "# A\n")
     TCPServer.open("127.0.0.1", 0) do |other|
@@ -206,6 +215,7 @@ RSpec.describe "suada CLI" do
     markup = '<section data-priority="%s"><slot name="title" accepts="inline" arity="1"></slot></section>'
     File.write(File.join(layouts, "original.html"), format(markup, 0))
     File.write(File.join(layouts, "alternative.html"), format(markup, -1))
+    expect(cli("layouts", "--diff").values_at(1, 2)).to match([/run suada layouts --snapshot first/, have_attributes(exitstatus: 2)])
     expect(cli("layouts", "--snapshot").last.exitstatus).to eq(0)
     expect(cli("layouts", "--diff").last.exitstatus).to eq(0)
 

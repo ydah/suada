@@ -122,6 +122,7 @@ RSpec.describe Suada::Server do
       target = File.join(dir, "target")
       Dir.mkdir(target)
       File.symlink(target, File.join(dir, ".suada"))
+      File.write(File.join(dir, "deck.md"), "# A\n")
       expect {
         described_class.run(File.join(dir, "deck.md"), mode: :preview, open_browser: false)
       }.to raise_error(Suada::UsageError, /symbolic link/)
