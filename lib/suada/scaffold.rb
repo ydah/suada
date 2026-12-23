@@ -18,7 +18,7 @@ module Suada
       File.write(File.join(path, "deck.md"), "---\ntheme: #{theme}\n---\n#{markdown}")
       File.write(File.join(path, ".gitignore"), "dist/\n.suada/\n")
     rescue SystemCallError => e
-      raise UsageError, e.message
+      raise UsageError, "cannot create #{path}: #{Hint.system(e)}"
     end
   end
 end

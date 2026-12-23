@@ -25,6 +25,8 @@ module Suada
         yield file.path
         File.rename(file.path, target)
       end
+    rescue SystemCallError => e
+      raise BuildError.new(kind: :asset, message: Hint.system(e), file: target, help: "choose a writable output file")
     end
 
     def self.each_image(deck, path, steps: "last", format: "png")
@@ -366,6 +368,9 @@ module Suada
         Ferrum::Browser.new(window_size: [width, height], browser_options: options)
       rescue Ferrum::BinaryNotFoundError => e
         raise UsageError, "install Chrome for exporting and linting: #{e.message}"
+      rescue Ferrum::ProcessTimeoutError, SystemCallError => e
+        reason = e.is_a?(SystemCallError) ? Hint.system(e) : e.message
+        raise UsageError, "could not start Chrome. Check BROWSER_PATH or run suada doctor. #{reason}"
       end
     end
   end

@@ -25,7 +25,7 @@ module Suada
                    "steps" => deck.slides.to_h { |s| [s.key, s.steps.map { |step| Digest::SHA256.hexdigest(step.html) }] })
       atomic_write("meta.json", @meta)
     rescue SystemCallError => e
-      raise UsageError, "Cannot create run #{@id}: #{e.message}"
+      raise UsageError, "Cannot create run #{@id}: #{Hint.system(e)}"
     end
 
     def restore

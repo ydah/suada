@@ -29,7 +29,7 @@ module Suada
         restore(route)
       else
         keys = @plan.routes[@state["route"]]
-        raise UsageError, "Unknown route #{@state["route"]}" unless keys
+        raise UsageError, "Unknown route #{@state["route"]}\n#{Hint.near(@state["route"], @plan.routes.keys, "")}".strip unless keys
         raise UsageError, "--from must name a slide on the route" if from && !keys.include?(from)
         raise UsageError, "Use a positive --limit, e.g. 5m" if limit && !PlannedTime.parse(limit).to_i.positive?
 

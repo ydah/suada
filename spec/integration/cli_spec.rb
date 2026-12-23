@@ -66,6 +66,17 @@ RSpec.describe "suada CLI" do
     expect(error).to start_with("error: deck.md:3, slide 1 ('a'), step 1: No such file or directory: 'nope.png'\n")
   end
 
+  it "reports an unusable output or browser as a diagnostic, not as a crash" do
+    File.write(File.join(@dir, "deck.md"), "# A\n")
+    File.write(File.join(@dir, "file"), "")
+    expect(cli("build", "-o", "file/out")[1]).to eq("error: file/out: File exists\n help: choose a writable output directory\n")
+    expect(cli("new", "file/talk").values_at(1, 2).then { |error, status| [error.lines.first, status.exitstatus] }).to eq(["cannot create file/talk: Not a directory\n", 2])
+    env = { "BROWSER_PATH" => File.join(@dir, "missing") }
+    _, error, status = Open3.capture3(env, RbConfig.ruby, File.expand_path("../../exe/suada", __dir__), "export", "pdf", "-o", "a.pdf", chdir: @dir)
+    expect([error, status.exitstatus]).to match([/\Acould not start Chrome\. Check BROWSER_PATH/, 2])
+    expect { Suada::BrowserOutput.save_file(File.join(@dir, "file", "a.pdf")) { nil } }.to raise_error(Suada::BuildError, "File exists")
+  end
+
   it "accepts a diagnostic code in lowercase or without its prefix" do
     expect(%w[SU0210 su0210 0210].map { |code| cli("explain", code).first }.uniq).to match([start_with("SU0210\n")])
   end

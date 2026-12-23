@@ -51,7 +51,7 @@ module Suada
       if cmd == "export"
         format = args.shift
         unless format && Plugins::NAME.match?(format)
-          raise UsageError, "choose an export format: pdf, png, webp, pptx, handout, or video"
+          raise UsageError, "choose an export format: #{EXPORTS.join(', ')}"
         end
         options[:export] = format
       end
@@ -348,6 +348,8 @@ module Suada
         deck.plugins.run(:backend, kind, { rendered: deck, model: Model.from_rendered(deck), out:, options: opts })
       end
       0
+    rescue SystemCallError => e
+      raise BuildError.new(kind: :asset, message: Hint.system(e), file: opts[:out], help: "choose a writable output path")
     end
 
     def self.warn_unselected(deck)

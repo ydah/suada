@@ -87,7 +87,7 @@ module Suada
                           .sub(%r{<script type="module">.*?</script>}m) { outline + script }
         save(path, html)
       rescue SystemCallError => e
-        raise BuildError.new(kind: :asset, message: e.message, file: path, help: "check the input assets and output path")
+        raise BuildError.new(kind: :asset, message: Hint.system(e), file: path, help: "check the input assets and output path")
       end
 
       def self.data_uri(mime, bytes) = "data:#{mime};base64,#{[bytes].pack('m0')}"
@@ -204,7 +204,7 @@ module Suada
           end
         end
       rescue SystemCallError => e
-        raise BuildError.new(kind: :asset, message: e.message, file: path, help: "choose a writable output file")
+        raise BuildError.new(kind: :asset, message: Hint.system(e), file: path, help: "choose a writable output file")
       end
 
       private_class_method :data_uri, :section, :sections, :document

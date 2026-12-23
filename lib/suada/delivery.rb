@@ -77,7 +77,7 @@ module Suada
         File.rename(stage, out)
       end
     rescue SystemCallError => e
-      raise BuildError.new(kind: :asset, message: e.message, file: out, help: "choose a writable new output directory")
+      raise BuildError.new(kind: :asset, message: Hint.system(e), file: out, help: "choose a writable new output directory")
     end
   end
 end

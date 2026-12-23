@@ -55,7 +55,7 @@ module Suada
         end
         Result.new(path, rendered.slides.size)
       rescue SystemCallError => e
-        raise BuildError.new(kind: :asset, message: e.message, file: path.to_s, help: "choose a writable output directory")
+        raise BuildError.new(kind: :asset, message: Hint.system(e), file: path.to_s, help: "choose a writable output directory")
       end
 
       def self.install(stage, path, record)
