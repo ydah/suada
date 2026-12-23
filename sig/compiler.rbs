@@ -161,6 +161,9 @@ module Suada
       @edits: Array[[Integer, Integer, String]]
       @line_ends: Array[Integer]
 
+      self.@parsed: Hash[String, [String, Array[Crass::node]]]
+
+      def self.parse: (String, String) -> Array[Crass::node]
       def initialize: (String, Hash[String, Array[Mapper::Frame]], Array[String], Hash[String, Array[String]], Array[String], Hash[String, String]) -> void
       def build: (?String?) -> String
       private
@@ -200,14 +203,15 @@ module Suada
       attr_reader key: String
       attr_reader number: Integer
       attr_reader index: Integer
-      attr_reader html: String
       attr_reader speaker_notes: Array[Parser::Note]
       attr_reader settings: settings
       attr_reader steps: Array[Step]
       attr_reader title: String
       attr_reader layout: String
       def notes: () -> String
-      def self.new: (String, Integer, Integer, String, Array[Parser::Note], settings, String, String, Array[Step]) -> Slide
+      def html: () -> String
+      def include?: (String) -> bool
+      def self.new: (String, Integer, Integer, Array[Parser::Note], settings, String, String, Array[Step]) -> Slide
     end
 
     def self?.deck_bindings: (Deck::Checked) -> Bindings?

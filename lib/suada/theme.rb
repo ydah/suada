@@ -16,6 +16,16 @@ module Suada
       ATTRIBUTES = %w[slide-key empty-slots step k tone variant].freeze
       GROUP_RULES = %w[media supports layer container scope starting-style document].freeze
 
+      @parsed = {} #: Hash[String, [String, Array[Crass::node]]]
+
+      # Most edits change slides, not styles. Keep one parse per file.
+      def self.parse(path, css)
+        saved, nodes = @parsed[path]
+        return nodes if nodes && saved == css
+
+        Crass::Parser.new(css).parse_component_values.tap { |parsed| @parsed[path] = [css.dup, parsed] }
+      end
+
       def initialize(path, by_key, slots, keys, tones, fonts)
         @path, @by_key, @slots, @keys, @tones, @fonts = path, by_key, slots, keys, tones, fonts
         @edits = []
@@ -28,7 +38,7 @@ module Suada
         css = original.gsub(/\r\n|[\r\f]/, "\n")
         offset = 0
         css.each_line { |line| @line_ends << (offset += line.size) }
-        rules(Crass::Parser.new(css).parse_component_values, nil)
+        rules(self.class.parse(@path, css), nil)
         return original if @edits.empty?
 
         @edits.reverse_each { |start, finish, url| css[start...finish] = %(url("#{url}")) }

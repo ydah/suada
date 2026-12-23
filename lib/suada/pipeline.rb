@@ -179,10 +179,10 @@ module Suada
         raise BuildErrors.new(errors.errors) unless errors.errors.empty?
         css_files = checked.resolver.files(:css)
         css = Theme.build(css_files, checked.slides, checked.layouts, keys, tones.to_a, fonts: checked.resolver.font_urls, stylesheets:)
-        css += "\n#{CodeComparison::STYLE}" if slides.any? { |slide| slide.html.include?(' data-compare="') }
+        css += "\n#{CodeComparison::STYLE}" if slides.any? { |slide| slide.include?(' data-compare="') }
         components = checked.slides.flat_map(&:component_layouts).map(&:file)
         Components::STYLES.each_key do |name|
-          next unless slides.any? { |slide| slide.html.include?(%( data-suada-style="#{name}")) }
+          next unless slides.any? { |slide| slide.include?(%( data-suada-style="#{name}")) }
 
           components << File.join(File.dirname(path), "components")
           css += "\n" + File.read(File.join(__dir__ || raise, "styles", "#{name}.css"))
@@ -219,13 +219,11 @@ module Suada
         return self if source.equal?(current)
 
         steps = slide.steps
-        html = slide.html
         if preview
           delta = current.line - source.line
           steps = steps.map { |step| step.with(html: Parser::SourceLines.html(step.html, delta)) }.freeze
-          html = steps.map(&:html).join
         end
-        with(source: current, slide: slide.with(steps:, html:, settings: current.settings, speaker_notes: current.speaker_notes))
+        with(source: current, slide: slide.with(steps:, settings: current.settings, speaker_notes: current.speaker_notes))
       end
     end
 

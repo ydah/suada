@@ -30,7 +30,7 @@ module Suada
     def validate_links(deck)
       sizes = deck.slides.to_h { |s| [s.key, s.steps.size] }
       deck.slides.each do |slide|
-        next unless slide.html.include?('href="#')
+        next unless slide.include?('href="#')
         slide.steps.each do |step|
           Nokogiri::HTML5.fragment(step.html).css("a[href]").each do |link|
             next if link.key?("data-footnote-ref") || link.key?("data-footnote-backref")

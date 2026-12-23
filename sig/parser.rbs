@@ -343,6 +343,7 @@ module Suada
 
     module SourceLines
       ATTRIBUTE: Regexp
+      NAME_BYTES: Integer
       def self?.html: (String, Integer) -> String
       def self?.slide: (Slide, Integer) -> Slide
       def self?.part: (Fragment::block, Integer) -> Fragment::block

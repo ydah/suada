@@ -7,8 +7,10 @@ require_relative "code_comparison"
 
 module Suada
   module Renderer
-    class Slide < Data.define(:key, :number, :index, :html, :speaker_notes, :settings, :title, :layout, :steps)
+    class Slide < Data.define(:key, :number, :index, :speaker_notes, :settings, :title, :layout, :steps)
       def notes = speaker_notes.map(&:text).join("\n\n")
+      def html = steps.map(&:html).join
+      def include?(markup) = steps.any? { |step| step.html.include?(markup) }
     end
     Step = Data.define(:number, :html, :auto, :transition, :fx, :layout)
     Bindings = Data.define(:total, :title, :date, :sections)
@@ -54,7 +56,7 @@ module Suada
         title ||= step_title
         Step.new(step.number, root.to_html, step.attrs[:auto], transition, nil, frame.layout.name)
       end
-      Slide.new(source.key, source.number, index, steps.map(&:html).join, source.speaker_notes, source.settings,
+      Slide.new(source.key, source.number, index, source.speaker_notes, source.settings,
                 title.to_s, steps.fetch(0).layout, steps.freeze)
     end
 

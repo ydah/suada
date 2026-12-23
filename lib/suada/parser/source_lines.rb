@@ -5,6 +5,7 @@ module Suada
     module SourceLines
       # A candidate must follow the tag name and zero or more complete attributes.
       ATTRIBUTE = /<[a-z][\w:-]*(?:\s+[^\s=<>\/"']+(?:="[^"]*"|='[^']*')?)*\s*\z/i
+      NAME_BYTES = ' data-suada-line="'.bytesize
       module_function
 
       def html(text, delta)
@@ -18,13 +19,13 @@ module Suada
         end
 
         # Find line numbers first, so a glyph-heavy slide need not parse every span.
-        text.gsub(/(\sdata-suada-line=")(\d+)"/i) do |attribute|
-          match = Regexp.last_match || raise
-          prefix = match.pre_match
-          start = prefix.rindex("<")
+        text.gsub(/\sdata-suada-line="\K\d+(?=")/i) do |number|
+          # Byte offsets avoid copying the text before every number.
+          finish = (Regexp.last_match&.byteoffset(0)&.first || raise) - NAME_BYTES
+          start = text.byterindex("<", finish)
           # A quoted attribute can contain a literal "<" before the real line number.
-          next attribute unless start && (ATTRIBUTE.match?(prefix[start..].to_s) || ATTRIBUTE.match?(prefix))
-          %(#{match[1]}#{match[2].to_i + delta}")
+          next number unless start && (ATTRIBUTE.match?(text.byteslice(start...finish).to_s) || ATTRIBUTE.match?(text.byteslice(0...finish).to_s))
+          (number.to_i + delta).to_s
         end
       end
 
