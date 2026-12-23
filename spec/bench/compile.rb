@@ -43,7 +43,6 @@ Dir.mktmpdir("suada-bench") do |dir|
   end.sort
   warm_median = (warm[(warm_runs - 1) / 2] + warm[warm_runs / 2]) / 2
   puts "warm: one edited slide, median #{warm_median.round(1)} ms (#{warm.first.round(1)}–#{warm.last.round(1)} ms, n=#{warm_runs})"
-  abort "warm compile exceeded budget" if warm_median > Float(ENV.fetch("SUADA_BENCH_WARM_BUDGET_MS", "50"))
   File.write(deck, text)
 
   code = <<~'RUBY'
@@ -79,6 +78,8 @@ Dir.mktmpdir("suada-bench") do |dir|
     puts "#{name}: #{count} slides, median #{median.round(1)} ms (#{times.first.round(1)}–#{times.last.round(1)} ms, n=#{runs}), HTML #{hashes.first}"
     [name, median]
   end
+  # Judge after both measurements, so a slow machine can be told from a slow compiler.
+  abort "warm compile exceeded budget" if warm_median > Float(ENV.fetch("SUADA_BENCH_WARM_BUDGET_MS", "50"))
   current = medians.fetch("current")
   abort "compile exceeded #{budget} ms" if current > budget
   baseline = medians["baseline"]
