@@ -15,7 +15,7 @@ RSpec.describe "editable PowerPoint export" do
 
     Dir.mktmpdir do |dir|
       deck = File.join(dir, "deck.md")
-      File.write(deck, "# [First]{k=hero}\n\nA **bold** and *italic* word.\n<!-- Backstage -->\n+++\n# [Second]{k=hero}\n---\n# Done\n")
+      File.write(deck, "# [First]{k=hero}\n\nA **bold** and *italic* word. ~~Old~~ ==new==\n<!-- Backstage -->\n+++\n# [Second]{k=hero}\n---\n# Done\n")
       Dir.mkdir(File.join(dir, "css"))
       File.write(File.join(dir, "css", "position.css"), <<~CSS)
         .suada-slide { background-color: rgb(1, 2, 3) }
@@ -40,6 +40,8 @@ RSpec.describe "editable PowerPoint export" do
         expect(first.xpath("//a:r[a:rPr[@b='1']]/a:t").map(&:text)).to include("bold")
         expect(first.xpath("//a:r[a:rPr[@i='1']]/a:t").map(&:text)).to include("italic")
         expect(first.xpath("//a:t").map(&:text).join).to include("A bold and italic word.")
+        expect(first.xpath("//a:r[a:rPr[@strike='sngStrike']]/a:t").map(&:text)).to eq(["Old"])
+        expect(first.xpath("//a:r[a:rPr/a:highlight/a:srgbClr[@val='FFFF00']]/a:t").map(&:text)).to eq(["new"])
         expect(second.at_xpath("//mc:Choice/p:transition/p159:morph", second.collect_namespaces)["option"]).to eq("byObject")
         expect([first, last]).to all(satisfy { |slide| slide.xpath("//*[local-name()='morph']").empty? })
       end

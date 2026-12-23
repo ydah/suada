@@ -34,6 +34,15 @@ RSpec.describe Suada::Theme do
     expect { Suada.compile(@deck) }.to raise_error(Suada::BuildError) { |error| expect([error.code, error.line]).to eq(["SU0210", 4]) }
   end
 
+  it "renders highlights, and emphasis that touches Japanese punctuation" do
+    File.write(@deck, "# ==見出し==の話\n\nこれは**「重要」**です。**注意。**次へ ==[要点]{k=point}==を a == b == c と `==x==`\n")
+    slide = Nokogiri::HTML5.fragment(Suada.compile(@deck).slides.first.html)
+    expect(slide.css("mark").map(&:text)).to eq(%w[見出し 要点])
+    expect(slide.css("strong").map(&:text)).to eq(%w[「重要」 注意。])
+    expect(slide.at_css("mark [data-k=point]").text).to eq("要点")
+    expect(slide.at_css(".slot-body").text).to include("a == b == c と ==x==")
+  end
+
   it "keeps nested selectors scoped through layers, containers and selector lists" do
     css = <<~CSS
       @layer demo {

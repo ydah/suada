@@ -24,8 +24,10 @@ module Suada
       runs = box.fetch("runs").map do |run|
         props = %(sz="#{run.fetch("size").clamp(100, 400_000)}" b="#{run.fetch("bold") ? 1 : 0}" i="#{run.fetch("italic") ? 1 : 0}")
         props << ' u="sng"' if run.fetch("underline")
+        props << ' strike="sngStrike"' if run.fetch("strike")
+        highlight = %(<a:highlight><a:srgbClr val="#{run.fetch("highlight")}"/></a:highlight>) if run.fetch("highlight")
         font = CGI.escapeHTML(run.fetch("font"))
-        rpr = %(<a:rPr #{props}><a:solidFill><a:srgbClr val="#{run.fetch("color")}"/></a:solidFill><a:latin typeface="#{font}"/><a:ea typeface="#{font}"/><a:cs typeface="#{font}"/></a:rPr>)
+        rpr = %(<a:rPr #{props}><a:solidFill><a:srgbClr val="#{run.fetch("color")}"/></a:solidFill>#{highlight}<a:latin typeface="#{font}"/><a:ea typeface="#{font}"/><a:cs typeface="#{font}"/></a:rPr>)
         run.fetch("text").split("\n", -1).map { |line| "<a:r>#{rpr}<a:t>#{CGI.escapeHTML(line)}</a:t></a:r>" }.join("<a:br/>")
       end
       <<~XML

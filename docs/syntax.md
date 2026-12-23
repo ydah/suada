@@ -73,6 +73,16 @@ The following is the complete [steps fixture](../spec/fixtures/decks/steps/deck.
 - Add 3.
 ```
 
+## Highlights
+
+Put `==` on both sides of a phrase to highlight it.
+
+```markdown
+Ship the ==smallest== change first.
+```
+
+The phrase becomes a `mark` element. Restyle it in your CSS with a `mark` selector.
+
 ## Alerts
 
 Start a block quote with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` to show it as a colored box. Text after the marker replaces the default title.

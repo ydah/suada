@@ -43,7 +43,7 @@ module Suada
 
   module EditablePptx
     type run = { "text" => String, "font" => String, "size" => Integer, "color" => String,
-                 "bold" => bool, "italic" => bool, "underline" => bool }
+                 "bold" => bool, "italic" => bool, "underline" => bool, "strike" => bool, "highlight" => String? }
     type pixels = Integer | Float
     type box = { "name" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "runs" => Array[run] }
     type drawing = { "background" => String, "shapes" => Array[box] }
