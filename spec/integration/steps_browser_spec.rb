@@ -490,6 +490,30 @@ RSpec.describe "step navigation in the browser" do
     expect([@page, audience].map { |page| page.evaluate("location.hash") }).to eq(%w[#intro #intro])
   end
 
+  it "keeps the screen awake during a talk and in a fullscreen deck, and again after the tab was hidden" do
+    @page.command("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)
+      window.locks = [];
+      Object.defineProperty(navigator, "wakeLock", {value: {request: async type => {
+        const lock = {type, released: false, async release() { this.released = true; }};
+        locks.push(lock);
+        return lock;
+      }}});
+    JS
+    held = "locks.filter(lock => lock.type === 'screen' && !lock.released).length"
+    @page.go_to("#{@url}/presenter.html")
+    wait_for { @page.evaluate(held) == 1 }
+    @page.evaluate("locks[0].released = true; document.dispatchEvent(new Event('visibilitychange'))")
+    wait_for { @page.evaluate("locks.length") == 2 }
+    expect(@page.evaluate(held)).to eq(1)
+    @page.go_to("#{@url}/index.html")
+    wait_for { @page.evaluate("location.hash") == "#intro" }
+    expect(@page.evaluate("locks.length")).to eq(0)
+    @page.evaluate("Object.defineProperty(document, 'fullscreenElement', {configurable: true, value: document.body}); document.dispatchEvent(new Event('fullscreenchange'))")
+    wait_for { @page.evaluate(held) == 1 }
+    @page.evaluate("Object.defineProperty(document, 'fullscreenElement', {value: null}); document.dispatchEvent(new Event('fullscreenchange'))")
+    wait_for { @page.evaluate(held).zero? }
+  end
+
   it "syncs blackout, drawings and the laser and provides jump, notes zoom, and shortcut help" do
     file = File.join(@dir, "manifest.json")
     manifest = JSON.parse(File.read(file))
@@ -502,7 +526,9 @@ RSpec.describe "step navigation in the browser" do
     @page.at_css("#timer").click
     @page.keyboard.type("b")
     wait_for { audience.evaluate("document.querySelector('#stage').classList.contains('blackout')") }
-    @page.keyboard.type("b")
+    @page.keyboard.type(".")
+    wait_for { !audience.evaluate("document.querySelector('#stage').classList.contains('blackout')") }
+    expect(@page.evaluate("document.querySelector('#now').textContent")).to match(/\A\d{2}:\d{2}/)
     @page.at_css("#laser").click
     @page.execute("const layer = document.querySelector('#ink'); const box = layer.getBoundingClientRect(); layer.dispatchEvent(new PointerEvent('pointermove', {clientX:box.left+box.width/2, clientY:box.top+box.height/2}))")
     wait_for { audience.evaluate("Math.abs(Number(document.querySelector('#ink circle')?.getAttribute('cx')) - 500) <= 2") }

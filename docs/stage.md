@@ -8,7 +8,7 @@ suada rehearse deck.md --edition stage --from parse --limit 5m
 suada present deck.md --edition stage --route main --record-run --recoverable
 ```
 
-Without these options, ordinary `suada present deck.md` keeps the original two-window behavior and creates no run log. Use `--remote` only on a trusted network. Anyone with the controller link can see notes and operate the talk. Share the viewer link for read-only access. The presenter shows its connection status and the round-trip time to the server. A disconnected screen fetches the latest committed state when it reconnects.
+Without these options, ordinary `suada present deck.md` keeps the original two-window behavior and creates no run log. Use `--remote` only on a trusted network. Anyone with the controller link can see notes and operate the talk. Share the viewer link for read-only access. The presenter and audience windows keep the screen awake while visible. Browsers do not allow this on remote devices that connect over plain HTTP, so adjust their sleep settings. The presenter shows its connection status and the round-trip time to the server. A disconnected screen fetches the latest committed state when it reconnects.
 
 ## Plan a full and a shorter talk
 
@@ -74,6 +74,6 @@ Omit the two flags to disable the extra roles and links. Omit `--remote` to keep
 
 1. Run the [offline checks](inspection.md#preflight-and-offline-checks) at the projector resolution. Keep a single HTML and an all-steps PDF on the presentation computer.
 2. Open the audience window on the projector and press **F**. Check the edges and the smallest code from the back row. Verify that presenter notes stay on the laptop.
-3. Test sound, captions and **M** for the fallback image. Try the clicker, reverse a step, then toggle **B** for blackout.
+3. Test sound, captions and **M** for the fallback image. Try the clicker, reverse a step, then toggle **B** or a period for blackout.
 4. If you use a remote, disconnect it, advance locally and reconnect. Confirm the remote returns to the current step and blackout state. Check that the network is trusted before opening any presenter links.
 5. Rehearse [recovery](#recover-after-an-interruption) before the audience arrives. Check the backup files with networking off.
