@@ -4,12 +4,15 @@ require "optparse"
 require "open3"
 require "tempfile"
 require_relative "scaffold"
-require_relative "publisher"
-require_relative "browser_output"
-require_relative "preflight"
-require_relative "server"
 
 module Suada
+  autoload :BrowserOutput, "#{__dir__}/browser_output"
+  autoload :Lint, "#{__dir__}/lint"
+  autoload :Preflight, "#{__dir__}/preflight"
+  autoload :Publisher, "#{__dir__}/publisher"
+  autoload :Server, "#{__dir__}/server"
+  autoload :Watcher, "#{__dir__}/watcher"
+
   module CLI
     COMMANDS = {
       "compare" => "[DECK] --left NAME --right NAME",

@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# Loading every lexer takes longer than compiling a deck without code.
+autoload :Rouge, "rouge"
+
 require_relative "suada/version"
 require_relative "suada/parser"
 require_relative "suada/diagnostics"

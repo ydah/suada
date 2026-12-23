@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "cgi/escape"
-require "rouge"
 require_relative "image_resolver"
 require_relative "motion/glyphs"
 require_relative "code_comparison"

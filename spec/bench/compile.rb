@@ -48,6 +48,7 @@ Dir.mktmpdir("suada-bench") do |dir|
     require "digest"
     require "json"
     require File.join(ARGV.fetch(0), "suada")
+    Rouge # Load the lexers before timing the compiler.
     start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     deck = Suada.compile(ARGV.fetch(1))
     elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start

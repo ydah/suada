@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "commonmarker"
-require "rouge"
 require_relative "../fragment"
 require_relative "page_settings"
 require_relative "inline_spans"
