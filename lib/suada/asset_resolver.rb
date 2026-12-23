@@ -20,7 +20,7 @@ module Suada
                  File.join(DEFAULTS, "themes", name)
                elsif name
                  spec = Gem::Specification.stubs_for("suada-theme-#{name}").first
-                 fail_asset(:theme, "theme '#{name}' is not installed", "install suada-theme-#{name} in the active bundle") unless spec
+                 fail_asset(:theme, "theme '#{name}' is not installed", Hint.near(name, OFFICIAL, "install suada-theme-#{name} in the active bundle")) unless spec
                  spec.full_gem_path
                end
     end
@@ -122,7 +122,7 @@ module Suada
 
       raise BuildError.new(kind: :asset, file: path, message: "invalid UTF-8 in asset", help: "save the file as UTF-8")
     rescue SystemCallError => e
-      raise BuildError.new(kind: :asset, file: path, message: e.message, help: "make sure the file can be read")
+      raise BuildError.new(kind: :asset, file: path, message: Hint.system(e), help: "make sure the file can be read")
     end
   end
 end

@@ -61,7 +61,7 @@ module Suada
       # The output filename is literal. HTML URLs must escape filename characters such as percent.
       destination.split("/").map { |part| URI.encode_uri_component(part) }.join("/")
     rescue SystemCallError => e
-      fail_asset!(src, line, slide, e.message)
+      fail_asset!(src, line, slide, Hint.system(e))
     end
 
     private

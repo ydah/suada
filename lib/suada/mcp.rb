@@ -82,7 +82,7 @@ module Suada
     rescue JSON::ParserError
       error(nil, -32_700, "Parse error")
     rescue StandardError => e
-      warn "MCP request failed (#{e.class})"
+      $stderr.puts "MCP request failed (#{e.class})"
       error(id, -32_603, "Internal error")
     end
 

@@ -127,6 +127,9 @@ module Rouge
   end
 
   class Lexer
+    def self.all: () -> Array[singleton(Lexer)]
+    def self.tag: () -> String
+    def self.aliases: () -> Array[String]
     def self.find: (String) -> singleton(Lexer)?
     def self.lex: (String) -> Enumerator[[Token, String], void]
   end

@@ -59,7 +59,7 @@ module Suada
           image_bytes += bytes.bytesize if mime.start_with?("image/")
           assets["assets/#{URI.encode_uri_component(File.basename(name))}"] = data_uri(mime, bytes)
         end
-        warn "embedded images exceed 20 MB" if image_bytes > 20 * 1024 * 1024
+        $stderr.puts "embedded images exceed 20 MB" if image_bytes > 20 * 1024 * 1024
         css = deck.css.gsub(/url\("([^"]+)"\)/) { |url| assets.key?($1.to_s) ? %(url("#{assets.fetch($1.to_s)}")) : url }
         slides = manifest.fetch(:slides).zip(deck.slides).map { |entry, slide| entry.merge(html: (slide || raise).html) }
         media = assets.reject { |_url, data| data.start_with?("data:font/") }

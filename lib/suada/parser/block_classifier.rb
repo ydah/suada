@@ -51,7 +51,8 @@ module Suada
             return @plugins.run(:fence, language, input, line)
           end
           if language && !Rouge::Lexer.find(language)
-            error(line, "unknown code language '#{language}'", "use a Rouge language name or omit it")
+            names = Rouge::Lexer.all.flat_map { |lexer| [lexer.tag, *lexer.aliases] }
+            error(line, "unknown code language '#{language}'", Hint.near(language, names, "use a Rouge language name or omit it"))
           end
           Fragment::Code.new(line, language, node.string_content, attrs)
         else

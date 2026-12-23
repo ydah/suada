@@ -7,7 +7,7 @@ module Suada
     def self.read(path)
       from_text(path, File.binread(path).force_encoding(Encoding::UTF_8))
     rescue SystemCallError => e
-      raise BuildError.new(kind: :source, message: e.message, help: "check the deck path and read access", file: File.expand_path(path))
+      raise BuildError.new(kind: :source, message: Hint.system(e), help: "check the deck path and read access", file: File.expand_path(path))
     end
 
     def self.from_text(path, text)

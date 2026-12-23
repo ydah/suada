@@ -4,6 +4,16 @@ module Suada
   class Error < StandardError; end
   class UsageError < Error; end
 
+  module Hint
+    def self.near(name, choices, help)
+      match = DidYouMean::SpellChecker.new(dictionary: choices).correct(name.to_s).first
+      match ? "did you mean '#{match}'? #{help}" : help
+    end
+
+    # Ruby appends its C function and an absolute path. A diagnostic already names the file.
+    def self.system(error) = SystemCallError.new(nil, error.errno).message
+  end
+
   Span = Data.define(:file, :line, :column, :end_line, :end_column)
   Diagnostic = Data.define(:code, :severity, :span, :message, :help, :related, :fixes,
                            :slide_number, :slide_key, :step_number)

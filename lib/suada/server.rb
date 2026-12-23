@@ -333,7 +333,7 @@ module Suada
                 end
       Process.detach(Process.spawn(*command, out: File::NULL, err: File::NULL))
     rescue Errno::ENOENT
-      warn "Open #{url} in your browser."
+      $stderr.puts "Open #{url} in your browser."
     end
   end
 end

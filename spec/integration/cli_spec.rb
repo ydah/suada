@@ -47,6 +47,29 @@ RSpec.describe "suada CLI" do
     expect(cli("build", "missing.md").last.exitstatus).to eq(1)
   end
 
+  it "suggests the intended name for a typo in a command or deck" do
+    expect(cli("bbuild")[1]).to start_with("unknown command: bbuild\ndid you mean 'build'?\n")
+    {
+      "---\ntranstion: fade\n---\n# A" => "transition", "---\ntheme: drak\n---\n# A" => "dark",
+      "<!-- {\"layuot\":\"a\"} -->\n# A" => "layout", "# A\n\n```rubby\nx\n```" => "ruby", "# A\n\n```ruby {fcous=1}\nx\n```" => "focus",
+      "# A\n\n::: {use=pipelinee}\n- a\n:::" => "pipeline", "# A\n\n::: {slot=boyd}\ntext\n:::" => "body"
+    }.each do |source, name|
+      File.write(File.join(@dir, "deck.md"), source)
+      expect(cli("check")[1]).to include("help: did you mean '#{name}'?")
+    end
+  end
+
+  it "reports missing files without Ruby internals, even when RUBYOPT silences warnings" do
+    File.write(File.join(@dir, "deck.md"), "# A\n\n![Photo](nope.png)\n")
+    _, error, status = Open3.capture3({ "RUBYOPT" => "#{ENV['RUBYOPT']} -W0" }, RbConfig.ruby, File.expand_path("../../exe/suada", __dir__), "check", chdir: @dir)
+    expect(status.exitstatus).to eq(1)
+    expect(error).to start_with("error: deck.md:3, slide 1 ('a'), step 1: No such file or directory: 'nope.png'\n")
+  end
+
+  it "accepts a diagnostic code in lowercase or without its prefix" do
+    expect(%w[SU0210 su0210 0210].map { |code| cli("explain", code).first }.uniq).to match([start_with("SU0210\n")])
+  end
+
   it "reports a build error as a versioned JSON diagnostic with its slide location" do
     File.write(File.join(@dir, "deck.md"), "# Talk\n\nRaw <b>text</b>\n")
 

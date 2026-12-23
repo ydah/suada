@@ -61,7 +61,7 @@ module Suada
           rescue BuildError => e
             message = format_error.call(e)
             if message != last_error
-              on_error ? on_error.call(message) : warn(message)
+              on_error ? on_error.call(message) : $stderr.puts(message)
             end
             inputs |= [File.dirname(File.expand_path(path)), e.file].compact
             previous = before.merge(fingerprint(inputs - before.keys, cache:))

@@ -105,7 +105,7 @@ module Suada
       raise BuildError.new(kind: :layout, file:, line:, message: "layout partial is outside the layout directory or is not HTML",
                            help: "include an HTML file inside the layout directory")
     rescue SystemCallError => e
-      raise BuildError.new(kind: :layout, file: requested, message: e.message, help: "check the layout partial path")
+      raise BuildError.new(kind: :layout, file: requested, message: Hint.system(e), help: "check the layout partial path")
     end
 
     def contract(node, file, aliases)

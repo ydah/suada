@@ -47,7 +47,7 @@ module Suada
       end
       0
     rescue IOError, SystemCallError, ArgumentError => e
-      warn "suada lsp: #{e.message}"
+      $stderr.puts "suada lsp: #{e.message}"
       1
     end
 

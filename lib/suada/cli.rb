@@ -28,6 +28,7 @@ module Suada
       "lsp" => "", "mcp" => "[--root DIRECTORY]", "doctor" => "", "explain" => "CODE", "model" => "[DECK]",
       "migrate" => "[DECK] [--dry-run] [--notes legacy|step]", "version" => "", "help" => "[COMMAND]"
     }.freeze
+    EXPORTS = %w[bundle pdf png webp pptx handout video].freeze
     EDITION_COMMANDS = %w[plugin-test build check layouts preview present rehearse export lint preflight publish model snippets].freeze
     DIAGNOSTIC_COMMANDS = %w[translations plugin-test trace snippets rehearse build check layouts present export lint preflight publish model migrate].freeze
 
@@ -43,7 +44,7 @@ module Suada
       return help(cmd) if args.include?("--help") || args.include?("-h")
       return puts(VERSION) || 0 if %w[version --version -v].include?(cmd) && args.empty?
 
-      raise UsageError, "unknown command: #{cmd}" unless COMMANDS.key?(cmd)
+      raise UsageError, unknown("command", cmd, COMMANDS.keys) unless COMMANDS.key?(cmd)
       raise UsageError, "-- COMMAND is only supported by publish" if !delegated.empty? && cmd != "publish"
 
       options = { theme: "light", dir: "dist", port: 0, open: true } #: options
@@ -65,19 +66,21 @@ module Suada
 
       run(cmd, args.first || "deck.md", options, delegated)
     rescue BuildError => e
-      warn diagnostic_output(e, options, color: !!color)
+      $stderr.puts diagnostic_output(e, options, color: !!color)
       1
     rescue UsageError, OptionParser::ParseError => e
-      warn e.message
-      warn usage(cmd)
+      $stderr.puts e.message
+      $stderr.puts usage(cmd)
       2
     rescue Interrupt
       0
     rescue StandardError => e
-      warn e.full_message(highlight: false)
-      warn "Please report this error at https://github.com/ydah/suada/issues"
+      $stderr.puts e.full_message(highlight: false)
+      $stderr.puts "Please report this error at https://github.com/ydah/suada/issues"
       3
     end
+
+    def self.unknown(kind, name, choices) = "unknown #{kind}: #{name}\n#{Hint.near(name, choices, "")}".strip
 
     def self.usage(cmd)
       if COMMANDS.key?(cmd)
@@ -90,7 +93,7 @@ module Suada
     end
 
     def self.help(cmd)
-      raise UsageError, "unknown command: #{cmd}" if cmd && !COMMANDS.key?(cmd)
+      raise UsageError, unknown("command", cmd, COMMANDS.keys) if cmd && !COMMANDS.key?(cmd)
 
       puts usage(cmd)
       0
@@ -224,11 +227,12 @@ module Suada
       when "check"
         errors = Suada.diagnostics(path, edition: opts[:edition])
         format = opts.fetch(:format, "human")
-        warn Diagnostics.report(errors, format:) if !errors.empty? || %w[json sarif].include?(format)
+        $stderr.puts Diagnostics.report(errors, format:) if !errors.empty? || %w[json sarif].include?(format)
         return errors.empty? ? 0 : 1
       when "explain"
-        explanation = Diagnostics::EXPLANATIONS.fetch(path) { raise UsageError, "unknown diagnostic code: #{path}" }
-        puts "#{path}\n#{explanation}"
+        code = path.upcase.sub(/\A(?=\d)/, "SU")
+        explanation = Diagnostics::EXPLANATIONS.fetch(code) { raise UsageError, unknown("diagnostic code", path, Diagnostics::EXPLANATIONS.keys) }
+        puts "#{code}\n#{explanation}"
       when "mcp"
         require_relative "mcp"
         MCP.new(opts.fetch(:root, Dir.pwd)).run
@@ -335,14 +339,15 @@ module Suada
         VideoExport.write(deck, path, out, fps: opts.fetch(:fps, 30), hold: opts.fetch(:hold, 1.5), run: opts[:run],
                           audio: opts[:audio], captions: opts[:captions], chapters: !!opts[:chapters])
       else
-        raise UsageError, "unknown export format '#{kind}'" unless deck.plugins.hooks.fetch(:backend).key?(kind)
+        backends = deck.plugins.hooks.fetch(:backend)
+        raise UsageError, unknown("export format", kind, EXPORTS + backends.keys) unless backends.key?(kind)
         deck.plugins.run(:backend, kind, { rendered: deck, model: Model.from_rendered(deck), out:, options: opts })
       end
       0
     end
 
     def self.warn_unselected(deck)
-      warn "No --edition selected. Output includes all non-draft slides." if deck.project.configured && !deck.edition
+      $stderr.puts "No --edition selected. Output includes all non-draft slides." if deck.project.configured && !deck.edition
     end
 
     def self.inspect_deck(cmd, path, opts)
@@ -354,7 +359,7 @@ module Suada
                                  reserve_bottom: opts.fetch(:reserve_bottom, 0))
                  end
       format = opts.fetch(:format, "human")
-      warn Diagnostics.report(findings, format:) if !findings.empty? || %w[json sarif].include?(format)
+      $stderr.puts Diagnostics.report(findings, format:) if !findings.empty? || %w[json sarif].include?(format)
       if cmd == "preflight" && format == "human"
         manifest = Manifest.for(deck)
         puts "Canvas: #{manifest[:canvasWidth]}x#{manifest[:canvasHeight]}"
@@ -425,6 +430,6 @@ module Suada
     rescue SystemCallError, JSON::ParserError => e
       raise UsageError, "cannot use layout snapshot: #{e.message}"
     end
-    private_class_method :build, :layouts, :export, :inspect_deck, :diagnostic_output, :doctor, :chrome_path, :probe, :layout_snapshot
+    private_class_method :build, :layouts, :export, :inspect_deck, :diagnostic_output, :doctor, :chrome_path, :probe, :layout_snapshot, :unknown
   end
 end

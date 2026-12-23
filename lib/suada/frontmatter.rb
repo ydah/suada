@@ -42,7 +42,7 @@ module Suada
         fail_at(source, line, "expected a setting name") unless key.is_a?(Psych::Nodes::Scalar)
         name = key.value
         unless KEYS.include?(name)
-          fail_at(source, line, "unknown setting '#{name}'", "use one of: #{KEYS.join(', ')}", code: "SU0102")
+          fail_at(source, line, "unknown setting '#{name}'", Hint.near(name, KEYS, "use one of: #{KEYS.join(', ')}"), code: "SU0102")
         end
         name = name.to_sym
         fail_at(source, line, "duplicate setting '#{name}'") if setting_lines.key?(name)

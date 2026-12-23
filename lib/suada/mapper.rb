@@ -27,7 +27,7 @@ module Suada
         if part.is_a?(Fragment::SlotGroup)
           unless layout.slots.key?(part.slot)
             raise BuildError.for_frame(slide, path, :layout, part.line, "unknown slot '#{part.slot}' in layout '#{layout.name}'",
-                                       "use one of these slots: #{layout.slots.keys.join(', ')}")
+                                       Hint.near(part.slot, layout.slots.keys, "use one of these slots: #{layout.slots.keys.join(', ')}"))
           end
           (assigned[part.slot] ||= []).concat(part.children)
         else

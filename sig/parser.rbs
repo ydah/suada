@@ -32,6 +32,11 @@ module Suada
     def self.new: (code: String, severity: String, span: Span, message: String, help: String, related: Array[Span], fixes: Array[untyped], slide_number: Integer?, slide_key: String?, step_number: Integer?) -> Diagnostic
   end
 
+  module Hint
+    def self.near: (String | Symbol, Array[String], String) -> String
+    def self.system: (SystemCallError) -> String
+  end
+
   class BuildError < Error
     CODES: Hash[Symbol, String]
 
@@ -122,13 +127,14 @@ module Suada
     DOUBLE: Regexp
     SINGLE: Regexp
     BARE: Regexp
+    HELP: String
 
     def self.parse: (String text, allowed: Hash[Symbol, rule], file: String, line: Integer) -> settings
 
     private
 
     def self.coerce: (Symbol, String | bool, rule, String, Integer) -> (String | Integer | true)
-    def self.fail_at: (String, Integer, String) -> bot
+    def self.fail_at: (String, Integer, String, ?String) -> bot
   end
 
   module PlannedTime
@@ -444,7 +450,7 @@ module Suada
 
       private
 
-      def self.error: (String, Integer, String) -> bot
+      def self.error: (String, Integer, String, ?String) -> bot
     end
 
     class SlotFence

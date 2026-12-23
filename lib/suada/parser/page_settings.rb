@@ -12,7 +12,7 @@ module Suada
       def self.parse(comment, file, line, transitions = Attributes::TRANSITIONS)
         fields = JSON.parse(comment)
         invalid = fields.keys - KEYS
-        error(file, line, "unknown page setting '#{invalid.first}'") unless invalid.empty?
+        error(file, line, "unknown page setting '#{invalid.first}'", Hint.near(invalid.fetch(0), KEYS, "use one of: #{KEYS.join(', ')}")) unless invalid.empty?
         fields.each do |name, value|
           valid = case name
                   when "first_step" then value.is_a?(String) && /\A[a-z][a-z0-9-]*\z/.match?(value)
@@ -37,8 +37,8 @@ module Suada
         error(file, line, "invalid JSON in page settings")
       end
 
-      def self.error(file, line, message)
-        raise BuildError.new(kind: :parse, file:, line:, message:, help: "write one JSON object in a standalone HTML comment")
+      def self.error(file, line, message, help = "write one JSON object in a standalone HTML comment")
+        raise BuildError.new(kind: :parse, file:, line:, message:, help:)
       end
       private_class_method :error
     end

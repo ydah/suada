@@ -10,6 +10,7 @@ module Suada
     NAME = /[a-z][a-z0-9-]*/
     DOUBLE = /"((?:\\.|[^"\\])*)"/
     SINGLE = /'([^']*)'/
+    HELP = "use supported space-separated attributes inside braces"
     BARE = /[^\s"'{}]+/
 
     def self.parse(text, allowed:, file:, line:)
@@ -21,7 +22,7 @@ module Suada
         fail_at(file, line, "expected an attribute name") unless name
         fail_at(file, line, "duplicate attribute '#{name}'") if attrs.key?(name)
         type = allowed[name]
-        fail_at(file, line, "unsupported attribute '#{name}'") unless type
+        fail_at(file, line, "unsupported attribute '#{name}'", Hint.near(name, allowed.keys.map(&:to_s), HELP)) unless type
         value = if !scanner.scan(/=/) then true
                 elsif scanner.scan(DOUBLE) then (scanner[1] || raise).gsub(/\\(["\\])/, '\1')
                 elsif scanner.scan(SINGLE) then scanner[1] || raise
@@ -49,8 +50,8 @@ module Suada
       fail_at(file, line, "invalid value for '#{name}'")
     end
 
-    def self.fail_at(file, line, message)
-      raise BuildError.new(kind: :parse, file:, line:, message:, help: "use supported space-separated attributes inside braces")
+    def self.fail_at(file, line, message, help = HELP)
+      raise BuildError.new(kind: :parse, file:, line:, message:, help:)
     end
     private_class_method :coerce, :fail_at
   end

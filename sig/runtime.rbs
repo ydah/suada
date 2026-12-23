@@ -111,6 +111,7 @@ module Suada
                      ?root: String, ?export: String, ?editable: bool, ?notes: bool, ?fps: Integer, ?hold: Float, ?steps: String, ?single_file: String, ?manifest_version: Integer, ?watch: bool, ?format: String, ?explain: String, ?editor: String, ?remote: bool, ?snapshot: bool, ?diff: bool, ?screen: String, ?dry_run: bool, ?notes_mode: String }
 
     COMMANDS: Hash[String, String]
+    EXPORTS: Array[String]
     EDITION_COMMANDS: Array[String]
     DIAGNOSTIC_COMMANDS: Array[String]
 
@@ -122,6 +123,7 @@ module Suada
 
     private
 
+    def self.unknown: (String, String, Array[String]) -> String
     def self.build: (String, options) -> Integer
     def self.layouts: (String, options) -> Integer
     def self.export: (String, options) -> Integer

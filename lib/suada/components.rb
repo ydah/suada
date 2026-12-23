@@ -88,7 +88,7 @@ module Suada
       path = resolve(name)
       unless path
         raise BuildError.for_frame(frame, @deck, :asset, part.line, "component '#{name}' must be an HTML file inside components/",
-                                   "create components/#{name}.html in the deck directory")
+                                   Hint.near(name, STYLES.values.flatten, "create components/#{name}.html in the deck directory"))
       end
       file = File.join(File.dirname(@deck), "components", "#{name}.html")
       html = AssetResolver.read(path)
