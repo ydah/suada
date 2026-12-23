@@ -145,6 +145,7 @@ module Suada
     DEFAULTS: { aspect_ratio: String, breaks: bool, lang: String, transition: String, notes: String }
     KEYS: Array[String]
     CANVASES: Hash[String, [Integer, Integer]]
+    VALUES: Hash[Symbol, String]
     LANGUAGE_TAG: Regexp
 
     def self.parse: (Source source) -> settings

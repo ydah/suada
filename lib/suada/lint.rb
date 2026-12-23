@@ -14,7 +14,8 @@ module Suada
       "font-not-loaded" => ["SU0806", "warning", "install the font or include it with the theme"],
       "unused-layout" => ["SU0807", "warning", "remove the unused layout or select it on a slide"],
       "heavy-motion" => ["SU0808", "warning", "split up the animated text"],
-      "reserved-area" => ["SU0814", "warning", "move the content above the reserved screen area"]
+      "reserved-area" => ["SU0814", "warning", "move the content above the reserved screen area"],
+      "broken-link" => ["SU0815", "warning", "link to a slide key in this deck"]
     }.freeze
 
     def self.run(deck, path, projection: nil, measurements: nil)
@@ -53,6 +54,11 @@ module Suada
 
         rows << { "rule" => "unused-layout", "message" => "layout '#{layout.name}' is not used", "file" => layout.file }
       end
+      CompilationContext.broken_links(deck) do |error, _bare|
+        slide = deck.slides.find { |item| item.key == error.slide_key } || raise
+        rows << { "rule" => "broken-link", "message" => error.message, "help" => error.help, "file" => error.file || deck.path,
+                  "line" => error.line, "key" => slide.key, "slide" => slide.number, "step" => error.step_number || 1 }
+      end
       rows.filter_map do |row|
         rule = row.fetch("rule")
         code, default, help = RULES.fetch(rule) { ["SU0800", "warning", "check the #{rule} plugin rule"] }
@@ -61,7 +67,7 @@ module Suada
 
         key = row["key"]
         file = key ? deck.files.fetch(key, deck.path) : deck.path
-        BuildError.new(kind: :lint, code:, severity:, message: row.fetch("message"), help:,
+        BuildError.new(kind: :lint, code:, severity:, message: row.fetch("message"), help: row.fetch("help", help),
                        file: row["file"] || file, line: row["line"], slide_number: row["slide"],
                        slide_key: row["key"], step_number: row["step"])
       end
@@ -103,9 +109,11 @@ module Suada
       raise UsageError, "suada.yml lint must contain a mapping" unless values.is_a?(Hash)
 
       values.each do |name, severity|
-        unless name.is_a?(String) && (RULES.key?(name) || plugin_rules.include?(name)) && severity.is_a?(String) && %w[error warning off].include?(severity)
-          raise UsageError, "invalid lint rule or severity in suada.yml: #{name}"
-        end
+        rules = RULES.keys + plugin_rules
+        raise UsageError, "unknown lint rule in suada.yml: #{name}\n#{Hint.near(name.to_s, rules, "")}".strip unless rules.include?(name)
+
+        severity = "off" if severity == false # YAML reads an unquoted off as false.
+        raise UsageError, "set '#{name}' to error, warning or off in suada.yml" unless %w[error warning off].include?(severity)
 
         result[name] = severity
       end

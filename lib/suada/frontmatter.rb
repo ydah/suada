@@ -14,6 +14,11 @@ module Suada
       "16:9" => [1280, 720].freeze, "4:3" => [960, 720].freeze,
       "9:16" => [720, 1280].freeze, "1:1" => [720, 720].freeze, "a4" => [595, 842].freeze
     }.freeze
+    VALUES = {
+      aspect_ratio: "use one of: #{CANVASES.keys.join(', ')}, or set canvas such as canvas: 1600x1000", canvas: "write WIDTHxHEIGHT in pixels, such as 1280x720",
+      dispatch: "use strict or ranked", breaks: "use true or false", date: "write a date such as 2026-12-05", lang: "use a language tag such as ja or en-GB",
+      syntax_version: "use 1"
+    }.freeze
     LANGUAGE_TAG = /\A(?:
       (?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?
       (?:-(?:[a-z\d]{5,8}|\d[a-z\d]{3}))*(?:-[0-9a-wy-z](?:-[a-z\d]{2,8})+)*
@@ -51,7 +56,8 @@ module Suada
         settings[name] = value_for(name, node.value, source, line)
       end
       if settings.fetch(:plugins, []).empty? && !Attributes::TRANSITIONS.include?(settings.fetch(:transition))
-        fail_at(source, setting_lines.fetch(:transition), "invalid value for 'transition': #{settings.fetch(:transition)}")
+        fail_at(source, setting_lines.fetch(:transition), "invalid value for 'transition': #{settings.fetch(:transition)}",
+                "use one of: #{Attributes::TRANSITIONS.join(', ')}")
       end
       settings
     rescue Psych::SyntaxError => e
@@ -97,7 +103,7 @@ module Suada
       else
         raise ArgumentError, "unhandled setting #{name}"
       end
-      fail_at(source, line, "invalid value for '#{name}': #{raw}")
+      fail_at(source, line, "invalid value for '#{name}': #{raw}", VALUES.fetch(name, "write settings as flat key: value pairs"))
     end
 
     def self.fail_at(source, line, message, help = "write settings as flat key: value pairs", **diagnostic)

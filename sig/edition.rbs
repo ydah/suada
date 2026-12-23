@@ -13,6 +13,7 @@ module Suada
     NO_NOTES: Array[Parser::Note]
     EMPTY: Hash[String, untyped]
     NAME: Regexp
+    HELP: String
     @root: String
     @chapters: Array[String]
     @unsaved: Hash[String, String]
@@ -39,7 +40,7 @@ module Suada
     def check_order: (untyped, Hash[String, Integer], String) -> void
     def check_routes: (Array[String]) -> void
     def check_frames: (Array[Parser::Slide]) -> void
-    def invalid: (String, ?untyped, ?Integer?) -> bot
+    def invalid: (String, ?untyped, ?Integer?, ?help: String) -> bot
   end
 
   class CompilationContext
@@ -50,6 +51,7 @@ module Suada
     def initialize: (Source, String?, Hash[String, String], SourceResolver::cache) -> void
     def inputs: () -> Array[String]
     def step_names: (Array[Parser::Slide]) -> Hash[String, Hash[String, Integer]]
+    def self.broken_links: (Deck::Rendered) { (BuildError, bool) -> void } -> void
     def validate_links: (Deck::Rendered) -> void
     def input_digest: (Array[String], Hash[String, String], Hash[String, String]) -> String
   end

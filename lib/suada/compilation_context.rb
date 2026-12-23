@@ -27,7 +27,8 @@ module Suada
       names.freeze
     end
 
-    def validate_links(deck)
+    # Yields each link to a missing slide or step. Without an edition, a missing slide is only a lint warning.
+    def self.broken_links(deck)
       sizes = deck.slides.to_h { |s| [s.key, s.steps.size] }
       deck.slides.each do |slide|
         next unless slide.include?('href="#')
@@ -36,18 +37,28 @@ module Suada
             next if link.key?("data-footnote-ref") || link.key?("data-footnote-backref")
             match = %r{\A#([a-z0-9-]+)(?:/(\d+|@[^/]*))?\z}.match(link["href"].to_s)
             next unless match
-            next unless match[2] || deck.edition
             key, dest = match[1].to_s, match[2] || "1"
             number = dest.start_with?("@") ? deck.step_names.dig(key, dest.delete_prefix("@")) : dest.to_i
             next if number && number.between?(1, sizes.fetch(key, 0))
 
-            row = deck.origins.find { |r| r["position"]["key"] == slide.key && r["position"]["step"] == step.number }
-            raise BuildError.new(kind: :parse, code: "SU0221", file: deck.files.fetch(slide.key, deck.path),
+            help = "link to a slide and step included in this #{deck.edition ? 'edition' : 'deck'}"
+            help = Hint.near(key, sizes.keys, help) unless sizes.key?(key)
+            rows = deck.origins.select { |r| r["position"]["key"] == slide.key && r["position"]["step"] == step.number }
+            path = [link, *link.ancestors]
+            depth = path.index { |node| node["class"].to_s.match?(/\bslot-/) }.to_i
+            slot = path[depth]["class"].to_s[/\bslot-(\S+)/, 1]
+            ordinal = path[depth].element_children.find_index(path[depth - 1]) if depth.positive?
+            row = rows.find { |r| r["position"].values_at("slot", "ordinal") == [slot, ordinal] } || rows.first
+            yield BuildError.new(kind: :parse, code: "SU0221", file: deck.files.fetch(slide.key, deck.path),
                                  line: row&.dig("declaredAt", "line"), slide_key: slide.key, step_number: step.number,
-                                 message: "unknown destination #{link['href']}", help: "link to a slide and step included in this edition")
+                                 message: "unknown destination #{link['href']}", help:), !match[2]
           end
         end
       end
+    end
+
+    def validate_links(deck)
+      CompilationContext.broken_links(deck) { |error, bare| raise error if deck.edition || !bare }
     end
 
     def input_digest(paths, stylesheets, versions)
@@ -67,7 +78,7 @@ module Suada
       end
       Digest::SHA256.hexdigest(JSON.generate(["suada.input/1", VERSION, edition.name, versions.sort, files.sort]))
     rescue SystemCallError => e
-      raise BuildError.new(kind: :source, file: @source.path, message: e.message, help: "check dependencies and rebuild")
+      raise BuildError.new(kind: :source, file: @source.path, message: Hint.system(e), help: "check dependencies and rebuild")
     end
   end
 end

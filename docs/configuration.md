@@ -30,7 +30,7 @@ editions:
 
 lint:
   missing-alt: error
-  unused-layout: "off"
+  unused-layout: off
 ```
 
 ## Chapters
@@ -79,7 +79,7 @@ suada export handout deck.md --edition web --steps keyframes -o selected.pdf
 
 ## Lint
 
-`lint` applies across editions. Set each rule to `error`, `warning` or `"off"`. Keep the quotes around `"off"` so YAML reads it as a string. Omitted rules keep their defaults. The values change severity only. Registered plugin rules default to `warning`.
+`lint` applies across editions. Set each rule to `error`, `warning` or `off`. Omitted rules keep their defaults. The values change severity only. Registered plugin rules default to `warning`.
 
 | Rule | Default | Triggers when |
 | --- | --- | --- |
@@ -92,6 +92,7 @@ suada export handout deck.md --edition web --steps keyframes -o selected.pdf
 | `unused-layout` | `warning` | No step in the selected deck uses a layout. |
 | `heavy-motion` | `warning` | A step contains more than 500 motion glyphs. |
 | `reserved-area` | `warning` | Content overlaps a reserved screen area. |
+| `broken-link` | `warning` | A link such as `[Details](#details)` names a slide that is not in the deck. |
 
 ## Validate a project
 

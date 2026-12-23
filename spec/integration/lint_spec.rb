@@ -9,16 +9,20 @@ RSpec.describe Suada::Lint do
 
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
-      File.write(path, "# Presentation\n\nSmall text\n\n![](image.svg)\n")
+      File.write(path, "# Presentation\n\nSmall text with a [link](#presentaton) and [another](#presentation)\n\n![](image.svg)\n")
       File.write(File.join(dir, "image.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>')
-      File.write(File.join(dir, "suada.yml"), "lint:\n  missing-alt: error\n  contrast: 'off'\n")
+      File.write(File.join(dir, "suada.yml"), "lint:\n  missing-alt: error\n  contrast: off\n")
       Dir.mkdir(File.join(dir, "css"))
       File.write(File.join(dir, "css", "custom.css"), ".suada-slide {background: #aaa; color: #bbb; font-size: 16px}")
       deck = Suada::Pipeline::Session.new(path, preview: true).compile
-      findings = described_class.run(deck, path).to_h { |report| [report.code, report.severity] }
+      reports = described_class.run(deck, path)
+      findings = reports.to_h { |report| [report.code, report.severity] }
 
       expect(findings).to include("SU0802" => "warning", "SU0804" => "error")
       expect(findings).not_to have_key("SU0803")
+      expect(reports.select { |report| report.code == "SU0815" }).to contain_exactly(
+        an_object_having_attributes(severity: "warning", line: 3, slide_number: 1, message: "unknown destination #presentaton", help: /\Adid you mean 'presentation'\?/)
+      )
     end
   end
 end

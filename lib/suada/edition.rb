@@ -12,6 +12,7 @@ module Suada
     EMPTY = {} #: Hash[String, untyped]
     EMPTY.freeze
     NAME = /\A[a-z][a-z0-9-]*\z/
+    HELP = "check suada.yml and list explicit, non-draft slide keys in source order"
     attr_reader :path, :name, :options, :files, :inputs
 
     def initialize(root, name, unsaved)
@@ -29,7 +30,7 @@ module Suada
       @options = name ? editions[name] : {}
       return unless name
 
-      invalid("unknown edition '#{name}'") unless @options.is_a?(Hash) && NAME.match?(name)
+      invalid("unknown edition '#{name}'", help: Hint.near(name, editions.keys.map(&:to_s), HELP)) unless @options.is_a?(Hash) && NAME.match?(name)
       check_fields(@options, %w[purpose include css routes keyframes replace])
       invalid("purpose must be stage or public", "purpose") unless %w[stage public].include?(@options["purpose"])
     end
@@ -123,7 +124,7 @@ module Suada
     end
 
     def check_fields(mapping, allowed)
-      (mapping.keys - allowed).each { |key| invalid("unknown setting '#{key}'", key) }
+      (mapping.keys - allowed).each { |key| invalid("unknown setting '#{key}'", key, help: Hint.near(key.to_s, allowed, "use one of: #{allowed.join(', ')}")) }
     end
 
     def read_chapter(name)
@@ -146,7 +147,7 @@ module Suada
       previous = -1
       keys.each do |key|
         index = indexes[key]
-        invalid("unknown, implicit or draft slide '#{key}'", field) unless key.is_a?(String) && index
+        invalid("unknown, implicit or draft slide '#{key}'", field, help: Hint.near(key.to_s, indexes.keys.compact, HELP)) unless key.is_a?(String) && index
         invalid("duplicate or out-of-order slide '#{key}'", field) unless index > previous
         previous = index
       end
@@ -183,9 +184,8 @@ module Suada
       end
     end
 
-    def invalid(message, field = "editions", line = nil)
-      raise BuildError.new(kind: :parse, code: "SU0240", message:, file: path, line: line || @lines[field] || @lines[name] || 1,
-                           help: "check suada.yml and list explicit, non-draft slide keys in source order")
+    def invalid(message, field = "editions", line = nil, help: HELP)
+      raise BuildError.new(kind: :parse, code: "SU0240", message:, file: path, line: line || @lines[field] || @lines[name] || 1, help:)
     end
   end
 end

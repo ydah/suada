@@ -51,6 +51,7 @@ module Suada
       "SU0812" => "The deck has no private speaker notes. Add comments wherever the presenter needs a reminder.",
       "SU0813" => "A step failed to load offline. Check its local resources and rebuild both the directory and single-file outputs.",
       "SU0814" => "Content overlaps a reserved area. Move it above the bottom margin or clear of the speaker video.",
+      "SU0815" => "A link names a slide that is not in this deck. Correct the key or add the slide.",
       "SU1000" => "Plugin activation or execution failed. Check the project selection, installed gem, and operator permissions.",
       "SU0900" => "Publish verification failed. Build a fresh distribution before running the publish command.",
       "SU0901" => "A private speaker note appears in the distribution. Remove the copied text before publishing.",

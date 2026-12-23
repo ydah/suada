@@ -60,6 +60,22 @@ RSpec.describe "suada CLI" do
       File.write(File.join(@dir, "deck.md"), source)
       expect(cli("check")[1]).to include("help: did you mean '#{name}'?")
     end
+    File.write(File.join(@dir, "deck.md"), "<!-- {\"key\":\"intro\"} -->\n# A\n")
+    {
+      "lint:\n  contarst: off" => "contrast", "lnit: {}" => "lint", "editions:\n  webb: {purpose: public, include: [intro]}" => "webb",
+      "editions:\n  web: {purpose: public, includes: [intro]}" => "include", "editions:\n  web: {purpose: public, include: [inrto]}" => "intro"
+    }.each do |config, name|
+      File.write(File.join(@dir, "suada.yml"), config)
+      expect(cli("lint", "--edition", "web")[1]).to include("did you mean '#{name}'?") unless name == "contrast"
+      expect(cli("lint")[1]).to include("did you mean '#{name}'?") if name == "contrast"
+    end
+  end
+
+  it "names the accepted values for a deck setting" do
+    { "aspect_ratio: 16:10" => "use one of: 16:9, 4:3", "transition: slide" => "use one of: cut, fade, morph", "breaks: yes" => "use true or false" }.each do |setting, help|
+      File.write(File.join(@dir, "deck.md"), "---\n#{setting}\n---\n# A\n")
+      expect(cli("check")[1]).to include(" help: #{help}")
+    end
   end
 
   it "reports missing files without Ruby internals, even when RUBYOPT silences warnings" do
