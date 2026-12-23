@@ -214,9 +214,17 @@ module Suada
       end
       return false unless ENV["BROWSER_PATH"] || Ferrum::Browser::Options::Chrome.options.detect_path
 
-      render_page(deck, stage, [[slide, slide.steps.fetch(0)]]) do |page, width, height|
-        page.screenshot(path: File.join(stage, "og.png"), area: { x: 0, y: 0, width:, height: })
+      frames = [[slide, slide.steps.fetch(0)]] #: Array[[Renderer::Slide, Renderer::Step]]
+      # A watched build repeats the cover unless its slide or the stylesheet changed. Asset names contain their digests.
+      key = [print_html(deck, Manifest.for(deck), frames, print: false, notes: false), deck.css]
+      saved_key, png = @cover
+      unless png && saved_key == key
+        png = render_page(deck, stage, frames) do |page, width, height|
+          page.screenshot(format: "png", encoding: :binary, area: { x: 0, y: 0, width:, height: })
+        end
+        @cover = [key, png]
       end
+      File.binwrite(File.join(stage, "og.png"), png)
       true
     rescue Ferrum::Error, SystemCallError, UsageError
       false

@@ -65,6 +65,19 @@ RSpec.describe "document exports" do
     end
   end
 
+  it "launches Chrome for the cover again only after the first slide or stylesheet changes" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    allow(Suada::BrowserOutput).to receive(:launch_browser).and_call_original
+    covers = ["# One\n\n---\n\n# Two", "# One\n\n---\n\n# Changed", "# Changed\n\n---\n\n# Two"].map do |text|
+      File.write(@deck, text)
+      Suada.build(@deck, out: File.join(@dir, "web"))
+      File.binread(File.join(@dir, "web", "og.png"))
+    end
+    expect(covers[1]).to eq(covers[0])
+    expect(covers[2]).not_to eq(covers[0])
+    expect(Suada::BrowserOutput).to have_received(:launch_browser).twice
+  end
+
   it "keeps rendered Web, PDF, and PNG pixels within the rasterizer tolerance" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     skip "requires Poppler and FFmpeg" unless %w[pdftoppm ffmpeg].all? { |tool| system(tool, "-version", out: File::NULL, err: File::NULL) || system(tool, "-v", out: File::NULL, err: File::NULL) }

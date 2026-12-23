@@ -15,6 +15,7 @@ module Suada
   end
 
   module BrowserOutput
+    self.@cover: [[String, String], String]?
     def self.pdf: (Deck::Rendered, String, String, ?steps: String, ?notes: bool) -> void
     def self.images: (Deck::Rendered, String, String, steps: String, format: String) -> void
     def self.selected_steps: (Deck::Rendered, String) -> Array[[Renderer::Slide, Renderer::Step]]
