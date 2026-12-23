@@ -38,7 +38,7 @@ For a video of the public rendering, use `suada rehearse deck.md --edition web` 
 
 Use the timer button or Space to start and pause timing. The forecast uses the median of up to five completed runs with the same plan and starting route. Unmeasured slides use their budget or a remaining section budget. The display marks missing estimates as unmeasured. A paused timer excludes that interval. Blackout stops media and automatic advances while the timer continues. Press M to stop media and show its [poster and description](syntax.md) or press M again to leave fallback mode.
 
-Use **End presentation** at the final step to finalize the recording. **Compare rehearsals** shows sample counts, medians, ranges, and the longest detour per recorded run. Sections over their full budget appear in descending order of excess time. Partial runs use the same full section budgets. Resumed runs, changed routes, and practice starting at `--from KEY` stay separate from full-run estimates. Resetting the timer closes the current run and starts another. You can delete a finished run and its recovery state from the comparison panel.
+Use **End presentation** at the final step to finalize the recording. Pressing Escape asks for confirmation before it ends the talk. **Compare rehearsals** shows sample counts, medians, ranges, and the longest detour per recorded run. Sections over their full budget appear in descending order of excess time. Partial runs use the same full section budgets. Resumed runs, changed routes, and practice starting at `--from KEY` stay separate from full-run estimates. Resetting the timer closes the current run and starts another. You can delete a finished run and its recovery state from the comparison panel.
 
 ## Recover after an interruption
 

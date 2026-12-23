@@ -528,6 +528,29 @@ RSpec.describe "step navigation in the browser" do
     @page.command("Emulation.clearDeviceMetricsOverride")
   end
 
+  it "asks before Escape ends the presentation" do
+    @page.go_to("#{@url}/presenter.html")
+    audience = open_audience("#intro")
+    @page.command("Page.bringToFront") # Chrome holds back a dialog's close event in a hidden tab.
+    ended = "document.body.textContent.includes('Presentation ended.')"
+    2.times do
+      @page.keyboard.type(:escape)
+      wait_for { @page.evaluate("!!document.querySelector('#confirm-end[open]')") }
+      expect(@page.evaluate("document.activeElement.textContent")).to eq("Keep presenting")
+      @page.keyboard.type("b")
+      @page.keyboard.type(:escape)
+      wait_for { @page.evaluate("!document.querySelector('#confirm-end')") }
+    end
+    expect(@page.evaluate("document.querySelector('#stage').classList.contains('blackout')")).to be(false)
+    expect([@page, audience].map { |page| page.evaluate(ended) }).to eq([false, false])
+    audience.evaluate("window.close = () => {}")
+    @page.evaluate("window.close = () => {}")
+    @page.keyboard.type(:escape)
+    wait_for { @page.evaluate("!!document.querySelector('#confirm-end[open]')") }
+    @page.at_css("#confirm-end [value=end]").click
+    wait_for { [@page, audience].all? { |page| page.evaluate(ended) } }
+  end
+
   it "syncs blackout, drawings and the laser and provides jump, notes zoom, and shortcut help" do
     file = File.join(@dir, "manifest.json")
     manifest = JSON.parse(File.read(file))
