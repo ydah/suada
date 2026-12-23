@@ -54,8 +54,15 @@ RSpec.describe "glyph motion" do
     end
   end
 
+  it "keeps every listed focus range bright" do
+    lines = sections(block("input", "focus=1,3-4", "a\nb\nc\nd\ne")).first.css(".suada-code-line")
+    expect(lines.reject { |line| line.key?("data-dim") }.map(&:text)).to eq(%w[a c d])
+  end
+
   it "rejects a focus range outside the source lines" do
-    expect { compile(block("input", "focus=2-4", "a\nb")) }.to raise_error(Suada::BuildError, /focus/)
+    ["2-4", "1,3", "1,", ",1", "2-1"].each do |focus|
+      expect { compile(block("input", "focus=#{focus}", "a\nb")) }.to raise_error(Suada::BuildError, /focus/)
+    end
   end
 
   it "preserves syntax tokens and original Unicode positions, including newlines" do

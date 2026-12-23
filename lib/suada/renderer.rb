@@ -288,16 +288,15 @@ module Suada
 
     def code_lines(code, slide, path, part)
       lines = part.source.lines
-      focus = part.attrs[:focus]
-      if focus
-        match = /\A([1-9]\d*)(?:-([1-9]\d*))?\z/.match(focus.to_s)
+      focused = part.attrs[:focus]&.split(",", -1)&.flat_map do |range|
+        match = /\A([1-9]\d*)(?:-([1-9]\d*))?\z/.match(range)
         first = match&.[](1).to_i
         last = (match&.[](2) || first).to_i
         unless first.between?(1, last) && last <= lines.size
-          raise BuildError.for_frame(slide, path, :parse, part.line, "invalid focus range '#{focus}'",
-                                     "use a source line number or an inclusive range such as focus=2-3")
+          raise BuildError.for_frame(slide, path, :parse, part.line, "invalid focus range '#{range}'",
+                                     "use line numbers or inclusive ranges between 1 and #{lines.size}, such as focus=1,3-4")
         end
-        focused = first..last
+        (first..last).to_a
       end
 
       # Rouge tokens can cross source lines. Close and reopen their style at each newline.
@@ -317,7 +316,7 @@ module Suada
         number = index + 1
         attrs = +%(class="suada-code-line")
         attrs << %( data-line-number="#{number}") if part.attrs[:lines]
-        attrs << " data-dim" if focused && !focused.cover?(number)
+        attrs << " data-dim" if focused && !focused.include?(number)
         if part.attrs[:diff]
           attrs << ' data-diff="add"' if line.start_with?("+")
           attrs << ' data-diff="delete"' if line.start_with?("-")
