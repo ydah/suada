@@ -248,6 +248,7 @@ module Suada
     @runtime: Watcher::fingerprints?
     @origins: Array[SourceResolver::origin]?
     @slide_html: Hash[String, String]?
+    @pages: Hash[Integer, Hash[String, String]]
     @css: String?
     @manifest: Manifest::manifest?
     @state: PreviewState

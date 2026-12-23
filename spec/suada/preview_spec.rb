@@ -30,6 +30,27 @@ RSpec.describe "preview generations" do
     end
   end
 
+  it "serves the current and previous slides and drops older generations" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      server = Suada::Server.new(path, :preview)
+      server.instance_variable_set(:@cache, dir)
+      %w[One Two Three].each do |word|
+        File.write(path, "<!-- {\"key\":\"intro\"} -->\n# #{word}\n")
+        server.send(:publish_preview, Suada.compile(path))
+      end
+      get = lambda do |gen|
+        req = double(path: "/__suada/gen/#{gen}/slides/000-intro.html")
+        res = WEBrick::HTTPResponse.new(WEBrick::Config::HTTP)
+        server.send(:serve, req, res)
+        [res.status, res.body]
+      end
+      expect(get.call(3)).to match([200, include("Three")])
+      expect(get.call(2)).to match([200, include("Two")])
+      expect(get.call(1).first).to eq(404)
+    end
+  end
+
   it "reports the affected CSS, slide keys, and manifest separately" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")

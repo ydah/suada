@@ -71,6 +71,7 @@ module Suada
       @options = {route:, recoverable:, record_run: record_run || mode == :rehearse, resume:, from:, limit:}
       @editor = editor
       @runtime_cache = {}
+      @pages = {}
       @state = PreviewState.new
     end
 
@@ -157,7 +158,7 @@ module Suada
     def publish_preview(rendered)
       next_gen = @state.status.fetch(:gen) + 1
       target = File.join(@cache, "gen-#{next_gen}")
-      Emitter::Distribution.write(rendered, out: target, cover: false)
+      Emitter::Distribution.write(rendered, out: target, cover: false, pages: false)
       File.write(File.join(target, "index.html"), preview_html(next_gen))
       copy_assets(target, %w[preview.js inspector.js lint.js])
       inspection = { origins: rendered.origins, layouts: rendered.layouts.to_h { |layout| [layout.name, (layout.copy_section || raise).to_html] },
@@ -171,6 +172,8 @@ module Suada
       changed[:steps] = rendered.step_names unless rendered.step_names.empty?
       @origins = rendered.origins
       @slide_html, @css, @manifest = slide_html, rendered.css, manifest
+      pages = manifest.fetch(:slides).to_h { |entry| ["/#{entry.fetch(:src)}", slide_html.fetch(entry.fetch(:key))] }
+      @pages = @pages.slice(next_gen - 1).merge(next_gen => pages)
       runtime = Watcher.fingerprint(PREVIEW_ASSETS, cache: @runtime_cache)
       runtime_generation = @runtime && runtime != @runtime ? next_gen : @state.status.fetch(:runtime_generation)
       @runtime = runtime
@@ -254,6 +257,10 @@ module Suada
             gen = Integer(match[1])
             return res.status = 404 unless gen.positive? && [generation, generation - 1].include?(gen)
 
+            if (html = @pages.dig(gen, match[2].to_s))
+              res["Content-Type"] = "text/html"
+              return res.body = html
+            end
             req.script_name = "/__suada/gen/#{gen}"
             req.path_info = match[2]
             root = File.join(@cache, "gen-#{gen}")

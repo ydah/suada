@@ -37,7 +37,7 @@ module Suada
                     | (out_dir: Pathname, slide_count: Integer) -> Result
       end
 
-      def self.write: (Deck::Rendered rendered, out: string | Pathname, ?cover: bool, ?manifest_version: Integer, ?reader: bool, ?record: bool, ?base_url: String?) -> Result
+      def self.write: (Deck::Rendered rendered, out: string | Pathname, ?cover: bool, ?manifest_version: Integer, ?reader: bool, ?record: bool, ?base_url: String?, ?pages: bool) -> Result
 
       private
 

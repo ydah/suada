@@ -14,16 +14,20 @@ module Suada
       ASSETS = File.expand_path("../assets", __dir__ || raise)
       Result = Data.define(:out_dir, :slide_count)
 
-      def self.write(rendered, out:, cover: true, manifest_version: 2, reader: false, record: false, base_url: nil)
+      # The preview serves slides from memory. Pass pages: false to omit their fragments and the text outline.
+      def self.write(rendered, out:, cover: true, manifest_version: 2, reader: false, record: false, base_url: nil, pages: true)
         rendered.plugins.ensure_support!("html")
         path = Pathname(out)
         manifest = Manifest.for(rendered, version: manifest_version)
         FileUtils.mkdir_p(path.dirname)
         Dir.mktmpdir(".suada-build-", path.dirname) do |stage|
-          FileUtils.mkdir_p(File.join(stage, "slides"))
-          manifest.fetch(:slides).each_with_index do |entry, index|
-            slide = rendered.slides.fetch(index)
-            File.write(File.join(stage, entry.fetch(:src)), slide.html)
+          if pages
+            FileUtils.mkdir_p(File.join(stage, "slides"))
+            manifest.fetch(:slides).each_with_index do |entry, index|
+              slide = rendered.slides.fetch(index)
+              File.write(File.join(stage, entry.fetch(:src)), slide.html)
+            end
+            File.binwrite(File.join(stage, "outline.html"), Static.outline(rendered))
           end
           rendered.assets.each do |relative, source|
             target = File.join(stage, relative)
@@ -38,7 +42,6 @@ module Suada
           File.write(File.join(stage, "manifest.json"), JSON.pretty_generate(manifest) + "\n")
           File.write(File.join(stage, "suada.css"), rendered.css)
           FileUtils.cp(%w[viewer.js motion.js].map { |f| File.join(ASSETS, f) }, stage)
-          File.binwrite(File.join(stage, "outline.html"), Static.outline(rendered))
           File.binwrite(File.join(stage, "read.html"), Static.reader(rendered, base_url:)) if reader
           unless rendered.step_names.empty?
             File.write(File.join(stage, "steps.json"), JSON.generate(rendered.step_names))

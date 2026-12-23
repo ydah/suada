@@ -19,7 +19,7 @@ Layout contracts and CSS selectors refer to the same assignments. A selector for
 
 The distribution emitter stages generated files before installing them. It checks for conflicts with existing files and restores the previous generated files if installation fails. The manifest names the HTML fragment for each slide and gives its step count. The distribution contains the manifest, slide fragments, stylesheet, image assets, and viewer files. It does not emit presenter files or speaker note text. [Distribution emitter](lib/suada/emitter/distribution.rb) · [Manifest](lib/suada/manifest.rb)
 
-The local preview server watches the compiler inputs and serves a new generation after a successful compile. When an edit fails, it keeps serving the last successful generation and reports the new diagnostic. The presenter server adds a separate notes file to its local cache. The publish check rejects private files and accidental copies of speaker notes in the distribution before it runs a deployment command. [Watcher](lib/suada/watcher.rb) · [Server](lib/suada/server.rb) · [Publisher](lib/suada/publisher.rb)
+The local preview server watches the compiler inputs and serves a new generation after a successful compile. It keeps the slide fragments of the last two generations in memory. When an edit fails, it keeps serving the last successful generation and reports the new diagnostic. The presenter server adds a separate notes file to its local cache. The publish check rejects private files and accidental copies of speaker notes in the distribution before it runs a deployment command. [Watcher](lib/suada/watcher.rb) · [Server](lib/suada/server.rb) · [Publisher](lib/suada/publisher.rb)
 
 ## Show a step in the browser
 
