@@ -23,7 +23,7 @@ module Suada
       "rehearse" => "[DECK] [--route NAME] [--from KEY] [--limit TIME] [--recoverable] [--resume ID] [--remote] [--team] [--follow-edition NAME]",
       "build" => "[DECK] [-o DIR | --single-file FILE] [--watch] [--reader] [--base-url URL] [--manifest-version 2|3]", "check" => "[DECK]", "layouts" => "[DECK] [--explain KEY[/STEP] | --snapshot | --diff]",
       "new" => "NAME [--theme light|dark|talk]", "preview" => "[DECK] [--port N] [--no-open] [--editor NAME]",
-      "present" => "[DECK] [--port N] [--no-open] [--remote] [--team] [--follow-edition NAME] [--route NAME] [--recoverable] [--resume ID] [--record-run] [--limit TIME]", "export" => "bundle|pdf|png|webp|pptx|handout|video [DECK] -o PATH [--steps last|all|keyframes] [--notes] [--editable] [--mixed] [--report FILE] [--fps N] [--hold 1.5s] [--run ID] [--audio FILE] [--captions FILE] [--chapters] [--formats LIST] [--licenses FILE]",
+      "present" => "[DECK] [--port N] [--no-open] [--remote] [--team] [--follow-edition NAME] [--route NAME] [--recoverable] [--resume ID] [--record-run] [--limit TIME]", "export" => "bundle|pdf|png|webp|pptx|handout|video [DECK] -o PATH [--steps last|all|keyframes] [--slides LIST] [--notes] [--editable] [--mixed] [--report FILE] [--fps N] [--hold 1.5s] [--run ID] [--audio FILE] [--captions FILE] [--chapters] [--formats LIST] [--licenses FILE]",
       "lint" => "[DECK]", "preflight" => "[DECK] [--screen WIDTHxHEIGHT] [--offline] [--report FILE] [--reserve-bottom PX]", "publish" => "[DECK] [--dir DIR] -- COMMAND [ARG...]",
       "lsp" => "", "mcp" => "[--root DIRECTORY]", "doctor" => "", "explain" => "CODE", "model" => "[DECK]",
       "migrate" => "[DECK] [--dry-run] [--notes legacy|step]", "version" => "", "help" => "[COMMAND]"
@@ -143,7 +143,10 @@ module Suada
             p.on("--formats LIST", Array) { |v| opts[:formats] = v }
             p.on("--licenses FILE") { |v| opts[:licenses] = v }
           end
-          p.on("--steps MODE", %w[last all keyframes]) { |v| opts[:steps] = v } if %w[pdf png webp pptx handout].include?(kind)
+          if %w[pdf png webp pptx handout].include?(kind)
+            p.on("--steps MODE", %w[last all keyframes]) { |v| opts[:steps] = v }
+            p.on("--slides LIST", Array) { |v| opts[:slides] = v }
+          end
           if kind == "pptx"
             p.on("--editable") { opts[:editable] = true }
             p.on("--mixed") { opts[:mixed] = true }
@@ -321,6 +324,7 @@ module Suada
       if File.file?(out) && deck.inputs.any? { |file| File.identical?(out, file) }
         raise UsageError, "export output would overwrite a deck input: #{out}"
       end
+      deck = deck.pick(opts[:slides]) if opts[:slides]
       notes = !!opts[:notes]
       case kind
       when "bundle"

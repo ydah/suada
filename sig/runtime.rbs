@@ -106,7 +106,7 @@ module Suada
   end
 
   module CLI
-    type options = { ?team: bool, ?follow: String, ?report: String, ?mixed: bool, ?base_url: String, ?left: String, ?right: String, ?run: String, ?audio: String, ?captions: String, ?chapters: bool, ?licenses: String, ?formats: Array[String], ?edition: String, ?route: String, ?limit: String, ?from: String, ?resume: String,
+    type options = { ?team: bool, ?follow: String, ?report: String, ?mixed: bool, ?base_url: String, ?left: String, ?right: String, ?run: String, ?audio: String, ?captions: String, ?chapters: bool, ?licenses: String, ?formats: Array[String], ?slides: Array[String], ?edition: String, ?route: String, ?limit: String, ?from: String, ?resume: String,
                      ?recoverable: bool, ?record_run: bool, ?reader: bool, ?offline: bool, ?visual: String, ?reserve_bottom: Integer,
                      ?key: String, ?split: Integer, ?range: String, ?map: bool, ?check: bool, ?update: bool, theme: String, dir: String, port: Integer, open: bool, ?out: String,
                      ?root: String, ?export: String, ?editable: bool, ?notes: bool, ?fps: Integer, ?hold: Float, ?steps: String, ?single_file: String, ?manifest_version: Integer, ?watch: bool, ?format: String, ?explain: String, ?editor: String, ?remote: bool, ?snapshot: bool, ?diff: bool, ?screen: String, ?dry_run: bool, ?notes_mode: String }

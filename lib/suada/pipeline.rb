@@ -99,6 +99,20 @@ module Suada
       def keyframes = project.keyframes
       def files = project.files
 
+      # A key can look like a number or a range, so an exact key wins.
+      def pick(selection)
+        picked = selection.flat_map do |item|
+          matches = slides.select { |slide| slide.key == item }
+          if matches.empty? && (match = /\A(\d+)(?:-(\d+))?\z/.match(item))
+            range = match[1].to_i..(match[2] || match[1]).to_i
+            matches = slides.select { |slide| range.cover?(slide.number) }
+          end
+          raise UsageError, "no slide matches '#{item}'\n#{Hint.near(item, slides.map(&:key), "")}".strip if matches.empty?
+          matches
+        end
+        with(slides: slides & picked)
+      end
+
       def rendering_digest
         runtime = %w[viewer.js motion.js].map { |file| Digest::SHA256.file(File.join(__dir__ || raise, "assets", file)).hexdigest }
         dimensions = settings.fetch(:canvas) { Frontmatter::CANVASES.fetch(settings.fetch(:aspect_ratio)) }

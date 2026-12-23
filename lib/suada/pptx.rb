@@ -94,7 +94,7 @@ module Suada
         return
       end
 
-      model = Model.from_rendered(deck)
+      model = Model.from_rendered(deck).slides.to_h { |slide| [slide.key, slide] }
       BrowserOutput.with_page(deck, path, steps) do |browser, w, h|
         previous_text = false
         previous_index = previous_number = -1
@@ -118,7 +118,7 @@ module Suada
             previous_text = false
             next
           end
-          model_slide = model.slides.fetch(slide.index)
+          model_slide = model.fetch(slide.key)
           source = model_slide.steps.fetch(step.number - 1)
           background, shapes = EditablePptx.measure(browser, index, source)
           incoming = steps == "last" ? model_slide.steps.fetch(0) : source

@@ -65,6 +65,26 @@ RSpec.describe "document exports" do
     end
   end
 
+  it "exports only the slides selected by key, number or range" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    File.write(@deck, %w[One Two Three Four Five].map { |title| "# #{title}\n\n+++ {carry}\n\nMore\n" }.join("\n---\n\n"))
+    dir = File.join(@dir, "images")
+    expect(Suada::CLI.start(%W[export png #{@deck} --slides five,2-3 -o #{dir}])).to eq(0)
+    expect(Dir.children(dir).grep(/png\z/).sort).to eq(%w[slide-002-step-002.png slide-003-step-002.png slide-005-step-002.png])
+    report = File.join(@dir, "report.json")
+    expect(Suada::CLI.start(%W[export pptx #{@deck} --slides 4,five --editable --report #{report} -o #{File.join(@dir, "talk.pptx")}])).to eq(0)
+    expect(JSON.parse(File.read(report)).fetch("pages").map { |page| page.values_at("key", "step") }).to eq([["four", 1], ["four", 2], ["five", 1], ["five", 2]])
+  end
+
+  it "prefers an exact slide key and rejects a selection that matches nothing" do
+    File.write(@deck, "<!-- {\"key\":\"2-3\"} -->\n# A\n\n---\n\n# Intro\n\n---\n\n# C\n")
+    deck = Suada.compile(@deck)
+    expect(deck.pick(%w[2-3]).slides.map(&:number)).to eq([1])
+    expect(deck.pick(%w[3 1 1-2]).slides.map(&:number)).to eq([1, 2, 3])
+    expect { deck.pick(%w[1 inrto]) }.to raise_error(Suada::UsageError, "no slide matches 'inrto'\ndid you mean 'intro'?")
+    %w[4 3-2 0].each { |item| expect { deck.pick([item]) }.to raise_error(Suada::UsageError, /no slide matches/) }
+  end
+
   it "launches Chrome for the cover again only after the first slide or stylesheet changes" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     allow(Suada::BrowserOutput).to receive(:launch_browser).and_call_original

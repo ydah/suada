@@ -286,6 +286,7 @@ module Suada
       attr_reader inputs: Array[String]
       attr_reader layouts: Array[Layout]
       attr_reader traces: Hash[String, String]
+      def pick: (Array[String]) -> Rendered
       def self.render: (Checked, ?cache: Pipeline::render_cache?, ?errors: Diagnostics::_Errors, ?preview: bool, ?stylesheets: Hash[String, String], ?context: CompilationContext?) -> Rendered
 
       private

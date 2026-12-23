@@ -181,7 +181,7 @@ suada build --edition web --single-file talk.html
 
 Put the format immediately after `export`. Use a file for document and video exports, a directory for images or bundles. Plugins may register additional formats.
 
-PDF, PNG, WebP, handout and PPTX accept `--steps last|all|keyframes`. The default is `last` except for PPTX, which uses `all`. `keyframes` includes configured intermediate steps and the last step once. PDF, handout and PPTX accept `--notes` for private copies. Public editions reject this flag.
+PDF, PNG, WebP, handout and PPTX accept `--steps last|all|keyframes`. The default is `last` except for PPTX, which uses `all`. `keyframes` includes configured intermediate steps and the last step once. `--slides` limits these formats to a comma-separated list of slide keys, numbers and ranges, such as `--slides intro,3,5-8`. The export keeps deck order. PDF, handout and PPTX accept `--notes` for private copies. Public editions reject this flag.
 
 ### PDF
 
@@ -193,7 +193,7 @@ Write a slide-sized PDF. With `--notes`, steps with speaker notes get separate n
 
 `suada export png deck.md --edition web -o images`
 
-Use `png` or `webp` for one canvas-sized image per selected step. Filenames contain slide and step numbers. Re-exporting replaces managed files for that format.
+Use `png` or `webp` for one canvas-sized image per selected step. Filenames contain slide and step numbers. Re-exporting replaces managed files for that format, including images of slides you no longer select.
 
 ### Handout
 
