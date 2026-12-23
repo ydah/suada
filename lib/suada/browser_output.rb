@@ -352,7 +352,9 @@ module Suada
       begin
         bypass = ["<-loopback>", local_authority].compact.join(";")
         options = { "proxy-server" => "http://127.0.0.1:0", "proxy-bypass-list" => bypass,
-                    "host-resolver-rules" => "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1" }
+                    "host-resolver-rules" => "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+                    # A screenshot waits for several frames. Produce them without waiting for the display.
+                    "disable-frame-rate-limit" => nil, "disable-gpu-vsync" => nil }
         Ferrum::Browser.new(window_size: [width, height], browser_options: options)
       rescue Ferrum::BinaryNotFoundError => e
         raise UsageError, "install Chrome for exporting and linting: #{e.message}"
