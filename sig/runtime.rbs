@@ -221,7 +221,8 @@ module Suada
     PREVIEW_ASSETS: Array[String]
 
     class PreviewState
-      type changes = { slides: Array[String], css: bool, manifest: bool, ?steps: Hash[String, Hash[String, Integer]] }
+      type edit = { key: String, step: Integer }
+      type changes = { slides: Array[String], css: bool, manifest: bool, ?steps: Hash[String, Hash[String, Integer]], ?edited: Array[edit] }
       type status = { gen: Integer, revision: Integer, runtime_generation: Integer, error: String?, ?changed: changes?, ?diagnostics: Array[untyped] }
 
       @lock: Mutex
@@ -255,6 +256,7 @@ module Suada
     @runtime: Watcher::fingerprints?
     @origins: Array[SourceResolver::origin]?
     @slide_html: Hash[String, String]?
+    @slides: Hash[String, Renderer::Slide]?
     @pages: Hash[Integer, Hash[String, String]]
     @css: String?
     @manifest: Manifest::manifest?
@@ -271,6 +273,7 @@ module Suada
     def run_session: (Integer, bool) -> void
     def watch_preview: () -> void
     def publish_preview: (Deck::Rendered) -> Deck::Rendered
+    def edited: (Array[Renderer::Slide], Array[String]) -> Array[PreviewState::edit]
     def publish_present: (Deck::Rendered) -> void
     def write_notes: (Deck::Rendered, String) -> void
     def copy_assets: (String, Array[String]) -> void

@@ -186,7 +186,9 @@ module Suada
       changed = { slides: slide_html.keys.select { |key| @slide_html&.[](key) != slide_html[key] },
                   css: @css != rendered.css, manifest: @manifest != manifest } #: PreviewState::changes
       changed[:steps] = rendered.step_names unless rendered.step_names.empty?
+      changed[:edited] = edited(rendered.slides, changed.fetch(:slides))
       @origins = rendered.origins
+      @slides = rendered.slides.to_h { |slide| [slide.key, slide] }
       @slide_html, @css, @manifest = slide_html, rendered.css, manifest
       pages = manifest.fetch(:slides).to_h { |entry| ["/#{entry.fetch(:src)}", slide_html.fetch(entry.fetch(:key))] }
       @pages = @pages.slice(next_gen - 1).merge(next_gen => pages)
@@ -196,6 +198,22 @@ module Suada
       @state.success(next_gen, changed, runtime_generation:)
       FileUtils.remove_entry_secure(File.join(@cache, "gen-#{next_gen - 2}")) if next_gen > 2
       rendered
+    end
+
+    # Moved lines, page totals and footnote numbers alter slides that nobody edited, so new slides win
+    # and a removal names none.
+    def edited(slides, changed)
+      previous = @slides or return []
+      added = slides.reject { |slide| previous.key?(slide.key) }
+      return added.map { |slide| { key: slide.key, step: 1 } } if added.any?
+      return [] if slides.size < previous.size
+
+      content = ->(slide) { slide.steps.map { |step| step.html.gsub(/ data-(?:suada-line|steps)="\d+"/, "") } } #: ^(Renderer::Slide) -> Array[String]
+      slides.select { |slide| changed.include?(slide.key) }.filter_map do |slide|
+        before, after = content.call(previous.fetch(slide.key)), content.call(slide)
+        step = after.each_index.find { |index| after[index] != before[index] }
+        { key: slide.key, step: step + 1 } if step
+      end
     end
 
     def publish_present(rendered)

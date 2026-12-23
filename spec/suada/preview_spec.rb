@@ -66,11 +66,36 @@ RSpec.describe "preview generations" do
       end
       publish.call
       File.write(css, "h1 { color: blue }")
-      expect(publish.call).to eq(slides: [], css: true, manifest: false)
+      expect(publish.call).to eq(slides: [], css: true, manifest: false, edited: [])
       File.write(path, File.read(path).sub("Second", "Updated"))
-      expect(publish.call).to eq(slides: ["two"], css: false, manifest: false)
+      expect(publish.call).to eq(slides: ["two"], css: false, manifest: false, edited: [{ key: "two", step: 1 }])
       File.write(path, File.read(path) + "\n---\n\n# Third\n")
       expect(publish.call.fetch(:manifest)).to be(true)
+    end
+  end
+
+  it "names the edited step and ignores slides that only moved or were renumbered" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      Dir.mkdir(File.join(dir, "layouts"))
+      File.write(File.join(dir, "layouts", "counted.html"), <<~HTML)
+        <section><slot name="title" accepts="inline" arity="1"></slot><slot name="body" accepts="blocks" arity="0..*"></slot><p><span data-bind="page"></span> / <span data-bind="total"></span></p></section>
+      HTML
+      slide = ->(key, body = "Text") { "<!-- {\"key\":\"#{key}\",\"layout\":\"counted\"} -->\n# Title\n\n#{body}\n" }
+      server = Suada::Server.new(path, :preview)
+      server.instance_variable_set(:@cache, dir)
+      session = Suada::Pipeline::Session.new(path, preview: true)
+      edited = lambda do |*slides|
+        File.write(path, slides.join("\n---\n\n"))
+        server.send(:publish_preview, session.compile)
+        server.instance_variable_get(:@state).status.dig(:changed, :edited)
+      end
+      expect(edited.call(slide["one"], slide["two"], slide["three"])).to eq([])
+      expect(edited.call(slide["one", "Text\n\nMore"], slide["two"], slide["three"])).to eq([{ key: "one", step: 1 }])
+      stepped = slide["two", "Text\n\n+++\n# Title\n\nLater"]
+      expect(edited.call(slide["one", "Text\n\nMore"], stepped, slide["three"])).to eq([{ key: "two", step: 2 }])
+      expect(edited.call(slide["one", "Text\n\nMore"], stepped, slide["new"], slide["three"])).to eq([{ key: "new", step: 1 }])
+      expect(edited.call(stepped, slide["new"], slide["three"])).to eq([])
     end
   end
 

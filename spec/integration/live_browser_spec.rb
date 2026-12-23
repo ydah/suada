@@ -75,6 +75,11 @@ RSpec.describe "preview and presentation in Chrome" do
           eventually { page.evaluate("document.querySelector('#error')?.textContent?.includes('error:')") }
           File.write(path, talk("Updated"))
           eventually { page.evaluate(title) == "Updated" && page.evaluate("location.hash") == "#last" }
+          File.write(path, talk("Updated").sub("# First", "# Changed"))
+          eventually { page.evaluate(title) == "Changed" && page.evaluate("location.hash") == "#first" }
+          File.write(path, talk("Again").sub("# First", "# Changed again"))
+          eventually { page.evaluate(title) == "Changed again" }
+          expect(page.evaluate("location.hash")).to eq("#first")
           page.go_to("about:blank")
         end
         with_server("present", path) do |url|
