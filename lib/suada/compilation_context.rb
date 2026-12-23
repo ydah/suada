@@ -51,14 +51,14 @@ module Suada
             row = rows.find { |r| r["position"].values_at("slot", "ordinal") == [slot, ordinal] } || rows.first
             yield BuildError.new(kind: :parse, code: "SU0221", file: deck.files.fetch(slide.key, deck.path),
                                  line: row&.dig("declaredAt", "line"), slide_key: slide.key, step_number: step.number,
-                                 message: "unknown destination #{link['href']}", help:), !match[2]
+                                 message: "unknown destination #{link['href']}", help:, severity: deck.edition || match[2] ? "error" : "warning")
           end
         end
       end
     end
 
     def validate_links(deck)
-      CompilationContext.broken_links(deck) { |error, bare| raise error if deck.edition || !bare }
+      CompilationContext.broken_links(deck) { |error| raise error if error.severity == "error" }
     end
 
     def input_digest(paths, stylesheets, versions)

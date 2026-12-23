@@ -139,6 +139,23 @@ RSpec.describe "suada lsp" do
     expect(request("shutdown")).to be_nil
     send_message("exit")
   end
+  it "offers the suggested name as a quick fix on the misspelled word" do
+    request("initialize")
+    [
+      ["---\ntransitoin: fade\n---\n# A\n", 1, "transitoin", "transition"], ["# 😀\n\n+++ {carryy}\n\nx\n", 2, "carryy", "carry"],
+      ["# A\n\n```rubyy\nx\n```\n", 2, "rubyy", "ruby"], ["# Alpha\n\nSee 😀 [b](#btea).\n\n---\n\n# Beta\n", 2, "btea", "beta"]
+    ].each.with_index(1) do |(text, line, typo, name), version|
+      if version == 1 then open_document(@uri, text)
+      else send_message("textDocument/didChange", { textDocument: { uri: @uri, version: }, contentChanges: [{ text: }] })
+      end
+      diagnostic = receive.dig("params", "diagnostics", 0)
+      start = text.lines[line].split(typo).first.encode("UTF-16LE").bytesize / 2
+      expect(diagnostic).to include("severity" => typo == "btea" ? 2 : 1, "range" => { "start" => { "line" => line, "character" => start }, "end" => { "line" => line, "character" => start + typo.size } })
+      actions = request("textDocument/codeAction", { textDocument: { uri: @uri }, range: diagnostic["range"], context: { diagnostics: [diagnostic] } })
+      expect(actions).to contain_exactly(include("title" => "Change to '#{name}'", "edit" => { "changes" => { @uri => [{ "range" => diagnostic["range"], "newText" => name }] } }))
+    end
+  end
+
   it "follows excerpt definitions and source references with unsaved UTF-16 files" do
     source = File.join(@dir, "🙂.rb")
     File.write(source, "unused\n  puts 'disk'\n")

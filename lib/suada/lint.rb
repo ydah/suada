@@ -54,7 +54,7 @@ module Suada
 
         rows << { "rule" => "unused-layout", "message" => "layout '#{layout.name}' is not used", "file" => layout.file }
       end
-      CompilationContext.broken_links(deck) do |error, _bare|
+      CompilationContext.broken_links(deck) do |error|
         slide = deck.slides.find { |item| item.key == error.slide_key } || raise
         rows << { "rule" => "broken-link", "message" => error.message, "help" => error.help, "file" => error.file || deck.path,
                   "line" => error.line, "key" => slide.key, "slide" => slide.number, "step" => error.step_number || 1 }

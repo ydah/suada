@@ -88,6 +88,21 @@ module Suada
         range(@starts.fetch(line) + left, @starts.fetch(last) + right)
       end
 
+      # Turns the hint in a diagnostic into an edit when the misspelled name occurs once on the reported line.
+      def correction(diagnostic)
+        name = diagnostic.help[/\Adid you mean '(.+?)'\?/, 1]
+        typo = diagnostic.message[/'(.+?)'/, 1] || diagnostic.message[/#([a-z0-9-]+)/, 1]
+        line = diagnostic.span.line
+        return unless name && typo && line
+
+        text = @lines.fetch(line - 1, "")
+        columns = text.enum_for(:scan, /(?<![\w-])#{Regexp.escape(typo)}(?![\w-])/).map { Regexp.last_match&.begin(0).to_i + 1 }
+        return unless columns.one?
+
+        span = diagnostic.span.with(column: columns.first, end_line: line, end_column: columns.sum + typo.size)
+        diagnostic.with(span:, fixes: [{ title: "Change to '#{name}'", edits: [{ span: span.to_h, text: name }] }])
+      end
+
       def css? = File.extname(path).downcase == ".css"
       def tokens = @tokens ||= Keys.new(text, css?, config: File.basename(path) == "suada.yml").tokens
 

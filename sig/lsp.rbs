@@ -45,6 +45,7 @@ module Suada
       def range: (Integer, Integer) -> location_range
       def line_range: (Integer, ?Integer) -> location_range
       def span_range: (object) -> location_range
+      def correction: (Diagnostic) -> Diagnostic?
       def css?: () -> bool
       def tokens: () -> Array[Keys::Token]
       def token_at: (params) -> Keys::Token?

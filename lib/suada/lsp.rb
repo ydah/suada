@@ -160,6 +160,7 @@ module Suada
       deck.errors.each do |error|
         value = error.diagnostic
         doc = error.file && error.file != deck.path && File.file?(error.file) ? document_for(error.file) : deck
+        value = doc.correction(value) || value if value.fixes.empty?
         range = doc.span_range(value.span.to_h)
         item = { range:, severity: { "warning" => 2, "info" => 3 }.fetch(value.severity, 1),
                  code: value.code, source: "suada", message: "#{value.message}\n#{value.help}" }

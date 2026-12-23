@@ -20,6 +20,7 @@ module Suada
         rendered = @session.compile(text:, stylesheets:, unsaved:)
         @rendered = rendered
         @dependencies = rendered.inputs
+        CompilationContext.broken_links(rendered) { |error| @errors << error }
         load_edition_files(config, unsaved) if rendered.project.configured && !File.symlink?(config)
       rescue BuildErrors => failure
         @errors = failure.errors
