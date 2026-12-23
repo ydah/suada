@@ -224,6 +224,7 @@ module Suada
 
       @lock: Mutex
       @changed: ConditionVariable
+      @closed: bool
       @status: status
 
       def initialize: () -> void
@@ -231,6 +232,7 @@ module Suada
       def success: (Integer, ?changes?, ?runtime_generation: Integer) -> void
       def failure: (String, ?Array[untyped]) -> void
       def wait: (Integer, Integer?, ?Numeric) -> status?
+      def close: () -> void
 
       private
 

@@ -2,7 +2,10 @@
 
 require "open3"
 require "tmpdir"
+require "suada/browser_output"
 require "json"
+require "net/http"
+require "socket"
 
 RSpec.describe "suada CLI" do
   around do |example|
@@ -75,6 +78,33 @@ RSpec.describe "suada CLI" do
     _, error, status = Open3.capture3(env, RbConfig.ruby, File.expand_path("../../exe/suada", __dir__), "export", "pdf", "-o", "a.pdf", chdir: @dir)
     expect([error, status.exitstatus]).to match([/\Acould not start Chrome\. Check BROWSER_PATH/, 2])
     expect { Suada::BrowserOutput.save_file(File.join(@dir, "file", "a.pdf")) { nil } }.to raise_error(Suada::BuildError, "File exists")
+  end
+
+  it "quits a preview at once and quietly while a browser waits for changes" do
+    File.write(File.join(@dir, "deck.md"), "# A\n")
+    Open3.popen3(RbConfig.ruby, File.expand_path("../../exe/suada", __dir__), "preview", "--no-open", chdir: @dir) do |_, out, error, process|
+      url = URI(out.gets.chomp)
+      http = Net::HTTP.start(url.host, url.port)
+      revision = JSON.parse(http.get("/__suada/status").body).fetch("revision")
+      browser = Thread.new { http.get("/__suada/wait?gen=1&rev=#{revision}").code }
+      sleep 0.5
+      expect(browser).to be_alive
+      Process.kill("INT", process.pid)
+      expect(process.join(10)&.value&.exitstatus).to eq(0)
+      expect(error.read).to be_empty
+      expect(browser.value).to eq("204")
+    ensure
+      Process.kill("KILL", process.pid) if process.alive?
+    end
+  end
+
+  it "reports a port that is already in use" do
+    File.write(File.join(@dir, "deck.md"), "# A\n")
+    TCPServer.open("127.0.0.1", 0) do |other|
+      _, error, status = cli("preview", "--no-open", "--port", other.local_address.ip_port.to_s)
+      expect(error).to start_with("cannot listen on port #{other.local_address.ip_port}: ")
+      expect(status.exitstatus).to eq(2)
+    end
   end
 
   it "accepts a diagnostic code in lowercase or without its prefix" do

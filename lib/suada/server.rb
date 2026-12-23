@@ -38,11 +38,18 @@ module Suada
         @lock.synchronize do
           while @status[:gen] == gen && (revision.nil? || @status[:revision] == revision)
             remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
-            return if remaining <= 0
+            return if @closed || remaining <= 0
 
             @changed.wait(@lock, remaining)
           end
           @status
+        end
+      end
+
+      def close
+        @lock.synchronize do
+          @closed = true
+          @changed.broadcast
         end
       end
 
@@ -94,8 +101,12 @@ module Suada
     private
 
     def run_session(port, open_browser)
-      @http = WEBrick::HTTPServer.new(BindAddress: @remote ? "0.0.0.0" : "127.0.0.1", Port: port, AccessLog: [],
-                                      Logger: WEBrick::Log.new($stderr, WEBrick::Log::WARN))
+      begin
+        @http = WEBrick::HTTPServer.new(BindAddress: @remote ? "0.0.0.0" : "127.0.0.1", Port: port, AccessLog: [],
+                                        Logger: WEBrick::Log.new($stderr, WEBrick::Log::WARN))
+      rescue SystemCallError => e
+        raise UsageError, "cannot listen on port #{port}: #{Hint.system(e)}\nchoose another --port or omit it to use a free one"
+      end
       worker = nil
       if @mode != :preview
         deck = Suada.compile(@path, edition: @edition)
@@ -129,8 +140,12 @@ module Suada
       end
       $stdout.flush
       launch(url) if open_browser
+      # WEBrick logs an interrupt as a fatal error and then waits for open requests, so end both cleanly.
+      # A trap handler cannot take the lock itself.
+      handlers = %w[INT TERM].to_h { |signal| [signal, trap(signal) { Thread.new { @http.shutdown; @state.close } }] }
       @http.start
     ensure
+      handlers&.each { |signal, previous| trap(signal, previous || "DEFAULT") }
       worker&.kill&.join
       @http&.shutdown
       @http&.listeners&.each(&:close)
