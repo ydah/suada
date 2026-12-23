@@ -193,7 +193,7 @@ Write a slide-sized PDF. With `--notes`, steps with speaker notes get separate n
 
 `suada export png deck.md --edition web -o images`
 
-Use `png` or `webp` for one canvas-sized image per selected step. Filenames contain slide and step numbers. Re-exporting replaces managed files for that format, including images of slides you no longer select.
+Use `png` or `webp` for one canvas-sized image per selected step. Filenames contain slide and step numbers. Re-exporting replaces managed files for that format, including images of slides you no longer select. Add `--scale 2` or `--scale 3` for sharper images on high-resolution screens. A 1280x720 canvas becomes 2560x1440 or 3840x2160.
 
 ### Handout
 
@@ -205,7 +205,7 @@ Choose `.html` or `.pdf` for a reading copy with text and thumbnails.
 
 `suada export pptx deck.md --editable --mixed --report losses.json -o talk.pptx`
 
-Install `rubyzip`. The default embeds each page as an image. `--editable` converts supported text to editable shapes. Add `--mixed` to keep affected pages as images when conversion would lose content or styling. `--report FILE` lists the mode and possible losses per page.
+Install `rubyzip`. The default embeds each page as an image. `--editable` converts supported text to editable shapes. Add `--mixed` to keep affected pages as images when conversion would lose content or styling. `--report FILE` lists the mode and possible losses per page. `--scale N` sharpens the embedded images at the cost of a larger file.
 
 ### Video
 

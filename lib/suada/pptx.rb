@@ -16,8 +16,10 @@ module Suada
     COLOR_MAP = %(<p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" tx1="dk1" tx2="dk2" hlink="hlink" folHlink="folHlink"/>)
     CONTENT = "application/vnd.openxmlformats-officedocument.presentationml."
 
-    def self.write(deck, path, target, steps: "all", notes: false, editable: false, mixed: false, report: nil)
+    def self.write(deck, path, target, steps: "all", notes: false, editable: false, mixed: false, report: nil, scale: 1)
       raise UsageError, "--mixed requires --editable" if mixed && !editable
+      raise UsageError, "--scale with --editable requires --mixed" if editable && !mixed && scale != 1
+      BrowserOutput.check_scale(deck, scale)
       if report && (File.expand_path(target) == File.expand_path(report) || File.symlink?(report) || deck.inputs.any? { |input| File.identical?(input, report) })
         raise UsageError, "choose a separate file for the PowerPoint report"
       end
@@ -35,7 +37,7 @@ module Suada
           zip.comment = Manifest::PRIVATE_NOTES_MARKER if notes
           parts = {} #: Hash[String, String]
           count = 0
-          each_slide(deck, path, steps, editable, width, height, mixed, pages) do |slide, step, xml, png|
+          each_slide(deck, path, steps, editable, width, height, mixed, pages, scale) do |slide, step, xml, png|
             count += 1
             n = count
             parts["slides/slide#{n}"] = "slide"
@@ -85,9 +87,9 @@ module Suada
       end
     end
 
-    def self.each_slide(deck, path, steps, editable, width, height, mixed, pages)
+    def self.each_slide(deck, path, steps, editable, width, height, mixed, pages, scale)
       unless editable
-        BrowserOutput.each_image(deck, path, steps:) do |slide, step, png|
+        BrowserOutput.each_image(deck, path, steps:, scale:) do |slide, step, png|
           pages << { key: slide.key, step: step.number, mode: "image", losses: ["editable text"] }
           yield slide, step, page("sld", picture(width, height, slide.title)), png
         end
@@ -112,7 +114,7 @@ module Suada
           image = mixed && !losses.empty?
           pages << { key: slide.key, step: step.number, mode: image ? "image" : "editable", losses: }
           if image
-            clip = { x: 0, y: index * h, width: w, height: h, scale: 1 }
+            clip = { x: 0, y: index * h, width: w, height: h, scale: }
             png = browser.command("Page.captureScreenshot", format: "png", clip:, captureBeyondViewport: true).fetch("data")
             yield slide, step, page("sld", picture(width, height, slide.title)), png.unpack1("m0")
             previous_text = false

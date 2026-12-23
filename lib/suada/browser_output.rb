@@ -29,10 +29,20 @@ module Suada
       raise BuildError.new(kind: :asset, message: Hint.system(e), file: target, help: "choose a writable output file")
     end
 
-    def self.each_image(deck, path, steps: "last", format: "png")
+    # The WebP limit. Chrome also corrupts captures somewhat above it.
+    MAX_SIDE = 16_383
+
+    def self.check_scale(deck, scale)
+      manifest = Manifest.for(deck)
+      largest = (MAX_SIDE / [manifest.fetch(:canvasWidth), manifest.fetch(:canvasHeight)].max).clamp(1..)
+      raise UsageError, "--scale must be between 1 and #{largest} for this canvas" unless scale.between?(1, largest)
+    end
+
+    def self.each_image(deck, path, steps: "last", format: "png", scale: 1)
+      check_scale(deck, scale)
       with_page(deck, path, steps) do |page, width, height|
         selected_steps(deck, steps).each_with_index do |(slide, step), index|
-          clip = { x: 0, y: index * height, width:, height:, scale: 1 }
+          clip = { x: 0, y: index * height, width:, height:, scale: }
           image = page.command("Page.captureScreenshot", format:, clip:, captureBeyondViewport: true).fetch("data")
           yield slide, step, image.unpack1("m0") || raise("empty screenshot")
         end
@@ -84,12 +94,12 @@ module Suada
       end
     end
 
-    def self.images(deck, path, target, steps:, format:)
+    def self.images(deck, path, target, steps:, format:, scale: 1)
       raise UsageError, "image output must be a directory" if File.symlink?(target) || (File.exist?(target) && !File.directory?(target))
 
       FileUtils.mkdir_p(target)
       Dir.mktmpdir(".suada-images-", File.dirname(File.expand_path(target))) do |stage|
-        each_image(deck, path, steps:, format:) do |slide, step, bytes|
+        each_image(deck, path, steps:, format:, scale:) do |slide, step, bytes|
           name = Kernel.format("slide-%03d-step-%03d.%s", slide.number, step.number, format)
           File.binwrite(File.join(stage, name), bytes)
         end

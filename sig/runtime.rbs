@@ -17,13 +17,15 @@ module Suada
   module BrowserOutput
     self.@cover: [[String, String], String]?
     def self.pdf: (Deck::Rendered, String, String, ?steps: String, ?notes: bool) -> void
-    def self.images: (Deck::Rendered, String, String, steps: String, format: String) -> void
+    def self.images: (Deck::Rendered, String, String, steps: String, format: String, ?scale: Integer) -> void
     def self.selected_steps: (Deck::Rendered, String) -> Array[[Renderer::Slide, Renderer::Step]]
     def self.pixel_difference: (Ferrum::Page, Array[String]) -> Integer
     def self.changed_pixels: (Deck::Rendered, Array[[Renderer::Slide, Renderer::Step]]) -> Integer
     def self.with_captures: [T] (Deck::Rendered, Array[[Renderer::Slide, Renderer::Step]]) { (Ferrum::Page, Array[String]) -> T } -> T
     def self.step_png: (Deck::Rendered, Renderer::Slide, Renderer::Step) -> String
-    def self.each_image: (Deck::Rendered, String, ?steps: String, ?format: String) { (Renderer::Slide, Renderer::Step, String) -> void } -> void
+    MAX_SIDE: Integer
+    def self.check_scale: (Deck::Rendered, Integer) -> void
+    def self.each_image: (Deck::Rendered, String, ?steps: String, ?format: String, ?scale: Integer) { (Renderer::Slide, Renderer::Step, String) -> void } -> void
     def self.notes_for: (Deck::Rendered, Renderer::Slide, Renderer::Step) -> String
     def self.save_file: (String) { (String) -> void } -> void
     def self.cover: (Deck::Rendered, String) -> bool
@@ -63,9 +65,9 @@ module Suada
     COLOR_MAP: String
     CONTENT: String
 
-    def self.write: (Deck::Rendered, String, String, ?steps: String, ?notes: bool, ?editable: bool, ?mixed: bool, ?report: String?) -> void
+    def self.write: (Deck::Rendered, String, String, ?steps: String, ?notes: bool, ?editable: bool, ?mixed: bool, ?report: String?, ?scale: Integer) -> void
     private
-    def self.each_slide: (Deck::Rendered, String, String, bool, Integer, Integer, bool, Array[settings]) { (Renderer::Slide, Renderer::Step, String, String?) -> void } -> void
+    def self.each_slide: (Deck::Rendered, String, String, bool, Integer, Integer, bool, Array[settings], Integer) { (Renderer::Slide, Renderer::Step, String, String?) -> void } -> void
     def self.add: (Zip::OutputStream, String, String) -> void
     def self.relationships: (Zip::OutputStream, String, String, Array[Array[String]]) -> void
     def self.page: (String, String, ?String, ?String, ?String) -> String
@@ -106,7 +108,7 @@ module Suada
   end
 
   module CLI
-    type options = { ?team: bool, ?follow: String, ?report: String, ?mixed: bool, ?base_url: String, ?left: String, ?right: String, ?run: String, ?audio: String, ?captions: String, ?chapters: bool, ?licenses: String, ?formats: Array[String], ?slides: Array[String], ?edition: String, ?route: String, ?limit: String, ?from: String, ?resume: String,
+    type options = { ?team: bool, ?follow: String, ?report: String, ?mixed: bool, ?base_url: String, ?left: String, ?right: String, ?run: String, ?audio: String, ?captions: String, ?chapters: bool, ?licenses: String, ?formats: Array[String], ?slides: Array[String], ?scale: Integer, ?edition: String, ?route: String, ?limit: String, ?from: String, ?resume: String,
                      ?recoverable: bool, ?record_run: bool, ?reader: bool, ?offline: bool, ?visual: String, ?reserve_bottom: Integer,
                      ?key: String, ?split: Integer, ?range: String, ?map: bool, ?check: bool, ?update: bool, theme: String, dir: String, port: Integer, open: bool, ?out: String,
                      ?root: String, ?export: String, ?editable: bool, ?notes: bool, ?fps: Integer, ?hold: Float, ?steps: String, ?single_file: String, ?manifest_version: Integer, ?watch: bool, ?format: String, ?explain: String, ?editor: String, ?remote: bool, ?snapshot: bool, ?diff: bool, ?screen: String, ?dry_run: bool, ?notes_mode: String }

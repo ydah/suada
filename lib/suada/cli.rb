@@ -23,7 +23,7 @@ module Suada
       "rehearse" => "[DECK] [--route NAME] [--from KEY] [--limit TIME] [--recoverable] [--resume ID] [--remote] [--team] [--follow-edition NAME]",
       "build" => "[DECK] [-o DIR | --single-file FILE] [--watch] [--reader] [--base-url URL] [--manifest-version 2|3]", "check" => "[DECK]", "layouts" => "[DECK] [--explain KEY[/STEP] | --snapshot | --diff]",
       "new" => "NAME [--theme light|dark|talk]", "preview" => "[DECK] [--port N] [--no-open] [--editor NAME]",
-      "present" => "[DECK] [--port N] [--no-open] [--remote] [--team] [--follow-edition NAME] [--route NAME] [--recoverable] [--resume ID] [--record-run] [--limit TIME]", "export" => "bundle|pdf|png|webp|pptx|handout|video [DECK] -o PATH [--steps last|all|keyframes] [--slides LIST] [--notes] [--editable] [--mixed] [--report FILE] [--fps N] [--hold 1.5s] [--run ID] [--audio FILE] [--captions FILE] [--chapters] [--formats LIST] [--licenses FILE]",
+      "present" => "[DECK] [--port N] [--no-open] [--remote] [--team] [--follow-edition NAME] [--route NAME] [--recoverable] [--resume ID] [--record-run] [--limit TIME]", "export" => "bundle|pdf|png|webp|pptx|handout|video [DECK] -o PATH [--steps last|all|keyframes] [--slides LIST] [--scale N] [--notes] [--editable] [--mixed] [--report FILE] [--fps N] [--hold 1.5s] [--run ID] [--audio FILE] [--captions FILE] [--chapters] [--formats LIST] [--licenses FILE]",
       "lint" => "[DECK]", "preflight" => "[DECK] [--screen WIDTHxHEIGHT] [--offline] [--report FILE] [--reserve-bottom PX]", "publish" => "[DECK] [--dir DIR] -- COMMAND [ARG...]",
       "lsp" => "", "mcp" => "[--root DIRECTORY]", "doctor" => "", "explain" => "CODE", "model" => "[DECK]",
       "migrate" => "[DECK] [--dry-run] [--notes legacy|step]", "version" => "", "help" => "[COMMAND]"
@@ -147,6 +147,7 @@ module Suada
             p.on("--steps MODE", %w[last all keyframes]) { |v| opts[:steps] = v }
             p.on("--slides LIST", Array) { |v| opts[:slides] = v }
           end
+          p.on("--scale N", Integer) { |v| opts[:scale] = v } if %w[png webp pptx].include?(kind)
           if kind == "pptx"
             p.on("--editable") { opts[:editable] = true }
             p.on("--mixed") { opts[:mixed] = true }
@@ -333,10 +334,11 @@ module Suada
         formats.each { |format| deck.plugins.ensure_support!(format == "html" ? "single-file" : format) }
         Delivery.bundle(deck, out, formats, licenses: opts[:licenses])
       when "pdf" then BrowserOutput.pdf(deck, path, out, steps: opts.fetch(:steps, "last"), notes:)
-      when "png", "webp" then BrowserOutput.images(deck, path, out, steps: opts.fetch(:steps, "last"), format: kind)
+      when "png", "webp" then BrowserOutput.images(deck, path, out, steps: opts.fetch(:steps, "last"), format: kind, scale: opts.fetch(:scale, 1))
       when "pptx"
         require_relative "pptx"
-        Pptx.write(deck, path, out, steps: opts.fetch(:steps, "all"), notes:, editable: opts.fetch(:editable, false), mixed: !!opts[:mixed], report: opts[:report])
+        Pptx.write(deck, path, out, steps: opts.fetch(:steps, "all"), notes:, editable: opts.fetch(:editable, false), mixed: !!opts[:mixed], report: opts[:report],
+                    scale: opts.fetch(:scale, 1))
       when "handout" then BrowserOutput.handout(deck, path, out, steps: opts.fetch(:steps, "last"), notes:)
       when "video"
         require_relative "video_export"
