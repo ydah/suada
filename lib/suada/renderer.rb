@@ -103,10 +103,11 @@ module Suada
 
     def fill_slots(section, slide, path, images, preview:)
       empty = slide.layout.slots.keys.select { |name| slide.assigned.fetch(name).empty? }
-      empty -= section.css("slot[data-omit-empty]").filter_map { |slot| slot["name"] }
+      nodes = section.css("slot").to_a
+      empty -= nodes.filter_map { |slot| slot["name"] if slot.key?("data-omit-empty") }
       section.remove_attribute("data-empty-slots")
       section["data-empty-slots"] = empty.join(" ") unless empty.empty?
-      section.css("slot").each do |node|
+      nodes.each do |node|
         name = node["name"]
         items = slide.assigned.fetch(name)
         if items.empty?

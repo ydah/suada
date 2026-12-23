@@ -43,6 +43,7 @@ module Suada
     end
 
     class Keyer
+      MARKED: String
       type continuity = [Array[[[String, String, String?], String?]], Array[String], Array[[String?, String?, String?, String, Hash[Integer, String]]]]
       @continuity: continuity?
       @preview: bool
@@ -61,7 +62,7 @@ module Suada
       def initialize: (String, ?previous: Keyer?, ?preview: bool, ?missing_previous: bool) -> void
       def apply: (_Node, Mapper::Frame, String) -> void
       private
-      def math_keys: (_Node) -> void
+      def math_keys: (Array[_Node]) -> void
       def automatic_units: (_Node) -> Array[_Node]
       def slot?: (_Node) -> bool
       def signature: (_Node) -> [String, String, String?]
