@@ -458,8 +458,13 @@ RSpec.describe "step navigation in the browser" do
   end
 
   it "honors a return to the current slide while the audience is loading a later slide" do
+    # Fail the background fetch so that the audience has to load the slide on demand.
+    later = File.join(@dir, "outro.html")
+    File.rename(later, "#{later}.offline")
     @page.go_to("#{@url}/presenter.html")
     audience = open_audience("#intro")
+    [@page, audience].each { |page| wait_for { page.evaluate("performance.getEntriesByName(location.origin + '/outro.html').length") == 1 } }
+    File.rename("#{later}.offline", later)
     audience.evaluate(<<~JS)
       (() => {
         const fetchSlide = window.fetch;

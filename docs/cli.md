@@ -154,6 +154,16 @@ suada rehearse --edition stage --route short --from parse --limit 5m
 
 Write a static viewer, slides, assets, manifest and outline to `dist/` by default. Each successful build prints the slide count and destination. Serve directory builds over HTTP.
 
+Readers can swipe between steps on a touch screen or use these keys. The viewer loads the next slide and its images in advance.
+
+| Key | Action |
+| --- | --- |
+| Left and Right Arrow, Page Up and Page Down | Go to the previous or next step. |
+| Space, Shift+Space | Go to the next or previous step. |
+| Home, End | Go to the first or last slide. |
+| O | Show all slides as thumbnails. Use the arrow keys and Enter to jump to one. |
+| F | Enter or leave fullscreen. |
+
 - `--single-file` embeds the deck in one HTML file. Omit `-o` and `--base-url` in this mode.
 - `--reader` adds a searchable reader, either `read.html` or an embedded view.
 - `--base-url` sets an absolute HTTP or HTTPS URL for sharing and reader links. Omit query strings and fragments.
