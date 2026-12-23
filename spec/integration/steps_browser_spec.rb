@@ -514,6 +514,20 @@ RSpec.describe "step navigation in the browser" do
     wait_for { @page.evaluate(held).zero? }
   end
 
+  it "shows speaker notes above the controls on laptop and phone screens" do
+    File.write(File.join(@dir, "notes.json"), JSON.generate(notes: { intro: "Welcome the audience." }))
+    [[1280, 700], [390, 844]].each do |width, height|
+      @page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false)
+      @page.go_to("#{@url}/presenter.html")
+      wait_for { @page.evaluate("document.querySelector('#notes').textContent !== ''") }
+      notes, controls = @page.evaluate("[document.querySelector('#notes').getBoundingClientRect().bottom, document.querySelector('footer').getBoundingClientRect().top]")
+      expect(notes).to be <= controls
+      expect(@page.evaluate("document.documentElement.scrollWidth <= innerWidth")).to be(true)
+    end
+  ensure
+    @page.command("Emulation.clearDeviceMetricsOverride")
+  end
+
   it "syncs blackout, drawings and the laser and provides jump, notes zoom, and shortcut help" do
     file = File.join(@dir, "manifest.json")
     manifest = JSON.parse(File.read(file))
