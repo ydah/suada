@@ -13,6 +13,16 @@ RSpec.describe Suada::Parser do
     end
   end
 
+  it "keeps four plain HTML tags and rejects tags with attributes or without a partner" do
+    heading, table, list = parse("# Long<br>title H<sub>2</sub>O\n\n| a |\n|---|\n| x<BR/>y |\n\n- **<kbd>Ctrl</kbd>** [x<sup>2</sup>]{k=v} `<br>`").slides.first.fragments
+    expect([heading.text, heading.inline_html]).to eq(["Long title H2O", "Long<br>\ntitle H<sub>2</sub>O"])
+    expect(table.html).to include("x<br>\ny")
+    expect(list.html).to include("<strong><kbd>Ctrl</kbd></strong>", "x<sup>2</sup></span>", "<code>&lt;br&gt;</code>")
+    ["a <sub>x", "a </sub>", "**<sub>x** y</sub>", "<sub><sup>x</sub></sup>", "a<br class=\"x\">b", "<sub onclick=\"x\">a</sub>", "a <b>x</b>"].each do |text|
+      expect { parse("# T\n\n#{text}") }.to raise_error(Suada::BuildError, /HTML/) { |error| expect(error.line).to eq(3) }
+    end
+  end
+
   it "highlights code inside lists and quotes like a code block of its own" do
     html = parse("# T\n\n- a\n\n  ```ruby\n  puts \"<&\"\n  ```\n\n> ```nope\n> <x>\n> ```").slides.first.fragments.drop(1).map(&:html).join
     expect(html).to include(%(<pre><code class="language-ruby highlight"><span class="nb">puts</span>), "&lt;&amp;", %(<pre lang="nope"><code>&lt;x&gt;))

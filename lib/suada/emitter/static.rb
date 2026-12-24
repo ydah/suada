@@ -96,7 +96,7 @@ module Suada
       def self.content(step, media: false)
         fragment = Nokogiri::HTML5.fragment(step.html)
         title = fragment.at_css(".slot-title")
-        title_text = title&.text.to_s
+        title_text = title&.text.to_s.tr("\n", " ")
         title&.remove
         fragment.css("img, video, audio").each do |item|
           label = CGI.escapeHTML((item["alt"] || item["aria-label"]).to_s)

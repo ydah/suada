@@ -83,6 +83,18 @@ Ship the ==smallest== change first.
 
 The phrase becomes a `mark` element. Restyle it in your CSS with a `mark` selector.
 
+## Inline HTML
+
+Four HTML tags work without attributes: `<br>` starts a new line, also in headings and table cells, and `<kbd>`, `<sub>` and `<sup>` mark keys, subscripts and superscripts.
+
+```markdown
+# A long title<br>on two lines
+
+Press <kbd>Esc</kbd> to add H<sub>2</sub>O.
+```
+
+Suada rejects all other HTML in slides.
+
 ## Alerts
 
 Start a block quote with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` to show it as a colored box. Text after the marker replaces the default title.

@@ -15,7 +15,8 @@ module Suada
       IMAGE_OPTIONS = { width: :string, height: :string, fit: %w[contain cover fill none scale-down] }.freeze
       MEDIA_OPTIONS = { play: :flag, captions: :string, lang: :string, poster: :string }.freeze
       SIZE = /\A(?:0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:%|px))\z/
-      RAW_HELP = "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks"
+      RAW_HELP = "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks; " \
+                 "only <br>, <kbd>, <sub> and <sup> are allowed, without attributes"
       NESTED_CODE = %r{<pre lang="([^"]*)"><code>(.*?)</code></pre>}m
 
       def initialize(source, options, plugins)
@@ -111,6 +112,8 @@ module Suada
           line = child.source_position[:start_line] + offset
           case child.type
           when :html_block, :html_inline
+            next if child.type == :html_inline && InlineSpans::TAG.match?(child.literal)
+
             hint = child.literal.to_s.start_with?("<!--") ? "put each comment on its own line" : RAW_HELP
             error(line, "raw HTML is not allowed", hint, code: "SU0210")
           when :image
@@ -124,6 +127,7 @@ module Suada
           case part.type
           when :math then part.literal
           when :text, :code then part.string_content
+          when :html_inline then " " if part.literal.match?(/\A<br/i)
           end
         end.join
       end

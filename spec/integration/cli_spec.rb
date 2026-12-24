@@ -151,7 +151,7 @@ RSpec.describe "suada CLI" do
         "severity" => "error",
         "span" => { "file" => "deck.md", "line" => 3, "column" => nil, "end_line" => nil, "end_column" => nil },
         "message" => "raw HTML is not allowed",
-        "help" => "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks",
+        "help" => "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks; only <br>, <kbd>, <sub> and <sup> are allowed, without attributes",
         "related" => [],
         "fixes" => [],
         "slide_number" => 1,

@@ -37,6 +37,7 @@ module Suada
         props = %(sz="#{run.fetch("size").clamp(100, 400_000)}" b="#{run.fetch("bold") ? 1 : 0}" i="#{run.fetch("italic") ? 1 : 0}")
         props << ' u="sng"' if run.fetch("underline")
         props << ' strike="sngStrike"' if run.fetch("strike")
+        props << %( baseline="#{run["baseline"]}") if run["baseline"]
         highlight = %(<a:highlight><a:srgbClr val="#{run.fetch("highlight")}"/></a:highlight>) if run.fetch("highlight")
         font = CGI.escapeHTML(run.fetch("font"))
         href = run["href"]

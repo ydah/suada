@@ -426,6 +426,8 @@ module Suada
       MID: String
       CLOSE: String
       RESERVED: Regexp
+      TAG: Regexp
+      OMITTED: String
       MARKERS: Regexp
       OPTIONS: Hash[Symbol, Attributes::rule]
       BODY: Regexp
@@ -434,6 +436,7 @@ module Suada
       @offset: Integer
       @tags: Array[String]
       @math: Hash[String, String]
+      @html: Array[String]
 
       def initialize: (Commonmarker::Node, String, Integer) -> void
       def html: (String) -> String
@@ -443,6 +446,7 @@ module Suada
 
       def reserved?: (Commonmarker::Node) -> bool?
       def mark: (Commonmarker::Node) -> void
+      def unmatched: (String, Integer) -> bot
       def scan: (String, Array[[String, Integer, Integer]], Integer) -> String
       def open_tag: (String, Integer, Integer) -> String
       def error: (Integer, String, String) -> bot

@@ -43,7 +43,7 @@ module Suada
                   else
                     root.css(".slot-title").find { |node| node.ancestors.none? { |ancestor| ancestor.key?("data-component") } }
                   end
-        step_title = heading&.text.to_s
+        step_title = heading&.text.to_s.tr("\n", " ")
         bind_values(root, step_title, index, bindings) if bindings && frame.layout.binds_values?
         keyer.apply(root, frame, transition)
         if preview

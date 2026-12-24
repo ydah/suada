@@ -23,6 +23,7 @@
 :where(.suada-fit > [class="slot-image"]:has([style*="height"][style*="%"])) { flex-grow: 1; }
 /* Margins do not collapse between flex items. The heading or the text above already leaves the space. */
 :where(.suada-fit:has(> :is([class="slot-image"], [class="slot-media"])) :is([class="slot-body"] > :first-child, [class="slot-body"] > blockquote:first-child > :first-child, .code > pre)) { margin-top: 0; }
+:where(.suada-slide kbd) { padding: 0 .35em; border: 1px solid; border-radius: .25em; font-size: .85em; }
 .suada-slide table { border-collapse: collapse; }
 .suada-slide th, .suada-slide td { border-bottom: 1px solid; padding: .25em .6em; }
 .highlight .k, .highlight .kd, .highlight .kn { color: #965189; }
