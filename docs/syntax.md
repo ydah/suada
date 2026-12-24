@@ -133,9 +133,19 @@ Layout templates and partials contain passive HTML. Keep scripts, event handlers
 | `0..*` | Any number. |
 | `2` or `2..4` | An exact count or inclusive range up to 99. |
 
-Suada sends the shallowest heading to `title`, code blocks to `code`, and other blocks to `body`. A standalone image goes to the layout's only image slot. Use an explicit group when the layout has several image slots. An image must occupy its own Markdown paragraph. Supported files are PNG, JPEG, GIF, WebP, and SVG. Images must stay inside the deck directory. SVGs need positive, absolute width and height.
+Suada sends the shallowest heading to `title`, code blocks to `code`, and other blocks to `body`. A standalone image goes to the layout's only image slot. Use an explicit group when the layout has several image slots. Supported files are PNG, JPEG, GIF, WebP, and SVG. Images must stay inside the deck directory. SVGs need positive, absolute width and height.
 
 Use `![Diagram](images/model.png){width=40% fit=contain}` to size a standalone image. Both `width` and `height` accept a nonnegative percentage or pixel length, such as `40%` or `320px`. The `fit` values are `contain`, `cover`, `fill`, `none`, and `scale-down`. In the default layout, images and videos shrink to fit the height left below the text, and a percentage `height` is relative to that space.
+
+Write several images in one paragraph to place them side by side in the image slot. Wrap an image in a link to open an address when it is clicked, and put its attributes after the link.
+
+```markdown
+![Before](images/before.png) ![After](images/after.png)
+
+[![Dashboard](images/dashboard.png)](https://example.com/dashboard){width=60%}
+```
+
+An image also works inside text, headings, lists and tables, where it stays in the line. Set its size in pixels, as in `Press ![Save](images/save.png){height=32px} to finish.` Video and audio still need their own paragraph.
 
 A standalone `![Demo](video/demo.mp4)` or `![Narration](audio/talk.mp3)` goes to the `media` slot. Suada uses the description as the accessible name and shows native playback controls. Video accepts MP4, WebM and OGV. Audio accepts MP3, M4A, OGG and WAV. Like images, media and slide backgrounds must be local files inside the deck directory and are copied into the distribution.
 

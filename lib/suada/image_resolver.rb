@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "digest"
+require "pathname"
 require "uri"
 
 module Suada
@@ -18,15 +19,18 @@ module Suada
       nil
     end
 
-    def initialize(path, track: false)
+    # chapter is the file that contains the slide. Errors name it.
+    def initialize(path, track: false, chapter: path)
       @path = path
+      @chapter = chapter
       @directory = File.realpath(File.dirname(path))
       @assets = {}
       @track = track
       @stamps = {}
     end
 
-    def resolve(src, line, slide, extensions: EXTENSIONS)
+    # A standalone file is already relative to the deck. A path in the text is still relative to its chapter.
+    def resolve(src, line, slide, extensions: EXTENSIONS, inline: false)
       kind = extensions == EXTENSIONS ? "image" : "media"
       if src.match?(%r{\A(?:/|[a-z][a-z0-9+.\-]*:)|[?#\\\x00]}i)
         fail_asset!(src, line, slide, "expected a local relative #{kind} path")
@@ -35,6 +39,9 @@ module Suada
       if !local.valid_encoding? || local.match?(%r{\A(?:/|[a-z][a-z0-9+.\-]*:)|[?#\\\x00]}i)
         fail_asset!(src, line, slide, "invalid #{kind} path")
       end
+      folder = File.dirname(File.expand_path(@chapter))
+      root = File.dirname(File.expand_path(@path))
+      local = File.join(Pathname(folder).relative_path_from(root).to_s, local) if inline && folder != root
       path = File.realpath(File.join(@directory, local))
       actual = [File.extname(local).downcase, File.extname(path).downcase]
       unless path.start_with?(File.join(@directory, "")) && File.file?(path) && !File.identical?(@path, path) &&
@@ -77,7 +84,7 @@ module Suada
     end
 
     def fail_asset!(src, line, slide, message)
-      raise BuildError.for_frame(slide, @path, :asset, line, "#{message}: '#{src}'",
+      raise BuildError.for_frame(slide, @chapter, :asset, line, "#{message}: '#{src}'",
                                  "use a supported local file inside the deck directory")
     end
   end

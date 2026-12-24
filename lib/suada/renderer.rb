@@ -91,6 +91,10 @@ module Suada
         node.inner_html = call.inline_html
         section.add_child(node)
       end
+      section.css("img.suada-inline").each do |image|
+        image["src"] = images.resolve(image["src"].to_s, image["data-suada-line"].to_i, slide, inline: true)
+        image.remove_attribute("data-suada-line")
+      end
       scope_footnotes(section, index, slide.step.number) unless slide.source.footnotes.empty?
       section.css("a[href]").each do |link|
         next unless link["href"]&.match?(%r{\Ahttps?:}i)
@@ -232,10 +236,15 @@ module Suada
     end
 
     def render_image(image, slide, images, preview: false)
-      styles = image.attrs.map { |name, value| "#{name == :fit ? 'object-fit' : name}:#{value}" }
-      style = %( style="#{styles.join(';')}") unless styles.empty?
       line = %( data-suada-source="#{image.line}") if preview
-      %(<img src="#{CGI.escapeHTML(images.resolve(image.src, image.line, slide))}" alt="#{CGI.escapeHTML(image.alt)}"#{style}#{line}>)
+      src = images.resolve(image.src, image.line, slide)
+      href = image.attrs[:href]
+      return image.tag(src, line.to_s) unless href
+
+      # A percentage width is relative to the slot, so the link takes it and the image fills the link.
+      width = image.attrs[:width]
+      image = image.with(attrs: image.attrs.merge(width: "100%")) if width
+      %(<a href="#{href}"#{%( style="width:#{width}") if width}>#{image.tag(src, line.to_s)}</a>)
     end
 
     def render_media(media, slide, images, preview: false)

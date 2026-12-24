@@ -151,7 +151,7 @@ module Suada
         index => {
           const slide = document.querySelectorAll(".suada-page > .suada-slide")[index], frame = slide.getBoundingClientRect();
           return Array.from(slide.querySelectorAll("a[href]")).flatMap(link => Array.from(link.getClientRects(), box =>
-            ({href: link.getAttribute("href"), text: link.textContent, x: box.left - frame.left, y: box.top - frame.top, width: box.width, height: box.height})));
+            ({href: link.getAttribute("href"), text: link.textContent || link.querySelector("img")?.alt || "", x: box.left - frame.left, y: box.top - frame.top, width: box.width, height: box.height})));
         }
       JS
       areas.each_with_index.filter_map do |area, i|

@@ -3,6 +3,7 @@
 require "cgi/escape"
 require_relative "../attributes"
 require_relative "math_ml"
+require_relative "../fragment"
 
 module Suada
   class Parser
@@ -18,12 +19,26 @@ module Suada
                   delay: 0..5000, mark: :key, wipe: :flag }.freeze
       BODY = /\{((?:[^{}"']|"(?:\\.|[^"\\])*"|'[^']*')*)\}/
 
+      IMAGE_OPTIONS = { width: :string, height: :string, fit: %w[contain cover fill none scale-down] }.freeze
+      SIZE = /\A(?:0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:%|px))\z/
+
+      def self.image_attributes(body, file, line)
+        attrs = Attributes.parse(body, allowed: IMAGE_OPTIONS, file:, line:)
+        attrs.slice(:width, :height).each do |name, size|
+          next if SIZE.match?(size)
+
+          raise BuildError.new(kind: :parse, file:, line:, message: "invalid image #{name} '#{size}'", help: "use a percentage or a length in pixels")
+        end
+        attrs
+      end
+
       def initialize(node, file, offset)
         @file = file
         @offset = offset
         @tags = []
         @math = {}
         @html = [] #: Array[String]
+        @images = [] #: Array[Fragment::Image]
         node.walk do |child|
           @html << (child.literal.match?(/\A<br/i) ? "<br>\n" : child.literal.downcase) if child.type == :html_inline
           if child.type == :math
@@ -41,6 +56,11 @@ module Suada
       def html(value)
         value = value.gsub(/<span data-math-style="(?:inline|display)">[^<]*<\/span>/, @math) unless @math.empty?
         # Commonmarker leaves a comment in place of each tag, in source order.
+        images = @images.each
+        value = value.gsub(/<img [^>]*>/) do
+          image = images.next
+          image.tag(image.src, %( class="suada-inline" data-suada-line="#{image.line}"))
+        end
         tags = @html.each
         value = value.gsub(OMITTED) { tags.next } unless @html.empty?
         value.gsub(MARKERS) { |marker| marker == CLOSE ? "</span>" : @tags.fetch(Regexp.last_match(1).to_i) }
@@ -69,7 +89,11 @@ module Suada
             input = child.string_content
             line = @offset + child.source_position[:start_line]
             if %i[link image].include?(last_type) && input.match?(/\A\{\s*[a-z][a-z0-9-]*(?:[=\s}])/)
-              error(line, "attributes after a link or image", "wrap the entire link: [[label](url)]{k=name}")
+              error(line, "attributes after a link", "wrap the entire link: [[label](url)]{k=name}") if last_type == :link
+
+              body = /\A#{BODY}/.match(input) || error(line, "expected a closing brace for image attributes", "complete the attributes")
+              input = body.post_match
+              @images[-1] = @images.fetch(-1).with(attrs: InlineSpans.image_attributes(body[1].to_s, @file, line))
             end
             buffers << [child, scan(input, stack, line)]
           elsif child.type == :html_inline
@@ -80,7 +104,12 @@ module Suada
             next open << [name, line] unless tag[:close]
 
             unmatched("/#{name}", line) unless open.pop&.first == name
-          elsif !%i[code html_inline escaped image].include?(child.type)
+          elsif child.type == :image
+            line = @offset + child.source_position[:start_line]
+            error(line, "video and audio must occupy their own paragraph", "place the file in a separate paragraph") if Fragment::Media.element(child.url)
+            alt = child.walk.filter_map { |part| part.string_content if %i[text code].include?(part.type) }.join
+            @images << Fragment::Image.new(line, alt, child.url, {})
+          elsif !%i[code html_inline escaped].include?(child.type)
             mark(child)
           end
           last_type = child.type

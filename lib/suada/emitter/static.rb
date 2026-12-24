@@ -104,6 +104,8 @@ module Suada
 
           item.remove_attribute("autoplay")
           item["loading"] = "lazy" if item.name == "img"
+          next if item.classes.include?("suada-inline")
+
           item["alt"] = "" if item["alt"]
           item.add_next_sibling("<small>#{label}</small>") unless label.empty?
         end

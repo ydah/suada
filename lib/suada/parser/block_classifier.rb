@@ -12,9 +12,7 @@ module Suada
       BLOCKS = { paragraph: Fragment::Paragraph, list: Fragment::List, block_quote: Fragment::Blockquote,
                  alert: Fragment::Blockquote, table: Fragment::Table }.freeze
       NO_HIGHLIGHTER = { syntax_highlighter: nil }.freeze
-      IMAGE_OPTIONS = { width: :string, height: :string, fit: %w[contain cover fill none scale-down] }.freeze
       MEDIA_OPTIONS = { play: :flag, captions: :string, lang: :string, poster: :string }.freeze
-      SIZE = /\A(?:0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:%|px))\z/
       RAW_HELP = "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks; " \
                  "only <br>, <kbd>, <sub> and <sup> are allowed, without attributes"
       NESTED_CODE = %r{<pre lang="([^"]*)"><code>(.*?)</code></pre>}m
@@ -31,10 +29,8 @@ module Suada
         return comment(node.literal, line) if node.type == :html_block
 
         children = node.to_a
-        if node.type == :paragraph && children.first&.type == :image
-          suffix = children[1]
-          attrs = /\A\{(.*)\}\z/.match(suffix.string_content) if children.size == 2 && suffix&.type == :text
-          return embed(children.fetch(0), attrs&.[](1), line, offset) if children.one? || attrs
+        if node.type == :paragraph && (images = standalone(children, line))
+          return images.map { |image, link, attrs, position| embed(image, link, attrs, position, offset) }
         end
         spans = InlineSpans.new(node, @path, offset)
         validate_tree(node, offset)
@@ -93,28 +89,46 @@ module Suada
         end
       end
 
-      def embed(image, attributes, line, offset)
-        InlineSpans.new(image, @path, offset)
-        validate_tree(image, offset, single_image: true)
-        src = image.url
-        element = Fragment::Media.element(src)
-        options = element ? MEDIA_OPTIONS : IMAGE_OPTIONS
-        attrs = attributes ? Attributes.parse(attributes, allowed: options, file: @path, line:) : {} #: settings
-        alt = plain_text(image)
-        if element
-          if attrs[:lang] && (!attrs[:captions] || !/\A[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*\z/.match?(attrs[:lang]))
-            error(line, "invalid caption language", "use captions=demo.vtt lang=ja")
+      # A paragraph that holds only images, linked or not, puts each of them in the image slot.
+      def standalone(children, line)
+        found = [] #: Array[[Commonmarker::Node, Commonmarker::Node?, String?, Integer]]
+        previous = nil #: Commonmarker::Node?
+        children.each do |child|
+          image = child.type == :link && child.one? ? child.first : child
+          if image && image.type == :image
+            found << [image, (child if child.type == :link), nil, line]
+          elsif child.type == :text && %i[image link].include?(previous&.type) && (match = /\A\{(.*)\}\s*\z/.match(child.string_content))
+            found.fetch(-1)[2] = match[1]
+          elsif %i[softbreak linebreak].include?(child.type) then line += 1
+          elsif child.type != :text || !child.string_content.strip.empty? then return nil
           end
-          return Fragment::Media.new(line, alt, src, element, attrs.fetch(:play, false), attrs.except(:play))
+          previous = child
         end
-
-        attrs.slice(:width, :height).each do |name, size|
-          error(line, "invalid image #{name} '#{size}'", "use a percentage or a length in pixels") unless SIZE.match?(size)
-        end
-        Fragment::Image.new(line, alt, src, attrs)
+        found unless found.empty?
       end
 
-      def validate_tree(node, offset, single_image: false)
+      def embed(image, link, attributes, line, offset)
+        InlineSpans.new(image, @path, offset)
+        validate_tree(image, offset)
+        src = image.url
+        element = Fragment::Media.element(src)
+        alt = plain_text(image)
+        unless element
+          attrs = attributes ? InlineSpans.image_attributes(attributes, @path, line) : {} #: settings
+          # Commonmarker escapes the address and empties an unsafe one.
+          attrs = attrs.merge(href: link.to_html(options: @options)[/<a href="([^"]*)"/, 1]) if link
+          return Fragment::Image.new(line, alt, src, attrs)
+        end
+
+        error(line, "video and audio cannot be links", "remove the link around the file") if link
+        attrs = attributes ? Attributes.parse(attributes, allowed: MEDIA_OPTIONS, file: @path, line:) : {} #: settings
+        if attrs[:lang] && (!attrs[:captions] || !/\A[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*\z/.match?(attrs[:lang]))
+          error(line, "invalid caption language", "use captions=demo.vtt lang=ja")
+        end
+        Fragment::Media.new(line, alt, src, element, attrs.fetch(:play, false), attrs.except(:play))
+      end
+
+      def validate_tree(node, offset)
         node.walk do |child|
           line = child.source_position[:start_line] + offset
           case child.type
@@ -123,8 +137,6 @@ module Suada
 
             hint = child.literal.to_s.start_with?("<!--") ? "put each comment on its own line" : RAW_HELP
             error(line, "raw HTML is not allowed", hint, code: "SU0210")
-          when :image
-            error(line, "an image must occupy its own paragraph", "place the image in a separate paragraph") unless single_image
           end
         end
       end

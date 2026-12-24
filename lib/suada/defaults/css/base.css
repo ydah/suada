@@ -23,8 +23,13 @@
 :where(.suada-fit > [class="slot-image"]:has([style*="height"][style*="%"])) { flex-grow: 1; }
 /* Margins do not collapse between flex items. The heading or the text above already leaves the space. */
 :where(.suada-fit:has(> :is([class="slot-image"], [class="slot-media"])) :is([class="slot-body"] > :first-child, [class="slot-body"] > blockquote:first-child > :first-child, .code > pre)) { margin-top: 0; }
+:where(.suada-fit > [class="slot-image"]:has(> :nth-child(2))) { display: flex; align-items: center; gap: 1em; }
+:where(.suada-fit > [class="slot-image"] > *) { min-width: 0; }
+:where(.suada-fit > [class="slot-image"] > a) { display: flex; align-items: start; width: fit-content; height: 100%; }
+:where(.suada-inline) { vertical-align: middle; }
 :where(.suada-untitled) { display: flex; flex-direction: column; justify-content: safe center; }
-:where(.suada-untitled > [class="slot-image"]) { text-align: center; }
+:where(.suada-untitled > [class="slot-image"]) { justify-content: safe center; text-align: center; }
+:where(.suada-untitled > [class="slot-image"] > a:only-child) { margin-inline: auto; }
 :where(.suada-code-title) { margin-block-end: -.7em; font: .75em ui-monospace, monospace; opacity: .75; }
 :where(.suada-slide kbd) { padding: 0 .35em; border: 1px solid; border-radius: .25em; font-size: .85em; }
 .suada-slide table { border-collapse: collapse; }

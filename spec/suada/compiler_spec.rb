@@ -358,6 +358,48 @@ RSpec.describe Suada::Pipeline do
     expect(deck.assets.values.map { |path| File.basename(path) }).to contain_exactly("diagram.png", "sample.mp4", "sample.mp3")
   end
 
+  it "links images, puts several from one paragraph in the image slot and keeps others in the text" do
+    write("a.png", "a")
+    write("b.png", "b")
+    section = lambda do |markdown|
+      Nokogiri::HTML5.fragment(compile("# Demo\n\n#{markdown}\n").slides.first.html).at_css("section")
+    end
+    link = section.call("[![A](a.png)](https://example.com/?a=1&b=2){width=40%}").at_css(".slot-image > a")
+    expect([link["href"], link["style"], link.at_css("img")["style"]]).to eq(["https://example.com/?a=1&b=2", "width:40%", "width:100%"])
+    expect(section.call("[![A](a.png)](javascript:alert)").at_css(".slot-image > a")["href"]).to eq("")
+    pair = section.call("![A](a.png){width=30%} ![B](b.png)\n[![C](a.png)](#demo)").css(".slot-image img")
+    expect(pair.map { |image| image["alt"] }).to eq(%w[A B C])
+
+    text = section.call(<<~MARKDOWN)
+      Press ![Save & go](a.png){height=32px} now.[^n]
+
+      | ![B](b.png) |
+      | --- |
+      | [![C](a.png) more](#demo) |
+
+      [^n]: See ![N](b.png).
+    MARKDOWN
+    images = text.css("img")
+    expect(images.map { |image| image["src"] }).to all(start_with("assets/"))
+    expect(images.map { |image| image["alt"] }).to contain_exactly("Save & go", "B", "C", "N")
+    expect(text.at_css("p").to_html).to include('style="height:32px"', "> now.")
+    expect(text.at_css("[data-suada-line]")).to be_nil
+  end
+
+  it "resolves an image in the text from its chapter and reports a missing one on its line" do
+    write("suada.yml", "chapters: [part/one.md]\n")
+    write("part/icon.png", "icon")
+    write("part/one.md", "# Part\n\nText ![Icon](icon.png)\n")
+    deck = compile("# Root\n")
+    expect(deck.assets.values).to eq([File.join(@dir, "part/icon.png")])
+    ["Text\n![Icon](https://example.com/icon.png)", "\n![Icon](https://example.com/icon.png)"].each do |image|
+      write("part/one.md", "# Part\n\n#{image}\n")
+      expect { compile("# Root\n") }.to raise_error(Suada::BuildError, /local relative image path/) do |error|
+        expect([File.basename(error.file), error.line]).to eq(["one.md", 4])
+      end
+    end
+  end
+
   it "maps only referenced footnotes to each step, including across explicit slot fences" do
     deck = compile(<<~MARKDOWN)
       # First

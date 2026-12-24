@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "cgi/escape"
+
 module Suada
   module Fragment
     def self.title(parts)
@@ -44,6 +46,12 @@ module Suada
     class Image < Data.define(:line, :alt, :src, :attrs)
       def kind = :image
       def html = nil
+
+      def tag(src, attributes = "")
+        styles = attrs.except(:href).map { |name, value| "#{name == :fit ? 'object-fit' : name}:#{value}" }
+        style = %( style="#{styles.join(';')}") unless styles.empty?
+        %(<img src="#{CGI.escapeHTML(src)}" alt="#{CGI.escapeHTML(alt)}"#{style}#{attributes}>)
+      end
     end
 
     class Media < Data.define(:line, :alt, :src, :element, :play, :attrs)

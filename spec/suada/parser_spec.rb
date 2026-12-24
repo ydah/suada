@@ -110,7 +110,7 @@ RSpec.describe Suada::Parser do
     "a repeated YAML setting" => ["---\nlang: en\nlang: ja\n---\n# Hi", 3],
     "nested frontmatter" => ["---\ncss: [base.css]\n---\n# Hi", 2],
     "invalid encoding" => ["# A\n\xFF".b, 2],
-    "a URL inside mixed image content" => ["# A\n\nimage: ![figure](a.png)", 3],
+    "a video inside text" => ["# A\n\nvideo: ![demo](a.mp4)", 3],
     "raw HTML in a list" => ["# A\n\n- <b>x</b>", 3],
     "raw HTML in a quote" => ["# A\n\n> <div>test</div>", 3],
     "an unsupported code decoration" => ["# A\n\n```ruby {2}\nputs 2\n```", 3],

@@ -270,6 +270,7 @@ module Suada
             page.merge!(value, line: position)
           when Note
             notes << value.with(step: number) unless value.text.empty?
+          when Array then fragments.concat(value)
           else
             fragments << value
           end

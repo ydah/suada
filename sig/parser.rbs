@@ -215,6 +215,7 @@ module Suada
       attr_reader src: String
       def html: () -> nil
       def kind: () -> :image
+      def tag: (String src, ?String attributes) -> String
     end
 
     class Component < Data
@@ -368,9 +369,7 @@ module Suada
     end
 
     class BlockClassifier
-      IMAGE_OPTIONS: Hash[Symbol, Attributes::rule]
       MEDIA_OPTIONS: Hash[Symbol, Attributes::rule]
-      SIZE: Regexp
       BLOCKS: Hash[Symbol, singleton(Fragment::Paragraph) | singleton(Fragment::List) |
                           singleton(Fragment::Blockquote) | singleton(Fragment::Table)]
       NO_HIGHLIGHTER: Commonmarker::plugins
@@ -384,13 +383,14 @@ module Suada
       @plugins: Plugins
       def initialize: (Source, Commonmarker::options, Plugins) -> void
       def footnote: (Commonmarker::Node, Integer) -> [String, [Integer, String]]
-      def classify: (Commonmarker::Node, Integer) -> (Fragment::block | Note | settings)
+      def classify: (Commonmarker::Node, Integer) -> (Fragment::block | Note | settings | Array[Fragment::Image | Fragment::Media])
 
       private
 
-      def embed: (Commonmarker::Node, String?, Integer, Integer) -> (Fragment::Image | Fragment::Media)
+      def standalone: (Array[Commonmarker::Node], Integer) -> Array[[Commonmarker::Node, Commonmarker::Node?, String?, Integer]]?
+      def embed: (Commonmarker::Node, Commonmarker::Node?, String?, Integer, Integer) -> (Fragment::Image | Fragment::Media)
       def highlight: (String) -> String
-      def validate_tree: (Commonmarker::Node, Integer, ?single_image: bool) -> void
+      def validate_tree: (Commonmarker::Node, Integer) -> void
       def plain_text: (Commonmarker::Node) -> String
       def comment: (String, Integer) -> (Note | settings)
       def error: (Integer, String, String, ?code: String) -> bot
@@ -467,7 +467,11 @@ module Suada
       @tags: Array[String]
       @math: Hash[String, String]
       @html: Array[String]
+      @images: Array[Fragment::Image]
+      IMAGE_OPTIONS: Hash[Symbol, Attributes::rule]
+      SIZE: Regexp
 
+      def self.image_attributes: (String, String, Integer) -> settings
       def initialize: (Commonmarker::Node, String, Integer) -> void
       def html: (String) -> String
       def text: (String) -> String

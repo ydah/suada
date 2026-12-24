@@ -176,7 +176,7 @@ module Suada
           unless entry
             file = checked.parsed.files.fetch(source.key, path)
             keyer = Motion::Keyer.new(file, previous: prior, preview:, missing_previous: incomplete)
-            images = ImageResolver.new(path, track: !cache.nil?)
+            images = ImageResolver.new(path, track: !cache.nil?, chapter: file)
             slide = Renderer.render_slide(source, group, index, file, images, checked.settings, keyer, preview:, bindings: slide_bindings)
             entry = Pipeline::Entry.new(source, slide, incoming, keyer, images, slide_bindings)
           end

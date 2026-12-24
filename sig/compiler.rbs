@@ -91,8 +91,9 @@ module Suada
     @path: String
     @directory: String
 
-    def initialize: (String, ?track: bool) -> void
-    def resolve: (String, Integer, Mapper::Frame, ?extensions: Array[String]) -> String
+    @chapter: String
+    def initialize: (String, ?track: bool, ?chapter: String) -> void
+    def resolve: (String, Integer, Mapper::Frame, ?extensions: Array[String], ?inline: bool) -> String
 
     private
 
