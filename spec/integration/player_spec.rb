@@ -68,6 +68,19 @@ RSpec.describe "reading a built deck in the browser" do
     end
   end
 
+  it "prints every slide on its own page and then restores the viewer" do
+    @page.evaluate("window.print = () => { window.printed = true; }; true")
+    @page.keyboard.type([:control, "p"])
+    wait_for { @page.evaluate("window.printed === true") }
+    expect(@page.evaluate("[...document.querySelectorAll('#print .suada-host')].map(host => host.shadowRoot.querySelector('.slot-title').textContent)"))
+      .to eq(%w[最初 Second Third Fourth])
+    # Chrome sends afterprint once the PDF is ready.
+    pdf = @page.pdf(encoding: :binary, preferCSSPageSize: true)
+    expect(pdf.scan(%r{/Type\s*/Page\b}).size).to eq(4)
+    expect(@page.evaluate("document.querySelector('#print')")).to be_nil
+    expect(shown?("slide-1")).to be(true)
+  end
+
   it "loads only the next slide and its images ahead of time" do
     resources = "performance.getEntriesByType('resource').map(entry => entry.name)"
     wait_for { @page.evaluate("#{resources}.some(name => name.endsWith('-later.svg'))") }

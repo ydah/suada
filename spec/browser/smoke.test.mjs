@@ -62,6 +62,15 @@ for (const name of names) {
     await page.keyboard.press("Home");
     await page.waitForURL("**#heading");
     await page.getByRole("heading", {name: "A notebook of sums"}).waitFor();
+
+    await page.evaluate(() => { window.print = () => { 
+      window.printed = [...document.querySelectorAll("#print .suada-host")].filter(host => host.shadowRoot.querySelector(".suada-slide")).length;
+    }; });
+    await page.keyboard.press("ControlOrMeta+p");
+    await page.waitForFunction(() => window.printed !== undefined);
+    assert.equal(await page.evaluate(() => window.printed), 12);
+    await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    assert.equal(await page.locator("#print").count(), 0);
     assert.deepEqual(errors, []);
   });
 }

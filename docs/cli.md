@@ -163,6 +163,7 @@ Readers can swipe between steps on a touch screen or use these keys. The viewer 
 | Home, End | Go to the first or last slide. |
 | O | Show all slides as thumbnails. Use the arrow keys and Enter to jump to one. |
 | F | Enter or leave fullscreen. |
+| Ctrl+P or ⌘P | Print the last step of every slide, one per page. The browser's Print menu command prints only the current step. |
 
 - `--single-file` embeds the deck in one HTML file. Omit `-o` and `--base-url` in this mode.
 - `--reader` adds a searchable reader with the slides' text, images, video and audio, either `read.html` or an embedded view. It skips a step when the next step repeats all of its content.
