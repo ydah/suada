@@ -5,9 +5,9 @@ require_relative "diff"
 module Suada
   module Motion
     class Keyer
-      # One traversal finds every node that apply reads. Most slides contain few of them.
-      MARKED = ".//*[@data-k or @data-from or @data-suada-glyphs or @data-morph or @data-mark or @data-tone or @data-on " \
-               "or @data-suada-line or local-name()='math']"
+      # One traversal finds every node that apply reads. Most glyphs have only data-i, and leaving them out saves time.
+      MARKED = ".//*[@*[starts-with(name(),'data-') and name()!='data-i'] or local-name()='math']"
+      UNITS = Set["h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "blockquote", "table", "pre", "img"].freeze
 
       attr_reader :keys, :tones
 
@@ -57,7 +57,7 @@ module Suada
         @keys[slide.key] = @keys.fetch(slide.key, []) | named.keys
 
         math_keys(marked.select { |node| node.name == "math" })
-        units = automatic_units(root)
+        units = automatic_units(root, marked)
         if transition == "morph"
           Diff.pairs(@previous_units.map { |n| signature(n) }, units.map { |n| signature(n) }).each do |a, b|
             units[b]["data-k"] = @previous_units[a]["data-k"].to_s
@@ -122,21 +122,42 @@ module Suada
         end
       end
 
-      def automatic_units(root)
-        candidates = root.css("h1,h2,h3,h4,h5,h6,p,li,blockquote,.markdown-alert,table,pre,img,span[class],[data-suada-line]")
-        # The candidates arrive in document order. Once selected, an outer item moves its entire subtree.
-        # @type var selected: Set[_Node]
-        selected = Set.new
-        candidates.each do |node|
-          next if node.key?("data-k") || node.key?("data-suada-glyphs") || node.classes.include?("suada-g")
-          ancestors = node.ancestors
-          next if ancestors.any? { |parent| selected.include?(parent) || (parent.element? && (parent.key?("data-k") || parent.key?("data-suada-glyphs"))) }
-          next if node.at_css("[data-k], [data-suada-line]")
-          next if node.name == "span" && !slot?(node) && !node.key?("data-suada-line")
+      def automatic_units(root, marked)
+        return [] if root.key?("data-k") || root.key?("data-suada-glyphs")
 
-          selected << node if node.key?("data-suada-line") || slot?(node) || ancestors.any? { |parent| slot?(parent) }
+        # @type var holders: Set[_Node]
+        holders = Set.new
+        marked.each do |node|
+          formula = node.name == "math" && node.at_css("[data-k]")
+          holders << node if formula
+          holders.merge(node.ancestors) if formula || node.key?("data-k") || node.key?("data-suada-line")
         end
-        selected.to_a
+        collect_units(root, slot?(root), holders)
+      end
+
+      # A selected item moves its entire subtree, so the search does not enter it.
+      def collect_units(parent, in_slot, holders)
+        units = [] #: Array[_Node]
+        node = parent.first_element_child
+        while node
+          unless node.key?("data-k") || node.key?("data-suada-glyphs")
+            inside = in_slot || slot?(node)
+            if !holders.include?(node) && unit?(node, inside)
+              units << node
+            else
+              units.concat(collect_units(node, inside, holders))
+            end
+          end
+          node = node.next_element
+        end
+        units
+      end
+
+      def unit?(node, in_slot)
+        return false if node.classes.include?("suada-g")
+        return true if node.key?("data-suada-line")
+
+        in_slot && (UNITS.include?(node.name) || node.classes.include?("markdown-alert") || (node.name == "span" && slot?(node)))
       end
 
       def slot?(node)
