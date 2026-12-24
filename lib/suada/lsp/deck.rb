@@ -3,10 +3,15 @@
 module Suada
   class LSP
     class Deck < Document
+      SETTINGS = { "theme" => AssetResolver::OFFICIAL, "aspect_ratio" => Frontmatter::CANVASES.keys, "transition" => Attributes::TRANSITIONS,
+                   "dispatch" => %w[strict ranked], "notes" => %w[legacy step], "breaks" => %w[true false] }.freeze
       attr_reader :errors
 
       def initialize(uri, text, version)
         super
+        @slides = []
+        @titles = {}
+        @step_names = {}
         @session = Pipeline::Session.new(path, preview: true)
       end
 
@@ -20,6 +25,9 @@ module Suada
         rendered = @session.compile(text:, stylesheets:, unsaved:)
         @rendered = rendered
         @dependencies = rendered.inputs
+        @titles = rendered.slides.to_h { |slide| [slide.key, slide.title] }
+        @step_names = rendered.step_names
+        @slides = (@session.parsed_deck || raise).slides.reject { |slide| rendered.files.key?(slide.key) }
         CompilationContext.broken_links(rendered) { |error| @errors << error }
         load_edition_files(config, unsaved) if rendered.project.configured && !File.symlink?(config)
       rescue BuildErrors => failure
@@ -108,8 +116,12 @@ module Suada
         []
       end
 
+      # A half-typed line drops its slide from the parsed deck, so take that slide from the last valid one.
       def local_slides
-        (@session.parsed_deck&.slides || []).reject { |slide| @rendered&.files&.key?(slide.key) }
+        return @slides if @rendered
+
+        parsed = @session.parsed_deck&.slides.to_a
+        (parsed + @slides.reject { |slide| parsed.any? { |current| current.key == slide.key } }).sort_by(&:line)
       end
 
       def slide_step(point)
@@ -186,6 +198,21 @@ module Suada
       def completion(point)
         index = point.fetch("line")
         prefix = lines.fetch(index)[0, offset(point) - @starts.fetch(index)].to_s
+        case prefix
+        when /\]\(#([^)\s]*)\z/ then return replacements(destinations, $1.to_s, point)
+        when /!\[[^\]]*\]\(([^)\s]*)\z/
+          typed = $1.to_s
+          types = ImageResolver::EXTENSIONS + Fragment::Media::VIDEO + Fragment::Media::AUDIO
+          return replacements(files(typed, types) { |name| name.gsub(/[ ()%#?]/) { |char| format("%%%02X", char.ord) } }, typed, point)
+        when /\{[^}]*\bsrc=["']?([^"'\s}]*)\z/ then return replacements(files($1.to_s), $1.to_s, point)
+        end
+        if lines.first == "---" && index.positive? && !lines[1..index].to_a.include?("---")
+          return replacements(SETTINGS.fetch($1.to_s, []), $2.to_s, point) if prefix =~ /\A(\w+):\s*(\S*)\z/
+
+          return prefix.match?(/\A\w*\z/) ? replacements(Frontmatter::KEYS, prefix, point) : []
+        end
+        return [] unless prefix.match?(/\{[^}]*\z/)
+
         slide, step = slide_step(point)
         layouts = @session.layouts
         labels = case prefix
@@ -206,6 +233,37 @@ module Suada
                    end
                  end
         labels.map(&:to_s).uniq.sort.map { |label| { label: } }
+      end
+
+      private
+
+      def destinations
+        local_slides.to_h { |slide| [slide.key, nil] }.merge(@titles).flat_map do |key, title|
+          [[key, title], *@step_names.fetch(key, Edition::EMPTY).keys.map { |name| ["#{key}/@#{name}", title] }]
+        end.to_h
+      end
+
+      # List one directory at a time, as the path is typed. Only files inside the deck directory can be used.
+      def files(typed, extensions = nil)
+        directory = typed[%r{\A.*/}].to_s
+        return [] if typed.start_with?("/") || directory.split("/").include?("..")
+
+        root = File.join(File.dirname(path), URI::RFC2396_PARSER.unescape(directory))
+        Dir.children(root).sort.filter_map do |name|
+          folder = File.directory?(File.join(root, name))
+          next if name.start_with?(".") || !(folder || extensions.nil? || extensions.include?(File.extname(name).downcase))
+
+          directory + (block_given? ? yield(name) : name) + (folder ? "/" : "")
+        end
+      rescue SystemCallError
+        []
+      end
+
+      # Editors guess the word to replace, and their guess stops at slashes and dots.
+      def replacements(labels, typed, point)
+        finish = offset(point)
+        range = range(finish - typed.length, finish)
+        labels.map { |label, detail| { label:, detail:, textEdit: { range:, newText: label } }.compact }
       end
     end
   end

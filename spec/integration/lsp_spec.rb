@@ -196,6 +196,61 @@ RSpec.describe "suada lsp" do
     expect(call).to eq(["second"])
   end
 
+  it "completes slide links, files and settings, and stays silent in prose" do
+    Dir.mkdir(File.join(@dir, "img"))
+    %w[pic.png notes.txt .hidden.png img/a\ b.png].each { |name| File.write(File.join(@dir, name), "") }
+    request("initialize")
+    text = <<~DECK
+      ---
+      transition: fade
+      ---
+      <!-- {"key":"intro"} -->
+      # Intro
+
+      Plain 😀 text
+
+      ---
+
+      <!-- {"key":"parse"} -->
+      # Parser
+
+      +++ {carry name=answer}
+
+      More
+    DECK
+    open_document(@uri, text)
+    expect(receive.dig("params", "diagnostics")).to be_empty
+    complete = lambda do |row, line|
+      @version = (@version || 1) + 1
+      changed = text.lines.tap { |lines| lines[row] = "#{line}\n" }.join
+      send_message("textDocument/didChange", { textDocument: { uri: @uri, version: @version }, contentChanges: [{ text: changed }] })
+      request("textDocument/completion", point(row, line.encode("UTF-16LE").bytesize / 2))
+    end
+    labels = ->(*args) { complete.call(*args).map { |item| item["label"] } }
+    expect(labels.call(6, "Plain text")).to eq([])
+    expect(labels.call(6, "[x]{")).to include("k", "from")
+    links = complete.call(6, "😀 [x](#pa")
+    expect(links.map { |item| item.values_at("label", "detail") }).to eq([%w[intro Intro], %w[parse Parser], ["parse/@answer", "Parser"]])
+    expect(links.last["textEdit"]).to eq("range" => { "start" => { "line" => 6, "character" => 8 }, "end" => { "line" => 6, "character" => 10 } }, "newText" => "parse/@answer")
+    expect(labels.call(6, "![x](")).to eq(["img/", "pic.png"])
+    expect(labels.call(6, "![x](img/")).to eq(["img/a%20b.png"])
+    expect(labels.call(6, "![x](../")).to eq([])
+    expect(labels.call(6, "```text {src=no")).to include("notes.txt", "pic.png")
+    expect(labels.call(1, "tr")).to include("transition", "theme")
+    expect(labels.call(1, "transition: ")).to eq(%w[cut fade morph])
+  end
+
+  it "keeps the outline of a slide while it has an error" do
+    request("initialize")
+    open_document(@uri, "# One\n\nText\n\n---\n\n# Two\n")
+    outline = -> { request("textDocument/documentSymbol", { textDocument: { uri: @uri } }).map { |item| item["name"] } }
+    expect(outline.call).to eq(%w[one two])
+    send_message("textDocument/didChange", { textDocument: { uri: @uri, version: 2 }, contentChanges: [{ text: "# One\n\n<b>raw</b>\n\n---\n\n# New\n\n---\n\n# Two\n" }] })
+    expect(outline.call).to match_array(%w[one new two])
+    send_message("textDocument/didChange", { textDocument: { uri: @uri, version: 3 }, contentChanges: [{ text: "# Two\n" }] })
+    expect(outline.call).to eq(%w[two])
+  end
+
   it "proposes one coordinated slide rename across the root, chapter, CSS and edition references" do
     chapter = File.join(@dir, "part.md")
     config = File.join(@dir, "suada.yml")

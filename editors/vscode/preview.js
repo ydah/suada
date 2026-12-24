@@ -46,6 +46,10 @@ window.addEventListener('message', event => {
   generation = event.data.generation;
   const slide = event.data.slide;
   status.replaceChildren();
+  if (!slide && content.firstElementChild) {
+    status.textContent = 'Fix the deck diagnostics to update this step.';
+    return;
+  }
   seek.disabled = true;
   seek.value = 100;
   seek.oninput = null;

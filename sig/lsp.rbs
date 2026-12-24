@@ -60,6 +60,10 @@ module Suada
       @config_open: bool
       @edition_files: Array[String]
       @edition_error: String?
+      SETTINGS: Hash[String, Array[String]]
+      @slides: Array[Parser::Slide]
+      @titles: Hash[String, String]
+      @step_names: Hash[String, Hash[String, Integer]]
       private def load_edition_files: (String, Hash[String, String]) -> void
       def uses_slide_key?: (String) -> bool
       def compile: (?Hash[String, String], ?Hash[String, String]) -> void
@@ -74,6 +78,10 @@ module Suada
       def preview: (params) -> object?
       def symbols: () -> Array[object]
       def completion: (params) -> Array[object]
+      private
+      def destinations: () -> Hash[String, String?]
+      def files: (String, ?Array[String]?) ?{ (String) -> String } -> Array[String]
+      def replacements: (Array[String] | Hash[String, String?], String, params) -> Array[object]
     end
 
     class Keys

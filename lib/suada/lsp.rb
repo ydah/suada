@@ -11,7 +11,7 @@ module Suada
     EMPTY_PARAMS.freeze
     CAPABILITIES = {
       positionEncoding: "utf-16", textDocumentSync: { openClose: true, change: 2 },
-      completionProvider: { triggerCharacters: ["=", '"', "{"] }, hoverProvider: true,
+      completionProvider: { triggerCharacters: ["=", '"', "{", "(", "#", "/"] }, hoverProvider: true,
       definitionProvider: true, referencesProvider: true, renameProvider: true, codeActionProvider: true, documentSymbolProvider: true
     }.freeze
 
