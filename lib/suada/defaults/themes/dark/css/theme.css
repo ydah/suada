@@ -1,6 +1,10 @@
 .suada-slide {
   --suada-background: #171a20;
   --suada-foreground: #f6f5ef;
+  --suada-plate: #252a33;
+  --suada-plate-border: #414957;
+  --suada-mark-a: #574300;
+  --suada-mark-b: #114c42;
   font-size: var(--suada-font-size, 32px);
   padding: var(--suada-padding, 64px 80px);
   color-scheme: dark;
@@ -10,4 +14,3 @@
 .suada-slide .highlight :is(.s, .s1, .s2) { color: #8ddbc4; }
 .suada-slide .highlight :is(.mi, .mf) { color: #e9c989; }
 .suada-slide .highlight :is(.c, .c1) { color: #b1bdb5; }
-.suada-slide .suada-plate { color: #20241f; }

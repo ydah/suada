@@ -38,16 +38,16 @@
 .suada-slide table { border-collapse: collapse; }
 :where([class|="slot"] > table th:not([align])) { text-align: start; }
 .suada-slide th, .suada-slide td { border-bottom: 1px solid; padding: .25em .6em; }
-.highlight .k, .highlight .kd, .highlight .kn { color: #965189; }
-.highlight .s, .highlight .s1, .highlight .s2 { color: #14705a; }
-.highlight .mi, .highlight .mf { color: #735817; }
-.highlight .c, .highlight .c1 { color: #637067; font-style: italic; }
+.highlight .k, .highlight .kd, .highlight .kn { color: #7f3c73; }
+.highlight .s, .highlight .s1, .highlight .s2 { color: #0f614c; }
+.highlight .mi, .highlight .mf { color: #6b5113; }
+.highlight .c, .highlight .c1 { color: #4c5850; font-style: italic; }
 
 .suada-slide { --suada-call-wait: .45; --suada-mark-padding: .14; }
 .suada-g { display: inline-block; white-space: pre; }
-.suada-plate { background: #ebeef0; border: 1px solid #cdd3d7; border-radius: .25em; }
-.suada-mark { background: #ffdb71; border-radius: .12em; }
-.suada-mark.suada-tone-b { background: #94d9cc; }
+.suada-plate { background: var(--suada-plate, #ebeef0); border: 1px solid var(--suada-plate-border, #cdd3d7); border-radius: .25em; }
+.suada-mark { background: var(--suada-mark-a, #ffdb71); border-radius: .12em; }
+.suada-mark.suada-tone-b { background: var(--suada-mark-b, #94d9cc); }
 .suada-call {
   --call-color: #ffdb71;
   width: max-content; padding: .25em .65em; border-radius: .3em;

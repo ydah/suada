@@ -40,6 +40,25 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "measures the contrast of text on marks and code plates" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      code = "```ruby {glyphs k=c mark-a='1 + 2'}\nx = 1 + 2 # note\nputs \"hello\"\n```"
+      markdown = "# Marks\n\nA [marked]{mark=a} and [another]{mark=b} word\n\n---\n\n# Code\n\n#{code}\n"
+      run = -> { described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path).map { |report| [report.slide_number, report.message] } }
+      %w[light dark talk].each do |theme|
+        File.write(path, "---\ntheme: #{theme}\n---\n#{markdown}")
+        expect(run.call).to eq([]), theme
+      end
+      FileUtils.mkdir(File.join(dir, "css"))
+      File.write(File.join(dir, "css", "custom.css"), ".suada-mark { background: #ffdb71 } .suada-plate { background: #ebeef0 }")
+      File.write(path, "---\ntheme: dark\n---\n#{markdown}")
+      expect(run.call).to contain_exactly([1, "text contrast is 1.23:1"], [2, /\Atext contrast is 1\./])
+    end
+  end
+
   it "reports text that covers the footer before it leaves the slide" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

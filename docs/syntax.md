@@ -321,6 +321,8 @@ Set these CSS custom properties on `.suada-slide` to customize an official theme
 | Property | Effect |
 | --- | --- |
 | `--suada-background`, `--suada-foreground` | Slide background and text colors. |
+| `--suada-mark-a`, `--suada-mark-b` | Marker colors for tones `a` and `b`. |
+| `--suada-plate`, `--suada-plate-border` | Background and border colors of the plate behind `glyphs` code. |
 | `--suada-font-size`, `--suada-heading-size` | Body and heading sizes. |
 | `--suada-padding` | Slide padding, using CSS padding syntax. |
 | `--suada-morph-duration`, `--suada-morph-easing` | Duration and easing for matched elements. |
