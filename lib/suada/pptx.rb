@@ -109,8 +109,11 @@ module Suada
             index => {
               const slide = document.querySelectorAll(".suada-page > .suada-slide")[index];
               const losses = ["math","table","img","svg","audio","video"].filter(selector => slide.querySelector(selector));
-              const styles = [slide, ...slide.querySelectorAll("*")].map(node => getComputedStyle(node));
-              if (styles.some(style => style.backgroundImage !== "none")) losses.push("background");
+              const nodes = [slide, ...slide.querySelectorAll("*")], styles = nodes.map(node => getComputedStyle(node));
+              const filled = node => node !== slide && !node.matches("mark, .suada-mark");
+              if (styles.some((style, i) => style.backgroundImage !== "none" || filled(nodes[i]) && style.backgroundColor !== "rgba(0, 0, 0, 0)")) losses.push("background");
+              const generated = side => nodes.some(node => !["none", "normal"].includes(getComputedStyle(node, side).content));
+              if (generated("::before") || generated("::after")) losses.push("generated content");
               if (styles.some(style => style.transform !== "none")) losses.push("transform");
               return losses;
             }

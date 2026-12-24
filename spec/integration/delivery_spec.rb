@@ -98,6 +98,20 @@ RSpec.describe "Sharing and static export" do
     end
   end
 
+  it "keeps pages as pictures when editable text would lose boxes, arrows, callouts or line numbers" do
+    skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    Dir.mktmpdir do |dir|
+      slides = ["Text with ==marks== and [more]{mark=a}\n\n> Quote\n\n- Item", "> [!NOTE]\n> Box", "```ruby {lines}\nx = 1\n```",
+                "::: {use=pipeline active=2}\n- One\n- Two\n:::", "[Target]{k=t}\n\n::: {call=t}\nCallout\n:::"]
+      File.write("#{dir}/deck.md", slides.map { |body| "# A\n\n#{body}\n" }.join("\n---\n\n"))
+      expect(Suada::CLI.start(%W[export pptx #{dir}/deck.md --editable --mixed --report #{dir}/loss.json -o #{dir}/a.pptx])).to eq(0)
+      pages = JSON.parse(File.read("#{dir}/loss.json"))["pages"]
+      expect(pages.map { |page| page["losses"] }).to eq([[], ["background"], ["generated content"], ["background", "generated content"],
+                                                         ["background", "generated content"]])
+      expect(pages.map { |page| page["mode"] }).to eq(%w[editable image image image image])
+    end
+  end
+
   it "reports editable losses and converts just the affected page to a picture" do
     skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
     require "zip"
