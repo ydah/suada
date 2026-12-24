@@ -25,4 +25,18 @@ RSpec.describe Suada::Lint do
       )
     end
   end
+
+  it "fits a large image below the text in every built-in theme" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(File.join(dir, "image.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="6000" height="4000"></svg>')
+      %w[light dark talk].each do |theme|
+        File.write(path, "---\ntheme: #{theme}\n---\n# Alone\n\n![Large](image.svg)\n\n---\n\n# With text\n\nBody\n\n![Large](image.svg)\n")
+        reports = described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path)
+        expect(reports.map(&:message)).to eq([]), theme
+      end
+    end
+  end
 end

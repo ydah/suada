@@ -123,7 +123,7 @@ Layout templates and partials contain passive HTML. Keep scripts, event handlers
 
 Suada sends the shallowest heading to `title`, code blocks to `code`, and other blocks to `body`. A standalone image goes to the layout's only image slot. Use an explicit group when the layout has several image slots. An image must occupy its own Markdown paragraph. Supported files are PNG, JPEG, GIF, WebP, and SVG. Images must stay inside the deck directory. SVGs need positive, absolute width and height.
 
-Use `![Diagram](images/model.png){width=40% fit=contain}` to size a standalone image. Both `width` and `height` accept a nonnegative percentage or pixel length, such as `40%` or `320px`. The `fit` values are `contain`, `cover`, `fill`, `none`, and `scale-down`.
+Use `![Diagram](images/model.png){width=40% fit=contain}` to size a standalone image. Both `width` and `height` accept a nonnegative percentage or pixel length, such as `40%` or `320px`. The `fit` values are `contain`, `cover`, `fill`, `none`, and `scale-down`. In the default layout, images and videos shrink to fit the height left below the text, and a percentage `height` is relative to that space.
 
 A standalone `![Demo](video/demo.mp4)` or `![Narration](audio/talk.mp3)` goes to the `media` slot. Suada uses the description as the accessible name and shows native playback controls. Video accepts MP4, WebM and OGV. Audio accepts MP3, M4A, OGG and WAV. Like images, media and slide backgrounds must be local files inside the deck directory and are copied into the distribution.
 

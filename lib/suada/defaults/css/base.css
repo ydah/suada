@@ -15,7 +15,14 @@
 .suada-slide h1 { font-size: 64px; line-height: 1.08; margin: 0 0 40px; }
 .suada-slide figure { margin: 0; }
 .suada-slide pre { white-space: pre-wrap; font-size: .8em; }
-.suada-slide img { max-width: 100%; max-height: 100%; }
+.suada-slide :is(img, video) { max-width: 100%; max-height: 100%; }
+/* The built-in default layout fits images and videos into the height left below the text. :where lets any deck rule
+   override this. Match slots by attribute because .slot-image is an error in decks whose layouts have no image slot. */
+.suada-slide:where(.suada-fit:has(> :is([class="slot-image"], [class="slot-media"]))) { display: flex; flex-direction: column; }
+:where(.suada-fit > :is([class="slot-image"], [class="slot-media"])) { min-height: 0; }
+:where(.suada-fit > [class="slot-image"]:has([style*="height"][style*="%"])) { flex-grow: 1; }
+/* Margins do not collapse between flex items. The heading or the text above already leaves the space. */
+:where(.suada-fit:has(> :is([class="slot-image"], [class="slot-media"])) :is([class="slot-body"] > :first-child, [class="slot-body"] > blockquote:first-child > :first-child, .code > pre)) { margin-top: 0; }
 .suada-slide table { border-collapse: collapse; }
 .suada-slide th, .suada-slide td { border-bottom: 1px solid; padding: .25em .6em; }
 .highlight .k, .highlight .kd, .highlight .kn { color: #965189; }
