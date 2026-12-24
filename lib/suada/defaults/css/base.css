@@ -32,6 +32,9 @@
 :where(.suada-untitled > [class="slot-image"] > a:only-child) { margin-inline: auto; }
 :where(.suada-code-title) { margin-block-end: -.7em; font: .75em ui-monospace, monospace; opacity: .75; }
 :where(.suada-slide kbd) { padding: 0 .35em; border: 1px solid; border-radius: .25em; font-size: .85em; }
+:where([class|="slot"] > blockquote) { margin-inline: 0; padding-inline-start: .8em; border-inline-start: .15em solid color-mix(in srgb, currentColor 35%, transparent); }
+:where([class="slot-footnotes"]) { font-size: .75em; }
+:where([class="slot-footnotes"] p) { margin: 0; }
 .suada-slide table { border-collapse: collapse; }
 .suada-slide th, .suada-slide td { border-bottom: 1px solid; padding: .25em .6em; }
 .highlight .k, .highlight .kd, .highlight .kn { color: #965189; }

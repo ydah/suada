@@ -185,7 +185,9 @@ module Suada
         back["data-footnote-backref"] = ""
         back["aria-label"] = "Back to reference #{i + 1}"
         back.inner_html = "↩"
-        item.add_child(back)
+        target = item.at_css("> p:last-child") || item
+        target.add_child(" ")
+        target.add_child(back)
       end
     end
 

@@ -512,6 +512,7 @@ RSpec.describe Suada::Pipeline do
     expect(steps.map { |step| step.css(".slot-footnotes li").map { |li| li.text.strip } })
       .to match([[a_string_including("First note."), a_string_including("Second note.")], [a_string_including("Second note.")]])
     expect(steps.last.at_css(".slot-footnotes em").text).to eq("Second")
+    expect(steps.first.css(".slot-footnotes li > p").map(&:text)).to eq(["First note. ↩ ↩", "Second note. ↩"])
     ids = steps.flat_map { |step| step.css("[id]").map { |node| node["id"] } }
     expect(ids.uniq).to eq(ids)
     steps.each do |step|
