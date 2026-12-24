@@ -1,0 +1,9 @@
+/* :where lets any deck rule override this. */
+:where(.suada-columns) { display: flex; flex-direction: column; }
+:where(.suada-columns > h1:empty) { display: none; }
+:where(.suada-columns > div) { flex: 1; display: grid; grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr)); gap: 1.5em; min-height: 0; overflow-wrap: anywhere; }
+:where(.suada-columns > div > div) { display: flex; flex-direction: column; min-height: 0; }
+:where(.suada-columns > div > div > *) { margin-block: 0 .8em; }
+:where(.suada-columns > div > div > :last-child) { margin-block-end: 0; }
+:where(.suada-columns > div > div > :is(img, video)) { min-height: 0; align-self: start; object-fit: contain; }
+:where(.suada-columns > div > .slot-right) { grid-column: 2; }

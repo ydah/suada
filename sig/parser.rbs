@@ -497,6 +497,8 @@ module Suada
     end
 
     class SlotFence
+      HELP: String
+      COLUMNS_HELP: String
       OPTIONS: Hash[Symbol, Attributes::rule]
 
       class Segment < Data
@@ -512,7 +514,7 @@ module Suada
 
       private
 
-      def self.fail_at: (String, Integer, String) -> bot
+      def self.fail_at: (String, Integer, String, ?String) -> bot
     end
 
     module StepSplitter

@@ -6,8 +6,8 @@ require "uri"
 module Suada
   class AssetResolver
     DEFAULTS = File.expand_path("defaults", __dir__ || raise)
-    # Used only by slides that name it, so it never competes with a deck's own layouts.
-    UNTITLED = File.join(DEFAULTS, "named_layouts", "untitled.html")
+    # Used only by slides that name them, so they never compete with a deck's own layouts.
+    NAMED = %w[untitled columns].to_h { |name| [name, File.join(DEFAULTS, "named_layouts", "#{name}.html")] }.freeze
     OFFICIAL = %w[light dark talk].freeze
     TYPES = { layouts: %w[.html], css: %w[.css], fonts: %w[.woff .woff2 .ttf .otf] }.freeze
 
@@ -59,17 +59,16 @@ module Suada
       if paths.empty? && type != :fonts
         fail_asset(type, "no #{type} files found at '#{requested || type}'", "specify a file or directory containing #{TYPES.fetch(type).join(', ')}")
       end
-      paths += [UNTITLED] if type == :layouts && untitled? && paths.none? { |path| File.basename(path) == "untitled.html" }
+      paths += named_layouts.reject { |named| paths.any? { |path| File.basename(path) == File.basename(named) } } if type == :layouts
       @inputs.concat(paths)
       paths
     end
 
-    def untitled?
-      @deck.slides.any? do |slide|
-        slide.settings[:layout] == "untitled" || slide.steps.any? { |step| step.attrs[:layout] == "untitled" }
-      end
+    def named_layouts
+      requested = @deck.slides.flat_map { |slide| [slide.settings[:layout], *slide.steps.map { |step| step.attrs[:layout] }] }
+      NAMED.filter_map { |name, file| file if requested.include?(name) }
     end
-    private :untitled?
+    private :named_layouts
 
     def font_assets
       @font_assets ||= files(:fonts).to_h do |file|

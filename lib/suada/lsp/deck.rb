@@ -216,7 +216,7 @@ module Suada
         slide, step = slide_step(point)
         layouts = @session.layouts
         labels = case prefix
-                 when /(?:\blayout\s*=\s*["']?|"layout"\s*:\s*")[^"'\s}]*\z/ then layouts.map(&:name) + ["untitled"]
+                 when /(?:\blayout\s*=\s*["']?|"layout"\s*:\s*")[^"'\s}]*\z/ then layouts.map(&:name) | AssetResolver::NAMED.keys
                  when /\bslot=["']?[\w-]*\z/
                    selected = step&.attrs&.[](:layout) || slide&.settings&.[](:layout)
                    contracts = selected ? layouts.select { |l| l.name == selected } : layouts

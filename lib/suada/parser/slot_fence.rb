@@ -5,6 +5,8 @@ require_relative "../attributes"
 module Suada
   class Parser
     class SlotFence
+      HELP = "pair an opening fence with ::: within the same step"
+      COLUMNS_HELP = 'name the "columns" layout and put the content in ::: {slot=left} and ::: {slot=right}'
       Segment = Data.define(:attrs, :line, :text, :children)
       OPTIONS = { slot: :key, call: :string, tone: :key, below: :flag, use: :key, k: :key, active: :string, variant: :key, style: :key }.freeze
 
@@ -39,7 +41,7 @@ module Suada
             parent.children << group
             stack << group
           else
-            fail_at(file, number, "unsupported fence '#{text}'")
+            fail_at(file, number, "unsupported fence '#{text}'", text.match?(/\bcol/) ? COLUMNS_HELP : HELP)
           end
           start = number + 1
         end
@@ -68,8 +70,8 @@ module Suada
         attrs
       end
 
-      def self.fail_at(file, line, message)
-        raise BuildError.new(kind: :parse, file:, line:, message:, help: "pair an opening fence with ::: within the same step")
+      def self.fail_at(file, line, message, help = HELP)
+        raise BuildError.new(kind: :parse, file:, line:, message:, help:)
       end
       private_class_method :attributes, :fail_at
     end

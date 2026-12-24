@@ -195,6 +195,22 @@ The built-in layout needs a heading. For a slide that shows only a picture, code
 ![Architecture](images/architecture.png)
 ```
 
+To put content side by side, name the `columns` layout and fill its `left` and `right` slots. Each side accepts text, lists, tables, code, images and media, and images shrink to fit. The heading is optional. A file `layouts/columns.html` in the deck replaces this layout.
+
+```markdown
+<!-- {"layout":"columns"} -->
+# Results
+
+::: {slot=left}
+- Sales are on plan
+- Costs fell
+:::
+
+::: {slot=right}
+![Sales by month](images/sales.png)
+:::
+```
+
 Use `::: {slot=name}` and a closing `:::` to assign blocks to a slot. An empty slot group clears carried content if the slot accepts zero items. Groups stay within one step. Only a component can open inside a slot group or another component.
 
 Separate accepted types with spaces, as in `accepts="table quote"`. The step layout takes precedence over the slide layout. When neither is specified, `strict` requires a single match. `ranked` prefers higher `data-priority` on the layout root, fewer empty slots, then fewer declared slots. On a tie, set a priority or choose a layout explicitly. View the choices for a step with `suada layouts DECK --explain KEY/STEP`. Compare dispatch decisions before and after changing a layout with `suada layouts DECK --snapshot` and `suada layouts DECK --diff`.

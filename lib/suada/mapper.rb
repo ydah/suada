@@ -26,8 +26,9 @@ module Suada
       fragments.each do |part|
         if part.is_a?(Fragment::SlotGroup)
           unless layout.slots.key?(part.slot)
-            raise BuildError.for_frame(slide, path, :layout, part.line, "unknown slot '#{part.slot}' in layout '#{layout.name}'",
-                                       Hint.near(part.slot, layout.slots.keys, "use one of these slots: #{layout.slots.keys.join(', ')}"))
+            help = Hint.near(part.slot, layout.slots.keys, "use one of these slots: #{layout.slots.keys.join(', ')}")
+            help = 'add <!-- {"layout":"columns"} --> to the slide' if %w[left right].include?(part.slot) && layout.slots.keys.none?(/left|right/)
+            raise BuildError.for_frame(slide, path, :layout, part.line, "unknown slot '#{part.slot}' in layout '#{layout.name}'", help)
           end
           (assigned[part.slot] ||= []).concat(part.children)
         else
@@ -68,11 +69,11 @@ module Suada
     def select(source, step, layouts, path, previous = nil, dispatch: "strict")
       request = step.attrs[:layout] || source.settings[:layout]
       header = "slide #{source.number} ('#{source.key}'), step #{step.number}, #{File.basename(path)}:#{step.line}"
-      candidates = layouts.reject { |layout| layout.file == AssetResolver::UNTITLED }
+      candidates = layouts.reject { |layout| AssetResolver::NAMED.value?(layout.file) }
       if request || candidates.one?
         selected = request ? layouts.find { |layout| layout.name == request } : candidates.first
         unless selected
-          raise UnknownLayout.new(request, layouts.map(&:name) | ["untitled"], path, source, step)
+          raise UnknownLayout.new(request, layouts.map(&:name) | AssetResolver::NAMED.keys, path, source, step)
         end
         return [assign(source, step, selected, path, previous), "#{header}\n=> #{selected.name} (#{request ? 'explicit' : 'only layout'})"]
       end

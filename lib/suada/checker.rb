@@ -32,6 +32,11 @@ module Suada
       leftover = slide.unassigned.first
       if leftover
         name, part = leftover
+        choices = slide.layout.slots.values.select { |slot| slot.accepts_part?(part, path) }.map(&:name)
+        if choices.size > 1
+          raise BuildError.for_frame(slide, path, :residual, part.line, "layout '#{slide.layout.name}' needs a slot for this #{part.kind}",
+                                     "put it between ::: {slot=#{choices.first}} and ::: or choose one of: #{choices.join(', ')}")
+        end
         help = if part.kind == :image
                  "add an image slot to the layout or remove the image"
                else

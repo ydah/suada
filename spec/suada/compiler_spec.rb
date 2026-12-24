@@ -110,6 +110,21 @@ RSpec.describe Suada::Pipeline do
     expect(compile(%(<!-- {"layout":"untitled"} -->\nMine\n)).slides.first.html).not_to include("suada-fit")
   end
 
+  it "puts content side by side on slides that name the columns layout" do
+    right = "::: {slot=right}\n```\n1\n```\n:::\n"
+    deck = compile(%(<!-- {"layout":"columns"} -->\n# Two\n\n::: {slot=left}\nText\n:::\n\n#{right}\n---\n\n# Plain\n))
+    expect(deck.slides.map(&:layout)).to eq(%w[columns default])
+    root = Nokogiri::HTML5.fragment(deck.slides.first.html)
+    expect([root.at_css(".slot-left p").text, root.at_css(".slot-right pre").text]).to eq(["Text", "1\n"])
+    expect(deck.css).to include(".suada-columns")
+    expect(compile("# Plain\n").css).not_to include(".suada-columns")
+
+    {
+      %(<!-- {"layout":"columns"} -->\n# Two\n\nText\n) => "put it between ::: {slot=left} and :::",
+      "# Two\n\n#{right}" => '{"layout":"columns"}', "# Two\n\n::: columns\nText\n:::\n" => 'name the "columns" layout'
+    }.each { |markdown, help| expect { compile(markdown) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include(help) } }
+  end
+
   it "shows a code title above the code and keeps it in the reading version" do
     deck = compile(%(# One\n\n```ruby {title="a & <b>.rb"}\nputs 1\n```\n))
     step = deck.slides.first.steps.first
