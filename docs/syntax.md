@@ -143,7 +143,30 @@ Add `{play}` to start playback when the audience or preview opens that step. Mov
 
 Use `![The stack now holds E](demo.mp4){captions=ja.vtt lang=ja poster=result.png}` to supply a local UTF-8 WebVTT caption track and a still image. These attributes work for audio too. The language tag is optional. Tab to the captions button and press Enter to toggle captions. Static exports show the description and the poster when supplied. In [stage mode](stage.md), press M to pause media and show the fallback. Check that the description conveys the result even without sound or animation.
 
-Enclose inline math in `$…$` and display math in `$$…$$`. Suada renders native MathML at build time. Use letters, numbers, Unicode math symbols, balanced parentheses or brackets, and braces to group terms. Use `^` and `_` for scripts, `\frac{a}{b}` for fractions, and `\sqrt{x}` for square roots. Supported named symbols are `\alpha`, `\beta`, `\gamma`, `\delta`, `\theta`, `\pi`, `\sigma`, `\times`, `\cdot`, `\pm`, `\le`, `\ge`, `\neq`, `\to`, and `\infty`. Escape a literal dollar as `\$` or put it in a code span.
+Enclose inline math in `$…$` and display math in `$$…$$`. Suada renders native MathML at build time. Use letters, numbers, Unicode math symbols, balanced parentheses or brackets, and braces to group terms. Use `^` and `_` for scripts and `'` for primes. The table lists the supported LaTeX commands. Escape a literal dollar as `\$` or put it in a code span.
+
+| Purpose | Commands |
+| --- | --- |
+| Fractions and roots | `\frac`, `\dfrac`, `\tfrac`, `\binom`, `\sqrt{x}`, `\sqrt[3]{x}` |
+| Sums, integrals and limits | `\sum`, `\prod`, `\int`, `\oint`, `\bigcup`, `\lim`, `\max`, `\min`, `\argmax` and similar |
+| Functions | `\sin`, `\cos`, `\log`, `\ln`, `\exp`, `\det` and similar, or `\operatorname{name}` |
+| Text and letter styles | `\text`, `\mathrm`, `\mathbf`, `\mathbb`, `\mathcal` |
+| Accents and braces | `\hat`, `\bar`, `\vec`, `\tilde`, `\dot`, `\overline`, `\underline`, `\widehat`, `\underbrace`, `\overbrace`, `\underset`, `\overset` |
+| Delimiters | `\left`, `\middle` and `\right` grow with the content. `\big`, `\Big`, `\bigg` and `\Bigg` set a size. |
+| Environments | `aligned`, `align`, `gathered`, `cases`, `matrix`, `pmatrix`, `bmatrix`, `vmatrix`, `array` |
+| Symbols | Greek letters, relations such as `\leq` and `\approx`, arrows such as `\Rightarrow`, sets such as `\in` and `\cup`, and dots such as `\cdots` |
+| Spaces | `\,`, `\;`, `\quad`, `\qquad` |
+
+A display formula can also be a code fence with the language `math`. Use a fence when a line starts with `+` or `-`, which Markdown would otherwise read as a list.
+
+````markdown
+```math
+\begin{aligned}
+(a+b)^2 &= a^2 + 2ab \\
+        &+ b^2
+\end{aligned}
+```
+````
 
 During a morph, formulas in corresponding positions share motion keys for their letters, numbers, and operators. For example, change `$$(a+b)^2$$` to `$$a^2+2ab+b^2$$` after a `+++` separator. The original letters move to the bases of the two powers as the middle product appears.
 

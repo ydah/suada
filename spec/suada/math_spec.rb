@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "tmpdir"
 require "suada"
 
 RSpec.describe "MathML" do
@@ -26,6 +27,46 @@ RSpec.describe "MathML" do
     formula = Nokogiri::HTML5.fragment(render('\frac{\sqrt{a_1^2}}{α}<b'))
     expect(formula.at_css("mfrac > mrow > msqrt msubsup").text).to eq("a12")
     expect(formula.css("mo").map(&:text)).to eq(["<"])
+  end
+
+  it "places limits around operators and aligns the rows of an environment" do
+    sum = Nokogiri::HTML5.fragment(render('\\sum_{i=1}^{n} x_i + \\int_0^1'))
+    expect(sum.at_css("munderover > mo").text).to eq("∑")
+    expect(sum.at_css("msubsup > mo").text).to eq("∫")
+
+    rows = Nokogiri::HTML5.fragment(render('\\begin{aligned} a &= b \\\\ &= c \\\\ \\end{aligned}')).css("mtr")
+    expect(rows.map { |row| row.css("mtd").map(&:text) }).to eq([["a", "=b"], ["", "=c"]])
+    expect(rows.first.css("mtd").map { |cell| cell["style"][/text-align:(\w+)/, 1] }).to eq(%w[right left])
+
+    cases = Nokogiri::HTML5.fragment(render('\\begin{cases} x & \\text{if } x < 0 \\end{cases}'))
+    expect(cases.css("mo").first.text).to eq("{")
+    expect(cases.at_css("mtext").text).to eq("if\u00A0")
+  end
+
+  it "maps letter styles to Unicode and spaces function names and signs as TeX does" do
+    expect(Nokogiri::HTML5.fragment(render('\\mathbb{RA}\\mathbf{x1}\\mathcal{LA}')).text).to eq("ℝ𝔸𝐱𝟏ℒ𝒜")
+    expect(render('n \\log n')).to include(%(<mi>n</mi><mspace width="0.17em"></mspace><mo lspace="0"))
+    expect(render('a = -b')).to include('<mo form="prefix">−</mo>')
+    expect(render('[0, 1)')).to include("<mo>[</mo>").and include("<mo>)</mo>")
+  end
+
+  it "explains unknown commands, misplaced alignment and unfinished environments" do
+    { '\\sigm' => "did you mean 'sigma'", 'a \\\\ b' => '\\begin{aligned}', '\\begin{pmatrx} a \\end{pmatrx}' => "did you mean 'pmatrix'",
+      '\\begin{cases} a' => "delimiters", '\\left( a' => "delimiters", '\\text x' => '\\text{…}' }.each do |source, help|
+      expect { render(source) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include(help) }
+    end
+  end
+
+  it "accepts a math fence and rejects display math that Markdown splits into a list" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, "# A\n\n```math\na\n+ b\n```\n")
+      expect(Nokogiri::HTML5.fragment(Suada.compile(path).slides.first.html).at_css('p > math[display="block"]').text).to eq("a+b")
+      File.write(path, "# A\n\n$$\na\n+ b\n$$\n")
+      expect { Suada.compile(path) }.to raise_error(Suada::BuildError, /display math is cut off/) { |error| expect(error.line).to eq(3) }
+      File.write(path, "# A\n\n```math\na\n\\oops\n```\n")
+      expect { Suada.compile(path) }.to raise_error(Suada::BuildError) { |error| expect(error.line).to eq(5) }
+    end
   end
 
   it "reports malformed scripts, unclosed groups and excessive nesting as build errors" do

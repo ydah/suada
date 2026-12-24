@@ -6,10 +6,64 @@ require "strscan"
 module Suada
   class Parser
     class MathML
-      DELIMITERS = { "{" => "}", "(" => ")", "[" => "]" }.freeze
-      SYMBOLS = { "alpha" => "α", "beta" => "β", "gamma" => "γ", "delta" => "δ", "theta" => "θ",
-                  "pi" => "π", "sigma" => "σ", "times" => "×", "cdot" => "⋅", "pm" => "±",
-                  "le" => "≤", "ge" => "≥", "neq" => "≠", "to" => "→", "infty" => "∞" }.freeze
+      SYMBOLS = {
+        "alpha" => "α", "beta" => "β", "gamma" => "γ", "delta" => "δ", "epsilon" => "ϵ", "varepsilon" => "ε", "zeta" => "ζ",
+        "eta" => "η", "theta" => "θ", "vartheta" => "ϑ", "iota" => "ι", "kappa" => "κ", "lambda" => "λ", "mu" => "μ", "nu" => "ν",
+        "xi" => "ξ", "pi" => "π", "rho" => "ρ", "sigma" => "σ", "tau" => "τ", "upsilon" => "υ", "phi" => "ϕ", "varphi" => "φ",
+        "chi" => "χ", "psi" => "ψ", "omega" => "ω", "Gamma" => "Γ", "Delta" => "Δ", "Theta" => "Θ", "Lambda" => "Λ", "Xi" => "Ξ",
+        "Pi" => "Π", "Sigma" => "Σ", "Upsilon" => "Υ", "Phi" => "Φ", "Psi" => "Ψ", "Omega" => "Ω",
+        "ell" => "ℓ", "hbar" => "ℏ", "Re" => "ℜ", "Im" => "ℑ", "aleph" => "ℵ",
+        "times" => "×", "div" => "÷", "cdot" => "⋅", "ast" => "∗", "star" => "⋆", "circ" => "∘", "bullet" => "∙", "pm" => "±", "mp" => "∓",
+        "oplus" => "⊕", "otimes" => "⊗", "odot" => "⊙", "cup" => "∪", "cap" => "∩", "setminus" => "∖", "wedge" => "∧", "land" => "∧",
+        "vee" => "∨", "lor" => "∨", "neg" => "¬", "lnot" => "¬", "top" => "⊤", "bot" => "⊥",
+        "le" => "≤", "leq" => "≤", "ge" => "≥", "geq" => "≥", "ne" => "≠", "neq" => "≠", "ll" => "≪", "gg" => "≫", "lt" => "<", "gt" => ">",
+        "equiv" => "≡", "approx" => "≈", "sim" => "∼", "simeq" => "≃", "cong" => "≅", "propto" => "∝", "perp" => "⟂", "parallel" => "∥",
+        "in" => "∈", "notin" => "∉", "ni" => "∋", "subset" => "⊂", "subseteq" => "⊆", "supset" => "⊃", "supseteq" => "⊇",
+        "mid" => "∣", "vdash" => "⊢", "models" => "⊨", "forall" => "∀", "exists" => "∃", "nexists" => "∄", "emptyset" => "∅", "varnothing" => "∅",
+        "to" => "→", "rightarrow" => "→", "leftarrow" => "←", "gets" => "←", "leftrightarrow" => "↔", "uparrow" => "↑", "downarrow" => "↓",
+        "Rightarrow" => "⇒", "Leftarrow" => "⇐", "Leftrightarrow" => "⇔", "implies" => "⟹", "iff" => "⟺", "mapsto" => "↦",
+        "longrightarrow" => "⟶", "longleftarrow" => "⟵",
+        "infty" => "∞", "partial" => "∂", "nabla" => "∇", "angle" => "∠", "triangle" => "△", "prime" => "′", "therefore" => "∴", "because" => "∵",
+        "ldots" => "…", "dots" => "…", "cdots" => "⋯", "vdots" => "⋮", "ddots" => "⋱", "colon" => ":",
+        "langle" => "⟨", "rangle" => "⟩", "lfloor" => "⌊", "rfloor" => "⌋", "lceil" => "⌈", "rceil" => "⌉", "vert" => "|", "Vert" => "‖",
+        "int" => "∫", "iint" => "∬", "iiint" => "∭", "oint" => "∮",
+        "{" => "{", "}" => "}", "|" => "‖", "%" => "%", "$" => "$", "&" => "&", "#" => "#", "_" => "_"
+      }.freeze
+      LIMITS = {
+        "sum" => "∑", "prod" => "∏", "coprod" => "∐", "bigcup" => "⋃", "bigcap" => "⋂", "bigoplus" => "⨁", "bigotimes" => "⨂",
+        "bigvee" => "⋁", "bigwedge" => "⋀", "lim" => "lim", "limsup" => "lim sup", "liminf" => "lim inf", "max" => "max", "min" => "min",
+        "sup" => "sup", "inf" => "inf", "det" => "det", "gcd" => "gcd", "Pr" => "Pr", "argmax" => "arg max", "argmin" => "arg min"
+      }.freeze
+      FUNCTIONS = %w[sin cos tan cot sec csc arcsin arccos arctan sinh cosh tanh log ln lg exp dim ker deg arg hom].freeze
+      # Browsers stretch the combining forms to the width of the base, and the spacing forms stay narrow.
+      ACCENTS = { "hat" => "ˆ", "bar" => "¯", "vec" => "→", "tilde" => "˜", "dot" => "˙", "ddot" => "¨",
+                  "widehat" => "\u0302", "overrightarrow" => "\u20D7", "widetilde" => "~" }.freeze
+      WIDE = %w[widehat overrightarrow widetilde].freeze
+      SPACES = { "," => 0.17, ":" => 0.22, ";" => 0.28, " " => 0.25, "!" => -0.17, "quad" => 1, "qquad" => 2 }.freeze
+      # MathML Core has no bold or double-struck attribute, so letters map to their Unicode forms.
+      ALPHABETS = { "mathbf" => [0x1D400, 0x1D41A, 0x1D7CE], "mathbb" => [0x1D538, 0x1D552, 0x1D7D8], "mathcal" => [0x1D49C, 0x1D4B6, nil] }.freeze
+      # Unicode encoded these letters before it reserved the blocks above.
+      EARLIER = { 0x1D53A => "ℂ", 0x1D53F => "ℍ", 0x1D545 => "ℕ", 0x1D547 => "ℙ", 0x1D548 => "ℚ", 0x1D549 => "ℝ", 0x1D551 => "ℤ",
+                  0x1D49D => "ℬ", 0x1D4A0 => "ℰ", 0x1D4A1 => "ℱ", 0x1D4A3 => "ℋ", 0x1D4A4 => "ℐ", 0x1D4A7 => "ℒ", 0x1D4A8 => "ℳ",
+                  0x1D4AD => "ℛ", 0x1D4BA => "ℯ", 0x1D4BC => "ℊ", 0x1D4C4 => "ℴ" }.freeze
+      # Each environment has an opening fence, a closing fence and a column alignment that repeats.
+      ENVIRONMENTS = {
+        "aligned" => ["", "", "rl"], "align" => ["", "", "rl"], "align*" => ["", "", "rl"], "split" => ["", "", "rl"],
+        "gathered" => ["", "", "c"], "gather" => ["", "", "c"], "gather*" => ["", "", "c"], "cases" => ["{", "", "l"],
+        "matrix" => ["", "", "c"], "pmatrix" => ["(", ")", "c"], "bmatrix" => ["[", "]", "c"], "Bmatrix" => ["{", "}", "c"],
+        "vmatrix" => ["|", "|", "c"], "Vmatrix" => ["‖", "‖", "c"], "array" => ["", "", "c"]
+      }.freeze
+      ALIGN = { "l" => "left", "r" => "right", "c" => "center" }.freeze
+      SIZES = { "big" => 1.2, "Big" => 1.8, "bigg" => 2.4, "Bigg" => 3 }.freeze
+      OTHERS = %w[frac dfrac tfrac binom sqrt text mathrm operatorname overline underline underbrace overbrace underset overset pmod bmod left right middle begin end].freeze
+      COMMANDS = [SYMBOLS, LIMITS, ACCENTS, SPACES, ALPHABETS].flat_map(&:keys).concat(FUNCTIONS, OTHERS).grep(/\A[a-zA-Z]+\z/).freeze
+      ROW_END = /[}\])&]|\\\\|\\(?:end|right)(?![a-zA-Z])/
+      NAMED = /\A<mo(?: movablelimits="true")? lspace/
+      SIGN = %r{\A<mo>[+−±∓]</mo>\z}
+      # An escaped < or > also ends in a semicolon.
+      BEFORE_SIGN = %r{[=≤≥≠≈≡∼∝∈→⇒⟹⇔⟺,;:+−±×⋅∗/]</mo>\z}
+      ORDINARY = "∞∅∇∂∠△⊤⊥%$&#_"
+      private_constant :COMMANDS, :ROW_END, :NAMED, :SIGN, :BEFORE_SIGN, :ORDINARY
 
       def initialize(source, file, line)
         @scanner = StringScanner.new(source)
@@ -19,59 +73,208 @@ module Suada
 
       def render(display)
         body = row(0)
-        fail_at("unexpected '#{@scanner.peek(1)}' in math") unless @scanner.eos?
+        unless @scanner.eos?
+          if @scanner.check(/&|\\\\/)
+            fail_at("'#{@scanner.scan(/&|\\\\/)}' needs an environment in math", 'put the lines between \begin{aligned} and \end{aligned}')
+          end
+          fail_at("unexpected '#{@scanner.scan(/\\[a-zA-Z]+|./m)}' in math")
+        end
         %(<math display="#{display}"><mrow>#{body}</mrow></math>)
       end
 
       private
 
-      def row(depth)
+      def row(depth, blank: false)
         result = +""
         loop do
           @scanner.skip(/\s+/)
-          break if @scanner.eos? || @scanner.check(/[}\])]/)
+          break if @scanner.eos? || @scanner.check(ROW_END)
           base = atom(depth)
-          scripts = {} #: Hash[String, String]
-          while (script = @scanner.scan(/\s*[_^]/))
-            kind = script.strip
-            fail_at("repeated '#{kind}' in math") if scripts.key?(kind)
-            scripts[kind] = atom(depth + 1, single: true)
-          end
-          sub, sup = scripts.values_at("_", "^")
-          result << if sub && sup then "<msubsup>#{base}#{sub}#{sup}</msubsup>"
-                    elsif sub then "<msub>#{base}#{sub}</msub>"
-                    elsif sup then "<msup>#{base}#{sup}</msup>"
-                    else base
-                    end
+          # As in TeX, a function name keeps a thin space from a preceding term and a sign after an operator stays with its operand.
+          result << '<mspace width="0.17em"></mspace>' if base.match?(NAMED) && !result.empty? && !result.end_with?("</mo>")
+          base = base.sub("<mo>", '<mo form="prefix">') if base.match?(SIGN) && result.match?(BEFORE_SIGN)
+          result << scripts(base, depth)
         end
-        fail_at("empty math expression") if result.empty?
+        fail_at("empty math expression") if result.empty? && !blank
         result
+      end
+
+      def scripts(base, depth)
+        found = {} #: Hash[String, String]
+        while (script = @scanner.scan(/\s*(?:[_^]|'+)/)&.strip)
+          kind = script.start_with?("'") ? "^" : script
+          fail_at("repeated '#{kind}' in math") if found.key?(kind)
+          found[kind] = script == kind ? atom(depth + 1, single: true) : "<mo>#{'′' * script.size}</mo>"
+        end
+        return base if found.empty?
+
+        sub, sup = found.values_at("_", "^")
+        # These bases carry their scripts below and above. The browser moves them to the side in inline math.
+        names = base.start_with?('<mo movablelimits="true"', "<munder>", "<mover>") ? %w[munder mover munderover] : %w[msub msup msubsup]
+        name = names.fetch(sub && sup ? 2 : (sup ? 1 : 0))
+        "<#{name}>#{base}#{sub}#{sup}</#{name}>"
       end
 
       def atom(depth, single: false)
         fail_at("math expression is nested too deeply", "use at most 64 levels of math groups") if depth > 64
         @scanner.skip(/\s+/)
         if (opening = @scanner.scan(/[{(\[]/))
-          closing = DELIMITERS.fetch(opening)
-          content = row(depth + 1)
-          fail_at("missing '#{closing}' in math") unless @scanner.getch == closing
+          content = row(depth + 1, blank: opening == "{" && !single)
+          # Half-open intervals such as [0, 1) mix both kinds.
+          closing = @scanner.scan(opening == "{" ? /\}/ : /[)\]]/)
+          fail_at("missing '#{{ '{' => '}', '(' => ')', '[' => ']' }.fetch(opening)}' in math") unless closing
           content = "<mo>#{opening}</mo>#{content}<mo>#{closing}</mo>" unless opening == "{"
           return "<mrow>#{content}</mrow>"
         end
-        if (command = @scanner.scan(/\\[a-zA-Z]+/))
-          return "<mfrac>#{atom(depth + 1, single: true)}#{atom(depth + 1, single: true)}</mfrac>" if command == "\\frac"
-          return "<msqrt>#{atom(depth + 1, single: true)}</msqrt>" if command == "\\sqrt"
-          value = SYMBOLS.fetch(command.delete_prefix("\\")) do
-            fail_at("unsupported math command '#{command}'", "use a supported math command or a Unicode symbol")
-          end
-        elsif (number = @scanner.scan(single ? /\d/ : /\d+(?:\.\d+)?/))
+        return command(@scanner[1].to_s, depth) if @scanner.scan(/\\([a-zA-Z]+|[^a-zA-Z\s]| )/)
+        if (number = @scanner.scan(single ? /\d/ : /\d+(?:\.\d+)?/))
           return "<mn>#{number}</mn>"
-        else
-          value = @scanner.scan(/[\p{L}\p{Sm}+*\-\/=<>|!.,:]/)
-          fail_at("expected a math symbol or group") unless value
         end
-        tag = value.match?(/\p{L}/) ? "mi" : "mo"
+
+        value = @scanner.scan(%r{[\p{L}\p{Sm}+*\-/=<>|!.,:;?]})
+        fail_at("expected a math symbol or group") unless value
+        symbol(value)
+      end
+
+      def symbol(value)
+        value = "−" if value == "-"
+        return %(<mo stretchy="false" lspace="0" rspace="0">#{value}</mo>) if %w[| ‖].include?(value)
+
+        tag = value.match?(/\p{L}/) || ORDINARY.include?(value) ? "mi" : "mo"
         "<#{tag}>#{CGI.escapeHTML(value)}</#{tag}>"
+      end
+
+      def command(name, depth)
+        if (value = SYMBOLS[name]) then return symbol(value)
+        elsif (value = LIMITS[name]) then return operator(value, limits: true)
+        elsif FUNCTIONS.include?(name) then return operator(name)
+        elsif (value = SPACES[name]) then return %(<mspace width="#{value}em"></mspace>)
+        elsif (value = ACCENTS[name])
+          return %(<mover accent="true">#{argument(depth)}<mo stretchy="#{WIDE.include?(name)}">#{value}</mo></mover>)
+        elsif (value = ALPHABETS[name]) then return "<mi>#{letters(raw_argument(name), value)}</mi>"
+        end
+
+        case name
+        when "frac" then "<mfrac>#{argument(depth)}#{argument(depth)}</mfrac>"
+        when "dfrac", "tfrac" then %(<mstyle displaystyle="#{name == 'dfrac'}"><mfrac>#{argument(depth)}#{argument(depth)}</mfrac></mstyle>)
+        when "binom" then %(<mrow><mo>(</mo><mfrac linethickness="0">#{argument(depth)}#{argument(depth)}</mfrac><mo>)</mo></mrow>)
+        when "sqrt" then root(depth)
+        when "text" then "<mtext>#{CGI.escapeHTML(raw_argument(name)).tr(' ', "\u00A0")}</mtext>"
+        when "mathrm" then %(<mi mathvariant="normal">#{CGI.escapeHTML(raw_argument(name))}</mi>)
+        when "operatorname" then operator(raw_argument(name))
+        when "bmod" then "<mo>mod</mo>"
+        when "pmod" then %(<mspace width="1em"></mspace><mrow><mo>(</mo>#{operator('mod')}#{argument(depth)}<mo>)</mo></mrow>)
+        when "overline", "underline"
+          side = name == "overline" ? "top" : "bottom"
+          %(<mrow style="border-#{side}:.06em solid;padding-#{side}:.1em">#{argument(depth)}</mrow>)
+        when "underbrace" then "<munder>#{argument(depth)}<mo stretchy=\"true\">⏟</mo></munder>"
+        when "overbrace" then "<mover>#{argument(depth)}<mo stretchy=\"true\">⏞</mo></mover>"
+        when "underset", "overset"
+          script = argument(depth)
+          tag = name == "underset" ? "munder" : "mover"
+          "<#{tag}>#{argument(depth)}#{script}</#{tag}>"
+        when "left" then fenced(depth)
+        when "middle" then %(<mo stretchy="true">#{delimiter(name)}</mo>)
+        when /\A(big|Big|bigg|Bigg)[lrm]?\z/
+          size = SIZES.fetch($1.to_s)
+          %(<mo stretchy="true" lspace="0" rspace="0" minsize="#{size}em" maxsize="#{size}em">#{delimiter(name)}</mo>)
+        when "begin" then environment(depth)
+        else
+          fail_at("unsupported math command '\\#{name}'", Hint.near(name, COMMANDS, "use a supported math command or a Unicode symbol"))
+        end
+      end
+
+      def argument(depth) = atom(depth + 1, single: true)
+
+      def raw_argument(name)
+        value = @scanner[1] if @scanner.scan(/\s*\{([^{}]+)\}/)
+        value || fail_at("\\#{name} needs text in braces", "write \\#{name}{…} without nested braces")
+      end
+
+      def operator(name, limits: false)
+        spacing = name.match?(/\p{L}/) ? %( lspace="0" rspace="#{@scanner.check(/\s*[(\[]/) ? 0 : 0.17}em") : ""
+        %(<mo#{' movablelimits="true"' if limits}#{spacing}>#{CGI.escapeHTML(name)}</mo>)
+      end
+
+      def letters(text, starts)
+        upper, lower, digit = starts
+        text.gsub(/[A-Za-z0-9]/) do |char|
+          first, start = case char
+                         when "A".."Z" then ["A", upper]
+                         when "a".."z" then ["a", lower]
+                         else ["0", digit]
+                         end
+          next char unless start
+
+          code = start + char.ord - first.ord
+          EARLIER.fetch(code) { [code].pack("U") }
+        end.then { |value| CGI.escapeHTML(value) }
+      end
+
+      def root(depth)
+        return "<msqrt>#{argument(depth)}</msqrt>" unless @scanner.skip(/\s*\[/)
+
+        index = row(depth + 1)
+        fail_at("missing ']' in math") unless @scanner.skip(/\]/)
+        "<mroot>#{argument(depth)}<mrow>#{index}</mrow></mroot>"
+      end
+
+      def delimiter(name)
+        @scanner.skip(/\s+/)
+        return "" if @scanner.skip(/\./)
+
+        value = @scanner.scan(%r{[()\[\]|/<>]}) || (SYMBOLS[@scanner[1].to_s] if @scanner.scan(/\\([a-zA-Z]+|[{}|])/))
+        fail_at("\\#{name} needs a delimiter", "write a bracket, a bar or . after \\#{name}") unless value
+        CGI.escapeHTML(value.tr("<>", "⟨⟩"))
+      end
+
+      def fenced(depth)
+        opening = delimiter("left")
+        content = row(depth + 1, blank: true)
+        fail_at("missing '\\right' in math") unless @scanner.skip(/\\right(?![a-zA-Z])/)
+        fence(opening, content, delimiter("right"))
+      end
+
+      def fence(opening, content, closing)
+        opening, closing = [opening, closing].map { |mark| %(<mo stretchy="true">#{mark}</mo>) unless mark.empty? }
+        "<mrow>#{opening}#{content}#{closing}</mrow>"
+      end
+
+      def environment(depth)
+        name = @scanner.scan(/\s*\{([^{}]*)\}/) ? @scanner[1].to_s : ""
+        opening, closing, columns = ENVIRONMENTS.fetch(name) do
+          fail_at("unsupported math environment '#{name}'", Hint.near(name, ENVIRONMENTS.keys, "use one of: #{ENVIRONMENTS.keys.join(', ')}"))
+        end
+        if name == "array"
+          columns = @scanner[1].to_s if @scanner.scan(/\s*\{([lcr]+)\}/)
+          fail_at("array needs its column alignment", "write \\begin{array}{lcr} with one of l, c and r for each column") unless @scanner.matched?
+        end
+        rows = [[]] #: Array[Array[String]]
+        loop do
+          rows.fetch(-1) << row(depth + 1, blank: true)
+          if @scanner.skip(/&/) then next
+          elsif @scanner.skip(/\\\\(?:\[[^\]]*\])?/) then rows << []
+          else break
+          end
+        end
+        fail_at("missing '\\end{#{name}}' in math") unless @scanner.skip(/\\end\s*\{#{Regexp.escape(name)}\}/)
+        rows.pop if rows.fetch(-1) == [""]
+        fail_at("empty math expression") if rows.empty?
+        fence(opening, table(rows, columns), closing)
+      end
+
+      def table(rows, columns)
+        equations = columns == "rl"
+        body = rows.map do |cells|
+          cells.each_with_index.map do |cell, index|
+            # A relation after & keeps the space it would have between two terms.
+            cell = cell.sub(/\A<mo>/, '<mo form="infix">') if equations && index.odd?
+            align = ALIGN.fetch(columns[index % columns.size].to_s)
+            padding = equations ? ";padding-inline:#{index.positive? && index.even? ? '2em' : '0'} 0" : ""
+            %(<mtd style="text-align:#{align}#{padding}"><mrow>#{cell}</mrow></mtd>)
+          end.join
+        end
+        %(<mtable#{' displaystyle="true"' if equations}><mtr>#{body.join('</mtr><mtr>')}</mtr></mtable>)
       end
 
       def fail_at(message, help = "check the math delimiters, braces and script arguments")

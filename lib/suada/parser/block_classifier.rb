@@ -52,6 +52,7 @@ module Suada
             input = Plugins::Input.new(node.string_content, attrs, line)
             return @plugins.run(:fence, language, input, line)
           end
+          return BLOCKS.fetch(:paragraph).new(line, "<p>#{MathML.new(node.string_content, @path, line + 1).render('block')}</p>") if language == "math"
           if language && !Rouge::Lexer.find(language)
             if Plugins::OFFICIAL.include?(language)
               error(line, "code language '#{language}' needs its plugin", "add plugins: #{language} to the frontmatter")
@@ -61,6 +62,9 @@ module Suada
           end
           Fragment::Code.new(line, language, node.string_content, attrs)
         else
+          if node.type == :paragraph && @source.lines.fetch(line - 1).strip == "$$" && node.none? { |child| child.type == :math }
+            error(line, "display math is cut off by other Markdown", "use a ```math fence, or remove blank lines and any + or - that starts a line")
+          end
           klass = BLOCKS[node.type]
           error(line, "unsupported Markdown construct '#{node.type}'", RAW_HELP) unless klass
           klass.new(line, spans.html(highlight(node.to_html(options: @options, plugins: NO_HIGHLIGHTER))))

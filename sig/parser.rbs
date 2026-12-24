@@ -407,8 +407,24 @@ module Suada
     end
 
     class MathML
-      DELIMITERS: Hash[String, String]
       SYMBOLS: Hash[String, String]
+      LIMITS: Hash[String, String]
+      FUNCTIONS: Array[String]
+      ACCENTS: Hash[String, String]
+      WIDE: Array[String]
+      SPACES: Hash[String, Numeric]
+      ALPHABETS: Hash[String, [Integer, Integer, Integer?]]
+      EARLIER: Hash[Integer, String]
+      ENVIRONMENTS: Hash[String, [String, String, String]]
+      ALIGN: Hash[String, String]
+      SIZES: Hash[String, Numeric]
+      OTHERS: Array[String]
+      COMMANDS: Array[String]
+      ROW_END: Regexp
+      NAMED: Regexp
+      SIGN: Regexp
+      BEFORE_SIGN: Regexp
+      ORDINARY: String
       @scanner: StringScanner
       @file: String
       @line: Integer
@@ -417,8 +433,21 @@ module Suada
       def render: (String display) -> String
 
       private
-      def row: (Integer depth) -> String
+      def row: (Integer depth, ?blank: bool) -> String
+      def scripts: (String base, Integer depth) -> String
       def atom: (Integer depth, ?single: bool) -> String
+      def symbol: (String value) -> String
+      def command: (String name, Integer depth) -> String
+      def argument: (Integer depth) -> String
+      def raw_argument: (String name) -> String
+      def operator: (String name, ?limits: bool) -> String
+      def letters: (String text, [Integer, Integer, Integer?] starts) -> String
+      def root: (Integer depth) -> String
+      def delimiter: (String name) -> String
+      def fenced: (Integer depth) -> String
+      def fence: (String opening, String content, String closing) -> String
+      def environment: (Integer depth) -> String
+      def table: (Array[Array[String]] rows, String columns) -> String
       def fail_at: (String message, ?String help) -> bot
     end
 
