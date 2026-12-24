@@ -1,0 +1,3 @@
+/* :where lets any deck rule override this. The inherited padding aligns the footer with the slide text. */
+:where(.suada-slide:has(> .suada-footer)) { position: relative; }
+:where(.suada-footer) { position: absolute; inset: auto 0 12px; display: flex; justify-content: space-between; gap: 1em; padding: inherit; padding-block: 0; font-size: max(24px, .6em); line-height: 1.4; opacity: .75; }

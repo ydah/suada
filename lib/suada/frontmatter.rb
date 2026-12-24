@@ -9,14 +9,14 @@ require_relative "planned_time"
 module Suada
   module Frontmatter
     DEFAULTS = { aspect_ratio: "16:9", breaks: false, lang: "en", transition: "cut", notes: "legacy" }.freeze
-    KEYS = %w[title author description layouts css theme time aspect_ratio canvas breaks lang transition notes dispatch date syntax_version plugins trusted_html].freeze
+    KEYS = %w[title author description footer page_numbers layouts css theme time aspect_ratio canvas breaks lang transition notes dispatch date syntax_version plugins trusted_html].freeze
     CANVASES = {
       "16:9" => [1280, 720].freeze, "4:3" => [960, 720].freeze,
       "9:16" => [720, 1280].freeze, "1:1" => [720, 720].freeze, "a4" => [595, 842].freeze
     }.freeze
     VALUES = {
       aspect_ratio: "use one of: #{CANVASES.keys.join(', ')}, or set canvas such as canvas: 1600x1000", canvas: "write WIDTHxHEIGHT in pixels, such as 1280x720",
-      dispatch: "use strict or ranked", breaks: "use true or false", date: "write a date such as 2026-12-05", lang: "use a language tag such as ja or en-GB",
+      dispatch: "use strict or ranked", breaks: "use true or false", page_numbers: "use true or false", footer: "write some text", date: "write a date such as 2026-12-05", lang: "use a language tag such as ja or en-GB",
       syntax_version: "use 1", title: "write some text", author: "write a name", description: "write a sentence about the deck"
     }.freeze
     LANGUAGE_TAG = /\A(?:
@@ -96,9 +96,9 @@ module Suada
         return raw if %w[legacy step].include?(raw)
 
         fail_at(source, line, "invalid notes mode '#{raw}'", "choose legacy or step")
-      when :breaks
+      when :breaks, :page_numbers
         return raw == "true" if %w[false true].include?(raw)
-      when :title, :author, :description
+      when :title, :author, :description, :footer
         text = raw.split.join(" ")
         return text unless text.empty?
       when :layouts, :css

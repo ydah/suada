@@ -220,6 +220,7 @@ module Suada
 
     def self?.deck_bindings: (Deck::Checked) -> Bindings?
     def self?.render_slide: (Parser::Slide, Array[Mapper::Frame], Integer, String, ImageResolver, settings, Motion::Keyer, ?preview: bool, ?bindings: Bindings?) -> Slide
+    def self?.add_footer: (Nokogiri::XML::Node, Integer, settings) -> void
     def self?.bind_values: (Nokogiri::XML::Node, String, Integer, Bindings) -> void
     def self?.slide_html: (Mapper::Frame, Integer, String, ImageResolver, ?preview: bool) -> Nokogiri::XML::Node
     def self?.render_slot: (SlotContract, Array[Fragment::block], Mapper::Frame, String, ImageResolver, ?preview: bool) -> String

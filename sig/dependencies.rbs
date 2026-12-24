@@ -105,7 +105,7 @@ module Nokogiri
       def replace: (String) -> void
       def add_next_sibling: (String) -> void
       def add_class: (String) -> self
-      def add_child: (Node) -> Node
+      def add_child: (Node | String) -> void
       def prepend_child: (String) -> NodeSet
       def inner_html=: (String) -> void
       def dup: (?Integer, ?Document) -> self

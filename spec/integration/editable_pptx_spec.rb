@@ -15,7 +15,7 @@ RSpec.describe "editable PowerPoint export" do
 
     Dir.mktmpdir do |dir|
       deck = File.join(dir, "deck.md")
-      File.write(deck, "# Lists<br>and more\n\n- one **bold**\n  - nested\n\n9. nine\n10. ten\n\n#{"long words " * 30}\n\n\nH<sub>2</sub>O x<sup>3</sup>\n\n```\na\nb\n```\n")
+      File.write(deck, "---\nfooter: Internal\npage_numbers: true\n---\n\n# Lists<br>and more\n\n- one **bold**\n  - nested\n\n9. nine\n10. ten\n\n#{"long words " * 30}\n\n\nH<sub>2</sub>O x<sup>3</sup>\n\n```\na\nb\n```\n")
       target = File.join(dir, "edit.pptx")
       expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
       slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
@@ -23,7 +23,7 @@ RSpec.describe "editable PowerPoint export" do
         bullet = shape.at_xpath(".//a:buChar | .//a:buAutoNum")
         [shape.xpath(".//a:t").map(&:text).join, bullet && (bullet["char"] || [bullet["type"], bullet["startAt"]])]
       end
-      expect(markers).to include("Listsand more" => nil, "one bold" => "•", "nested" => "◦", "nine" => %w[arabicPeriod 9], "ten" => %w[arabicPeriod 10])
+      expect(markers).to include("Listsand more" => nil, "Internal" => nil, "1" => nil, "one bold" => "•", "nested" => "◦", "nine" => %w[arabicPeriod 9], "ten" => %w[arabicPeriod 10])
       wrapped = slide.xpath("//p:sp[p:txBody/a:bodyPr[not(@wrap)]]").map { |shape| shape.xpath(".//a:t").text.strip }
       expect(wrapped).to match([start_with("long words")])
       heading = slide.at_xpath("//a:p[a:r/a:t='Lists']")

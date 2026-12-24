@@ -245,6 +245,20 @@ RSpec.describe Suada::Pipeline do
     expect { compile("---\nauthor:\n---\n# Hello\n") }.to raise_error(Suada::BuildError, /invalid value for 'author'/) { |error| expect(error.line).to eq(2) }
   end
 
+  it "adds a footer and page number to every slide except those that turn it off" do
+    slides = %(<!-- {"footer":false} -->\n# Cover\n\n---\n\n# One\n\n+++\n\n# Two\n)
+    footers = lambda do |settings|
+      compile("---\n#{settings}\n---\n#{slides}").slides.map { |slide| Nokogiri::HTML5.fragment(slide.html).css(".suada-footer").map { |node| node.css("span").map(&:text) } }
+    end
+    expect(footers.call("footer: A & <b>\npage_numbers: true")).to eq([[], [["A & <b>", "2"], ["A & <b>", "2"]]])
+    expect(footers.call("page_numbers: true")).to eq([[], [["", "2"], ["", "2"]]])
+    expect(footers.call("footer: Draft")).to eq([[], [["Draft"], ["Draft"]]])
+    expect(footers.call("page_numbers: false")).to eq([[], []])
+    expect(compile("---\nfooter: Draft\n---\n# One\n").css).to include(".suada-footer")
+    expect(compile("# One\n").css).not_to include(".suada-footer")
+    expect { compile("---\npage_numbers: 3\n---\n# One\n") }.to raise_error(Suada::BuildError, /invalid value for 'page_numbers'/)
+  end
+
   it "binds deck, slide, and section values as escaped text" do
     write("layouts/talk.html", <<~HTML)
       <section>
