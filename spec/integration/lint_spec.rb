@@ -40,6 +40,18 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "reports text that covers the footer before it leaves the slide" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      slides = [10, 11].map { |count| "# Items\n\n#{"- Item number one\n" * count}" }
+      File.write(path, "---\ntheme: light\nfooter: Example Inc.\npage_numbers: true\n---\n#{slides.join("\n---\n\n")}")
+      reports = described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path)
+      expect(reports.map { |report| [report.slide_number, report.message] }).to eq([[2, "text overlaps the footer or page number"]])
+    end
+  end
+
   it "reports cut-off formulas, squeezed images and only the deck's own unused layouts" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 
