@@ -116,6 +116,14 @@ RSpec.describe "Edition compilation" do
     expect(Suada.diagnostics(@path).first.file).to eq(chapter)
   end
 
+  it "keeps the chapter path of a slide whose repeated key gets a number" do
+    chapter = File.join(@dir, "end.md")
+    File.write(chapter, "# A\n")
+    File.write(@config, "chapters: [end.md]\n")
+    File.write(@path, "# A\n")
+    expect(Suada.compile(@path).files).to eq("a-2" => chapter)
+  end
+
   it "checks the exact generated inventory and inputs before delegating publish" do
     deck = Suada.compile(@path, edition: "web")
     Suada::Emitter::Distribution.write(deck, out: @out, cover: false, record: true)

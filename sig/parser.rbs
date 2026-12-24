@@ -339,6 +339,7 @@ module Suada
     def segment_nodes: (SlotFence::Segment, Footnotes::blocks?, Integer) -> [Array[Commonmarker::Node], Integer]
     def parse_callout: (SlotFence::Segment, Array[Commonmarker::Node], Integer) -> Fragment::Callout
     def inferred_key: (Array[Fragment::part], Integer) -> String
+    def number_repeated_keys: (Array[Slide]) { (Slide, String) -> void } -> Array[Slide]
     def validate_keys: (Array[Slide], Diagnostics::_Errors) -> void
     def fail_at: (Integer, String, String, ?Slide?) -> bot
 

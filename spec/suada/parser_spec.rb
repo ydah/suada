@@ -13,6 +13,11 @@ RSpec.describe Suada::Parser do
     end
   end
 
+  it "numbers later slides that repeat an inferred key and leaves every other key alone" do
+    deck = parse("# Ruby の話\n\n---\n\n# Ruby とは\n\n---\n\n# Ruby 2\n\n---\n\n<!-- {\"key\":\"last\"} -->\n# End\n\n---\n\n# Last")
+    expect(deck.slides.map(&:key)).to eq(%w[ruby ruby-3 ruby-2 last last-2])
+  end
+
   it "tracks original lines, keys, breaks, notes and section times" do
     deck = parse(<<~MARKDOWN.gsub("\n", "\r\n").prepend("\uFEFF"))
       ---
@@ -102,7 +107,7 @@ RSpec.describe Suada::Parser do
     "section missing time" => ['<!-- {"section":"x"} -->', 1],
     "draft with skip" => ['<!-- {"draft":true,"skip":true} -->', 1],
     "all drafts" => ['<!-- {"draft":true} -->', 1],
-    "duplicate keys" => ["# Same\n\n---\n\n# Same", 5]
+    "duplicate keys" => ["<!-- {\"key\":\"same\"} -->\n# A\n\n---\n\n<!-- {\"key\":\"same\"} -->\n# B", 6]
   }.each do |description, (input, line)|
     it "rejects #{description} on its source line" do
       expect { parse(input) }.to raise_error(Suada::BuildError) { |error| expect(error.line).to eq(line) }

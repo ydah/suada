@@ -101,7 +101,7 @@ RSpec.describe "incremental compilation" do
   end
 
   it "checks duplicate keys and section totals even when other slides have errors" do
-    write("deck.md", "---\ntime: 1m\n---\n<!-- {\"section\":\"Intro\",\"time\":\"2m\"} -->\n# Same\n\n---\n\n# Same\n\n---\n\n# Broken\n\n<span>x</span>")
+    write("deck.md", "---\ntime: 1m\n---\n<!-- {\"section\":\"Intro\",\"time\":\"2m\",\"key\":\"same\"} -->\n# One\n\n---\n\n<!-- {\"key\":\"same\"} -->\n# Two\n\n---\n\n# Broken\n\n<span>x</span>")
     errors = Suada.diagnostics(@path)
     expect(errors.map(&:message).join("\n")).to include("duplicate slide key", "section total", "raw HTML")
   end

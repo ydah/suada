@@ -43,12 +43,15 @@ module Suada
 
     def slides(cache: nil, errors: Diagnostics::FailFast, chapters: [], files: {})
       result = parse_file(cache:, errors:)
+      paths = {} #: Hash[Slide, String]
+      paths.compare_by_identity
       chapters.each do |source|
         parts = chapter(source, result.last&.number.to_i, errors:)
-        parts.each { |slide| files[slide.key] = source.path }
+        parts.each { |slide| paths[slide] = source.path }
         result.concat(parts)
       end
       result.reject! { |slide| slide.settings[:draft] }
+      result = number_repeated_keys(result) { |slide, key| files[key] = paths.fetch(slide) if paths.key?(slide) }
       fail_at(@settings.fetch(:body_start_line), "deck has no visible slides", "add a slide or remove its draft setting") if result.empty? && errors.errors.empty?
       validate_keys(result, errors)
       errors.recover { sections(result) } unless result.empty?
@@ -288,15 +291,30 @@ module Suada
       slug.empty? ? "slide-#{number}" : slug
     end
 
+    # Only later slides with a repeated inferred key change, so links to every other slide stay valid.
+    def number_repeated_keys(slides)
+      reserved = slides.to_set(&:key)
+      used = slides.filter_map { |slide| slide.settings[:key] }.to_set
+      slides.map do |slide|
+        key = slide.key
+        unless slide.settings[:key] || used.add?(key)
+          number = 2
+          number += 1 until reserved.add?("#{key}-#{number}")
+          key = "#{key}-#{number}"
+        end
+        yield slide, key
+        key == slide.key ? slide : slide.with(key:)
+      end
+    end
+
     def validate_keys(slides, errors)
       seen = Set.new
       slides.each do |slide|
         next if seen.add?(slide.key)
 
-        help = slide.settings[:key] ? "give the slide a unique key" : "set a unique explicit key on this slide"
         line = slide.settings[:line] || slide.line
         error = BuildError.new(kind: :parse, file: @source.path, line:, slide_number: slide.number, slide_key: slide.key,
-                               message: "duplicate slide key '#{slide.key}'", help:)
+                               message: "duplicate slide key '#{slide.key}'", help: "give the slide a unique key")
         errors.add(error)
       end
     end

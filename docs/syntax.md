@@ -36,7 +36,7 @@ Use one standalone HTML comment containing a JSON object to configure a slide. P
 
 | Key | Value |
 | --- | --- |
-| `key` | A unique slide key made of lowercase ASCII letters, digits, and hyphens. Suada otherwise derives a key from the first heading or uses `slide-N`. |
+| `key` | A unique slide key made of lowercase ASCII letters, digits, and hyphens. Suada otherwise derives a key from the first heading or uses `slide-N`. When headings give the same key, later slides get a number, such as `demo-2`. Set a key on slides that you link to. |
 | `layout` | The name of an HTML layout file without its extension. |
 | `transition` | The entrance transition for the first step. Overrides the deck setting. |
 | `section` and `time` | A section name and duration. Put both on the first slide of each section. If the deck has sections, its first slide must start one. The section durations must equal `time` in frontmatter when it is set. |
