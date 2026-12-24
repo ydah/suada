@@ -74,7 +74,12 @@ module Suada
           rows = cache && cache[source]
           unless rows
             rows = [] #: Array[[Mapper::Frame, String]]
-            mapped.each_step(source) { |frame, trace| rows << [Checker.check_slide!(frame, mapped.parsed.files.fetch(source.key, mapped.parsed.path)), trace] }
+            # A slide that only moved has the content that passed before.
+            passed = cache&.key?(mapped.parsed.moved[source.number])
+            mapped.each_step(source) do |frame, trace|
+              Checker.check_slide!(frame, mapped.parsed.files.fetch(source.key, mapped.parsed.path)) unless passed
+              rows << [frame, trace]
+            end
           end
           next_cache[source] = rows if cache
           rows.each do |frame, trace|
@@ -199,8 +204,9 @@ module Suada
         css += "\n#{CodeComparison::STYLE}" if slides.any? { |slide| slide.include?(' data-compare="') }
         css += "\n" + File.read(File.join(__dir__ || raise, "styles", "alerts.css")) if slides.any? { |slide| slide.include?('class="markdown-alert ') }
         components = checked.slides.flat_map(&:component_layouts).map(&:file)
+        styled = slides.any? { |slide| slide.include?(' data-suada-style="') }
         Components::STYLES.each_key do |name|
-          next unless slides.any? { |slide| slide.include?(%( data-suada-style="#{name}")) }
+          next unless styled && slides.any? { |slide| slide.include?(%( data-suada-style="#{name}")) }
 
           components << File.join(File.dirname(path), "components")
           css += "\n" + File.read(File.join(__dir__ || raise, "styles", "#{name}.css"))

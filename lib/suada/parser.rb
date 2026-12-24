@@ -93,13 +93,21 @@ module Suada
       lines = @source.lines.drop(first - 1)
       fail_at(first, "deck has no visible slides", "add a slide or remove its draft setting") if lines.empty?
 
-      doc = Commonmarker.parse(lines.join, options: @options)
-      protected_lines = protected_markdown(doc, first)
-      boundaries = doc.filter_map { |node| node.source_position[:start_line] - 1 if node.type == :thematic_break }
+      markdown = lines.join
+      doc = Commonmarker.parse(markdown, options: @options)
+      suspect = markdown.match?(InlineSpans::RESERVED)
+      boundaries = [] #: Array[Integer]
+      blocks = [[]] #: Array[Array[Commonmarker::Node]]
+      doc.each do |node|
+        next blocks.fetch(-1) << node unless node.type == :thematic_break
+
+        boundaries << (node.source_position[:start_line] - 1)
+        blocks << []
+      end
       result = [] #: Array[Slide]
       start = 0
       number = offset
-      [*boundaries, lines.length].each do |finish|
+      [*boundaries, lines.length].zip(blocks) do |finish, nodes|
         range = lines[start...finish].to_a
         unless range.all? { |line| line.strip.empty? }
           number += 1
@@ -107,7 +115,7 @@ module Suada
           text = range.join if cache
           saved = cache[number] if cache
           begin
-            if (reserved = range.index { |line| line.match?(InlineSpans::RESERVED) })
+            if suspect && (reserved = range.index { |line| line.match?(InlineSpans::RESERVED) })
               raise BuildError.new(kind: :parse, file: @source.path, line: offset + reserved, slide_number: number,
                                    message: "reserved motion marker in source", help: "remove the private-use character")
             end
@@ -118,7 +126,7 @@ module Suada
                 slide = SourceLines.slide(slide, offset - saved.offset)
               end
             else
-              slide = parse_slide(range, offset, number, protected_lines)
+              slide = parse_slide(range, offset, number, protected_markdown(nodes || raise, first))
             end
             cache[number] = CachedSlide.new(offset, text, slide) if cache && text
             result << expand_structures(slide)
@@ -135,14 +143,16 @@ module Suada
 
     private
 
-    def protected_markdown(doc, first)
+    def protected_markdown(blocks, first)
       protected_lines = Set.new
-      doc.walk do |node|
-        next unless %i[code_block html_block math].include?(node.type)
-        position = node.source_position
-        from = position.fetch(:start_line)
-        to = position.fetch(:end_line)
-        protected_lines.merge((first + from - 1)..(first + to - 1))
+      blocks.each do |block|
+        block.walk do |node|
+          next unless %i[code_block html_block math].include?(node.type)
+          position = node.source_position
+          from = position.fetch(:start_line)
+          to = position.fetch(:end_line)
+          protected_lines.merge((first + from - 1)..(first + to - 1))
+        end
       end
       protected_lines
     end

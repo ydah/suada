@@ -332,7 +332,7 @@ module Suada
 
     private
 
-    def protected_markdown: (Commonmarker::Node, Integer) -> Set[Integer]
+    def protected_markdown: (Array[Commonmarker::Node], Integer) -> Set[Integer]
     def parse_slide: (Array[String], Integer, Integer, Set[Integer]) -> Slide
     def reject_yaml_settings: (Array[String], Integer) -> void
     def carry: (Array[Fragment::part], Array[Fragment::part]) -> Array[Fragment::part]
