@@ -152,6 +152,15 @@ RSpec.describe Suada::Pipeline do
     expect { compile("<!-- {\"reveal\":true} -->\n# T\n\n#{"- a\n" * 201}") }.to raise_error(Suada::BuildError, /slide exceeds 200 steps/)
   end
 
+  it "joins wrapped lines between Chinese or Japanese characters without a space" do
+    body = ->(markdown, head = "") { Nokogiri::HTML5.fragment(compile("#{head}# A\n\n#{markdown}\n").slides.first.html).at_css(".slot-body").text.strip }
+    expect(body.call("途中で\n改行、**強調**\n[鍵]{k=a}\nと`語`\n「続き」")).to eq("途中で改行、強調鍵と語「続き」")
+    expect(body.call("> 引用\n> 続き")).to eq("引用続き")
+    expect(body.call("日本語\nRuby\n日本語\n한국어\n한국어")).to eq("日本語\nRuby\n日本語\n한국어\n한국어")
+    expect(body.call("- 項目\n\n  ```text\n  日本\n  語\n  ```")).to end_with("日本\n語")
+    expect(body.call("一行目\n二行目", "---\nbreaks: true\n---\n")).to eq("一行目\n二行目")
+  end
+
   it "centers slides that name the center layout" do
     deck = compile(%(<!-- {"layout":"center"} -->\n# Cover\n\nName\n\n---\n\n<!-- {"layout":"center"} -->\n> Quote\n\n---\n\n# Plain\n))
     expect(deck.slides.map(&:layout)).to eq(%w[center center default])

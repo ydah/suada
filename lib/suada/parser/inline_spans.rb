@@ -19,8 +19,20 @@ module Suada
                   delay: 0..5000, mark: :key, wipe: :flag }.freeze
       BODY = /\{((?:[^{}"']|"(?:\\.|[^"\\])*"|'[^']*')*)\}/
 
+      # Korean separates words with spaces, so Hangul is not here.
+      WIDE = /[\p{Han}\u3000-\u30FF\u31F0-\u31FF\uFF01-\uFF9F]/
+      INLINE = "(?:strong|em|del|mark|a|span|code|sub|sup|kbd)"
+      WRAPPED = %r{<pre.*?</pre>|(?<=#{WIDE})(?<close>(?:</#{INLINE}>)*)\n(?<open>(?:<#{INLINE}\b[^>]*>)*)(?=#{WIDE})}m
+
       IMAGE_OPTIONS = { width: :string, height: :string, fit: %w[contain cover fill none scale-down] }.freeze
       SIZE = /\A(?:0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:%|px))\z/
+
+      # Chrome and Safari show a line break as a space, which Chinese and Japanese text does not use.
+      def self.join_wide_lines(html)
+        return html unless WIDE.match?(html)
+
+        html.gsub(WRAPPED) { |found| found.start_with?("<pre") ? found : "#{Regexp.last_match(:close)}#{Regexp.last_match(:open)}" }
+      end
 
       def self.image_attributes(body, file, line)
         attrs = Attributes.parse(body, allowed: IMAGE_OPTIONS, file:, line:)
@@ -63,7 +75,8 @@ module Suada
         end
         tags = @html.each
         value = value.gsub(OMITTED) { tags.next } unless @html.empty?
-        value.gsub(MARKERS) { |marker| marker == CLOSE ? "</span>" : @tags.fetch(Regexp.last_match(1).to_i) }
+        value = value.gsub(MARKERS) { |marker| marker == CLOSE ? "</span>" : @tags.fetch(Regexp.last_match(1).to_i) }
+        InlineSpans.join_wide_lines(value)
       end
 
       def text(value)

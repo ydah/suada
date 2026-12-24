@@ -462,6 +462,9 @@ module Suada
       MARKERS: Regexp
       OPTIONS: Hash[Symbol, Attributes::rule]
       BODY: Regexp
+      WIDE: Regexp
+      INLINE: String
+      WRAPPED: Regexp
 
       @file: String
       @offset: Integer
@@ -472,6 +475,7 @@ module Suada
       IMAGE_OPTIONS: Hash[Symbol, Attributes::rule]
       SIZE: Regexp
 
+      def self.join_wide_lines: (String) -> String
       def self.image_attributes: (String, String, Integer) -> settings
       def initialize: (Commonmarker::Node, String, Integer) -> void
       def html: (String) -> String
