@@ -35,7 +35,7 @@ jobs:
           FERRUM_PROCESS_TIMEOUT: '60'
       - run: bundle exec rake build
       - run: bundle exec exe/suada check site/eclipse/deck.md --format github
-      - name: Check compile budget
+      - name: Check compile speed
         if: matrix.ruby == '3.4'
         shell: bash
         env:
@@ -46,9 +46,13 @@ jobs:
               echo "Compile benchmark inputs did not change."
               exit 0
             fi
-            baseline="$(mktemp -d)"
-            git archive HEAD^1 lib | tar -x -C "$baseline"
-            bundle exec ruby spec/bench/compile.rb "$baseline/lib"
+            revision=HEAD^1
           else
-            bundle exec ruby spec/bench/compile.rb
+            tag="$(git ls-remote --tags --refs --sort=-v:refname origin 'v[0-9]*' | awk -F/ '$3 ~ /^v[0-9.]+$/ && !found++ { print $3 }')"
+            git fetch --depth 1 origin "refs/tags/$tag"
+            echo "Comparing with $tag."
+            revision=FETCH_HEAD
           fi
+          baseline="$(mktemp -d)"
+          git archive "$revision" lib | tar -x -C "$baseline"
+          bundle exec ruby spec/bench/compile.rb "$baseline/lib"

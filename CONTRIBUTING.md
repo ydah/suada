@@ -22,7 +22,7 @@ bundle exec exe/suada layouts site/eclipse/deck.md --explain eclipse/2
 
 Run the parser fuzzer with `bundle exec ruby spec/fuzz/parser.rb`. Save the printed seed and case count if it fails. Set `SUADA_FUZZ_SEED` and `SUADA_FUZZ_CASES` to replay the failing input.
 
-Run the compile benchmark with `bundle exec ruby spec/bench/compile.rb`. Give it the path to a baseline checkout's `lib/` directory to compare both versions on the same deck and machine.
+Run the compile benchmark with `bundle exec ruby spec/bench/compile.rb`. Give it the path to a baseline checkout's `lib/` directory to compare both versions on the same deck and machine. The benchmark then fails if a compile takes over 20% more CPU time than the baseline.
 
 ## Test a browser change
 
