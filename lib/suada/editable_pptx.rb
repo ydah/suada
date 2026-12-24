@@ -11,15 +11,19 @@ module Suada
       </mc:AlternateContent>
     XML
 
-    def self.measure(browser, index, step)
+    # Without this, PowerPoint paints linked text in the theme's hyperlink color.
+    LINK_COLOR = '<a:extLst><a:ext uri="{A12FA001-AC4F-418D-AE19-62706E023703}">' \
+                 '<ahyp:hlinkClr xmlns:ahyp="http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor" val="tx"/></a:ext></a:extLst>'
+
+    def self.measure(browser, index, step, &link)
       keys = step.plan.persist + step.plan.enter.map { |entry| entry.fetch(:key) }
       drawing = browser.evaluate(MEASURE, index, step.slots.keys, keys) #: drawing
       bg = %(<p:bg><p:bgPr><a:solidFill><a:srgbClr val="#{drawing.fetch("background")}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>)
-      shapes = drawing.fetch("shapes").each_with_index.map { |box, i| shape(box, i + 2) }
+      shapes = drawing.fetch("shapes").each_with_index.map { |box, i| shape(box, i + 2, &link) }
       [bg, shapes.join]
     end
 
-    def self.shape(box, id)
+    def self.shape(box, id, &link)
       x, y, width, height = [box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height")].map { |px| (px * 9525).round }
       runs = box.fetch("runs").map do |run|
         props = %(sz="#{run.fetch("size").clamp(100, 400_000)}" b="#{run.fetch("bold") ? 1 : 0}" i="#{run.fetch("italic") ? 1 : 0}")
@@ -27,7 +31,9 @@ module Suada
         props << ' strike="sngStrike"' if run.fetch("strike")
         highlight = %(<a:highlight><a:srgbClr val="#{run.fetch("highlight")}"/></a:highlight>) if run.fetch("highlight")
         font = CGI.escapeHTML(run.fetch("font"))
-        rpr = %(<a:rPr #{props}><a:solidFill><a:srgbClr val="#{run.fetch("color")}"/></a:solidFill>#{highlight}<a:latin typeface="#{font}"/><a:ea typeface="#{font}"/><a:cs typeface="#{font}"/></a:rPr>)
+        href = run["href"]
+        hyperlink = link.call(href) if href
+        rpr = %(<a:rPr #{props}><a:solidFill><a:srgbClr val="#{run.fetch("color")}"/></a:solidFill>#{highlight}<a:latin typeface="#{font}"/><a:ea typeface="#{font}"/><a:cs typeface="#{font}"/>#{hyperlink}</a:rPr>)
         run.fetch("text").split("\n", -1).map { |line| "<a:r>#{rpr}<a:t>#{CGI.escapeHTML(line)}</a:t></a:r>" }.join("<a:br/>")
       end
       <<~XML

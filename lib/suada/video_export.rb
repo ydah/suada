@@ -103,6 +103,7 @@ module Suada
           end
         end
         sides.each { |file, content| BrowserOutput.save_file(file) { |tmp| File.write(tmp, content) } }
+        File.chmod(0o666 & ~File.umask, stage_path)
         File.rename(stage_path, target)
       end
     end

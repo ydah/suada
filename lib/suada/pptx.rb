@@ -37,7 +37,7 @@ module Suada
           zip.comment = Manifest::PRIVATE_NOTES_MARKER if notes
           parts = {} #: Hash[String, String]
           count = 0
-          each_slide(deck, path, steps, editable, width, height, mixed, pages, scale) do |slide, step, xml, png|
+          each_slide(deck, path, steps, editable, width, height, mixed, pages, scale) do |slide, step, xml, png, hyperlinks|
             count += 1
             n = count
             parts["slides/slide#{n}"] = "slide"
@@ -53,7 +53,7 @@ module Suada
               relationships(zip, "ppt/notesSlides", "notesSlide#{n}.xml", [["notesMaster", "../notesMasters/notesMaster1.xml"], ["slide", "../slides/slide#{n}.xml"]])
               links << ["notesSlide", "../notesSlides/notesSlide#{n}.xml"]
             end
-            relationships(zip, "ppt/slides", "slide#{n}.xml", links)
+            relationships(zip, "ppt/slides", "slide#{n}.xml", links + hyperlinks.values)
           end
           masters(zip, parts, notes)
           parts["presentation"] = "presentation.main"
@@ -88,10 +88,12 @@ module Suada
     end
 
     def self.each_slide(deck, path, steps, editable, width, height, mixed, pages, scale)
+      destinations = Emitter::Static.destinations(deck, BrowserOutput.selected_steps(deck, steps))
       unless editable
-        BrowserOutput.each_image(deck, path, steps:, scale:) do |slide, step, png|
+        BrowserOutput.each_image(deck, path, steps:, scale:) do |slide, step, png, browser, index|
           pages << { key: slide.key, step: step.number, mode: "image", losses: ["editable text"] }
-          yield slide, step, page("sld", picture(width, height, slide.title)), png
+          links = {} #: links
+          yield slide, step, page("sld", picture(width, height, slide.title) + link_areas(browser, index, links, destinations)), png, links
         end
         return
       end
@@ -112,25 +114,57 @@ module Suada
             }
           JS
           image = mixed && !losses.empty?
+          links = {} #: links
           pages << { key: slide.key, step: step.number, mode: image ? "image" : "editable", losses: }
           if image
             clip = { x: 0, y: index * h, width: w, height: h, scale: }
             png = browser.command("Page.captureScreenshot", format: "png", clip:, captureBeyondViewport: true).fetch("data")
-            yield slide, step, page("sld", picture(width, height, slide.title)), png.unpack1("m0")
+            yield slide, step, page("sld", picture(width, height, slide.title) + link_areas(browser, index, links, destinations)), png.unpack1("m0"), links
             previous_text = false
             next
           end
           model_slide = model.fetch(slide.key)
           source = model_slide.steps.fetch(step.number - 1)
-          background, shapes = EditablePptx.measure(browser, index, source)
+          background, shapes = EditablePptx.measure(browser, index, source) { |href| hyperlink(href, links, destinations, EditablePptx::LINK_COLOR) }
           incoming = steps == "last" ? model_slide.steps.fetch(0) : source
           adjacent = slide.index == previous_index ? step.number == previous_number + 1 : slide.index == previous_index + 1
           transition = previous_text && adjacent && incoming.transition == "morph" ? EditablePptx::MORPH : ""
           previous_text = true
           previous_index, previous_number = slide.index, step.number
-          yield slide, step, page("sld", shapes, transition.to_s, "", background), nil
+          yield slide, step, page("sld", shapes, transition.to_s, "", background), nil, links
         end
       end
+    end
+
+    # Record the link among the page's relationships and return the element that refers to it.
+    def self.hyperlink(href, links, destinations, extension = "")
+      index = destinations[href.delete_prefix("#")] if href.start_with?("#")
+      return "" unless index || href.match?(/\A(?:https?|mailto):/i)
+
+      _, _, id = links[href] ||= [*(index ? ["slide", "slide#{index + 1}.xml"] : ["hyperlink", CGI.escapeHTML(href)]), "link#{links.size + 1}"]
+      %(<a:hlinkClick r:id="#{id}"#{' action="ppaction://hlinksldjump"' if index}>#{extension}</a:hlinkClick>)
+    end
+
+    # A shape without a fill may react only on its outline, so cover each link with a fully transparent one.
+    def self.link_areas(browser, index, links, destinations)
+      areas = browser.evaluate(<<~JS, index) #: Array[area]
+        index => {
+          const slide = document.querySelectorAll(".suada-page > .suada-slide")[index], frame = slide.getBoundingClientRect();
+          return Array.from(slide.querySelectorAll("a[href]")).flatMap(link => Array.from(link.getClientRects(), box =>
+            ({href: link.getAttribute("href"), text: link.textContent, x: box.left - frame.left, y: box.top - frame.top, width: box.width, height: box.height})));
+        }
+      JS
+      areas.each_with_index.filter_map do |area, i|
+        link = hyperlink(area.fetch("href"), links, destinations)
+        next if link.empty?
+
+        x, y, width, height = [area.fetch("x"), area.fetch("y"), area.fetch("width"), area.fetch("height")].map { |px| (px * 9525).round }
+        <<~XML
+          <p:sp><p:nvSpPr><p:cNvPr id="#{i + 3}" name="Link #{i + 1}" descr="#{CGI.escapeHTML(area.fetch("text"))}">#{link}</p:cNvPr><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+          <p:spPr><a:xfrm><a:off x="#{x}" y="#{y}"/><a:ext cx="#{width}" cy="#{height}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+          <a:solidFill><a:srgbClr val="FFFFFF"><a:alpha val="0"/></a:srgbClr></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>
+        XML
+      end.join
     end
 
     def self.add(zip, name, data)
@@ -142,7 +176,9 @@ module Suada
     end
 
     def self.relationships(zip, dir, file, links)
-      xml = links.each_with_index.map { |(type, dest), i| %(<Relationship Id="rId#{i + 1}" Type="#{OFFICE}/#{type}" Target="#{dest}"/>) }.join
+      xml = links.each_with_index.map do |(type, dest, id), i|
+        %(<Relationship Id="#{id || "rId#{i + 1}"}" Type="#{OFFICE}/#{type}" Target="#{dest}"#{' TargetMode="External"' if type == "hyperlink"}/>)
+      end.join
       add(zip, [dir, "_rels", "#{file}.rels"].reject(&:empty?).join("/"), %(<Relationships xmlns="#{PACKAGE}/relationships">#{xml}</Relationships>))
     end
 
@@ -183,6 +219,6 @@ module Suada
         <p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>#{paragraphs.empty? ? "<a:p/>" : paragraphs}</p:txBody></p:sp>
       XML
     end
-    private_class_method :each_slide, :add, :relationships, :page, :masters, :picture, :note_shape
+    private_class_method :each_slide, :hyperlink, :link_areas, :add, :relationships, :page, :masters, :picture, :note_shape
   end
 end

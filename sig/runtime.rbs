@@ -25,7 +25,7 @@ module Suada
     def self.step_png: (Deck::Rendered, Renderer::Slide, Renderer::Step) -> String
     MAX_SIDE: Integer
     def self.check_scale: (Deck::Rendered, Integer) -> void
-    def self.each_image: (Deck::Rendered, String, ?steps: String, ?format: String, ?scale: Integer) { (Renderer::Slide, Renderer::Step, String) -> void } -> void
+    def self.each_image: (Deck::Rendered, String, ?steps: String, ?format: String, ?scale: Integer) { (Renderer::Slide, Renderer::Step, String, Ferrum::Page, Integer) -> void } -> void
     def self.notes_for: (Deck::Rendered, Renderer::Slide, Renderer::Step) -> String
     def self.save_file: (String) { (String) -> void } -> void
     def self.cover: (Deck::Rendered, String) -> bool
@@ -45,16 +45,17 @@ module Suada
 
   module EditablePptx
     type run = { "text" => String, "font" => String, "size" => Integer, "color" => String,
-                 "bold" => bool, "italic" => bool, "underline" => bool, "strike" => bool, "highlight" => String? }
+                 "bold" => bool, "italic" => bool, "underline" => bool, "strike" => bool, "highlight" => String?, "href" => String? }
     type pixels = Integer | Float
     type box = { "name" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "runs" => Array[run] }
     type drawing = { "background" => String, "shapes" => Array[box] }
     MEASURE: String
     MORPH: String
 
-    def self.measure: (Ferrum::Page, Integer, Model::Step) -> [String, String]
+    LINK_COLOR: String
+    def self.measure: (Ferrum::Page, Integer, Model::Step) { (String) -> String } -> [String, String]
     private
-    def self.shape: (box, Integer) -> String
+    def self.shape: (box, Integer) { (String) -> String } -> String
   end
 
   module Pptx
@@ -64,10 +65,14 @@ module Suada
     GROUP: String
     COLOR_MAP: String
     CONTENT: String
+    type links = Hash[String, Array[String]]
+    type area = { "href" => String, "text" => String, "x" => EditablePptx::pixels, "y" => EditablePptx::pixels, "width" => EditablePptx::pixels, "height" => EditablePptx::pixels }
 
     def self.write: (Deck::Rendered, String, String, ?steps: String, ?notes: bool, ?editable: bool, ?mixed: bool, ?report: String?, ?scale: Integer) -> void
     private
-    def self.each_slide: (Deck::Rendered, String, String, bool, Integer, Integer, bool, Array[settings], Integer) { (Renderer::Slide, Renderer::Step, String, String?) -> void } -> void
+    def self.each_slide: (Deck::Rendered, String, String, bool, Integer, Integer, bool, Array[settings], Integer) { (Renderer::Slide, Renderer::Step, String, String?, links) -> void } -> void
+    def self.hyperlink: (String, links, Hash[String, Integer], ?String) -> String
+    def self.link_areas: (Ferrum::Page, Integer, links, Hash[String, Integer]) -> String
     def self.add: (Zip::OutputStream, String, String) -> void
     def self.relationships: (Zip::OutputStream, String, String, Array[Array[String]]) -> void
     def self.page: (String, String, ?String, ?String, ?String) -> String

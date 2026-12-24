@@ -4,6 +4,7 @@ require "suada/cli"
 require "io/wait"
 require "socket"
 require "tmpdir"
+require "zip"
 
 RSpec.describe "document exports" do
   around do |example|
@@ -87,6 +88,23 @@ RSpec.describe "document exports" do
       pages = pdf.scan(%r{(\d+) 0 obj\s*<<\s*/Type\s*/Page\b}).flatten
       destinations = pdf.scan(%r{/([^\s/\[]+)\s*\[(\d+) 0 R\s*/XYZ}).to_h { |name, page| [name.gsub("#2F", "/"), pages.index(page)] }
       expect(destinations).to include("intro" => 0, "middle/1" => 1, "middle/@answer" => 2, "final" => 3)
+      expect(File.stat(path).mode & 0o777).to eq(0o666 & ~File.umask)
+    end
+
+    it "keeps them in PowerPoint, on the text itself when that is editable" do
+      skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+      { [] => "//p:cNvPr/a:hlinkClick", ["--editable"] => "//a:rPr/a:hlinkClick" }.each do |options, query|
+        path = File.join(@dir, "talk.pptx")
+        expect(Suada::CLI.start(%W[export pptx #{@deck} -o #{path}] + options)).to eq(0)
+        links = Zip::File.open(path) do |zip|
+          [1, 4].map do |n|
+            targets = Nokogiri::XML(zip.read("ppt/slides/_rels/slide#{n}.xml.rels")).css("Relationship").to_h { |row| [row["Id"], [row["Target"], row["TargetMode"]]] }
+            Nokogiri::XML(zip.read("ppt/slides/slide#{n}.xml"), &:strict).xpath(query).map { |link| [*targets.fetch(link["r:id"]), link["action"]] }
+          end
+        end
+        jump = "ppaction://hlinksldjump"
+        expect(links).to eq([[["slide4.xml", nil, jump], ["slide2.xml", nil, jump], ["slide3.xml", nil, jump], ["https://example.com/?a=1&b=2", "External", nil]], [["slide1.xml", nil, jump]]])
+      end
     end
   end
 

@@ -205,7 +205,7 @@ Choose `.html` or `.pdf` for a reading copy with text and thumbnails.
 
 `suada export pptx deck.md --editable --mixed --report losses.json -o talk.pptx`
 
-Install `rubyzip`. The default embeds each page as an image. `--editable` converts supported text to editable shapes. Add `--mixed` to keep affected pages as images when conversion would lose content or styling. `--report FILE` lists the mode and possible losses per page. `--scale N` sharpens the embedded images at the cost of a larger file.
+Install `rubyzip`. The default embeds each page as an image. `--editable` converts supported text to editable shapes. Links to web pages, email addresses and other slides work in both modes. Add `--mixed` to keep affected pages as images when conversion would lose content or styling. `--report FILE` lists the mode and possible losses per page. `--scale N` sharpens the embedded images at the cost of a larger file.
 
 ### Video
 

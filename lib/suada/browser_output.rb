@@ -23,6 +23,7 @@ module Suada
       Tempfile.create([".suada-", File.extname(target)], File.dirname(target)) do |file|
         file.close
         yield file.path
+        File.chmod(0o666 & ~File.umask, file.path)
         File.rename(file.path, target)
       end
     rescue SystemCallError => e
@@ -44,7 +45,7 @@ module Suada
         selected_steps(deck, steps).each_with_index do |(slide, step), index|
           clip = { x: 0, y: index * height, width:, height:, scale: }
           image = page.command("Page.captureScreenshot", format:, clip:, captureBeyondViewport: true).fetch("data")
-          yield slide, step, image.unpack1("m0") || raise("empty screenshot")
+          yield slide, step, image.unpack1("m0") || raise("empty screenshot"), page, index
         end
       end
     end
