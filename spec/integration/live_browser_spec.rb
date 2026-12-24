@@ -12,6 +12,9 @@ RSpec.describe "preview and presentation in Chrome" do
           break if yield
         rescue Ferrum::NodeNotFoundError, Ferrum::NoExecutionContextError
           # Reloads temporarily detach the document.
+        rescue Ferrum::BrowserError => e
+          # A window can close between listing the pages and asking one of them.
+          raise unless e.message.include?("Session with given id not found")
         end
         sleep 0.05
       end
