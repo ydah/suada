@@ -35,14 +35,15 @@ module Suada
         slide.steps.each do |step|
           Nokogiri::HTML5.fragment(step.html).css("a[href]").each do |link|
             next if link.key?("data-footnote-ref") || link.key?("data-footnote-backref")
-            match = %r{\A#([a-z0-9-]+)(?:/(\d+|@[^/]*))?\z}.match(link["href"].to_s)
+            href = CGI.unescapeURIComponent(link["href"].to_s).scrub
+            match = %r{\A#([^/]+)(?:/(\d+|@[^/]*))?\z}.match(href)
             next unless match
             key, dest = match[1].to_s, match[2] || "1"
             number = dest.start_with?("@") ? deck.step_names.dig(key, dest.delete_prefix("@")) : dest.to_i
             next if number && number.between?(1, sizes.fetch(key, 0))
 
             help = "link to a slide and step included in this #{deck.edition ? 'edition' : 'deck'}"
-            help = Hint.near(key, sizes.keys, help) unless sizes.key?(key)
+            help = missing_slide(deck, key, help) unless sizes.key?(key)
             rows = deck.origins.select { |r| r["position"]["key"] == slide.key && r["position"]["step"] == step.number }
             path = [link, *link.ancestors]
             depth = path.index { |node| node["class"].to_s.match?(/\bslot-/) }.to_i
@@ -51,11 +52,20 @@ module Suada
             row = rows.find { |r| r["position"].values_at("slot", "ordinal") == [slot, ordinal] } || rows.first
             yield BuildError.new(kind: :parse, code: "SU0221", file: deck.files.fetch(slide.key, deck.path),
                                  line: row&.dig("declaredAt", "line"), slide_key: slide.key, step_number: step.number,
-                                 message: "unknown destination #{link['href']}", help:, severity: deck.edition || match[2] ? "error" : "warning")
+                                 message: "unknown destination #{href}", help:, severity: deck.edition || match[2] ? "error" : "warning")
           end
         end
       end
     end
+
+    # A numbered key names another slide after a reorder, so a link by title needs a key of its own.
+    def self.missing_slide(deck, key, help)
+      slide = deck.slides.find { |item| item.title.tr(" ", "-") == key.tr(" ", "-") }
+      return Hint.near(key, deck.slides.map(&:key), help) unless slide&.key.to_s.match?(/\Aslide-\d+\z/)
+
+      %(links use the slide key, not its title; add "key" to the settings of that slide, such as <!-- {"key":"plan"} -->, and link to #plan)
+    end
+    private_class_method :missing_slide
 
     def validate_links(deck)
       CompilationContext.broken_links(deck) { |error| raise error if error.severity == "error" }

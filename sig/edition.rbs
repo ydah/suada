@@ -52,6 +52,7 @@ module Suada
     def inputs: () -> Array[String]
     def step_names: (Array[Parser::Slide]) -> Hash[String, Hash[String, Integer]]
     def self.broken_links: (Deck::Rendered) { (BuildError) -> void } -> void
+    def self.missing_slide: (Deck::Rendered, String, String) -> String
     def validate_links: (Deck::Rendered) -> void
     def input_digest: (Array[String], Hash[String, String], Hash[String, String]) -> String
   end

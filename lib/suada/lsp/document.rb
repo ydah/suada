@@ -91,7 +91,7 @@ module Suada
       # Turns the hint in a diagnostic into an edit when the misspelled name occurs once on the reported line.
       def correction(diagnostic)
         name = diagnostic.help[/\Adid you mean '(.+?)'\?/, 1]
-        typo = diagnostic.message[/'(.+?)'/, 1] || diagnostic.message[/#([a-z0-9-]+)/, 1]
+        typo = diagnostic.message[/'(.+?)'/, 1] || diagnostic.message[%r{#([^/]+)}, 1]
         line = diagnostic.span.line
         return unless name && typo && line
 

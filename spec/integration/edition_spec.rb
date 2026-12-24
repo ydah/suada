@@ -116,6 +116,16 @@ RSpec.describe "Edition compilation" do
     expect(Suada.diagnostics(@path).first.file).to eq(chapter)
   end
 
+  it "reports links to missing slides whatever characters they use" do
+    links = %w[#Two #計画 #next%20steps #%E8%A8 # #two/ #two]
+    File.write(@path, "# One\n\n#{links.map { |link| "[x](#{link})" }.join(' ')}\n\n---\n\n# Two\n\n---\n\n# 計画\n\n---\n\n# Next steps\n")
+    errors = Suada::CompilationContext.enum_for(:broken_links, Suada.compile(@path)).to_a
+    expect(errors.map { |error| [error.message, error.severity, error.help[/\Adid you mean '\S+'|\Alinks use the slide key/]] }).to eq(
+      [["unknown destination #Two", "warning", "did you mean 'two'"], ["unknown destination #計画", "warning", "links use the slide key"],
+       ["unknown destination #next steps", "warning", "did you mean 'next-steps'"], ["unknown destination #\uFFFD", "warning", nil]]
+    )
+  end
+
   it "keeps the chapter path of a slide whose repeated key gets a number" do
     chapter = File.join(@dir, "end.md")
     File.write(chapter, "# A\n")
