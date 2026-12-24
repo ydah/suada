@@ -164,6 +164,10 @@ RSpec.describe "rehearsal and recovery in Chrome" do
         page.go_to(url)
         audience.go_to(URI.join(url, "present.html").to_s)
         eventually { audience.evaluate("location.hash") == "#intro" }
+        2.times do |i| # Caps Lock sends capitals.
+          audience.keyboard.type("F")
+          eventually { audience.evaluate("!!document.fullscreenElement") == i.zero? }
+        end
         audience.keyboard.type(:right)
         eventually { page.evaluate("location.hash") == "#intro/@question" }
         page.evaluate("document.querySelector('#stage-controls > summary').click()")
