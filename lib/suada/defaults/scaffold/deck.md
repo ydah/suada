@@ -1,22 +1,46 @@
-<!-- {"key":"intro"} -->
+<!-- {"key":"intro","layout":"center"} -->
 # A first talk
 
-Write your slides in Markdown. Give each slide a key to link to it.
+Your name
 
-<!-- Welcome the audience before moving on. -->
+<!-- Speaker notes go in a comment. Welcome the audience before moving on. -->
 
 ---
 
-# The layout
+<!-- {"key":"steps","reveal":true} -->
+# Press the right arrow key
 
-- A heading fills the title slot.
-- Paragraphs and lists fill the body slot.
+- Each item appears in its own step.
+- A line with `---` starts the next slide.
 - Edit the HTML in `layouts/` and the CSS in `css/` to change the design.
 
 ---
 
-# Try it
+<!-- {"key":"code"} -->
+# Change code in place
 
-```ruby
+```ruby {glyphs k=greeting}
+puts "Hello"
+```
+
++++ {carry}
+
+```ruby {glyphs k=greeting}
 puts "Hello, slides!"
 ```
+
+---
+
+<!-- {"key":"columns","layout":"columns"} -->
+# Put content side by side
+
+::: {slot=left}
+Text, lists, tables, code, images and media fit on either side.
+:::
+
+::: {slot=right}
+| Key | In the preview |
+| --- | --- |
+| `O` | Show all slides |
+| `F` | Fill the screen |
+:::
