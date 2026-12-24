@@ -44,6 +44,52 @@ RSpec.describe "document exports" do
     expect(File.binread(path).scan(%r{/Type\s*/Page\b}).size).to eq(5)
   end
 
+  context "with links between slides" do
+    before do
+      File.write(@deck, <<~MARKDOWN)
+        <!-- {"key":"intro"} -->
+        # Intro
+
+        [Final](#final), [first](#middle/1), [answer](#middle/@answer) and [Suada](https://example.com/?a=1&b=2)
+
+        ---
+
+        <!-- {"key":"middle"} -->
+        # Middle
+
+        +++ {carry name=answer}
+
+        Answer
+
+        ---
+
+        <!-- {"key":"final"} -->
+        # Final
+
+        [Back](#intro)
+      MARKDOWN
+    end
+
+    it "sends each link to the frame that shows its step" do
+      deck = Suada.compile(@deck)
+      frames = ->(steps) { Suada::BrowserOutput.selected_steps(deck, steps) }
+      expect(Suada::Emitter::Static.destinations(deck, frames["all"])).to eq("intro" => 0, "middle/1" => 1, "middle/@answer" => 2, "final" => 3)
+      expect(Suada::Emitter::Static.destinations(deck, frames["last"])).to eq("intro" => 0, "middle/1" => 1, "middle/@answer" => 1, "final" => 2)
+      outline = Nokogiri::HTML5(Suada::Emitter::Static.outline(deck))
+      expect(outline.css('a[href^="#"]').map { |link| outline.at_xpath("//*[@id='#{link["href"].delete_prefix("#")}']")&.next_element&.text }).to eq(["Final", "Middle", "Step 2", "Intro"])
+    end
+
+    it "keeps them in the PDF, even on a page without an outline entry" do
+      skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+      path = File.join(@dir, "talk.pdf")
+      expect(Suada::CLI.start(%W[export pdf #{@deck} --steps all -o #{path}])).to eq(0)
+      pdf = File.binread(path)
+      pages = pdf.scan(%r{(\d+) 0 obj\s*<<\s*/Type\s*/Page\b}).flatten
+      destinations = pdf.scan(%r{/([^\s/\[]+)\s*\[(\d+) 0 R\s*/XYZ}).to_h { |name, page| [name.gsub("#2F", "/"), pages.index(page)] }
+      expect(destinations).to include("intro" => 0, "middle/1" => 1, "middle/@answer" => 2, "final" => 3)
+    end
+  end
+
   it "renders every requested step at canvas size as PNG and WebP" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     %w[png webp].each do |format|

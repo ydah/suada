@@ -106,17 +106,39 @@ module Suada
         [title_text, nodes.map(&:to_html).join("\n")]
       end
 
-      def self.section(slide, steps, image: nil, notes: false)
+      # Map each linked slide or step to the frame that shows it. A step without a frame of its own shares the next one.
+      def self.destinations(deck, frames)
+        links = deck.slides.flat_map { |slide| slide.html.scan(/href="#([^"]+)"/).flatten }.to_set
+        frames.each_with_index.group_by { |(slide, _), _| slide.key }.each_with_object({}) do |(key, group), found| #$ String, Integer
+          slide = group.fetch(0).fetch(0).fetch(0)
+          names = deck.step_names.fetch(key, Edition::EMPTY).invert
+          slide.steps.each do |step|
+            number = step.number
+            _, index = group.find { |(_, shown), _| shown.number >= number } || group.fetch(-1)
+            ids = [(key if number == 1), "#{key}/#{number}", "#{key}/@#{names[number]}"]
+            ids.each { |id| found[id] = index if links.include?(id) }
+          end
+        end
+      end
+
+      def self.anchors(deck, frames)
+        destinations(deck, frames).each_with_object(Hash.new("")) do |(id, index), marks|
+          slide, step = frames.fetch(index)
+          marks[[slide.key, step.number]] += %(<span id="#{id}"></span>)
+        end
+      end
+
+      def self.section(slide, steps, image: nil, notes: false, anchors: Edition::EMPTY)
         first, *rest = steps
         title, first_body = content(first || raise)
         title = "Slide #{slide.index + 1}" if title.empty?
-        body = +%(<section><h2>#{CGI.escapeHTML(title)}</h2>)
+        body = +%(<section>#{anchors[[slide.key, first.number]]}<h2>#{CGI.escapeHTML(title)}</h2>)
         body << %(<img src="#{CGI.escapeHTML(image)}" alt="">) if image
         body << first_body
         rest.each do |step|
           heading, html = content(step)
           label = heading.empty? || heading == title ? "Step #{step.number}" : heading
-          body << "<h3>#{CGI.escapeHTML(label)}</h3>#{html}"
+          body << "#{anchors[[slide.key, step.number]]}<h3>#{CGI.escapeHTML(label)}</h3>#{html}"
         end
         if notes && !slide.speaker_notes.empty?
           body << "<aside><h3>Speaker notes</h3>#{Manifest.note_markup(slide.speaker_notes)}</aside>"
@@ -172,13 +194,17 @@ module Suada
         embedded ? html : document(deck, "Read", html)
       end
 
-      def self.sections(deck) = deck.slides.map { |slide| section(slide, slide.steps) }.join("\n")
+      def self.sections(deck, anchors: Edition::EMPTY) = deck.slides.map { |slide| section(slide, slide.steps, anchors:) }.join("\n")
 
-      def self.outline(deck) = document(deck, "Text outline", sections(deck))
+      def self.outline(deck)
+        frames = deck.slides.flat_map { |slide| slide.steps.map { |step| [slide, step] } } #: Array[[Renderer::Slide, Renderer::Step]]
+        document(deck, "Text outline", sections(deck, anchors: anchors(deck, frames)))
+      end
 
       def self.handout(deck, thumbnails:, frames: deck.slides.map { |slide| [slide, slide.steps.fetch(-1)] }, notes: false)
+        anchors = anchors(deck, frames)
         body = frames.each_with_index.map do |(slide, step), index|
-          section(slide, [step], image: thumbnails.fetch(index), notes: notes && step == slide.steps.last)
+          section(slide, [step], image: thumbnails.fetch(index), notes: notes && step == slide.steps.last, anchors:)
         end.join("\n")
         body.prepend("<!-- #{Manifest::PRIVATE_NOTES_MARKER} -->\n") if notes
         document(deck, "Handout", body)

@@ -278,6 +278,7 @@ module Suada
       height = manifest.fetch(:canvasHeight)
       sections = manifest.fetch(:sections)
       previous = nil #: Integer?
+      anchors = print ? Emitter::Static.anchors(deck, frames) : Edition::EMPTY
       pages = frames.map do |slide, step|
         heading = +""
         if print && previous != slide.index
@@ -298,7 +299,7 @@ module Suada
           end
           html = fragment.to_html
         end
-        page = %(<div class="suada-page"><div class="suada-pdf-outline">#{heading}</div>#{html}</div>)
+        page = %(<div class="suada-page"><div class="suada-pdf-outline">#{anchors[[slide.key, step.number]]}#{heading}</div>#{html}</div>)
         note = notes_for(deck, slide, step) if notes
         if note && !note.empty?
           page << %(<div class="suada-note-page"><strong>#{CGI.escapeHTML(slide.title)} · Step #{step.number}</strong><p>#{CGI.escapeHTML(note)}</p></div>)
@@ -317,6 +318,7 @@ module Suada
             background: #18191b; color: white; font: 1rem system-ui; print-color-adjust: exact; }
           .suada-page > .suada-slide { position: absolute; inset: 0; }
           .suada-pdf-outline { position: absolute; top: 0; left: 0; font: 1px/1 sans-serif }
+          .suada-pdf-outline span { display: block; height: 1px }
           .suada-note-page { box-sizing: border-box; padding: 4%; white-space: pre-wrap; overflow-wrap: anywhere; font: 24px/1.4 system-ui; break-after: page; }
           body > :last-child { break-after: auto }
         </style></head><body>#{pages.join}</body></html>

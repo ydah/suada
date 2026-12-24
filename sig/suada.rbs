@@ -16,6 +16,9 @@ module Suada
       def self.public_base: (String) -> String
       def self.index: (Deck::Rendered, ?base_url: String?, ?cover: bool, ?reader: bool) -> String
       def self.single_file: (Deck::Rendered, String, ?manifest_version: Integer, ?reader: bool) -> void
+      type anchors = Hash[[String, Integer], String]
+      def self.destinations: (Deck::Rendered, Array[[Renderer::Slide, Renderer::Step]]) -> Hash[String, Integer]
+      def self.anchors: (Deck::Rendered, Array[[Renderer::Slide, Renderer::Step]]) -> anchors
       def self.outline: (Deck::Rendered) -> String
       def self.handout: (Deck::Rendered, thumbnails: Array[String], ?frames: Array[[Renderer::Slide, Renderer::Step]], ?notes: bool) -> String
       def self.generated?: (String) -> bool
@@ -23,8 +26,8 @@ module Suada
       private
       def self.data_uri: (String, String) -> String
       def self.content: (Renderer::Step) -> [String, String]
-      def self.section: (Renderer::Slide, Array[Renderer::Step], ?image: String?, ?notes: bool) -> String
-      def self.sections: (Deck::Rendered) -> String
+      def self.section: (Renderer::Slide, Array[Renderer::Step], ?image: String?, ?notes: bool, ?anchors: anchors) -> String
+      def self.sections: (Deck::Rendered, ?anchors: anchors) -> String
       def self.document: (Deck::Rendered, String, String) -> String
     end
     module Distribution
