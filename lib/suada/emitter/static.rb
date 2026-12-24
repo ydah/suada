@@ -92,18 +92,35 @@ module Suada
 
       def self.data_uri(mime, bytes) = "data:#{mime};base64,#{[bytes].pack('m0')}"
 
-      def self.content(step)
+      # With media, pictures and players stay above their descriptions. Without it, only the descriptions remain.
+      def self.content(step, media: false)
         fragment = Nokogiri::HTML5.fragment(step.html)
         title = fragment.at_css(".slot-title")
         title_text = title&.text.to_s
         title&.remove
         fragment.css("img, video, audio").each do |item|
-          item.replace(CGI.escapeHTML((item["alt"] || item["aria-label"]).to_s))
+          label = CGI.escapeHTML((item["alt"] || item["aria-label"]).to_s)
+          next item.replace(label) unless media
+
+          item.remove_attribute("autoplay")
+          item["loading"] = "lazy" if item.name == "img"
+          item["alt"] = "" if item["alt"]
+          item.add_next_sibling("<small>#{label}</small>") unless label.empty?
         end
         nodes = fragment.css('[class*="slot-"], .suada-call').reject do |node|
           node.ancestors.any? { |parent| parent.classes.any? { |name| name.start_with?("slot-") } }
         end
         [title_text, nodes.map(&:to_html).join("\n")]
+      end
+
+      # Reading needs a step only if the next one drops or changes part of it.
+      def self.reading_steps(steps)
+        contents = steps.map { |step| [step, *content(step, media: true)] } #: Array[[Renderer::Step, String, String]]
+        lines = contents.map do |_, title, body|
+          fragment = Nokogiri::HTML5.fragment(body)
+          [title, *fragment.text.lines.map(&:strip), *fragment.css("[src]").map { |item| item["src"].to_s }].to_set
+        end
+        contents.reject.with_index { |_, index| lines[index + 1]&.superset?(lines.fetch(index)) }
       end
 
       # Map each linked slide or step to the frame that shows it. A step without a frame of its own shares the next one.
@@ -162,8 +179,9 @@ module Suada
         sections = deck.slides.map do |slide|
           title = slide.title.empty? ? "Slide #{slide.index + 1}" : slide.title
           names = deck.step_names.fetch(slide.key, Edition::EMPTY).invert
-          steps = slide.steps.map do |step|
-            heading, body = content(step)
+          contents = reading_steps(slide.steps)
+          heading_link = ""
+          steps = contents.map do |step, heading, body|
             destination = names[step.number] ? "@#{names[step.number]}" : step.number
             label = heading.empty? || heading == title ? "Step #{step.number}" : heading
             body = body.gsub(/(id="|href="#)(fn(?:ref)?-\d+-\d+-\d+)"/) { %(#{$1}read-#{$2}") }
@@ -172,10 +190,15 @@ module Suada
                 $1.to_s.start_with?("#read-fn") ? link : %(href="#{base}#{$1}")
               end
             end
-            href = "#{base}##{slide.key}/#{destination}"
-            %(<article><h3><a data-step href="#{href}">#{CGI.escapeHTML(label)}</a></h3>#{body}</article>)
+            body = body.gsub(/ (src|poster)="assets\//, ' data-\1="assets/') if embedded
+            link = %(<a data-step href="#{base}##{slide.key}/#{destination}">)
+            next "<article><h3>#{link}#{CGI.escapeHTML(label)}</a></h3>#{body}</article>" if contents.size > 1
+
+            heading_link = link
+            "<article>#{body}</article>"
           end
-          "<section><h2>#{CGI.escapeHTML(title)}</h2>#{steps.join}</section>"
+          heading = "#{heading_link}#{CGI.escapeHTML(title)}#{'</a>' unless heading_link.empty?}"
+          "<section><h2>#{heading}</h2>#{steps.join}</section>"
         end
         toggle = embedded ? '<button popovertarget="reader">Close</button>' : ""
         script = File.read(File.join(Distribution::ASSETS, "reader.js"))
@@ -183,6 +206,7 @@ module Suada
           <style>
             #reader{box-sizing:border-box;width:min(100%,48rem);max-height:95dvh;overflow-wrap:anywhere;color:#14161a;background:white;padding:1rem;font:1.1rem/1.6 system-ui}
             #reader pre,#reader table{display:block;overflow:auto;white-space:pre;max-width:100%}
+            #reader :is(img,video){max-width:100%;height:auto}#reader small{display:block}#reader h2 a{color:inherit;text-decoration-thickness:1px}
             #reader input{max-width:100%;font:inherit}#reader button{color:inherit}
             @media print{#reader label,#reader output,#reader button{display:none}#reader{max-height:none}}
           </style>

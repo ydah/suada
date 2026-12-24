@@ -165,7 +165,7 @@ Readers can swipe between steps on a touch screen or use these keys. The viewer 
 | F | Enter or leave fullscreen. |
 
 - `--single-file` embeds the deck in one HTML file. Omit `-o` and `--base-url` in this mode.
-- `--reader` adds a searchable reader, either `read.html` or an embedded view.
+- `--reader` adds a searchable reader with the slides' text, images, video and audio, either `read.html` or an embedded view. It skips a step when the next step repeats all of its content.
 - `--base-url` sets an absolute HTTP or HTTPS URL for sharing and reader links. Omit query strings and fragments.
 - `--manifest-version` defaults to 2. Version 3 adds motion plans and plugin and note metadata.
 - `--watch` keeps rebuilding on input changes. Stop with Ctrl+C.

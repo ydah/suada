@@ -231,6 +231,34 @@ RSpec.describe "Public references" do
     end
   end
 
+  it "reads each picture with its description and skips steps that the next one repeats" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      %w[one two].each { |name| File.write(File.join(dir, "#{name}.svg"), %(<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><title>#{name}</title></svg>)) }
+      File.write(path, "<!-- {\"key\":\"grow\"} -->\n# Grow\n\n- A\n\n+++ {carry}\n\n- A\n- B\n\n---\n\n<!-- {\"key\":\"swap\"} -->\n# Swap\n\n![Chart](one.svg)\n\n+++ {carry}\n\n![Chart](two.svg)\n")
+      deck = Suada.compile(path)
+      Suada::Emitter::Distribution.write(deck, out: "#{dir}/out", reader: true, cover: false)
+      html = Nokogiri::HTML5(File.read("#{dir}/out/read.html"))
+      expect(html.css("a[data-step]").map { |link| [link.parent.name, link["href"], link.text] }).to eq(
+        [["h2", "index.html#grow/2", "Grow"], ["h3", "index.html#swap/1", "Step 1"], ["h3", "index.html#swap/2", "Step 2"]]
+      )
+      expect(html.css("article img + small").map(&:text)).to eq(%w[Chart Chart])
+      expect(html.css("article img").map { |image| File.file?(File.join(dir, "out", image["src"])) }).to eq([true, true])
+
+      next unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+      require "ferrum"
+      Suada::Emitter::Static.single_file(deck, "#{dir}/one.html", reader: true)
+      browser = Ferrum::Browser.new
+      page = browser.create_page
+      page.go_to("file://#{dir}/one.html")
+      page.evaluate("document.querySelector('#reader').showPopover()")
+      expect(page.evaluate("Promise.all([...document.querySelectorAll('#reader img')].map(async i => { await i.decode(); return i.naturalWidth; }))")).to eq([20, 20])
+    ensure
+      browser&.quit
+    end
+  end
+
   it "keeps reader footnotes local, returns focus and searches at 320px" do
     skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
     require "ferrum"

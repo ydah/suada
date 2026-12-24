@@ -101,6 +101,7 @@ module Nokogiri
       def remove: () -> self
       def remove_attribute: (String) -> void
       def replace: (String) -> void
+      def add_next_sibling: (String) -> void
       def add_class: (String) -> self
       def add_child: (Node) -> Node
       def prepend_child: (String) -> NodeSet

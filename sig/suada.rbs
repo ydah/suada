@@ -25,7 +25,8 @@ module Suada
       def self.save: (String, String) -> void
       private
       def self.data_uri: (String, String) -> String
-      def self.content: (Renderer::Step) -> [String, String]
+      def self.content: (Renderer::Step, ?media: bool) -> [String, String]
+      def self.reading_steps: (Array[Renderer::Step]) -> Array[[Renderer::Step, String, String]]
       def self.section: (Renderer::Slide, Array[Renderer::Step], ?image: String?, ?notes: bool, ?anchors: anchors) -> String
       def self.sections: (Deck::Rendered, ?anchors: anchors) -> String
       def self.document: (Deck::Rendered, String, String) -> String
