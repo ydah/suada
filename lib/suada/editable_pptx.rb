@@ -24,7 +24,15 @@ module Suada
     end
 
     def self.shape(box, id, &link)
+      marker = box["marker"]
       x, y, width, height = [box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height")].map { |px| (px * 9525).round }
+      if marker
+        margin = (marker.fetch("indent") * 9525).round
+        char = marker["char"]
+        bullet = char ? %(<a:buFont typeface="Arial"/><a:buChar char="#{char}"/>) : %(<a:buAutoNum type="#{marker["scheme"]}" startAt="#{marker["start"]}"/>)
+        list = %(<a:pPr marL="#{margin}" indent="-#{margin}">#{bullet}</a:pPr>)
+      end
+      wrap = ' wrap="none"' unless box.fetch("wrap")
       runs = box.fetch("runs").map do |run|
         props = %(sz="#{run.fetch("size").clamp(100, 400_000)}" b="#{run.fetch("bold") ? 1 : 0}" i="#{run.fetch("italic") ? 1 : 0}")
         props << ' u="sng"' if run.fetch("underline")
@@ -39,7 +47,7 @@ module Suada
       <<~XML
         <p:sp><p:nvSpPr><p:cNvPr id="#{id}" name="#{CGI.escapeHTML(box.fetch("name"))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
         <p:spPr><a:xfrm><a:off x="#{x}" y="#{y}"/><a:ext cx="#{width}" cy="#{height}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
-        <p:txBody><a:bodyPr lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/><a:p>#{runs.join}</a:p></p:txBody></p:sp>
+        <p:txBody><a:bodyPr#{wrap} lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/><a:p>#{list}#{runs.join}</a:p></p:txBody></p:sp>
       XML
     end
     private_class_method :shape

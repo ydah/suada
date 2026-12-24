@@ -10,6 +10,25 @@ RSpec.describe "editable PowerPoint export" do
     expect { expect(Suada::CLI.start(%w[help export])).to eq(0) }.to output(/--editable/).to_stdout
   end
 
+  it "keeps list markers and lets only wrapped paragraphs wrap" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      File.write(deck, "# Lists\n\n- one **bold**\n  - nested\n\n9. nine\n10. ten\n\n#{"long words " * 30}\n\n```\na\nb\n```\n")
+      target = File.join(dir, "edit.pptx")
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
+      slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
+      markers = slide.xpath("//p:sp").to_h do |shape|
+        bullet = shape.at_xpath(".//a:buChar | .//a:buAutoNum")
+        [shape.xpath(".//a:t").map(&:text).join, bullet && (bullet["char"] || [bullet["type"], bullet["startAt"]])]
+      end
+      expect(markers).to include("Lists" => nil, "one bold" => "•", "nested" => "◦", "nine" => %w[arabicPeriod 9], "ten" => %w[arabicPeriod 10])
+      wrapped = slide.xpath("//p:sp[p:txBody/a:bodyPr[not(@wrap)]]").map { |shape| shape.xpath(".//a:t").text.strip }
+      expect(wrapped).to match([start_with("long words")])
+    end
+  end
+
   it "writes measured text boxes with styled runs, persistent keys, Morph and optional notes" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 
