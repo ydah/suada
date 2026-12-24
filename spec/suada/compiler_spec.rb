@@ -110,6 +110,24 @@ RSpec.describe Suada::Pipeline do
     expect(compile(%(<!-- {"layout":"untitled"} -->\nMine\n)).slides.first.html).not_to include("suada-fit")
   end
 
+  it "shows a code title above the code and keeps it in the reading version" do
+    deck = compile(%(# One\n\n```ruby {title="a & <b>.rb"}\nputs 1\n```\n))
+    step = deck.slides.first.steps.first
+    expect(step.html).to match(%r{<div class="suada-code-title">a &amp; &lt;b&gt;.rb</div><pre})
+    expect(Suada::Emitter::Static.content(step).last).to include("a &amp; &lt;b&gt;.rb")
+  end
+
+  it "explains slide settings, plugin languages and line numbers written for other tools" do
+    {
+      "# A\n\n---\nlayout: center\nskip: true\nclass: x\n---\n\n# B\n" => [4, '<!-- {"layout":"center","skip":true} -->'],
+      "# A\n\n```mermaid\ngraph TD\n```\n" => [3, "plugins: mermaid"],
+      "# A\n\n```ruby {2,3-4}\nputs 1\n```\n" => [3, "{focus=2,3-4}"]
+    }.each do |markdown, (line, help)|
+      expect { compile(markdown) }.to raise_error(Suada::BuildError) { |error| expect([error.line, error.help]).to match([line, include(help)]) }
+    end
+    expect(compile("Note: kept\n---\n\nText\n").slides.map(&:title)).to eq(["Note: kept"])
+  end
+
   it "preserves syntax highlighting inside lists and quotes" do
     deck = compile(<<~MARKDOWN)
       # Nested code

@@ -282,11 +282,10 @@ module Suada
       pre["data-compare"] = part.attrs[:compare] if part.attrs[:compare]
       Motion::Glyphs.render(code, slide, path, part) if part.attrs[:glyphs] || part.attrs[:compare]
       code_lines(code, slide, path, part) if part.attrs.keys.intersect?(%i[focus lines diff compare])
-      cite = part.attrs[:cite]
-      return pre.to_html unless cite
-
-      url = CGI.escapeHTML(cite)
-      %(#{pre.to_html}<a class="suada-citation" href="#{url}">#{url}</a>)
+      title = %(<div class="suada-code-title">#{CGI.escapeHTML(part.attrs[:title])}</div>) if part.attrs[:title]
+      url = CGI.escapeHTML(part.attrs[:cite].to_s)
+      citation = %(<a class="suada-citation" href="#{url}">#{url}</a>) unless url.empty?
+      "#{title}#{pre.to_html}#{citation}"
     end
 
     def code_lines(code, slide, path, part)

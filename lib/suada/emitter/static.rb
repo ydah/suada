@@ -107,7 +107,7 @@ module Suada
           item["alt"] = "" if item["alt"]
           item.add_next_sibling("<small>#{label}</small>") unless label.empty?
         end
-        nodes = fragment.css('[class*="slot-"], .suada-call').reject do |node|
+        nodes = fragment.css('[class*="slot-"], .suada-call, .suada-code-title').reject do |node|
           node.ancestors.any? { |parent| parent.classes.any? { |name| name.start_with?("slot-") } }
         end
         [title_text, nodes.map(&:to_html).join("\n")]

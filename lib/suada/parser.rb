@@ -164,6 +164,7 @@ module Suada
       notes = [] #: Array[Note]
       page = {} #: settings
       line = first + (lines.index { |item| !item.strip.empty? } || raise)
+      reject_yaml_settings(lines, line)
       step_number = nil
       fragments = [] #: Array[Fragment::part]
       footnotes = {} #: Footnotes::definitions
@@ -194,6 +195,18 @@ module Suada
     rescue BuildError => e
       key = page&.[](:key) || inferred_key(steps&.first&.fragments || fragments.to_a, number)
       raise e.with_slide(number, key, e.step_number || (step_number if step_number.to_i > 1 || e.kind == :motion))
+    end
+
+    # Other tools put slide settings between two --- lines. Markdown would show them as a heading.
+    def reject_yaml_settings(lines, line)
+      block = /\A\s*((?:[a-z_]+:[^\n]*\n)+)-{3,}\s*$/.match(lines.join)&.[](1)
+      return unless block
+
+      settings = block.scan(/^([a-z_]+):[ \t]*["']?(.*?)["']?\s*$/).to_h.slice(*PageSettings::KEYS)
+      return if settings.empty?
+
+      settings = settings.transform_values { |value| %w[true false].include?(value) ? value == "true" : value }
+      fail_at(line, "slide settings must be JSON in an HTML comment", "write <!-- #{JSON.generate(settings)} --> in place of these lines and the --- below")
     end
 
     def carry(previous, fresh)

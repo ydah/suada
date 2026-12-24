@@ -6,7 +6,7 @@ require_relative "../attributes"
 module Suada
   class Parser
     module CodeAttributes
-      OPTIONS = { src: :string, range: :string, region: :key, dedent: :flag, cite: :string, compare: %w[before after],
+      OPTIONS = { title: :string, src: :string, range: :string, region: :key, dedent: :flag, cite: :string, compare: %w[before after],
                   glyphs: :flag, k: :key, from: :key, flow: :flag, wipe: :string,
                   focus: :string, lines: :flag, diff: :flag, out: %w[fade sink none], in: %w[fade rise draw none], delay: 0..5000 }.freeze
 
@@ -16,6 +16,10 @@ module Suada
         error(path, line, "unsupported code fence options") unless match
         language, body = match.captures
         return [language, {}] unless body
+
+        if body.match?(/\A\d[\d,-]*\z/)
+          raise BuildError.new(kind: :parse, file: path, line:, message: "line numbers need an attribute name", help: "write {focus=#{body}}")
+        end
 
         allowed = OPTIONS.dup
         if language && fences.include?(language)
@@ -54,7 +58,8 @@ module Suada
       end
 
       def self.error(path, line, message)
-        raise BuildError.new(kind: :parse, file: path, line:, message:, help: "write a language and optional code attributes after the opening fence")
+        raise BuildError.new(kind: :parse, file: path, line:, message:,
+                             help: 'write a language and optional attributes in braces, such as ruby {title="app.rb" focus=2-3}')
       end
       private_class_method :error
     end

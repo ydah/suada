@@ -53,6 +53,9 @@ module Suada
             return @plugins.run(:fence, language, input, line)
           end
           if language && !Rouge::Lexer.find(language)
+            if Plugins::OFFICIAL.include?(language)
+              error(line, "code language '#{language}' needs its plugin", "add plugins: #{language} to the frontmatter")
+            end
             names = Rouge::Lexer.all.flat_map { |lexer| [lexer.tag, *lexer.aliases] }
             error(line, "unknown code language '#{language}'", Hint.near(language, names, "use a Rouge language name or omit it"))
           end
