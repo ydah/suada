@@ -275,6 +275,8 @@ RSpec.describe "document exports" do
     Zip::File.open(path) do |archive|
       expect(archive.glob("ppt/media/*.png").size).to eq(3)
       expect(archive.glob("ppt/notesSlides/*.xml")).to be_empty
+      title = Nokogiri::XML(archive.read("docProps/core.xml")).at_xpath("//*[local-name()='title']").text
+      expect(title).to eq(Suada.compile(@deck).title).and match(/\S/)
       expect(archive.entries.none?(&:zip64?)).to be(true)
     end
     expect(Suada::CLI.start(args + ["--notes"])).to eq(0)

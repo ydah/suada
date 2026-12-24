@@ -29,10 +29,12 @@ module Suada
         first = deck.slides.first&.steps&.first
         body = first ? content(first).last : ""
         title = CGI.escapeHTML(deck.title.empty? ? "Slides" : deck.title)
-        description = Nokogiri::HTML5.fragment(body).text.split.join(" ")
+        description = deck.settings.fetch(:description) { Nokogiri::HTML5.fragment(body).text.split.join(" ") }
         description = description.empty? ? title : CGI.escapeHTML(description)
         metadata = %(<meta property="og:title" content="#{title}">\n) +
                    %(<meta property="og:description" content="#{description}">)
+        metadata += %(<meta name="description" content="#{description}">) if deck.settings[:description]
+        metadata += %(<meta name="author" content="#{CGI.escapeHTML(deck.settings[:author])}">) if deck.settings[:author]
         base = public_base(base_url) if base_url
         metadata += %(<meta property="og:url" content="#{base}">) if base
         metadata += %(<meta property="og:image" content="#{base}og.png">) if cover

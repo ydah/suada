@@ -189,9 +189,10 @@ module Suada
     class Bindings < Data
       attr_reader total: Integer
       attr_reader title: String
+      attr_reader author: String
       attr_reader date: String
       attr_reader sections: Array[Manifest::section]
-      def self.new: (Integer, String, String, Array[Manifest::section]) -> Bindings
+      def self.new: (Integer, String, String, String, Array[Manifest::section]) -> Bindings
     end
     class Step < Data
       def self.new: (Integer, String, Integer?, String, String?, String) -> Step

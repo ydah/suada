@@ -231,6 +231,20 @@ RSpec.describe Suada::Pipeline do
     expect { compile("# Talk\n") }.to raise_error(Suada::BuildError, /circular layout partial/)
   end
 
+  it "takes the deck title, author and description from the settings" do
+    write("layouts/talk.html", <<~HTML)
+      <section><slot name="title" accepts="inline" arity="1"></slot><p data-bind="deck-title"></p><p data-bind="author"></p></section>
+    HTML
+    deck = compile("---\ntitle: 'A <b> & B'\nauthor: 山田 花子\ndescription: >\n  Two\n  lines\n---\n# Hello\n")
+    expect(Nokogiri::HTML5.fragment(deck.slides.first.html).css("p").map(&:text)).to eq(["A <b> & B", "山田 花子"])
+    page = Nokogiri::HTML5(Suada::Emitter::Static.index(deck))
+    expect(page.title).to eq("A <b> & B")
+    expect(page.css("meta[name=author], meta[name=description], meta[property='og:description']").map { |node| node["content"] })
+      .to contain_exactly("山田 花子", "Two lines", "Two lines")
+    expect(Nokogiri::HTML5(Suada::Emitter::Static.index(compile("# Hello\n"))).at_css("meta[name=author], meta[name=description]")).to be_nil
+    expect { compile("---\nauthor:\n---\n# Hello\n") }.to raise_error(Suada::BuildError, /invalid value for 'author'/) { |error| expect(error.line).to eq(2) }
+  end
+
   it "binds deck, slide, and section values as escaped text" do
     write("layouts/talk.html", <<~HTML)
       <section>

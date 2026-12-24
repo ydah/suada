@@ -13,7 +13,7 @@ module Suada
       def include?(markup) = steps.any? { |step| step.html.include?(markup) }
     end
     Step = Data.define(:number, :html, :auto, :transition, :fx, :layout)
-    Bindings = Data.define(:total, :title, :date, :sections)
+    Bindings = Data.define(:total, :title, :author, :date, :sections)
     module_function
 
     def deck_bindings(checked)
@@ -22,7 +22,8 @@ module Suada
       first = checked.slides.first
       items = first&.assigned&.fetch("title", []).to_a
       title = items.filter_map { |part| part.text if part.is_a?(Fragment::Heading) }.join(" ")
-      Bindings.new(checked.parsed.slides.size, title, checked.settings[:date].to_s, checked.settings.fetch(:sections, []))
+      title = checked.settings.fetch(:title, title)
+      Bindings.new(checked.parsed.slides.size, title, checked.settings[:author].to_s, checked.settings[:date].to_s, checked.settings.fetch(:sections, []))
     end
 
     def render_slide(source, frames, index, path, images, settings, keyer, preview: false, bindings: nil)
@@ -63,7 +64,7 @@ module Suada
     def bind_values(root, title, index, bindings)
       section = bindings.sections.find { |entry| entry.fetch("start") <= index && index <= entry.fetch("end") }
       values = { "page" => (index + 1).to_s, "total" => bindings.total.to_s, "section" => section&.fetch("name").to_s,
-                 "title" => title, "deck-title" => bindings.title, "date" => bindings.date }
+                 "title" => title, "deck-title" => bindings.title, "author" => bindings.author, "date" => bindings.date }
       root.css("[data-bind]").each { |node| node.inner_html = CGI.escapeHTML(values.fetch(node["data-bind"].to_s)) }
     end
 

@@ -12,6 +12,9 @@ Frontmatter starts and ends with a line containing `---`. The opening delimiter 
 
 | Key | Value | Default |
 | --- | --- | --- |
+| `title` | The deck title for the browser tab, link previews, PowerPoint properties and `data-bind="deck-title"`. | The first heading. |
+| `author` | The author for the published page, PowerPoint properties and `data-bind="author"`. | Empty. |
+| `description` | A summary for search engines, link previews and PowerPoint properties. | Link previews use the text of the first slide. |
 | `layouts` | An HTML file or a directory of HTML files, inside the deck or selected theme. | The `layouts/` directory next to the deck, or the built-in layout when the directory is absent. |
 | `css` | A CSS file or a directory of CSS files, inside the deck or selected theme. | The `css/` directory next to the deck, or the built-in stylesheet when the directory is absent. |
 | `theme` | A bundled theme (`light`, `dark`, `talk`) or the suffix of an installed `suada-theme-NAME` gem. | The built-in layout and CSS when the deck supplies none. |
@@ -193,7 +196,7 @@ Use `::: {slot=name}` and a closing `:::` to assign blocks to a slot. An empty s
 
 Separate accepted types with spaces, as in `accepts="table quote"`. The step layout takes precedence over the slide layout. When neither is specified, `strict` requires a single match. `ranked` prefers higher `data-priority` on the layout root, fewer empty slots, then fewer declared slots. On a tie, set a priority or choose a layout explicitly. View the choices for a step with `suada layouts DECK --explain KEY/STEP`. Compare dispatch decisions before and after changing a layout with `suada layouts DECK --snapshot` and `suada layouts DECK --diff`.
 
-To insert a computed value, add `data-bind` to a leaf element outside the slots. Valid bindings are `page`, `total`, `section`, `title`, `deck-title`, and `date`. To reuse markup in layout files, use `<suada-include src="partials/footer.html"></suada-include>` with a path relative to the containing HTML file.
+To insert a computed value, add `data-bind` to a leaf element outside the slots. Valid bindings are `page`, `total`, `section`, `title`, `deck-title`, `author`, and `date`. To reuse markup in layout files, use `<suada-include src="partials/footer.html"></suada-include>` with a path relative to the containing HTML file.
 
 The [steps fixture layout](../spec/fixtures/decks/steps/layouts/basic.html) uses `title` and `body` slots. The [motion fixture](../spec/fixtures/decks/motion/deck.md) uses custom code slots and layout changes.
 

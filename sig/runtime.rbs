@@ -75,6 +75,7 @@ module Suada
     def self.hyperlink: (String, links, Hash[String, Integer], ?String) -> String
     def self.link_areas: (Ferrum::Page, Integer, links, Hash[String, Integer]) -> String
     def self.add: (Zip::OutputStream, String, String) -> void
+    def self.properties: (Deck::Rendered) -> String
     def self.relationships: (Zip::OutputStream, String, String, Array[Array[String]]) -> void
     def self.page: (String, String, ?String, ?String, ?String) -> String
     def self.masters: (Zip::OutputStream, Hash[String, String], bool) -> void

@@ -6,7 +6,7 @@ module Suada
   class Layout < Data.define(:name, :html, :slots, :file, :keys)
     EMPTY_PARTIALS = {} #: partials
     EMPTY_PARTIALS.freeze
-    BINDINGS = %w[page total section title deck-title date].freeze
+    BINDINGS = %w[page total section title deck-title author date].freeze
 
     attr_reader :partials
 

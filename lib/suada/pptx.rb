@@ -70,8 +70,10 @@ module Suada
             #{note_master}<p:sldIdLst>#{ids}</p:sldIdLst><p:sldSz cx="#{width}" cy="#{height}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>
           XML
           relationships(zip, "ppt", "presentation.xml", links)
-          relationships(zip, "", "", [["officeDocument", "ppt/presentation.xml"]])
+          add(zip, "docProps/core.xml", properties(deck))
+          relationships(zip, "", "", [["officeDocument", "ppt/presentation.xml"], ["#{PACKAGE}/relationships/metadata/core-properties", "docProps/core.xml"]])
           overrides = parts.map { |name, kind| %(<Override PartName="/ppt/#{name}.xml" ContentType="#{CONTENT}#{kind}+xml"/>) }
+          overrides << %(<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>)
           (1..(notes ? 2 : 1)).each do |n|
             overrides << %(<Override PartName="/ppt/theme/theme#{n}.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>)
           end
@@ -175,9 +177,15 @@ module Suada
       zip.write(data)
     end
 
+    def self.properties(deck)
+      author, description = deck.settings.values_at(:author, :description).map { |value| CGI.escapeHTML(value.to_s) }
+      %(<cp:coreProperties xmlns:cp="#{PACKAGE}/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">) +
+        "<dc:title>#{CGI.escapeHTML(deck.title)}</dc:title><dc:creator>#{author}</dc:creator><dc:description>#{description}</dc:description></cp:coreProperties>"
+    end
+
     def self.relationships(zip, dir, file, links)
       xml = links.each_with_index.map do |(type, dest, id), i|
-        %(<Relationship Id="#{id || "rId#{i + 1}"}" Type="#{OFFICE}/#{type}" Target="#{dest}"#{' TargetMode="External"' if type == "hyperlink"}/>)
+        %(<Relationship Id="#{id || "rId#{i + 1}"}" Type="#{type.to_s.start_with?("http") ? type : "#{OFFICE}/#{type}"}" Target="#{dest}"#{' TargetMode="External"' if type == "hyperlink"}/>)
       end.join
       add(zip, [dir, "_rels", "#{file}.rels"].reject(&:empty?).join("/"), %(<Relationships xmlns="#{PACKAGE}/relationships">#{xml}</Relationships>))
     end
@@ -219,6 +227,6 @@ module Suada
         <p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>#{paragraphs.empty? ? "<a:p/>" : paragraphs}</p:txBody></p:sp>
       XML
     end
-    private_class_method :each_slide, :hyperlink, :link_areas, :add, :relationships, :page, :masters, :picture, :note_shape
+    private_class_method :each_slide, :hyperlink, :link_areas, :add, :properties, :relationships, :page, :masters, :picture, :note_shape
   end
 end
