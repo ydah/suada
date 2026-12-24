@@ -39,4 +39,29 @@ RSpec.describe Suada::Lint do
       end
     end
   end
+
+  it "reports cut-off formulas, squeezed images and only the deck's own unused layouts" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(File.join(dir, "image.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="6000" height="4000"></svg>')
+      File.write(File.join(dir, "band.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="200"></svg>')
+      Dir.mkdir(File.join(dir, "layouts"))
+      %w[used spare].each do |name|
+        File.write(File.join(dir, "layouts", "#{name}.html"), '<section class="suada-slide"><h1><slot name="title" accepts="inline" arity="1"></slot></h1></section>')
+      end
+      lint = lambda do |text|
+        File.write(path, "---\ntheme: light\n---\n#{text}")
+        described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path).map { |report| "#{report.code} #{report.message}" }
+      end
+      sum = 40.times.map { |i| "x_{#{i}}" }.join(" + ")
+      list = 9.times.map { |i| "- Item #{i}" }.join("\n")
+
+      reports = lint.call(%(# Formula\n\n$$\n#{sum}\n$$\n\n---\n\n# Image\n\n#{list}\n\n![Large](image.svg)\n\n---\n\n# Band\n\n![Wide](band.svg)))
+      expect(reports).to contain_exactly(/\ASU0801 text overflows by \d{3,}px\z/, /\ASU0801 text leaves only \d+px of height for the image\z/,
+                                         "SU0807 layout 'spare' is not used", "SU0807 layout 'used' is not used")
+      expect(lint.call(%(<!-- {"layout":"used"} -->\n# Own))).to eq(["SU0807 layout 'spare' is not used"])
+    end
+  end
 end

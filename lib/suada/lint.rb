@@ -49,8 +49,10 @@ module Suada
         builtins
       end #: Array[row]
       used = deck.slides.flat_map { |slide| slide.steps.map(&:layout) }.uniq
+      root = File.join(File.dirname(File.expand_path(deck.path)), "")
       deck.layouts.each do |layout|
-        next if used.include?(layout.name)
+        # A deck cannot remove a layout that comes from Suada or a theme gem.
+        next if used.include?(layout.name) || !File.expand_path(layout.file).start_with?(root)
 
         rows << { "rule" => "unused-layout", "message" => "layout '#{layout.name}' is not used", "file" => layout.file }
       end
