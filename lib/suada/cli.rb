@@ -2,6 +2,7 @@
 
 require "optparse"
 require "open3"
+require "shellwords"
 require "tempfile"
 require_relative "scaffold"
 
@@ -226,7 +227,9 @@ module Suada
         require_relative "snippets"
         raise UsageError, "choose --check or --update" if !!opts[:check] == !!opts[:update]
         return Snippets.check(Suada.compile(path, edition: opts[:edition]), update: !!opts[:update]) ? 0 : 1
-      when "new" then Scaffold.create(path, theme: opts.fetch(:theme))
+      when "new"
+        Scaffold.create(path, theme: opts.fetch(:theme))
+        puts "created #{path.chomp("/")}/", "next: suada preview #{Shellwords.escape(path)}"
       when "lsp"
         require_relative "lsp"
         return LSP.new.run
