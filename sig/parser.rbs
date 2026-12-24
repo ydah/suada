@@ -517,6 +517,14 @@ module Suada
       def self.fail_at: (String, Integer, String, ?String) -> bot
     end
 
+    module Reveal
+      def self?.expand: (Slide, String) -> Slide
+      def self?.steps: (Step, String?) -> Array[Step]
+      def self?.show: (Array[Fragment::part], Fragment::Heading?, Array[Integer], ?grouped: bool) -> Array[Fragment::part]
+      def self?.items: (Fragment::List) -> Array[Nokogiri::XML::Node]
+      def self?.first: (Fragment::List, Integer) -> Fragment::List
+    end
+
     module StepSplitter
       OPTIONS: Hash[Symbol, Attributes::rule]
 

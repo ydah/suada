@@ -7,7 +7,7 @@ require_relative "../planned_time"
 module Suada
   class Parser
     module PageSettings
-      KEYS = %w[key first_step layout section time skip draft transition variant background footer].freeze
+      KEYS = %w[key first_step layout section time skip draft transition variant background footer reveal].freeze
 
       def self.parse(comment, file, line, transitions = Attributes::TRANSITIONS)
         fields = JSON.parse(comment)
@@ -19,7 +19,7 @@ module Suada
                   when "key", "variant" then value.is_a?(String) && Attributes::KEY.match?(value)
                   when "transition" then transitions.include?(value)
                   when "section", "layout", "background" then value.is_a?(String) && !value.strip.empty?
-                  when "skip", "draft", "footer" then [true, false].include?(value)
+                  when "skip", "draft", "footer", "reveal" then [true, false].include?(value)
                   when "time" then !PlannedTime.parse(value).nil?
                   else raise ArgumentError, "unhandled setting #{name}"
                   end

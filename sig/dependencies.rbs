@@ -89,6 +89,7 @@ module Nokogiri
       def element_children: () -> NodeSet
       def first_element_child: () -> Node?
       def next_element: () -> Node?
+      def next_sibling: () -> Node?
       def css: (String) -> NodeSet
       def at_css: (String) -> Node?
       def xpath: (String) -> NodeSet

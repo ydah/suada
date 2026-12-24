@@ -110,6 +110,48 @@ RSpec.describe Suada::Pipeline do
     expect(compile(%(<!-- {"layout":"untitled"} -->\nMine\n)).slides.first.html).not_to include("suada-fit")
   end
 
+  it "reveals list items in the same steps as a slide written by hand" do
+    html = ->(markdown) { compile(markdown).slides.first.steps.map { |step| step.html.gsub(/ data-suada-line="\d+"/, "") } }
+    lists = ["- one\n", "- one\n- two\n  - deep\n", "- one\n- two\n  - deep\n- three\n\nafter\n"]
+    written = lists.map { |list| "# T\n\nintro\n\n#{list}\n```\n1\n```\n" }
+    expect(html.call("<!-- {\"key\":\"t\",\"reveal\":true} -->\n#{written.last}")).to eq(html.call("<!-- {\"key\":\"t\"} -->\n#{written.join("\n+++\n\n")}"))
+  end
+
+  it "reveals lists slot by slot and keeps notes, names and callouts on their steps" do
+    settings = '"reveal":true,"layout":"columns","first_step":"start"'
+    slide = compile(<<~MARKDOWN).slides.first
+      <!-- {#{settings}} -->
+      # T
+
+      ::: {slot=left}
+      - a
+      - b [key]{k=b}
+      :::
+
+      ::: {slot=right}
+      1. x
+      2. y
+      :::
+
+      ::: {call=b}
+      look
+      :::
+
+      +++ {carry auto=500}
+
+      <!-- second -->
+
+      ::: {slot=right}
+      end
+      :::
+    MARKDOWN
+    texts = slide.steps.map { |step| Nokogiri::HTML5.fragment(step.html).text.split.join(" ") }
+    expect(texts).to eq(["T a", "T a b key", "T a b key x", "T a b key x y look", "T a b key end"])
+    expect(slide.steps.map(&:auto)).to eq([nil, nil, nil, nil, 500])
+    expect(slide.speaker_notes.map { |note| [note.step, note.text] }).to eq([[5, "second"]])
+    expect { compile("<!-- {\"reveal\":true} -->\n# T\n\n#{"- a\n" * 201}") }.to raise_error(Suada::BuildError, /slide exceeds 200 steps/)
+  end
+
   it "puts content side by side on slides that name the columns layout" do
     right = "::: {slot=right}\n```\n1\n```\n:::\n"
     deck = compile(%(<!-- {"layout":"columns"} -->\n# Two\n\n::: {slot=left}\nText\n:::\n\n#{right}\n---\n\n# Plain\n))

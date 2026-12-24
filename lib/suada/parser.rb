@@ -7,6 +7,7 @@ require_relative "parser/slot_fence"
 require_relative "parser/footnotes"
 require_relative "parser/step_splitter"
 require_relative "parser/source_lines"
+require_relative "parser/reveal"
 
 module Suada
   class Parser
@@ -160,11 +161,12 @@ module Suada
     def expand_structures(slide)
       return slide if slide.settings[:draft]
 
-      steps = Structures.expand(slide, @source.path) { |part| @components.builtin?(part.name) }
+      revealed = Reveal.expand(slide, @source.path)
+      steps = Structures.expand(revealed, @source.path) { |part| @components.builtin?(part.name) }
       return slide if steps.equal?(slide.steps)
 
       @moved.delete(slide.number)
-      slide.with(steps:)
+      revealed.with(steps:)
     rescue BuildError => error
       raise error.with_slide(slide.number, slide.key)
     end

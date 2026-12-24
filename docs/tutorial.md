@@ -28,6 +28,8 @@ Open `deck.md` in your editor. A line containing `---` between two paragraphs st
 # The total is 5
 ```
 
+To reveal a list without repeating it, write `<!-- {"reveal":true} -->` above the heading. See [lists, one item at a time](syntax.md#lists-one-item-at-a-time).
+
 Save the file. Advance with Right Arrow and go back with Left Arrow. Press `O` in preview to see slide thumbnails. Use `suada preview deck.md --editor vscode` to open the Markdown source on Alt-click in the preview.
 
 Run `suada check deck.md` to check the draft. Run `suada present deck.md` when you want a presenter window with notes. Add your own layout in `layouts/` when the built-in layout no longer fits the deck. See [layout contracts](syntax.md#layout-contracts).

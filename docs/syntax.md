@@ -48,6 +48,7 @@ Use one standalone HTML comment containing a JSON object to configure a slide. P
 | `background` | A local image path. Suada centers the image and scales it to cover every step on the slide. |
 | `skip` | `true` skips the slide during presentation. The slide stays in the build. |
 | `draft` | `true` omits the slide from the build. A draft cannot start a section or also have `skip: true`. |
+| `reveal` | `true` shows list items [one at a time](#lists-one-item-at-a-time). |
 | `footer` | `false` hides the footer and page number on this slide, such as a title slide. |
 | `variant` | A name that styles a particular slide variant. Matches `data-variant` on the slide section. |
 
@@ -78,6 +79,21 @@ The following is the complete [steps fixture](../spec/fixtures/decks/steps/deck.
 - Start with 2.
 - Add 3.
 ```
+
+### Lists, one item at a time
+
+Set `reveal` to `true` to show each top-level list item in its own step, without writing `+++` between them.
+
+```markdown
+<!-- {"reveal":true} -->
+# Plan
+
+- Measure the current speed
+- Remove the slowest query
+- Measure again
+```
+
+The first item appears with the heading. Nested items appear with their parent. Text that follows the list in the same slot appears with the last item. Code, images and other slots are visible from the start. With several lists, each one starts when the list before it is complete. The items count as steps, so `#plan/3` links to the third one, and a callout appears with the last item.
 
 ## Highlights
 
