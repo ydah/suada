@@ -101,6 +101,22 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "reports a left side that covers the right side" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      slides = ["Averyverylongwordwithoutanyspaces" * 3, "::: {use=map}\n| Drink | Price |\n| --- | --- |\n| Latte | €4 |\n:::", "| #{%w[Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa Lambda Mu Nu Xi Omicron].join(" | ")} |\n|#{" --- |" * 15}"].map do |left|
+        %(<!-- {"layout":"columns"} -->\n# A\n\n::: {slot=left}\n#{left}\n:::\n\n::: {slot=right}\nText\n:::\n)
+      end
+      File.write(path, "---\ntheme: light\n---\n#{slides.join("\n---\n\n")}")
+      reports = described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path)
+      expect(reports.map { |report| [report.code, report.severity, report.slide_number, report.message] }).to match(
+        [["SU0801", "error", 3, /\Athe left side covers the right side by \d+px\z/]]
+      )
+    end
+  end
+
   it "reports text that covers the footer before it leaves the slide" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 
