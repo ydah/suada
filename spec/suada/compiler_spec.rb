@@ -112,8 +112,8 @@ RSpec.describe Suada::Pipeline do
     MARKDOWN
     root = Nokogiri::HTML5.fragment(deck.slides.first.html)
 
-    expect(root.css("li pre code span[style]")).not_to be_empty
-    expect(root.css("blockquote pre code span[style]")).not_to be_empty
+    expect(root.css("li pre code.highlight span.mi")).not_to be_empty
+    expect(root.css("blockquote pre code.highlight span.mi")).not_to be_empty
   end
 
   it "replaces and clears the actual image slot across consecutive carry steps" do

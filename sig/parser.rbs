@@ -373,6 +373,7 @@ module Suada
       BLOCKS: Hash[Symbol, singleton(Fragment::Paragraph) | singleton(Fragment::List) |
                           singleton(Fragment::Blockquote) | singleton(Fragment::Table)]
       NO_HIGHLIGHTER: Commonmarker::plugins
+      NESTED_CODE: Regexp
       RAW_HELP: String
 
       @source: Source
@@ -387,6 +388,7 @@ module Suada
       private
 
       def embed: (Commonmarker::Node, String?, Integer, Integer) -> (Fragment::Image | Fragment::Media)
+      def highlight: (String) -> String
       def validate_tree: (Commonmarker::Node, Integer, ?single_image: bool) -> void
       def plain_text: (Commonmarker::Node) -> String
       def comment: (String, Integer) -> (Note | settings)

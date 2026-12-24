@@ -13,6 +13,12 @@ RSpec.describe Suada::Parser do
     end
   end
 
+  it "highlights code inside lists and quotes like a code block of its own" do
+    html = parse("# T\n\n- a\n\n  ```ruby\n  puts \"<&\"\n  ```\n\n> ```nope\n> <x>\n> ```").slides.first.fragments.drop(1).map(&:html).join
+    expect(html).to include(%(<pre><code class="language-ruby highlight"><span class="nb">puts</span>), "&lt;&amp;", %(<pre lang="nope"><code>&lt;x&gt;))
+    expect(html).not_to include("style=")
+  end
+
   it "numbers later slides that repeat an inferred key and leaves every other key alone" do
     deck = parse("# Ruby の話\n\n---\n\n# Ruby とは\n\n---\n\n# Ruby 2\n\n---\n\n<!-- {\"key\":\"last\"} -->\n# End\n\n---\n\n# Last")
     expect(deck.slides.map(&:key)).to eq(%w[ruby ruby-3 ruby-2 last last-2])

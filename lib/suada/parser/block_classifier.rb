@@ -16,6 +16,7 @@ module Suada
       MEDIA_OPTIONS = { play: :flag, captions: :string, lang: :string, poster: :string }.freeze
       SIZE = /\A(?:0|(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:%|px))\z/
       RAW_HELP = "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks"
+      NESTED_CODE = %r{<pre lang="([^"]*)"><code>(.*?)</code></pre>}m
 
       def initialize(source, options, plugins)
         @plugins = plugins
@@ -58,12 +59,7 @@ module Suada
         else
           klass = BLOCKS[node.type]
           error(line, "unsupported Markdown construct '#{node.type}'", RAW_HELP) unless klass
-          html = if %i[list block_quote alert].include?(node.type) && node.walk.any? { |child| child.type == :code_block }
-                   node.to_html(options: @options)
-                 else
-                   node.to_html(options: @options, plugins: NO_HIGHLIGHTER)
-                 end
-          klass.new(line, spans.html(html))
+          klass.new(line, spans.html(highlight(node.to_html(options: @options, plugins: NO_HIGHLIGHTER))))
         end
       end
 
@@ -76,6 +72,18 @@ module Suada
       end
 
       private
+
+      # Code inside a list or quote gets the same classes as a code block of its own.
+      def highlight(html)
+        html.gsub(NESTED_CODE) do |block|
+          language, code = Regexp.last_match&.captures || raise
+          lexer = Rouge::Lexer.find(CGI.unescapeHTML(language.to_s))
+          next block unless lexer
+
+          tokens = Rouge::Formatters::HTML.new.format(lexer.lex(CGI.unescapeHTML(code.to_s)))
+          %(<pre><code class="language-#{language} highlight">#{tokens}</code></pre>)
+        end
+      end
 
       def embed(image, attributes, line, offset)
         InlineSpans.new(image, @path, offset)
