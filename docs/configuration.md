@@ -86,7 +86,7 @@ suada export handout deck.md --edition web --steps keyframes -o selected.pdf
 | `overflow` | `error` | Checked content or text exceeds its boundary by more than 1 canvas pixel, or text in the default layout leaves too little height for an image or video. |
 | `min-font-size` | `warning` | Visible text is smaller than 24 px at a 1280 px canvas width, scaled in proportion to width. |
 | `contrast` | `warning` | Measurable text contrast falls below 4.5:1. |
-| `missing-alt` | `warning` | An image lacks alternative text or has an empty description. |
+| `missing-alt` | `warning` | An image lacks alternative text, has an empty description or has Marp keywords such as `bg` or `w:200` in it. |
 | `word-count` | `warning` | A step contains more than 80 words according to browser segmentation. |
 | `font-not-loaded` | `warning` | The first requested font family has a failed font face and no loaded face. |
 | `unused-layout` | `warning` | No step in the selected deck uses a layout from the deck's own directory. |

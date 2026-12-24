@@ -142,7 +142,8 @@ RSpec.describe "suada lsp" do
   it "offers the suggested name as a quick fix on the misspelled word" do
     request("initialize")
     [
-      ["---\ntransitoin: fade\n---\n# A\n", 1, "transitoin", "transition"], ["# 😀\n\n+++ {carryy}\n\nx\n", 2, "carryy", "carry"],
+      ["---\ntransitoin: fade\n---\n# A\n", 1, "transitoin", "transition"],
+      ["---\npaginate: true\n---\n# A\n", 1, "paginate", "page_numbers"], ["# 😀\n\n+++ {carryy}\n\nx\n", 2, "carryy", "carry"],
       ["# A\n\n```rubyy\nx\n```\n", 2, "rubyy", "ruby"], ["# Alpha\n\nSee 😀 [b](#btea).\n\n---\n\n# Beta\n", 2, "btea", "beta"],
       ["# Alpha\n\nSee [b](#Beta).\n\n---\n\n# Beta\n", 2, "Beta", "beta"]
     ].each.with_index(1) do |(text, line, typo, name), version|

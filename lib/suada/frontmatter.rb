@@ -10,6 +10,9 @@ module Suada
   module Frontmatter
     DEFAULTS = { aspect_ratio: "16:9", breaks: false, lang: "en", transition: "cut", notes: "legacy" }.freeze
     KEYS = %w[title author description footer page_numbers layouts css theme time aspect_ratio canvas breaks lang transition notes dispatch date syntax_version plugins trusted_html].freeze
+    MARP = {
+      "marp" => "remove this line; it only applies to Marp", "paginate" => "did you mean 'page_numbers'?", "size" => "did you mean 'aspect_ratio'?"
+    }.freeze
     CANVASES = {
       "16:9" => [1280, 720].freeze, "4:3" => [960, 720].freeze,
       "9:16" => [720, 1280].freeze, "1:1" => [720, 720].freeze, "a4" => [595, 842].freeze
@@ -47,7 +50,8 @@ module Suada
         fail_at(source, line, "expected a setting name") unless key.is_a?(Psych::Nodes::Scalar)
         name = key.value
         unless KEYS.include?(name)
-          fail_at(source, line, "unknown setting '#{name}'", Hint.near(name, KEYS, "use one of: #{KEYS.join(', ')}"), code: "SU0102")
+          help = MARP.fetch(name) { Hint.near(name, KEYS, "use one of: #{KEYS.join(', ')}") }
+          fail_at(source, line, "unknown setting '#{name}'", help, code: "SU0102")
         end
         name = name.to_sym
         fail_at(source, line, "duplicate setting '#{name}'") if setting_lines.key?(name)
