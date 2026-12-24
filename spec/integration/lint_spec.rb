@@ -59,6 +59,22 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "keeps highlighted component text readable and does not misjudge text on filled shapes" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      samples = File.read("docs/standard-components.md").scan(/^(`{3,})markdown\n(.*?)^\1$/m).map(&:last).grep(/active=/)
+      samples << "# Shape\n\n::: {use=shape style=solid}\nReady\n:::\n"
+      expect(samples.size).to be > 5
+      %w[light dark].each do |theme|
+        File.write(path, "---\ntheme: #{theme}\n---\n#{samples.join("\n---\n\n")}")
+        reports = described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path)
+        expect(reports.select { |report| report.code == "SU0803" }.map { |report| [report.slide_key, report.message] }).to eq([]), theme
+      end
+    end
+  end
+
   it "reports text that covers the footer before it leaves the slide" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

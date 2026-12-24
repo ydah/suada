@@ -369,10 +369,10 @@
   margin: 0 auto .18em;
   background: currentColor;
 }
-.suada-anatomy tr[aria-current] { color: var(--accent, #08786e); font-weight: 700; }
+.suada-anatomy tr[aria-current] { color: var(--accent, color-mix(in srgb, currentColor 45%, #099)); font-weight: 700; }
 .suada-anatomy tr[aria-current] td:first-child {
   color: var(--suada-background, #faf9f5);
-  background: var(--accent, #08786e);
+  background: var(--accent, color-mix(in srgb, var(--suada-foreground, #20241f) 45%, #099));
 }
 
 /* Sequence and measurements */
@@ -421,7 +421,7 @@
     calc(100% - .38em) 100%, calc(100% - .38em) 57%, 0 57%);
 }
 .suada-sequence [data-direction="left"] td:last-child::after { transform: scaleX(-1); }
-.suada-sequence tr[aria-current] { color: var(--accent, #08786e); font-weight: 700; }
+.suada-sequence tr[aria-current] { color: var(--accent, color-mix(in srgb, currentColor 45%, #099)); font-weight: 700; }
 
 :is(.suada-waterfall, .suada-breakdown) table { width: 100%; font-variant-numeric: tabular-nums; }
 .suada-waterfall table { display: grid; grid-template-columns: auto 1fr auto auto; column-gap: .55em; }
@@ -442,7 +442,7 @@
   width: var(--suada-width);
   background: var(--accent, #119789);
 }
-.suada-waterfall tr[aria-current] { color: var(--accent, #08786e); font-weight: 700; }
+.suada-waterfall tr[aria-current] { color: var(--accent, color-mix(in srgb, currentColor 45%, #099)); font-weight: 700; }
 .suada-waterfall tbody:has([aria-current]) tr:not([aria-current])::before { opacity: .45; }
 
 .suada-strip { display: flex; height: 1.4em; margin-bottom: .45em; }
