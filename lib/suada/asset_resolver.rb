@@ -7,7 +7,7 @@ module Suada
   class AssetResolver
     DEFAULTS = File.expand_path("defaults", __dir__ || raise)
     # Used only by slides that name them, so they never compete with a deck's own layouts.
-    NAMED = %w[untitled columns].to_h { |name| [name, File.join(DEFAULTS, "named_layouts", "#{name}.html")] }.freeze
+    NAMED = %w[untitled columns center].to_h { |name| [name, File.join(DEFAULTS, "named_layouts", "#{name}.html")] }.freeze
     OFFICIAL = %w[light dark talk].freeze
     TYPES = { layouts: %w[.html], css: %w[.css], fonts: %w[.woff .woff2 .ttf .otf] }.freeze
 

@@ -152,6 +152,15 @@ RSpec.describe Suada::Pipeline do
     expect { compile("<!-- {\"reveal\":true} -->\n# T\n\n#{"- a\n" * 201}") }.to raise_error(Suada::BuildError, /slide exceeds 200 steps/)
   end
 
+  it "centers slides that name the center layout" do
+    deck = compile(%(<!-- {"layout":"center"} -->\n# Cover\n\nName\n\n---\n\n<!-- {"layout":"center"} -->\n> Quote\n\n---\n\n# Plain\n))
+    expect(deck.slides.map(&:layout)).to eq(%w[center center default])
+    roots = deck.slides.first(2).map { |slide| Nokogiri::HTML5.fragment(slide.html) }
+    expect([roots[0].at_css("h1").text, roots[0].at_css(".slot-body p").text, roots[1].at_css("h1").text, roots[1].at_css("blockquote").text.strip]).to eq(["Cover", "Name", "", "Quote"])
+    expect(deck.css).to include(".suada-center")
+    expect(compile("# Plain\n").css).not_to include(".suada-center")
+  end
+
   it "puts content side by side on slides that name the columns layout" do
     right = "::: {slot=right}\n```\n1\n```\n:::\n"
     deck = compile(%(<!-- {"layout":"columns"} -->\n# Two\n\n::: {slot=left}\nText\n:::\n\n#{right}\n---\n\n# Plain\n))

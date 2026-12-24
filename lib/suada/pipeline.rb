@@ -204,7 +204,9 @@ module Suada
         css += "\n#{CodeComparison::STYLE}" if slides.any? { |slide| slide.include?(' data-compare="') }
         css += "\n" + File.read(File.join(__dir__ || raise, "styles", "alerts.css")) if slides.any? { |slide| slide.include?('class="markdown-alert ') }
         css += "\n" + File.read(File.join(__dir__ || raise, "styles", "footer.css")) if slides.any? { |slide| slide.include?('class="suada-footer"') }
-        css += "\n" + File.read(File.join(__dir__ || raise, "styles", "columns.css")) if checked.slides.any? { |frame| frame.layout.file == AssetResolver::NAMED["columns"] }
+        %w[columns center].each do |name|
+          css += "\n" + File.read(File.join(__dir__ || raise, "styles", "#{name}.css")) if checked.slides.any? { |frame| frame.layout.file == AssetResolver::NAMED[name] }
+        end
         components = checked.slides.flat_map(&:component_layouts).map(&:file)
         styled = slides.any? { |slide| slide.include?(' data-suada-style="') }
         Components::STYLES.each_key do |name|

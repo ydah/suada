@@ -211,6 +211,15 @@ The built-in layout needs a heading. For a slide that shows only a picture, code
 ![Architecture](images/architecture.png)
 ```
 
+For a cover, a section divider, a closing slide or one large number, name the `center` layout. It centers the heading and everything below it. The heading is optional. A file `layouts/center.html` in the deck replaces this layout.
+
+```markdown
+<!-- {"layout":"center","footer":false} -->
+# How we made search ten times faster
+
+Engineering meetup, December 2026
+```
+
 To put content side by side, name the `columns` layout and fill its `left` and `right` slots. Each side accepts text, lists, tables, code, images and media, and images shrink to fit. The heading is optional. A file `layouts/columns.html` in the deck replaces this layout.
 
 ```markdown
