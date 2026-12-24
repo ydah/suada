@@ -223,6 +223,7 @@ module Suada
     def self?.add_footer: (Nokogiri::XML::Node, Integer, settings) -> void
     def self?.bind_values: (Nokogiri::XML::Node, String, Integer, Bindings) -> void
     def self?.slide_html: (Mapper::Frame, Integer, String, ImageResolver, ?preview: bool) -> Nokogiri::XML::Node
+    def self?.keep_words: (Nokogiri::XML::Node) -> void
     def self?.render_slot: (SlotContract, Array[Fragment::block], Mapper::Frame, String, ImageResolver, ?preview: bool) -> String
     def self?.fill_slots: (Nokogiri::XML::Node, Mapper::Frame, String, ImageResolver, preview: bool) -> void
     def self?.render_block: (Fragment::block, String, Mapper::Frame, String, ImageResolver, preview: bool) -> String

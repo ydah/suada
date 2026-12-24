@@ -89,6 +89,7 @@ module Suada
         section["style"] = [section["style"], background_style].compact.join(";")
       end
       fill_slots(section, slide, path, images, preview:)
+      keep_words(section) if slide.layout.file == AssetResolver::NAMED["columns"]
       CodeComparison.apply(section, slide, path)
       slide.step.callouts.each do |call|
         node = Nokogiri::XML::Node.new("div", section.document)
@@ -112,6 +113,22 @@ module Suada
         link["rel"] ||= "noopener"
       end
       section
+    end
+
+    # Text in the columns layout breaks anywhere to fit, which lets a long table cell squeeze its neighbors to a few
+    # letters. A table keeps its words whole if they fit the 12.3em of a side in the talk theme. The estimate is within
+    # 1em of the real width for fonts as wide as Verdana, and the gap between the sides is 1.5em. Chinese and Japanese
+    # can wrap after any character, but a column narrower than four is hard to read.
+    def keep_words(section)
+      section.css('[class|="slot"] > table').each do |table|
+        columns = table.css("tr").map { |row| row.element_children.map(&:text) }.transpose
+        widths = columns.map do |cells|
+          words = cells.flat_map { |cell| cell.gsub(Parser::InlineSpans::WIDE, " ").split }
+          wide = cells.map { |cell| cell.scan(Parser::InlineSpans::WIDE).size.clamp(0, 4) }
+          1.2 + [*wide, *words.map { |word| (word.size * 0.55) + (word.count("A-Zmw@%") * 0.2) }, 0].max
+        end
+        table.add_class("suada-whole-words") if widths.sum <= 12.5
+      end
     end
 
     def fill_slots(section, slide, path, images, preview:)

@@ -161,6 +161,20 @@ RSpec.describe Suada::Pipeline do
     expect(body.call("一行目\n二行目", "---\nbreaks: true\n---\n")).to eq("一行目\n二行目")
   end
 
+  it "keeps words whole in a side column when the table has room for them" do
+    whole = lambda do |*rows, layout: "columns"|
+      lines = [rows.first, rows.first.map { "---" }, *rows.drop(1)].map { |row| "| #{row.join(" | ")} |\n" }.join
+      body = layout == "columns" ? "::: {slot=left}\n#{lines}:::\n" : lines
+      compile(%(<!-- {"layout":"#{layout}"} -->\n# A\n\n#{body})).slides.first.html.include?("suada-whole-words")
+    end
+    expect(whole.call(%w[Key Action], ["`Home`", "Go to the first slide in the deck"])).to be(true)
+    expect(whole.call(%w[名前 説明], ["`none`", "スライドを切り替えるときの動きを付けない"])).to be(true)
+    expect(whole.call(%w[名前 説明 既定値], ["`transition`", "スライドを切り替えるときの動き", "`none`"])).to be(false)
+    expect(whole.call(%w[Key Action], ["Home", "https://example.com/a/very/long/address"])).to be(false)
+    expect(whole.call(%w[Class Method Type Time], ["`Parser`", "`parse_segments`", "public", "12.5 ms"])).to be(false)
+    expect(whole.call(%w[Key Action], %w[Home First], layout: "default")).to be(false)
+  end
+
   it "centers slides that name the center layout" do
     deck = compile(%(<!-- {"layout":"center"} -->\n# Cover\n\nName\n\n---\n\n<!-- {"layout":"center"} -->\n> Quote\n\n---\n\n# Plain\n))
     expect(deck.slides.map(&:layout)).to eq(%w[center center default])
