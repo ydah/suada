@@ -93,6 +93,9 @@ module Suada
 
     class Rendered < Data.define(:path, :settings, :slides, :css, :assets, :inputs, :layouts, :traces, :keys, :plugins,
                                  :project, :origins, :step_names, :input_digest)
+      # An opening picture may have no heading, so take the first heading in the deck.
+      def title = slides.map(&:title).find { |title| !title.empty? }.to_s
+
       def edition = project.name
       def purpose = project.purpose
       def routes = project.routes

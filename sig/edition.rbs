@@ -59,6 +59,7 @@ module Suada
   module Deck
     class Rendered < Data
       def edition: () -> String?
+      def title: () -> String
       def purpose: () -> String?
       def routes: () -> routes
       def keyframes: () -> Hash[String, Array[Integer]]

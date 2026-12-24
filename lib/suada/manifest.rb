@@ -24,7 +24,7 @@ module Suada
           steps: slide.steps.length, transition: slide.steps.first.transition,
           hasNotes: !slide.notes.empty?, skip: slide.settings.fetch(:skip, false) }
       end
-      manifest = { version:, generator: "suada", generatorVersion: VERSION, title: deck.slides.first&.title.to_s,
+      manifest = { version:, generator: "suada", generatorVersion: VERSION, title: deck.title,
         lang: settings.fetch(:lang, "en"), slideCount: slides.size, aspectRatio: ratio,
         canvasWidth: width, canvasHeight: height, plannedDurationMs: settings[:time],
         sections: settings.fetch(:sections, []), slides: slides } #: manifest

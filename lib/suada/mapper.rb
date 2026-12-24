@@ -68,16 +68,17 @@ module Suada
     def select(source, step, layouts, path, previous = nil, dispatch: "strict")
       request = step.attrs[:layout] || source.settings[:layout]
       header = "slide #{source.number} ('#{source.key}'), step #{step.number}, #{File.basename(path)}:#{step.line}"
-      if request || layouts.one?
-        selected = request ? layouts.find { |layout| layout.name == request } : layouts.first
+      candidates = layouts.reject { |layout| layout.file == AssetResolver::UNTITLED }
+      if request || candidates.one?
+        selected = request ? layouts.find { |layout| layout.name == request } : candidates.first
         unless selected
-          raise UnknownLayout.new(request, layouts.map(&:name), path, source, step)
+          raise UnknownLayout.new(request, layouts.map(&:name) | ["untitled"], path, source, step)
         end
         return [assign(source, step, selected, path, previous), "#{header}\n=> #{selected.name} (#{request ? 'explicit' : 'only layout'})"]
       end
 
       matches = [] #: Array[Frame]
-      rows = layouts.map do |layout|
+      rows = candidates.map do |layout|
         slide = assign(source, step, layout, path, previous)
         Checker.check_slide!(slide, path)
         matches << slide

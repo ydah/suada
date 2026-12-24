@@ -149,6 +149,13 @@ During a morph, formulas in corresponding positions share motion keys for their 
 
 Write a footnote reference as `Claim[^source]` and its definition as `[^source]: Citation text.` on the same slide. Definitions can follow a slot group or a later step. Each step shows the definitions it references, with links in both directions. Use `<slot name="footnotes" accepts="list" arity="0..1"></slot>` in a custom layout. The built-in layout includes optional image, media and footnotes slots.
 
+The built-in layout needs a heading. For a slide that shows only a picture, code or a short text, name the `untitled` layout. It centers the content and accepts any number of code blocks. Suada uses it only on slides that name it, and a file `layouts/untitled.html` in the deck replaces it.
+
+```markdown
+<!-- {"layout":"untitled"} -->
+![Architecture](images/architecture.png)
+```
+
 Use `::: {slot=name}` and a closing `:::` to assign blocks to a slot. An empty slot group clears carried content if the slot accepts zero items. Groups stay within one step. Only a component can open inside a slot group or another component.
 
 Separate accepted types with spaces, as in `accepts="table quote"`. The step layout takes precedence over the slide layout. When neither is specified, `strict` requires a single match. `ranked` prefers higher `data-priority` on the layout root, fewer empty slots, then fewer declared slots. On a tie, set a priority or choose a layout explicitly. View the choices for a step with `suada layouts DECK --explain KEY/STEP`. Compare dispatch decisions before and after changing a layout with `suada layouts DECK --snapshot` and `suada layouts DECK --diff`.

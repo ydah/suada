@@ -61,6 +61,7 @@ module Suada
   class AssetResolver
     DEFAULTS: String
     type asset_type = :layouts | :css | :fonts
+    UNTITLED: String
     OFFICIAL: Array[String]
     TYPES: Hash[asset_type, Array[String]]
     @theme: String?
@@ -70,6 +71,7 @@ module Suada
     attr_reader inputs: Array[String]
     def initialize: (Deck::Parsed) -> void
     def files: (asset_type) -> Array[String]
+    def untitled?: () -> bool
     def files_at: (String, String, asset_type) -> Array[String]
     def check_location: (String, String, asset_type) -> String
     def fail_asset: (Symbol, String, String) -> bot

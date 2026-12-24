@@ -27,8 +27,8 @@ module Suada
       def self.index(deck, cover: false, reader: false, base_url: nil)
         manifest = Manifest.for(deck)
         first = deck.slides.first&.steps&.first
-        title, body = first ? content(first) : ["", ""]
-        title = CGI.escapeHTML(title.empty? ? "Slides" : title)
+        body = first ? content(first).last : ""
+        title = CGI.escapeHTML(deck.title.empty? ? "Slides" : deck.title)
         description = Nokogiri::HTML5.fragment(body).text.split.join(" ")
         description = description.empty? ? title : CGI.escapeHTML(description)
         metadata = %(<meta property="og:title" content="#{title}">\n) +
@@ -164,7 +164,7 @@ module Suada
       end
 
       def self.document(deck, name, body)
-        title = CGI.escapeHTML(deck.slides.first&.title.to_s)
+        title = CGI.escapeHTML(deck.title)
         lang = CGI.escapeHTML(deck.settings.fetch(:lang, "en"))
         <<~HTML
           #{MARKER}<html lang="#{lang}"><head><meta charset="utf-8">

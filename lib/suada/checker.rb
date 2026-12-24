@@ -20,7 +20,7 @@ module Suada
 
         excess = slot.arity.max && items[slot.arity.max]
         help = if items.empty?
-                 slot.name == "title" ? "add a heading for the title slot" : "add content for the #{slot.name} slot"
+                 slot.name == "title" ? 'add a heading for the title slot or hide the title with <!-- {"layout":"untitled"} -->' : "add content for the #{slot.name} slot"
                elsif slot.accepts == :code
                  "use a layout with more code capacity or remove one code block"
                else

@@ -96,6 +96,20 @@ RSpec.describe Suada::Pipeline do
     expect(deck.slides.first.title).to eq("A title")
   end
 
+  it "offers a layout without a title only to slides that name it" do
+    deck = compile(%(<!-- {"layout":"untitled"} -->\n```ruby\n1\n```\n\n```ruby\n2\n```\n\n---\n\n# Second\n\nText\n))
+    expect(deck.slides.map { |slide| [slide.layout, slide.title] }).to eq([["untitled", ""], %w[default Second]])
+    expect([deck.title, Suada::Manifest.for(deck).fetch(:title)]).to eq(%w[Second Second])
+    expect { compile("Text only\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include('{"layout":"untitled"}') }
+
+    layout("cover", %w[body blocks 1])
+    layout("page", %w[title inline 1], %w[body blocks 0..*])
+    deck = compile(%(Cover\n\n---\n\n<!-- {"layout":"untitled"} -->\nOther\n))
+    expect(deck.slides.map(&:layout)).to eq(%w[cover untitled])
+    layout("untitled", %w[body blocks 1])
+    expect(compile(%(<!-- {"layout":"untitled"} -->\nMine\n)).slides.first.html).not_to include("suada-fit")
+  end
+
   it "preserves syntax highlighting inside lists and quotes" do
     deck = compile(<<~MARKDOWN)
       # Nested code

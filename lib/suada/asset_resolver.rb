@@ -6,6 +6,8 @@ require "uri"
 module Suada
   class AssetResolver
     DEFAULTS = File.expand_path("defaults", __dir__ || raise)
+    # Used only by slides that name it, so it never competes with a deck's own layouts.
+    UNTITLED = File.join(DEFAULTS, "named_layouts", "untitled.html")
     OFFICIAL = %w[light dark talk].freeze
     TYPES = { layouts: %w[.html], css: %w[.css], fonts: %w[.woff .woff2 .ttf .otf] }.freeze
 
@@ -57,9 +59,17 @@ module Suada
       if paths.empty? && type != :fonts
         fail_asset(type, "no #{type} files found at '#{requested || type}'", "specify a file or directory containing #{TYPES.fetch(type).join(', ')}")
       end
+      paths += [UNTITLED] if type == :layouts && untitled? && paths.none? { |path| File.basename(path) == "untitled.html" }
       @inputs.concat(paths)
       paths
     end
+
+    def untitled?
+      @deck.slides.any? do |slide|
+        slide.settings[:layout] == "untitled" || slide.steps.any? { |step| step.attrs[:layout] == "untitled" }
+      end
+    end
+    private :untitled?
 
     def font_assets
       @font_assets ||= files(:fonts).to_h do |file|
