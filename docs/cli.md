@@ -31,7 +31,7 @@ cd my-talk
 
 `suada preview [DECK] [--editor NAME]`
 
-Start a local, live-reloading preview. Save the deck, a chapter, a referenced source file or a stylesheet to see changes. If you edited a slide other than the one on screen, the preview moves to the first edited step. Alt-click a slide element to open the source in `vscode`, `cursor`, `zed` or `idea`. Without `--editor`, Suada uses `EDITOR` if set. See [inspection tools](inspection.md).
+Start a local, live-reloading preview. Save the deck, a chapter, a referenced source file or a stylesheet to see changes. If you edited a slide other than the one on screen, the preview moves to the first edited step. Press O to show all slides and F to enter or leave fullscreen. Alt-click a slide element to open the source in `vscode`, `cursor`, `zed` or `idea`. Without `--editor`, Suada uses `EDITOR` if set. See [inspection tools](inspection.md).
 
 ```sh
 suada preview deck.md --port 4100 --editor vscode

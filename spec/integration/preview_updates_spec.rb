@@ -64,6 +64,10 @@ RSpec.describe "live preview updates in Chrome" do
       wait_for { page.evaluate("#{root}.querySelectorAll('.suada-slide').length") == 1 }
       page.execute("window.originalSlide = #{root}.querySelector('section')")
       expect(page.evaluate("document.querySelectorAll('#overview .suada-host').length")).to eq(0)
+      page.keyboard.type("f")
+      wait_for { page.evaluate("!!document.fullscreenElement") }
+      page.keyboard.type("f")
+      wait_for { page.evaluate("!document.fullscreenElement") }
       page.keyboard.type("o")
       wait_for { page.evaluate("document.querySelectorAll('#overview .suada-host').length") > 0 }
       expect(page.evaluate("document.querySelectorAll('#overview .suada-host').length")).to be < 300
