@@ -10,7 +10,9 @@
   color: inherit;
   font: 650 3em/1.2 system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+.suada-columns .suada-stopwatch button { font-size: min(3em, 114px); }
 .suada-stopwatch button:enabled { cursor: pointer; }
 .suada-stopwatch button:focus-visible { outline: 4px solid currentColor; outline-offset: 6px; }
 .suada-stopwatch button[aria-pressed="true"] { background: color-mix(in srgb, #119789 15%, transparent); }

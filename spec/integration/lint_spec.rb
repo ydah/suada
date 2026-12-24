@@ -75,6 +75,32 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "fits structures and the stopwatch into a side column in every built-in theme" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      parts = { "map" => "| Drink | Price |\n| --- | --- |\n| Latte | €4 |\n| Mocha | €5 |", "linked-list" => "- A\n- B\n- C", "stopwatch" => "" }
+      slides = parts.map { |name, body| %(<!-- {"layout":"columns"} -->\n# A\n\n::: {slot=left}\n::: {use=#{name}}\n#{body}\n:::\n:::\n\n::: {slot=right}\nText\n:::\n) }
+      %w[light talk].each do |theme|
+        File.write(path, "---\ntheme: #{theme}\n---\n#{slides.join("\n---\n\n")}")
+        Suada::BrowserOutput.with_page(Suada::Pipeline::Session.new(path, preview: true).compile, path, "last") do |browser, _, _|
+          sizes = browser.evaluate(<<~JS)
+            () => Array.from(document.querySelectorAll(".suada-page"), page => {
+              const range = document.createRange(), side = page.querySelector(".slot-left").getBoundingClientRect();
+              const parts = [...page.querySelectorAll(".suada-map td, .suada-linked-list li, .suada-stopwatch button")];
+              range.selectNodeContents(parts[0]);
+              return [parts.every(part => part.getBoundingClientRect().right <= side.right + 1),
+                new Set(Array.from(range.getClientRects(), line => Math.round(line.top))).size,
+                page.querySelector("li") ? new Set(parts.map(part => part.offsetTop)).size : 1];
+            })
+          JS
+          expect(sizes).to eq([[true, 1, 1]] * 3), theme
+        end
+      end
+    end
+  end
+
   it "reports text that covers the footer before it leaves the slide" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

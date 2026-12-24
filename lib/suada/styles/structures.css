@@ -94,7 +94,9 @@
   color: var(--suada-foreground, currentColor);
 }
 
-.suada-linked-list :is(ol, ul) { gap: 2em; }
+.suada-columns .suada-linked-list { font-size: .95em; }
+.suada-linked-list :is(ol, ul) { flex-wrap: wrap; row-gap: .5em; }
+.suada-linked-list li:not(:last-child) { margin-inline-end: 2em; }
 .suada-linked-list li { padding: .38em 1.7em .38em .5em; text-align: center; }
 .suada-linked-list li::before {
   content: "";
@@ -120,8 +122,9 @@
 }
 
 .suada-map table {
-  width: min(15em, 100%);
-  margin-inline: auto;
+  /* Let the spacing outside the first and last column stick out where there is little room. */
+  width: min(15em, 100% + 4em);
+  margin-inline: max(-2em, 50% - 7.5em);
   border-collapse: separate;
   border-spacing: 2em .22em;
   table-layout: fixed;
