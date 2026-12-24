@@ -2,7 +2,7 @@
 
 These components work with the default slide layout. Copy an example into `deck.md` and run `suada preview deck.md`. To match the previews, save the [demo stylesheet](https://ydah.github.io/suada/reference/slides.css) as `css/slides.css` in a new project. A local template in `components/` takes precedence over a built-in component with the same name.
 
-Until the next release, Branch, Shortcuts, Anatomy, Sequence, Waterfall and Breakdown require [Suada from the `main` branch](tutorial.md).
+Branch, Shortcuts, Anatomy, Sequence, Waterfall and Breakdown require Suada 1.2 or later.
 
 ## Compare
 
