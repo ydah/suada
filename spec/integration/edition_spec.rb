@@ -269,12 +269,12 @@ RSpec.describe "Public references" do
     end
   end
 
-  it "keeps reader footnotes local, returns focus and searches at 320px" do
+  it "keeps reader footnotes local, aligns tables, returns focus and searches at 320px" do
     skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
     require "ferrum"
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
-      File.write(path, "<!-- {\"key\":\"a\"} -->\n# Hello\n\n日本語[^1] [step](#a/@two)\n\n[^1]: 詳細\n\n+++ {carry name=two}\n\n`parse.y++`")
+      File.write(path, "<!-- {\"key\":\"a\"} -->\n# Hello\n\n日本語[^1] [step](#a/@two)\n\n[^1]: 詳細\n\n+++ {carry name=two}\n\n`parse.y++`\n\n| A | B |\n| --- | ---: |\n| Longer than its heading | 1 |")
       Suada::Emitter::Static.single_file(Suada.compile(path), "#{dir}/talk.html", reader: true)
       browser = Ferrum::Browser.new(window_size: [320, 640])
       page = browser.create_page
@@ -283,6 +283,8 @@ RSpec.describe "Public references" do
       page.evaluate("document.querySelector('#reader').showPopover()")
       expect(page.evaluate("document.documentElement.scrollWidth <= 320")).to be(true)
       expect(page.evaluate("new Set([...document.querySelectorAll('[id]')].map(n=>n.id)).size === document.querySelectorAll('[id]').length")).to be(true)
+      edges = "[...document.querySelectorAll('#reader tr')].map(row => [...row.children].map(cell => cell.getBoundingClientRect().right).join())"
+      expect(page.evaluate(edges).uniq.size).to eq(1)
       page.evaluate("document.querySelector('#reader [data-footnote-ref]').click()")
       expect(page.evaluate("document.activeElement.textContent")).to include("詳細")
       page.evaluate("document.querySelector('#reader [data-footnote-backref]').click()")

@@ -173,7 +173,9 @@ module Suada
         <<~HTML
           #{MARKER}<html lang="#{lang}"><head><meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1"><title>#{name} · #{title}</title>
-          <style>body{max-width:48rem;margin:auto;padding:1rem;font:1.1rem/1.5 system-ui}section>img{width:min(24rem,100%);height:auto}pre{white-space:pre-wrap}h2,h3{break-after:avoid}section{break-inside:avoid}</style>
+          <style>body{max-width:48rem;margin:auto;padding:1rem;font:1.1rem/1.5 system-ui}section>img{width:min(24rem,100%);height:auto}pre{white-space:pre-wrap}h2,h3{break-after:avoid}section{break-inside:avoid}
+          table{border-collapse:collapse}th,td{padding:.25em .6em;border-bottom:1px solid #ccc}th:not([align]){text-align:start}
+          blockquote,.markdown-alert{margin:1em 0;padding-inline-start:1em;border-inline-start:.2em solid #ccc}.markdown-alert-title{font-weight:bold}</style>
           </head><body><main><h1>#{name} · #{title}</h1>#{body}</main></body></html>
         HTML
       end
@@ -210,6 +212,8 @@ module Suada
           <style>
             #reader{box-sizing:border-box;width:min(100%,48rem);max-height:95dvh;overflow-wrap:anywhere;color:#14161a;background:white;padding:1rem;font:1.1rem/1.6 system-ui}
             #reader pre,#reader table{display:block;overflow:auto;white-space:pre;max-width:100%}
+            #reader table{white-space:nowrap;border-collapse:collapse}#reader :is(th,td){padding:.25em .6em;border-bottom:1px solid #ccc}#reader th:not([align]){text-align:start}
+            #reader :is(blockquote,.markdown-alert){margin:1em 0;padding-inline-start:1em;border-inline-start:.2em solid #ccc}#reader .markdown-alert-title{font-weight:bold}
             #reader :is(img,video){max-width:100%;height:auto}#reader small{display:block}#reader h2 a{color:inherit;text-decoration-thickness:1px}
             #reader input{max-width:100%;font:inherit}#reader button{color:inherit}
             @media print{#reader label,#reader output,#reader button{display:none}#reader{max-height:none}}
