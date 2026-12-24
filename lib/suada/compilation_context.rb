@@ -35,7 +35,7 @@ module Suada
         slide.steps.each do |step|
           Nokogiri::HTML5.fragment(step.html).css("a[href]").each do |link|
             next if link.key?("data-footnote-ref") || link.key?("data-footnote-backref")
-            href = CGI.unescapeURIComponent(link["href"].to_s).scrub
+            href = URI::RFC2396_PARSER.unescape(link["href"].to_s).scrub
             match = %r{\A#([^/]+)(?:/(\d+|@[^/]*))?\z}.match(href)
             next unless match
             key, dest = match[1].to_s, match[2] || "1"
