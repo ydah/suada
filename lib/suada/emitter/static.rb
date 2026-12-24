@@ -100,6 +100,10 @@ module Suada
         title = fragment.at_css(".slot-title")
         title_text = title&.text.to_s.tr("\n", " ")
         title&.remove
+        # Components rely on the slide's CSS to size drawings, hide repeated labels and set numbers apart.
+        fragment.css('[data-component] [aria-hidden="true"]').each(&:remove)
+        fragment.css(".suada-index").each { |index| index.inner_html = "#{index.text}: " }
+        fragment.css(".suada-arrow > svg, .suada-shape > svg").each { |drawing| drawing.replace("<small>#{CGI.escapeHTML(drawing["aria-label"].to_s)}</small>") }
         fragment.css("img, video, audio").each do |item|
           label = CGI.escapeHTML((item["alt"] || item["aria-label"]).to_s)
           next item.replace(label) unless media
@@ -122,7 +126,9 @@ module Suada
         contents = steps.map { |step| [step, *content(step, media: true)] } #: Array[[Renderer::Step, String, String]]
         lines = contents.map do |_, title, body|
           fragment = Nokogiri::HTML5.fragment(body)
-          [title, *fragment.text.lines.map(&:strip), *fragment.css("[src]").map { |item| item["src"].to_s }].to_set
+          # Each step of a traversal has the same text, so tell them apart by the node they visit.
+          visits = fragment.css('[data-component="traversal"]').map { |walk| walk.css("[aria-current], .suada-action").map(&:text).join(" ") }
+          [title, *fragment.text.lines.map(&:strip), *visits, *fragment.css("[src]").map { |item| item["src"].to_s }].to_set
         end
         contents.reject.with_index { |_, index| lines[index + 1]&.superset?(lines.fetch(index)) }
       end
@@ -175,7 +181,7 @@ module Suada
           <meta name="viewport" content="width=device-width, initial-scale=1"><title>#{name} · #{title}</title>
           <style>body{max-width:48rem;margin:auto;padding:1rem;font:1.1rem/1.5 system-ui}section>img{width:min(24rem,100%);height:auto}pre{white-space:pre-wrap}h2,h3{break-after:avoid}section{break-inside:avoid}
           table{border-collapse:collapse}th,td{padding:.25em .6em;border-bottom:1px solid #ccc}th:not([align]){text-align:start}
-          blockquote,.markdown-alert{margin:1em 0;padding-inline-start:1em;border-inline-start:.2em solid #ccc}.markdown-alert-title{font-weight:bold}</style>
+          blockquote,.markdown-alert{margin:1em 0;padding-inline-start:1em;border-inline-start:.2em solid #ccc}.markdown-alert-title,[aria-current]{font-weight:bold}</style>
           </head><body><main><h1>#{name} · #{title}</h1>#{body}</main></body></html>
         HTML
       end
@@ -213,7 +219,7 @@ module Suada
             #reader{box-sizing:border-box;width:min(100%,48rem);max-height:95dvh;overflow-wrap:anywhere;color:#14161a;background:white;padding:1rem;font:1.1rem/1.6 system-ui}
             #reader pre,#reader table{display:block;overflow:auto;white-space:pre;max-width:100%}
             #reader table{white-space:nowrap;border-collapse:collapse}#reader :is(th,td){padding:.25em .6em;border-bottom:1px solid #ccc}#reader th:not([align]){text-align:start}
-            #reader :is(blockquote,.markdown-alert){margin:1em 0;padding-inline-start:1em;border-inline-start:.2em solid #ccc}#reader .markdown-alert-title{font-weight:bold}
+            #reader :is(blockquote,.markdown-alert){margin:1em 0;padding-inline-start:1em;border-inline-start:.2em solid #ccc}#reader :is(.markdown-alert-title,[aria-current]){font-weight:bold}
             #reader :is(img,video){max-width:100%;height:auto}#reader small{display:block}#reader h2 a{color:inherit;text-decoration-thickness:1px}
             #reader input{max-width:100%;font:inherit}#reader button{color:inherit}
             @media print{#reader label,#reader output,#reader button{display:none}#reader{max-height:none}}

@@ -28,6 +28,48 @@ RSpec.describe "document exports" do
     expect(File.read(@deck)).to eq(original)
   end
 
+  it "keeps every step of a tree traversal in the reader" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      steps = (1..6).map { |active| "::: {use=traversal active=#{active}}\n- Sum\n  - Left\n  - Right\n:::\n" }
+      File.write(path, "# Walk\n\n#{steps.join("\n+++ {carry}\n\n")}")
+      steps = Nokogiri::HTML5(Suada::Emitter::Static.reader(Suada.compile(path))).css("article")
+      expect(steps.map { |step| step.css("[aria-current], .suada-action").map { |node| node.text.strip } }).to eq(
+        [%w[Sum enter], %w[Left enter], %w[Left leave], %w[Right enter], %w[Right leave], %w[Sum leave]]
+      )
+    end
+  end
+
+  it "describes drawings and numbers in text without the slide styles" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, <<~MD)
+        # Order
+
+        ::: {use=arrow variant=down}
+        Return
+        :::
+
+        ::: {use=array}
+        - 3
+        - 7
+        :::
+
+        ::: {use=sequence}
+        | From | To | Message |
+        | --- | --- | --- |
+        | Kiosk | API | Order |
+        :::
+      MD
+      deck = Suada.compile(path)
+      [Suada::Emitter::Static.outline(deck), Suada::Emitter::Static.reader(deck)].each do |html|
+        main = Nokogiri::HTML5(html).at_css("section")
+        expect(main.at_css("svg")).to be_nil
+        expect(main.xpath(".//text()").map(&:text).join(" ").split).to eq(["Order", "Down", "arrow", "Return", "0:", "3", "1:", "7", "From", "To", "Message", "Kiosk", "API", "Order"])
+      end
+    end
+  end
+
   it "generates tagged, bookmarked PDF and inserts only requested note pages" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     File.write(@deck, File.read(@deck).sub("# First", '<!-- {"section":"Opening","time":"1m"} -->' + "\n# First"))
