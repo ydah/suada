@@ -117,6 +117,7 @@ module Suada
     private
 
     def self.capture: (Deck::Rendered, String, Integer, Float, Array[Visit]?) { (String) -> untyped } -> void
+    def self.write_gif: (String, String, String) -> void
     def self.encode: (Array[String], String, String, Integer, String?) { (IO) -> untyped } -> void
   end
 

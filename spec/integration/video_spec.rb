@@ -3,6 +3,7 @@
 require "tmpdir"
 require "digest"
 require "open3"
+require "suada/cli"
 require "suada/video_export"
 
 RSpec.describe Suada::VideoExport do
@@ -39,6 +40,26 @@ RSpec.describe Suada::VideoExport do
         frames.map(&:object_id).uniq.size
       end
       expect(images).to eq([1, 5])
+    end
+  end
+
+  it "exports chosen slides as a GIF that keeps flat colors flat" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    skip "install ffmpeg for video tests" unless system("ffmpeg", "-version", out: File::NULL, err: File::NULL)
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      target = File.join(dir, "clip.gif")
+      Dir.mkdir(File.join(dir, "css"))
+      File.write(path, "---\ncanvas: 320x180\n---\n# First\n\n---\n\n# Second\n\n---\n\n# Third\n")
+      File.write(File.join(dir, "css/video.css"), ".suada-slide {background: #fbfaf5}")
+      expect(Suada::CLI.start(%W[export video #{path} --slides 2-3 --fps 10 --hold 0.3s -o #{target}])).to eq(0)
+      pixels, status = Open3.capture2("ffmpeg", "-v", "error", "-i", target, "-vf", "crop=100:60:200:100",
+                                     "-pix_fmt", "rgb24", "-f", "rawvideo", "-", binmode: true)
+      expect(status).to be_success
+      expect(pixels.bytesize).to eq(6 * 100 * 60 * 3)
+      expect(pixels.bytes.each_slice(3).uniq.size).to eq(1)
+      expect { expect(Suada::CLI.start(%W[export video #{path} --slides 2 --run #{'0' * 32} -o #{target}])).to eq(2) }.to output(/not both/).to_stderr
     end
   end
 

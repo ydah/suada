@@ -149,8 +149,8 @@ module Suada
           end
           if %w[pdf png webp pptx handout].include?(kind)
             p.on("--steps MODE", %w[last all keyframes]) { |v| opts[:steps] = v }
-            p.on("--slides LIST", Array) { |v| opts[:slides] = v }
           end
+          p.on("--slides LIST", Array) { |v| opts[:slides] = v } if %w[pdf png webp pptx handout video].include?(kind)
           p.on("--scale N", Integer) { |v| opts[:scale] = v } if %w[png webp pptx].include?(kind)
           if kind == "pptx"
             p.on("--editable") { opts[:editable] = true }
@@ -331,6 +331,7 @@ module Suada
       if File.file?(out) && deck.inputs.any? { |file| File.identical?(out, file) }
         raise UsageError, "export output would overwrite a deck input: #{out}"
       end
+      raise UsageError, "choose --slides or --run, not both" if opts[:slides] && opts[:run]
       deck = deck.pick(opts[:slides]) if opts[:slides]
       notes = !!opts[:notes]
       case kind

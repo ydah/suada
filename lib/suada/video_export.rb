@@ -68,7 +68,7 @@ module Suada
     CODECS = {
       ".mp4" => %w[-c:v libx264 -crf 18 -pix_fmt yuv420p -vf pad=ceil(iw/2)*2:ceil(ih/2)*2 -movflags +faststart],
       ".webm" => %w[-c:v libvpx-vp9 -b:v 0 -crf 23],
-      ".gif" => %w[-c:v gif -loop 0]
+      ".gif" => %w[-c:v qtrle -pix_fmt rgb24]
     }.freeze
 
     def self.write(deck, path, out, fps:, hold:, run: nil, audio: nil, captions: nil, chapters: false)
@@ -98,9 +98,12 @@ module Suada
         stage_path = stage.path
         stage.close
         Dir.mktmpdir("suada-video") do |dir|
-          encode(codec, stage_path, File.join(dir, "ffmpeg.log"), fps, audio) do |writer|
+          log = File.join(dir, "ffmpeg.log")
+          video = extension == ".gif" ? File.join(dir, "frames.mov") : stage_path
+          encode(codec, video, log, fps, audio) do |writer|
             capture(deck, path, fps, hold, recorded) { |frame| writer.write(frame) }
           end
+          write_gif(video, stage_path, log) if extension == ".gif"
         end
         sides.each { |file, content| BrowserOutput.save_file(file) { |tmp| File.write(tmp, content) } }
         File.chmod(0o666 & ~File.umask, stage_path)
@@ -179,6 +182,17 @@ module Suada
       end
     end
 
+    # One pass would hold every frame in memory until the palette is ready.
+    def self.write_gif(video, target, log)
+      palette = "#{video}.png"
+      [["-vf", "palettegen", "-update", "1", palette],
+       ["-i", palette, "-lavfi", "paletteuse=diff_mode=rectangle", "-loop", "0", target]].each do |args|
+        next if system("ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-i", video, *args, "-y", out: File::NULL, err: log)
+
+        raise UsageError, "ffmpeg could not encode the video: #{File.read(log).strip}"
+      end
+    end
+
     def self.encode(codec, target, log, fps, audio)
       input, writer = IO.pipe
       writer.binmode
@@ -211,6 +225,6 @@ module Suada
       input&.close unless input&.closed?
       writer&.close unless writer&.closed?
     end
-    private_class_method :capture, :encode
+    private_class_method :capture, :encode, :write_gif
   end
 end
