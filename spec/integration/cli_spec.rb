@@ -97,6 +97,20 @@ RSpec.describe "suada CLI" do
     expect { Suada::BrowserOutput.save_file(File.join(@dir, "file", "a.pdf")) { nil } }.to raise_error(Suada::BuildError, "File exists")
   end
 
+  it "explains how to wait longer for a slow browser" do
+    require "ferrum"
+    require "suada/lint"
+    File.write(File.join(@dir, "deck.md"), "# A\n")
+    deck = Suada.compile(File.join(@dir, "deck.md"))
+    allow(Ferrum::Browser).to receive(:new).and_raise(Ferrum::TimeoutError)
+    expect { Suada::Lint.run(deck, deck.path) }.to raise_error(Suada::UsageError, /could not start Chrome.*FERRUM_DEFAULT_TIMEOUT/)
+    browser = instance_double(Ferrum::Browser, quit: nil)
+    allow(browser).to receive(:create_page).and_raise(Ferrum::TimeoutError)
+    allow(Ferrum::Browser).to receive(:new).and_return(browser)
+    expect { Suada::Lint.run(deck, deck.path) }.to raise_error(Suada::UsageError, /did not respond in time.*FERRUM_DEFAULT_TIMEOUT/)
+    expect(browser).to have_received(:quit)
+  end
+
   it "quits a preview at once and quietly while a browser waits for changes" do
     File.write(File.join(@dir, "deck.md"), "# A\n")
     Open3.popen3(RbConfig.ruby, File.expand_path("../../exe/suada", __dir__), "preview", "--no-open", chdir: @dir) do |_, out, error, process|

@@ -343,19 +343,26 @@ module Suada
       Tempfile.create(["suada-export-", ".html"], dir) do |file|
         file.write(html)
         file.close
-        server = WEBrick::HTTPServer.new(BindAddress: "127.0.0.1", Port: 0, DocumentRoot: dir,
+        started = Thread::Queue.new
+        server = WEBrick::HTTPServer.new(BindAddress: "127.0.0.1", Port: 0, DocumentRoot: dir, StartCallback: -> { started << true },
                                          AccessLog: [], Logger: WEBrick::Log.new(File::NULL))
         thread = Thread.new { server.start }
+        # A shutdown before the start has no effect, and the join below would never return.
+        started.pop
         begin
           authority = "127.0.0.1:#{server.config.fetch(:Port)}"
           origin = "http://#{authority}/"
           browser = launch_browser(width, height, local_authority: authority)
-          page = browser.create_page
-          page.network.intercept
-          page.on(:request) { |req| req.url == single || req.url.start_with?(origin, "data:", "blob:") ? req.continue : req.abort }
-          page.go_to(origin + File.basename(file.path))
-          page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false)
-          yield page
+          begin
+            page = browser.create_page
+            page.network.intercept
+            page.on(:request) { |req| req.url == single || req.url.start_with?(origin, "data:", "blob:") ? req.continue : req.abort }
+            page.go_to(origin + File.basename(file.path))
+            page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false)
+            yield page
+          rescue Ferrum::TimeoutError => e
+            raise UsageError, "Chrome did not respond in time. Close other programs or set FERRUM_DEFAULT_TIMEOUT=30, then try again. #{e.message}"
+          end
         ensure
           browser&.quit
           server.shutdown
@@ -381,9 +388,9 @@ module Suada
         Ferrum::Browser.new(window_size: [width, height], browser_options: options)
       rescue Ferrum::BinaryNotFoundError => e
         raise UsageError, "install Chrome for exporting and linting: #{e.message}"
-      rescue Ferrum::ProcessTimeoutError, SystemCallError => e
+      rescue Ferrum::ProcessTimeoutError, Ferrum::TimeoutError, SystemCallError => e
         reason = e.is_a?(SystemCallError) ? Hint.system(e) : e.message
-        raise UsageError, "could not start Chrome. Check BROWSER_PATH or run suada doctor. #{reason}"
+        raise UsageError, "could not start Chrome. Check BROWSER_PATH, run suada doctor or set FERRUM_PROCESS_TIMEOUT=60 and FERRUM_DEFAULT_TIMEOUT=30 on a busy computer. #{reason}"
       end
     end
   end
