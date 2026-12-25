@@ -662,6 +662,27 @@ RSpec.describe "step navigation in the browser" do
     wait_for { viewer.evaluate("document.body.textContent.includes('Presentation ended.')") }
   end
 
+  it "shows all slides and the planned time in the presenter" do
+    path = File.join(@dir, "manifest.json")
+    File.write(path, JSON.generate(JSON.parse(File.read(path)).merge(plannedDurationMs: 1000)))
+    @page.go_to("#{@url}/presenter.html")
+    wait_for { @page.evaluate("document.querySelector('#clock').textContent") == "0:00 / 0:01" }
+    audience = open_audience("#intro")
+    @page.keyboard.type("o")
+    wait_for { @page.evaluate("document.activeElement.getAttribute('aria-current')") == "true" }
+    @page.keyboard.type("o")
+    expect(@page.evaluate("document.querySelector('#overview').open")).to be(false)
+    @page.at_css("#overview-toggle").click
+    @page.keyboard.type(:right)
+    expect(audience.evaluate("location.hash")).to eq("#intro")
+    @page.keyboard.type(:enter)
+    wait_for { audience.evaluate("location.hash") == "#outro" }
+    expect(@page.evaluate("document.querySelector('#overview').open")).to be(false)
+    expect(@page.evaluate("document.querySelector('#clock').hasAttribute('data-over')")).to be(false)
+    @page.at_css("#timer").click
+    wait_for { @page.evaluate("document.querySelector('#clock').hasAttribute('data-over')") }
+  end
+
   it "synchronizes the step within a slide and previews the following step" do
     @page.go_to("#{@url}/presenter.html")
     wait_for { @page.evaluate("document.querySelector('#next .suada-host')?.shadowRoot?.querySelector('h1')?.textContent") == "intro 2" }
