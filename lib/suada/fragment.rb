@@ -28,6 +28,7 @@ module Suada
     class Paragraph < Data.define(:line, :html)
       def kind = :paragraph
     end
+    class Definitions < Paragraph; end
     class List < Data.define(:line, :html)
       def kind = :list
     end

@@ -7,7 +7,7 @@ module Suada
     class Keyer
       # One traversal finds every node that apply reads. Most glyphs have only data-i, and leaving them out saves time.
       MARKED = ".//*[@*[starts-with(name(),'data-') and name()!='data-i'] or local-name()='math']"
-      UNITS = Set["h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "blockquote", "table", "pre", "img"].freeze
+      UNITS = Set["h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "dt", "dd", "blockquote", "table", "pre", "img"].freeze
 
       attr_reader :keys, :tones
 

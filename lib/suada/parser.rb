@@ -25,7 +25,7 @@ module Suada
     end
     CachedSlide = Data.define(:offset, :text, :slide)
     EXTENSIONS = { header_ids: nil, table: true, autolink: true, strikethrough: true, footnotes: true, math_dollars: true, alerts: true, highlight: true,
-                   cjk_friendly_emphasis: true }.freeze
+                   cjk_friendly_emphasis: true, description_lists: true }.freeze
 
     attr_reader :plugins, :moved
 

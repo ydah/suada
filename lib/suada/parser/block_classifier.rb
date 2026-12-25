@@ -10,7 +10,7 @@ module Suada
   class Parser
     class BlockClassifier
       BLOCKS = { paragraph: Fragment::Paragraph, list: Fragment::List, block_quote: Fragment::Blockquote,
-                 alert: Fragment::Blockquote, table: Fragment::Table }.freeze
+                 alert: Fragment::Blockquote, table: Fragment::Table, description_list: Fragment::Definitions }.freeze
       NO_HIGHLIGHTER = { syntax_highlighter: nil }.freeze
       MEDIA_OPTIONS = { play: :flag, captions: :string, lang: :string, poster: :string }.freeze
       RAW_HELP = "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks; " \

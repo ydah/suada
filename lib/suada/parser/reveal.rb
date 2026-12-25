@@ -22,7 +22,7 @@ module Suada
         carried = step.carried
         fresh = step.fragments.drop(carried.size)
         count = fresh.flat_map { |part| part.is_a?(Fragment::SlotGroup) ? part.children : [part] }
-                     .sum { |part| part.is_a?(Fragment::List) ? items(part).size : 0 }
+                     .sum { |part| part.is_a?(Fragment::List) || part.is_a?(Fragment::Definitions) ? items(part).size : 0 }
         return [step] if count < 2
 
         name = step.attrs[:name] || (first_name if step.number == 1)
@@ -42,7 +42,7 @@ module Suada
           next part.with(children: show(part.children, nil, left, grouped: true)) if part.is_a?(Fragment::SlotGroup)
           next part unless grouped || Fragment.destination(part, title) == "body"
           next if waiting
-          next part unless part.is_a?(Fragment::List)
+          next part unless part.is_a?(Fragment::List) || part.is_a?(Fragment::Definitions)
 
           size = items(part).size
           visible = [left.fetch(0), size].min
@@ -52,14 +52,12 @@ module Suada
         end
       end
 
-      def items(list) = Nokogiri::HTML5.fragment(list.html).xpath("./*/li").to_a
+      def items(list, root = Nokogiri::HTML5.fragment(list.html)) = root.xpath("./*/li | ./dl/dt").to_a
 
       def first(list, count)
         root = Nokogiri::HTML5.fragment(list.html)
-        root.xpath("./*/li").drop(count).each do |item|
-          item.next_sibling&.remove
-          item.remove
-        end
+        rest = items(list, root)[count]
+        rest.xpath("self::* | following-sibling::node()").each(&:remove) if rest
         list.with(html: root.to_html)
       end
     end

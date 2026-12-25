@@ -152,6 +152,25 @@ RSpec.describe Suada::Pipeline do
     expect { compile("<!-- {\"reveal\":true} -->\n# T\n\n#{"- a\n" * 201}") }.to raise_error(Suada::BuildError, /slide exceeds 200 steps/)
   end
 
+  it "shows terms with their definitions and reveals them one term at a time" do
+    slide = compile(<<~MARKDOWN).slides.first
+      <!-- {"reveal":true} -->
+      # T
+
+      Latency
+      : Time to the [first]{mark=a} byte
+
+      用語
+
+      : 一つめの
+        意味
+      : 二つめ
+    MARKDOWN
+    lists = slide.steps.map { |step| Nokogiri::HTML5.fragment(step.html).css(".slot-body > dl > *").map { |node| [node.name, node.text.strip] } }
+    first = [%w[dt Latency], ["dd", "Time to the first byte"]]
+    expect(lists).to eq([first, first + [%w[dt 用語], %w[dd 一つめの意味], %w[dd 二つめ]]])
+  end
+
   it "joins wrapped lines between Chinese or Japanese characters without a space" do
     body = ->(markdown, head = "") { Nokogiri::HTML5.fragment(compile("#{head}# A\n\n#{markdown}\n").slides.first.html).at_css(".slot-body").text.strip }
     expect(body.call("途中で\n改行、**強調**\n[鍵]{k=a}\nと`語`\n「続き」")).to eq("途中で改行、強調鍵と語「続き」")

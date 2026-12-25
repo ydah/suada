@@ -95,6 +95,20 @@ Set `reveal` to `true` to show each top-level list item in its own step, without
 
 The first item appears with the heading. Nested items appear with their parent. Text that follows the list in the same slot appears with the last item. Code, images and other slots are visible from the start. With several lists, each one starts when the list before it is complete. The items count as steps, so `#plan/3` links to the third one, and a callout appears with the last item.
 
+## Definition lists
+
+Start the line after a term with a colon and a space to explain the term.
+
+```markdown
+Latency
+: Time until the first byte
+
+Throughput
+: Requests per second
+```
+
+A term can have several definitions, each on a line that starts with a colon. With `reveal`, each term appears together with its definitions. Restyle the list in your CSS with the `dl`, `dt` and `dd` selectors.
+
 ## Highlights
 
 Put `==` on both sides of a phrase to highlight it.

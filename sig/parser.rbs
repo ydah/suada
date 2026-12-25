@@ -177,6 +177,10 @@ module Suada
       def kind: () -> :paragraph
     end
 
+    class Definitions < Paragraph
+      def self.new: (Integer, String) -> Definitions
+    end
+
     class List < Data
       def self.new: (Integer, String) -> List
       attr_reader line: Integer
@@ -526,8 +530,8 @@ module Suada
       def self?.expand: (Slide, String) -> Slide
       def self?.steps: (Step, String?) -> Array[Step]
       def self?.show: (Array[Fragment::part], Fragment::Heading?, Array[Integer], ?grouped: bool) -> Array[Fragment::part]
-      def self?.items: (Fragment::List) -> Array[Nokogiri::XML::Node]
-      def self?.first: (Fragment::List, Integer) -> Fragment::List
+      def self?.items: (Fragment::List | Fragment::Definitions, ?Nokogiri::XML::Node) -> Array[Nokogiri::XML::Node]
+      def self?.first: (Fragment::List | Fragment::Definitions, Integer) -> (Fragment::List | Fragment::Definitions)
     end
 
     module StepSplitter
