@@ -122,7 +122,9 @@ RSpec.describe "preview and presentation in Chrome" do
         ---
         # Opening
 
-        <!-- **Shared speaker reminder** -->
+        <!--
+        **Shared speaker reminder**
+        #{"- Point\n" * 40}-->
 
         +++
         # Middle
@@ -143,6 +145,9 @@ RSpec.describe "preview and presentation in Chrome" do
           presenter.at_css('[data-to="next"]').click
           eventually { presenter.evaluate("document.querySelector('#step-notes li')?.textContent") == "Middle cue" }
           expect(presenter.evaluate("document.querySelector('#notes strong').textContent")).to eq("Shared speaker reminder")
+          fits = "document.documentElement.scrollHeight <= innerHeight && " \
+                 "document.querySelector('#step-notes').getBoundingClientRect().bottom <= document.querySelector('footer').getBoundingClientRect().top"
+          expect(presenter.evaluate(fits)).to be(true)
 
           presenter.at_css("#audience").click
           audience = nil
