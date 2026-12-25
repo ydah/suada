@@ -112,6 +112,10 @@ RSpec.describe "reading a built deck in the browser" do
     expect(@page.evaluate("document.activeElement.dataset.slideKey")).to eq("third")
     @page.keyboard.type("o")
     expect(@page.evaluate("document.querySelector('#overview').open")).to be(false)
+    @page.at_css("#overview-toggle").click
+    @page.at_css("#overview form button").click
+    expect(@page.evaluate("document.querySelector('#overview').open")).to be(false)
+    expect(shown?("third")).to be(true)
   end
 
   it "advances with Space except on a focused control" do

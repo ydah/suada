@@ -673,6 +673,9 @@ RSpec.describe "step navigation in the browser" do
     @page.keyboard.type("o")
     expect(@page.evaluate("document.querySelector('#overview').open")).to be(false)
     @page.at_css("#overview-toggle").click
+    @page.at_css("#overview form button").click
+    expect(@page.evaluate("document.querySelector('#overview').open")).to be(false)
+    @page.at_css("#overview-toggle").click
     @page.keyboard.type(:right)
     expect(audience.evaluate("location.hash")).to eq("#intro")
     @page.keyboard.type(:enter)
