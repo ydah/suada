@@ -15,7 +15,8 @@ module Suada
       "unused-layout" => ["SU0807", "warning", "remove the unused layout or select it on a slide"],
       "heavy-motion" => ["SU0808", "warning", "split up the animated text"],
       "reserved-area" => ["SU0814", "warning", "move the content above the reserved screen area"],
-      "broken-link" => ["SU0815", "warning", "link to a slide key in this deck"]
+      "broken-link" => ["SU0815", "warning", "link to a slide key in this deck"],
+      "visible-note" => ["SU0816", "warning", "write speaker notes in an HTML comment such as <!-- Mention the date. -->"]
     }.freeze
 
     def self.run(deck, path, projection: nil, measurements: nil)

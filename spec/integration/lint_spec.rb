@@ -152,6 +152,8 @@ RSpec.describe Suada::Lint do
                                          "SU0807 layout 'spare' is not used", "SU0807 layout 'used' is not used")
       marp = lint.call("# One\n\n![bg](band.svg)\n\n---\n\n# Two\n\n![w:200 Sales](band.svg)\n\n---\n\n# Three\n\n![Sales, bg removed](band.svg)")
       expect(marp.grep(/SU0804/)).to match([/'bg' contains Marp keywords/, /'w:200 Sales' contains Marp keywords/])
+      notes = lint.call("# One\n\nNote: secret\n\n---\n\n# Two\n\n???\nsecret\n\n---\n\n# Three\n\nNotable\n\n> Note: quoted\n\n<!-- Note: hidden -->")
+      expect(notes.grep(/SU0816/)).to match([/after 'Note:'/, /after '\?\?\?'/])
       expect(lint.call(%(<!-- {"layout":"used"} -->\n# Own))).to eq(["SU0807 layout 'spare' is not used"])
     end
   end
