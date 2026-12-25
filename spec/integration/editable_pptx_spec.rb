@@ -59,6 +59,23 @@ RSpec.describe "editable PowerPoint export" do
     end
   end
 
+  it "keeps the signs of a comparison apart from its code" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      Dir.mkdir(File.join(dir, "layouts"))
+      File.write(File.join(dir, "layouts", "pair.html"), '<section><slot name="code" accepts="code" arity="2"></slot></section>')
+      deck = File.join(dir, "deck.md")
+      target = File.join(dir, "edit.pptx")
+      report = File.join(dir, "report.json")
+      File.write(deck, "<!-- {\"key\":\"a\",\"layout\":\"pair\"} -->\n```text {compare=before}\nsame\n```\n\n```text {compare=after}\nsame\n  new\n```\n")
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} --report #{report} -o #{target}])).to eq(0)
+      slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
+      expect(slide.xpath("//p:sp[p:txBody]").map { |shape| shape.xpath(".//a:t").map(&:text) }).to eq([["same"], ["same"], ["  new"], ["+"]])
+      expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq([])
+    end
+  end
+
   it "draws solid backgrounds and borders below the text" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 
