@@ -15,7 +15,10 @@ module Suada
   end
 
   module BrowserOutput
-    self.@cover: [[String, String], String]?
+    IEND_SIZE: Integer
+    MARK_SIZE: Integer
+
+    self.@cover: [String, String]?
     def self.pdf: (Deck::Rendered, String, String, ?steps: String, ?notes: bool) -> void
     def self.images: (Deck::Rendered, String, String, steps: String, format: String, ?scale: Integer) -> void
     def self.selected_steps: (Deck::Rendered, String) -> Array[[Renderer::Slide, Renderer::Step]]
@@ -28,7 +31,9 @@ module Suada
     def self.each_image: (Deck::Rendered, String, ?steps: String, ?format: String, ?scale: Integer) { (Renderer::Slide, Renderer::Step, String, Ferrum::Page, Integer) -> void } -> void
     def self.notes_for: (Deck::Rendered, Renderer::Slide, Renderer::Step) -> String
     def self.save_file: (String) { (String) -> void } -> void
-    def self.cover: (Deck::Rendered, String) -> bool
+    def self.cover: (Deck::Rendered, String, String) -> bool
+    def self.mark_cover: (String, String) -> String
+    def self.saved_cover: (String, String) -> String?
     def self.handout: (Deck::Rendered, String, String, ?steps: String, ?notes: bool) -> void
     def self.with_page: [T] (Deck::Rendered, String, String, ?print: bool, ?notes: bool) { (Ferrum::Page, Integer, Integer) -> T } -> T
     def self.with_distribution: (Deck::Rendered, Integer, Integer) { (Ferrum::Page, String, String) -> void } -> void

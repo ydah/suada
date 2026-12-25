@@ -2,10 +2,14 @@
 
 require "webrick"
 require "tempfile"
+require "zlib"
 require_relative "output_lock"
 
 module Suada
   module BrowserOutput
+    IEND_SIZE = 12
+    MARK_SIZE = 88
+
     def self.pdf(deck, path, target, steps: "last", notes: false)
       with_page(deck, path, steps, print: true, notes:) do |page, width, height|
         save_file(target) do |temp|
@@ -217,7 +221,7 @@ module Suada
       end
     end
 
-    def self.cover(deck, stage)
+    def self.cover(deck, stage, previous)
       slide = deck.slides.first
       return false unless slide
       begin
@@ -228,19 +232,35 @@ module Suada
       return false unless ENV["BROWSER_PATH"] || Ferrum::Browser::Options::Chrome.options.detect_path
 
       frames = [[slide, slide.steps.fetch(0)]] #: Array[[Renderer::Slide, Renderer::Step]]
-      # A watched build repeats the cover unless its slide or the stylesheet changed. Asset names contain their digests.
-      key = [print_html(deck, Manifest.for(deck), frames, print: false, notes: false), deck.css]
+      # A build repeats the cover unless its slide or the stylesheet changed. Asset names contain their digests.
+      key = JSON.generate([VERSION, print_html(deck, Manifest.for(deck), frames, print: false, notes: false), deck.css])
       saved_key, png = @cover
       unless png && saved_key == key
-        png = render_page(deck, stage, frames) do |page, width, height|
+        png = saved_cover(previous, key) || mark_cover(render_page(deck, stage, frames) do |page, width, height|
           page.screenshot(format: "png", encoding: :binary, area: { x: 0, y: 0, width:, height: })
-        end
+        end, key)
         @cover = [key, png]
       end
       File.binwrite(File.join(stage, "og.png"), png)
       true
     rescue Ferrum::Error, SystemCallError, UsageError
       false
+    end
+
+    # Stores a digest of the cover and its source in a PNG text chunk before the final IEND chunk.
+    def self.mark_cover(png, key)
+      chunk = "tEXtsuada-cover\0#{Digest::SHA256.hexdigest(key.b + png)}".b
+      png.byteslice(0...-IEND_SIZE).to_s + [chunk.bytesize - 4].pack("N") + chunk + [Zlib.crc32(chunk)].pack("N") + png.byteslice(-IEND_SIZE..).to_s
+    end
+
+    def self.saved_cover(file, key)
+      return unless File.file?(file) && !File.symlink?(file)
+
+      marked = File.binread(file)
+      return if marked.bytesize <= MARK_SIZE + IEND_SIZE
+
+      png = marked.byteslice(0...-(MARK_SIZE + IEND_SIZE)).to_s + marked.byteslice(-IEND_SIZE..).to_s
+      marked if mark_cover(png, key) == marked
     end
 
     def self.render_page(deck, dir, frames, print: false, notes: false)
@@ -370,7 +390,7 @@ module Suada
         end
       end
     end
-    private_class_method :with_captures, :render_page, :print_html, :open_page
+    private_class_method :with_captures, :render_page, :print_html, :open_page, :mark_cover, :saved_cover
 
     def self.launch_browser(width, height, local_authority: nil)
       begin

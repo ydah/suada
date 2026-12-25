@@ -48,7 +48,7 @@ module Suada
           end
           if cover
             require_relative "../browser_output"
-            cover = BrowserOutput.cover(rendered, stage)
+            cover = BrowserOutput.cover(rendered, stage, path.join("og.png").to_s)
           end
           File.binwrite(File.join(stage, "index.html"), Static.index(rendered, cover:, reader:, base_url:))
           install(stage, path, record && rendered.purpose == "public" ? rendered : nil)

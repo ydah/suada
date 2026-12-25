@@ -204,6 +204,23 @@ RSpec.describe "document exports" do
     expect(Suada::BrowserOutput).to have_received(:launch_browser).twice
   end
 
+  it "reuses the cover of an earlier process unless the file was changed" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    allow(Suada::BrowserOutput).to receive(:launch_browser).and_call_original
+    cover = File.join(@dir, "web", "og.png")
+    build = lambda do
+      Suada::BrowserOutput.instance_variable_set(:@cover, nil)
+      Suada.build(@deck, out: File.join(@dir, "web"))
+      File.binread(cover)
+    end
+    first = build.call
+    expect(build.call).to eq(first)
+    expect(Suada::BrowserOutput).to have_received(:launch_browser).once
+    File.binwrite(cover, first.dup.tap { |png| png.setbyte(60, png.getbyte(60) ^ 1) })
+    expect(build.call).to eq(first)
+    expect(Suada::BrowserOutput).to have_received(:launch_browser).twice
+  end
+
   it "keeps rendered Web, PDF, and PNG pixels within the rasterizer tolerance" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     skip "requires Poppler and FFmpeg" unless %w[pdftoppm ffmpeg].all? { |tool| system(tool, "-version", out: File::NULL, err: File::NULL) || system(tool, "-v", out: File::NULL, err: File::NULL) }
