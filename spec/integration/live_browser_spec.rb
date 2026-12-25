@@ -162,11 +162,14 @@ RSpec.describe "preview and presentation in Chrome" do
             audience && audience.evaluate("location.hash") == "#opening/2"
           end
           expect(audience.evaluate("document.body.textContent")).not_to include("Shared speaker reminder", "Middle cue")
+          end_label = "getComputedStyle(document.querySelector('#next'), '::after').content"
+          expect(presenter.evaluate(end_label)).to eq("none")
           fetched_notes = audience.evaluate("performance.getEntriesByType('resource').some(entry => new URL(entry.name).pathname === '/notes.json')")
           expect(fetched_notes).to be(false)
 
           audience.keyboard.type(:right)
           eventually { presenter.evaluate("document.querySelector('#step-notes').hidden && !document.querySelector('#step-notes').textContent") }
+          eventually { presenter.evaluate(end_label) == '"End of slides"' }
           expect(presenter.evaluate("document.querySelector('#notes strong').textContent")).to eq("Shared speaker reminder")
         end
       ensure
