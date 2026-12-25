@@ -114,7 +114,9 @@ module Suada
               // Boxes become rectangles, which hides the small radius of an alert but not a circle or a pill.
               if (styles.some((style, i) => i > 0 && parseFloat(style.borderTopLeftRadius) > 8 &&
                 (style.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(style.borderTopWidth) > 0))) losses.push("rounded corners");
-              const generated = side => nodes.some(node => !["none", "normal"].includes(getComputedStyle(node, side).content));
+              const numbered = "pre:not([data-compare]) .suada-code-line[data-line-number]";
+              const generated = side => nodes.some(node => !["none", "normal"].includes(getComputedStyle(node, side).content) &&
+                !(side === "::before" && node.matches(numbered)));
               if (generated("::before") || generated("::after")) losses.push("generated content");
               if (styles.some(style => style.transform !== "none")) losses.push("transform");
               return losses;

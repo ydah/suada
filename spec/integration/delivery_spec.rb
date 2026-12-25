@@ -98,7 +98,7 @@ RSpec.describe "Sharing and static export" do
     end
   end
 
-  it "keeps pages as pictures when editable text would lose arrows, callouts or line numbers" do
+  it "keeps pages as pictures when editable text would lose arrows or callouts" do
     skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
     Dir.mktmpdir do |dir|
       slides = ["Text with ==marks== and [more]{mark=a}\n\n> Quote\n\n- Item", "> [!NOTE]\n> Box", "```ruby {lines}\nx = 1\n```",
@@ -106,8 +106,8 @@ RSpec.describe "Sharing and static export" do
       File.write("#{dir}/deck.md", slides.map { |body| "# A\n\n#{body}\n" }.join("\n---\n\n"))
       expect(Suada::CLI.start(%W[export pptx #{dir}/deck.md --editable --mixed --report #{dir}/loss.json -o #{dir}/a.pptx])).to eq(0)
       pages = JSON.parse(File.read("#{dir}/loss.json"))["pages"]
-      expect(pages.map { |page| page["losses"] }).to eq([[], [], ["generated content"], ["generated content"], ["generated content"]])
-      expect(pages.map { |page| page["mode"] }).to eq(%w[editable editable image image image])
+      expect(pages.map { |page| page["losses"] }).to eq([[], [], [], ["generated content"], ["generated content"]])
+      expect(pages.map { |page| page["mode"] }).to eq(%w[editable editable editable image image])
     end
   end
 

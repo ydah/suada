@@ -41,17 +41,21 @@ RSpec.describe "editable PowerPoint export" do
     Dir.mktmpdir do |dir|
       deck = File.join(dir, "deck.md")
       target = File.join(dir, "edit.pptx")
-      File.write(deck, "# A\n\n```text {focus=2}\nfaded\nfocus\n```\n\n*gone*\n")
+      File.write(deck, "# A\n\n```text {lines focus=2}\nfaded\nfocus\n```\n\n*gone*\n")
       Dir.mkdir(File.join(dir, "css"))
       File.write(File.join(dir, "css", "own.css"), <<~CSS)
         .suada-slide { background: white; color: black } em { opacity: 0 }
         pre { opacity: .5 } .suada-code-line[data-dim] { opacity: .4 }
+        .suada-code-line::before { content: attr(data-line-number); display: inline-block; width: 3ch; text-align: right; opacity: .6 }
       CSS
       expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
       slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
       colors = slide.xpath("//a:r").to_h { |run| [run.at_xpath("a:t").text.strip, run.at_xpath("a:rPr/a:solidFill/a:srgbClr")["val"].hex & 255] }
-      expect(colors.keys).to eq(%w[A faded focus])
-      expect(colors).to match("A" => 0, "faded" => be_within(2).of(204), "focus" => be_within(2).of(128))
+      expect(colors.keys).to eq(%w[A faded focus 1 2])
+      expect(colors).to match("A" => 0, "faded" => be_within(2).of(204), "focus" => be_within(2).of(128),
+                              "1" => be_between(205, 254), "2" => be_between(129, 204))
+      left = %w[1 faded].map { |text| slide.at_xpath("//p:sp[.//a:t='#{text}']//a:off")["x"].to_i }
+      expect(left.first).to be < left.last
     end
   end
 
