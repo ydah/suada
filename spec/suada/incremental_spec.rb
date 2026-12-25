@@ -52,6 +52,11 @@ RSpec.describe "incremental compilation" do
     expect(result.slides.first.html).to include("<br>")
   end
 
+  it "numbers a slide that moved while an earlier slide took its title" do
+    compile("# One\n\n---\n\n# Two\n")
+    expect(compile("# Two\n\nMore\n\n---\n\n# Two\n").slides.map(&:key)).to eq(%w[two two-2])
+  end
+
   it "revalidates layouts, CSS and referenced images after failed and successful edits" do
     text = "# Photo\n\n![sample](pic.png)\n\n---\n\n# Words\n"
     layout = '<section><slot name="title" accepts="inline" arity="1"></slot><slot name="image" accepts="image" arity="0..1"></slot></section>'

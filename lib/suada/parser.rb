@@ -327,6 +327,7 @@ module Suada
           number = 2
           number += 1 until reserved.add?("#{key}-#{number}")
           key = "#{key}-#{number}"
+          @moved.delete(slide.number)
         end
         yield slide, key
         key == slide.key ? slide : slide.with(key:)
