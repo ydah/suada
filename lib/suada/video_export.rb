@@ -65,9 +65,12 @@ module Suada
       raise BuildError.new(kind: :asset, code: "SU0904", message:, help: "record a completed run with matching slides in the selected edition")
     end
 
+    # Players guess the color conversion of an untagged video, and Safari cannot play VP9 in RGB.
+    COLORS = "pad=ceil(iw/2)*2:ceil(ih/2)*2,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p," \
+             "setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=iec61966-2-1"
     CODECS = {
-      ".mp4" => %w[-c:v libx264 -crf 18 -pix_fmt yuv420p -vf pad=ceil(iw/2)*2:ceil(ih/2)*2 -movflags +faststart],
-      ".webm" => %w[-c:v libvpx-vp9 -b:v 0 -crf 23],
+      ".mp4" => ["-c:v", "libx264", "-crf", "18", "-vf", COLORS, "-movflags", "+faststart"],
+      ".webm" => ["-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "23", "-vf", COLORS],
       ".gif" => %w[-c:v qtrle -pix_fmt rgb24]
     }.freeze
 

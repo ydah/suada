@@ -63,6 +63,26 @@ RSpec.describe Suada::VideoExport do
     end
   end
 
+  it "tags the colors so that players show the ones on the slide" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    skip "install ffmpeg for video tests" unless %w[ffmpeg ffprobe].all? { |tool| system(tool, "-version", out: File::NULL, err: File::NULL) }
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, "---\ncanvas: 321x181\n---\n# First\n")
+      Dir.mkdir(File.join(dir, "css"))
+      File.write(File.join(dir, "css/video.css"), ".suada-slide {background: #e02020}")
+      %w[mp4 webm].each do |extension|
+        target = File.join(dir, "talk.#{extension}")
+        described_class.write(Suada.compile(path), path, target, fps: 6, hold: 0.2)
+        tags, = Open3.capture2("ffprobe", "-v", "error", "-show_entries", "stream=pix_fmt,color_range,color_space,color_transfer,color_primaries", "-of", "csv=p=0", target)
+        expect(tags.strip).to eq("yuv420p,tv,bt709,iec61966-2-1,bt709")
+        pixel, = Open3.capture2("ffmpeg", "-v", "error", "-i", target, "-frames:v", "1", "-vf", "crop=2:2:200:100,scale=1:1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-", binmode: true)
+        pixel.bytes.zip([224, 32, 32]).each { |actual, expected| expect(actual).to be_within(4).of(expected) }
+      end
+    end
+  end
+
   it "uses the automatic delay for the preceding step" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     skip "install ffmpeg for video tests" unless system("ffmpeg", "-version", out: File::NULL, err: File::NULL)
