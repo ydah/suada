@@ -28,8 +28,10 @@ module Suada
     end
 
     # Yields each link to a missing slide or step. Without an edition, a missing slide is only a lint warning.
+    # A link to a slide that has only its number as a key is also a warning, because another slide can take the number.
     def self.broken_links(deck)
       sizes = deck.slides.to_h { |s| [s.key, s.steps.size] }
+      numbered = deck.slides.filter_map { |s| s.key if s.key.match?(/\Aslide-\d+\z/) && !s.settings[:key] && !s.title.match?(/[a-z\d]/i) }
       deck.slides.each do |slide|
         next unless slide.include?('href="#')
         slide.steps.each do |step|
@@ -40,19 +42,22 @@ module Suada
             next unless match
             key, dest = match[1].to_s, match[2] || "1"
             number = dest.start_with?("@") ? deck.step_names.dig(key, dest.delete_prefix("@")) : dest.to_i
-            next if number && number.between?(1, sizes.fetch(key, 0))
+            found = number && number.between?(1, sizes.fetch(key, 0))
+            next if found && !numbered.include?(key)
 
             help = "link to a slide and step included in this #{deck.edition ? 'edition' : 'deck'}"
             help = missing_slide(deck, key, help) unless sizes.key?(key)
+            help = %(add "key" to the settings of that slide, such as <!-- {"key":"plan"} -->, and link to #plan) if found
             rows = deck.origins.select { |r| r["position"]["key"] == slide.key && r["position"]["step"] == step.number }
             path = [link, *link.ancestors]
             depth = path.index { |node| node["class"].to_s.match?(/\bslot-/) }.to_i
             slot = path[depth]["class"].to_s[/\bslot-(\S+)/, 1]
             ordinal = path[depth].element_children.find_index(path[depth - 1]) if depth.positive?
             row = rows.find { |r| r["position"].values_at("slot", "ordinal") == [slot, ordinal] } || rows.first
-            yield BuildError.new(kind: :parse, code: "SU0221", file: deck.files.fetch(slide.key, deck.path),
+            yield BuildError.new(kind: :parse, code: found ? "SU0820" : "SU0221", file: deck.files.fetch(slide.key, deck.path),
                                  line: row&.dig("declaredAt", "line"), slide_key: slide.key, step_number: step.number,
-                                 message: "unknown destination #{href}", help:, severity: deck.edition || match[2] ? "error" : "warning")
+                                 message: found ? "##{key} names another slide after you add, remove or move slides" : "unknown destination #{href}",
+                                 help:, severity: !found && (deck.edition || match[2]) ? "error" : "warning")
           end
         end
       end

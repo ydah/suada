@@ -16,6 +16,7 @@ module Suada
       "heavy-motion" => ["SU0808", "warning", "split up the animated text"],
       "reserved-area" => ["SU0814", "warning", "move the content above the reserved screen area"],
       "broken-link" => ["SU0815", "warning", "link to a slide key in this deck"],
+      "numbered-link" => ["SU0820", "warning", "give the slide a key of its own"],
       "visible-note" => ["SU0816", "warning", "write speaker notes in an HTML comment such as <!-- Mention the date. -->"],
       "visible-markup" => ["SU0819", "warning", "remove the syntax of another tool"],
       "ignored-directive" => ["SU0817", "warning", 'write slide settings as JSON, such as <!-- {"layout":"center","footer":false} -->'],
@@ -77,7 +78,7 @@ module Suada
       end
       CompilationContext.broken_links(deck) do |error|
         slide = deck.slides.find { |item| item.key == error.slide_key } || raise
-        rows << { "rule" => "broken-link", "message" => error.message, "help" => error.help, "file" => error.file || deck.path,
+        rows << { "rule" => error.code == "SU0820" ? "numbered-link" : "broken-link", "message" => error.message, "help" => error.help, "file" => error.file || deck.path,
                   "line" => error.line, "key" => slide.key, "slide" => slide.number, "step" => error.step_number || 1 }
       end
       rows.filter_map do |row|

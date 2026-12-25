@@ -4,6 +4,16 @@ require "tmpdir"
 require "suada/lint"
 
 RSpec.describe Suada::Lint do
+  it "warns about links that depend on the position of a slide" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, "# はじめに\n\n[a](#slide-2) [b](#slide-3) [c](#plan) [d](#slide-5) [e](#slide-2/1)\n\n---\n\n# 詳細\n\n---\n\n# Slide 3\n\n---\n\n<!-- {\"key\":\"plan\"} -->\n# 計画\n\n---\n\n<!-- {\"key\":\"slide-5\"} -->\n# 最後\n")
+      errors = []
+      Suada::CompilationContext.broken_links(Suada::Pipeline::Session.new(path).compile) { |error| errors << error }
+      expect(errors).to contain_exactly(*[an_object_having_attributes(code: "SU0820", severity: "warning", line: 3, message: /\A#slide-2 names another slide/, help: /"key":"plan"/)] * 2)
+    end
+  end
+
   it "checks computed text, image descriptions, and configurable severities in Chrome" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 
