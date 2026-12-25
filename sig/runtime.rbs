@@ -54,13 +54,16 @@ module Suada
     type pixels = Integer | Float
     type marker = { "indent" => pixels, "char" => String?, "scheme" => String?, "start" => Integer? }
     type box = { "name" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "runs" => Array[run], "wrap" => bool, "marker" => marker? }
-    type drawing = { "background" => String, "shapes" => Array[box] }
+    type fill = { "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "color" => String }
+    type drawing = { "background" => String, "fills" => Array[fill], "shapes" => Array[box] }
     MEASURE: String
     MORPH: String
 
     LINK_COLOR: String
     def self.measure: (Ferrum::Page, Integer, Model::Step) { (String) -> String } -> [String, String]
     private
+    def self.frame: (box | fill) -> String
+    def self.fill: (fill, Integer) -> String
     def self.shape: (box, Integer) { (String) -> String } -> String
   end
 

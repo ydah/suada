@@ -110,8 +110,10 @@ module Suada
               const slide = document.querySelectorAll(".suada-page > .suada-slide")[index];
               const losses = ["math","table","img","svg","audio","video"].filter(selector => slide.querySelector(selector));
               const nodes = [slide, ...slide.querySelectorAll("*")], styles = nodes.map(node => getComputedStyle(node));
-              const filled = node => node !== slide && !node.matches("mark, .suada-mark");
-              if (styles.some((style, i) => style.backgroundImage !== "none" || filled(nodes[i]) && style.backgroundColor !== "rgba(0, 0, 0, 0)")) losses.push("background");
+              if (styles.some(style => style.backgroundImage !== "none")) losses.push("background");
+              // Boxes become rectangles, which hides the small radius of an alert but not a circle or a pill.
+              if (styles.some((style, i) => i > 0 && parseFloat(style.borderTopLeftRadius) > 8 &&
+                (style.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(style.borderTopWidth) > 0))) losses.push("rounded corners");
               const generated = side => nodes.some(node => !["none", "normal"].includes(getComputedStyle(node, side).content));
               if (generated("::before") || generated("::after")) losses.push("generated content");
               if (styles.some(style => style.transform !== "none")) losses.push("transform");

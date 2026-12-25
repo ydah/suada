@@ -35,6 +35,34 @@ RSpec.describe "editable PowerPoint export" do
     end
   end
 
+  it "draws solid backgrounds and borders below the text" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      target = File.join(dir, "edit.pptx")
+      File.write(deck, "# A\n\n> Quote\n\n| a | b |\n| - | - |\n| c | d |\n")
+      Dir.mkdir(File.join(dir, "css"))
+      File.write(File.join(dir, "css", "own.css"), <<~CSS)
+        blockquote { margin: 0; background: #ddeeff; border-left: 4px solid #112233 }
+        table { border-collapse: collapse } td { border-bottom: 2px solid #445566 }
+      CSS
+      report = File.join(dir, "report.json")
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} --report #{report} -o #{target}])).to eq(0)
+      slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
+      fills = slide.xpath("//p:sp[not(p:txBody)]")
+      expect(fills.map { |shape| shape.at_xpath(".//a:srgbClr")["val"] }).to eq(%w[DDEEFF 112233 445566])
+      expect(fills[1].at_xpath(".//a:ext")["cx"].to_i).to eq(4 * 9525)
+      expect(slide.xpath("//p:sp").first(3)).to eq(fills.to_a)
+      ids = slide.xpath("//p:sp//p:cNvPr").map { |node| node["id"] }
+      expect(ids.uniq).to eq(ids)
+      expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq(["table"])
+      File.write(File.join(dir, "css", "own.css"), "blockquote { background: #ddeeff; border-radius: 50% }")
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} --report #{report} -o #{target}])).to eq(0)
+      expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq(["table", "rounded corners"])
+    end
+  end
+
   it "writes measured text boxes with styled runs, persistent keys, Morph and optional notes" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

@@ -19,13 +19,25 @@ module Suada
       keys = step.plan.persist + step.plan.enter.map { |entry| entry.fetch(:key) }
       drawing = browser.evaluate(MEASURE, index, step.slots.keys, keys) #: drawing
       bg = %(<p:bg><p:bgPr><a:solidFill><a:srgbClr val="#{drawing.fetch("background")}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>)
-      shapes = drawing.fetch("shapes").each_with_index.map { |box, i| shape(box, i + 2, &link) }
-      [bg, shapes.join]
+      fills = drawing.fetch("fills").each_with_index.map { |box, i| fill(box, i + 2) }
+      shapes = drawing.fetch("shapes").each_with_index.map { |box, i| shape(box, i + fills.size + 2, &link) }
+      [bg, (fills + shapes).join]
+    end
+
+    def self.frame(box)
+      x, y, width, height = [box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height")].map { |px| (px * 9525).round }
+      %(<a:xfrm><a:off x="#{x}" y="#{y}"/><a:ext cx="#{width}" cy="#{height}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>)
+    end
+
+    def self.fill(box, id)
+      <<~XML
+        <p:sp><p:nvSpPr><p:cNvPr id="#{id}" name="Fill #{id - 1}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
+        <p:spPr>#{frame(box)}<a:solidFill><a:srgbClr val="#{box.fetch("color")}"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>
+      XML
     end
 
     def self.shape(box, id, &link)
       marker = box["marker"]
-      x, y, width, height = [box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height")].map { |px| (px * 9525).round }
       if marker
         margin = (marker.fetch("indent") * 9525).round
         char = marker["char"]
@@ -47,10 +59,10 @@ module Suada
       end
       <<~XML
         <p:sp><p:nvSpPr><p:cNvPr id="#{id}" name="#{CGI.escapeHTML(box.fetch("name"))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
-        <p:spPr><a:xfrm><a:off x="#{x}" y="#{y}"/><a:ext cx="#{width}" cy="#{height}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>
+        <p:spPr>#{frame(box)}<a:noFill/></p:spPr>
         <p:txBody><a:bodyPr#{wrap} lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/><a:p>#{list}#{runs.join}</a:p></p:txBody></p:sp>
       XML
     end
-    private_class_method :shape
+    private_class_method :shape, :frame, :fill
   end
 end
