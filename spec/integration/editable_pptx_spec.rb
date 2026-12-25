@@ -177,6 +177,20 @@ RSpec.describe "editable PowerPoint export" do
     end
   end
 
+  it "reports a transform only where text loses it" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      report = File.join(dir, "report.json")
+      Dir.mkdir(File.join(dir, "css"))
+      File.write(File.join(dir, "css", "own.css"), "blockquote { rotate: 3deg } em { display: inline-block; transform: scale(2) } p > strong { display: inline-block; transform: translate(9px) }")
+      File.write(deck, "---\ntheme: light\n---\n" + ["::: {use=arrow variant=up}\nBack\n:::", "**Moved**", "> Turned", "*Scaled*"].each_with_index.map { |body, i| "# #{i}\n\n#{body}\n" }.join("\n---\n\n"))
+      expect(Suada::CLI.start(%W[export pptx --editable --mixed #{deck} --report #{report} -o #{File.join(dir, "edit.pptx")}])).to eq(0)
+      expect(JSON.parse(File.read(report))["pages"].map { |page| page.values_at("mode", "losses") }).to eq([["editable", []], ["editable", []], ["image", ["transform"]], ["image", ["transform"]]])
+    end
+  end
+
   it "keeps the signs of a comparison apart from its code" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

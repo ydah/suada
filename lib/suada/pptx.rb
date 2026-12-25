@@ -127,7 +127,9 @@ module Suada
               const painted = slide.querySelector("input") !== null || styles.some((style, i) => i > 0 && (style.boxShadow !== "none" || parseFloat(style.borderTopLeftRadius) > 8 && boxed(style)));
               const generated = side => nodes.some(node => generates(node, side) &&
                 !(side === "::before" && getComputedStyle(node, side).content.startsWith('"') && node.matches(".suada-code-line")));
-              if (styles.some(style => style.transform !== "none")) losses.push("transform");
+              // Pictures and the background show a transformed drawing as it is, and a moved text is measured where it is.
+              const turned = style => !/^(none|matrix\\(1, 0, 0, 1, .*)$/.test(style.transform) || style.rotate !== "none" || style.scale !== "none";
+              if (nodes.some((node, i) => turned(styles[i]) && !node.closest("svg, math") && node.textContent.trim())) losses.push("transform");
               if (slide.querySelector(".suada-code-wall")) losses.push("overlapping text");
               return [losses, painted || generated("::before") || generated("::after") || styles.some(style => style.backgroundImage !== "none")];
             }
