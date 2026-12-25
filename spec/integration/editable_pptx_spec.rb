@@ -6,7 +6,7 @@ require "zip"
 
 RSpec.describe "editable PowerPoint export" do
   it "limits the editable option to PowerPoint" do
-    expect { expect(Suada::CLI.start(%w[export pdf --editable])).to eq(2) }.to output(/invalid option: --editable/).to_stderr
+    expect { expect(Suada::CLI.start(%w[export pdf --editable])).to eq(2) }.to output(/invalid option: --editable\nexport pdf does not support this option/).to_stderr
     expect { expect(Suada::CLI.start(%w[help export])).to eq(0) }.to output(/--editable/).to_stdout
   end
 

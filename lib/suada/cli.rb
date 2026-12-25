@@ -73,6 +73,7 @@ module Suada
       1
     rescue UsageError, OptionParser::ParseError => e
       $stderr.puts e.message
+      $stderr.puts "export #{options&.dig(:export)} does not support this option" if cmd == "export" && e.is_a?(OptionParser::InvalidOption) && usage(cmd).include?("[#{e.args.first}")
       $stderr.puts usage(cmd)
       2
     rescue Interrupt
