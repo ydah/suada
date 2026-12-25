@@ -23,6 +23,19 @@ RSpec.describe Suada::Parser do
     end
   end
 
+  it "suggests the Markdown for common HTML tags" do
+    help = lambda do |text|
+      parse("# T\n\n#{text}")
+    rescue Suada::BuildError => e
+      e.help
+    end
+    expect(help.call('A <img src="a.png"> B')).to include("![Description](image.png)")
+    expect(help.call("<STYLE scoped>\nh1 {}\n</STYLE>")).to include("css/local.css", "theme: light")
+    expect(help.call("<v-clicks>\n\n- a\n\n</v-clicks>")).to include('{"reveal":true}')
+    expect(help.call("<i>A</i>")).to start_with("rewrite the content")
+    expect(help.call("A <!-- note -->")).to eq("put each comment on its own line")
+  end
+
   it "highlights code inside lists and quotes like a code block of its own" do
     html = parse("# T\n\n- a\n\n  ```ruby\n  puts \"<&\"\n  ```\n\n> ```nope\n> <x>\n> ```").slides.first.fragments.drop(1).map(&:html).join
     expect(html).to include(%(<pre><code class="language-ruby highlight"><span class="nb">puts</span>), "&lt;&amp;", %(<pre lang="nope"><code>&lt;x&gt;))

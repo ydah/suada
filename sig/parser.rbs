@@ -380,6 +380,7 @@ module Suada
       NO_HIGHLIGHTER: Commonmarker::plugins
       NESTED_CODE: Regexp
       RAW_HELP: String
+      TAG_HELP: Hash[String, String]
 
       @source: Source
       @path: String
@@ -398,6 +399,7 @@ module Suada
       def validate_tree: (Commonmarker::Node, Integer) -> void
       def plain_text: (Commonmarker::Node) -> String
       def comment: (String, Integer) -> (Note | settings)
+      def raw_html: (String, Integer) -> bot
       def error: (Integer, String, String, ?code: String) -> bot
     end
 

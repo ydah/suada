@@ -15,6 +15,16 @@ module Suada
       MEDIA_OPTIONS = { play: :flag, captions: :string, lang: :string, poster: :string }.freeze
       RAW_HELP = "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks; " \
                  "only <br>, <kbd>, <sub> and <sup> are allowed, without attributes"
+      TAG_HELP = {
+        "img" => "write ![Description](image.png), with a size such as {width=50%} after it",
+        "div" => 'for columns, write <!-- {"layout":"columns"} --> and put the content in ::: {slot=left} and ::: {slot=right}',
+        "center" => 'write <!-- {"layout":"center"} --> to center the slide',
+        "span" => "write [text]{mark=a} to highlight text",
+        "style" => "put the rules in css/local.css next to the deck, and set a theme such as theme: light to keep the other styles",
+        "a" => "write [text](https://example.com)",
+        "v-click" => "write +++ {carry} on its own line to show what follows in a new step",
+        "v-clicks" => 'write <!-- {"reveal":true} --> to show list items one at a time'
+      }.freeze
       NESTED_CODE = %r{<pre lang="([^"]*)"><code>(.*?)</code></pre>}m
 
       def initialize(source, options, plugins)
@@ -135,8 +145,7 @@ module Suada
           when :html_block, :html_inline
             next if child.type == :html_inline && InlineSpans::TAG.match?(child.literal)
 
-            hint = child.literal.to_s.start_with?("<!--") ? "put each comment on its own line" : RAW_HELP
-            error(line, "raw HTML is not allowed", hint, code: "SU0210")
+            raw_html(child.literal.to_s, line)
           end
         end
       end
@@ -153,14 +162,17 @@ module Suada
 
       def comment(raw, line)
         match = /\A\s*<!--(.*?)-->\s*\z/m.match(raw)
-        unless match && !match[1].include?("-->")
-          error(line, "raw HTML is not allowed", RAW_HELP, code: "SU0210")
-        end
+        raw_html(raw, line) unless match && !match[1].include?("-->")
         body = match[1]
         text = body.strip
         return PageSettings.parse(text, @path, line, @plugins.transitions) if text.start_with?("{")
 
         Note.new(body.freeze, line)
+      end
+
+      def raw_html(source, line)
+        help = source.start_with?("<!--") ? "put each comment on its own line" : TAG_HELP.fetch(source[/\A\s*<([a-z-]+)/i, 1].to_s.downcase, RAW_HELP)
+        error(line, "raw HTML is not allowed", help, code: "SU0210")
       end
 
       def error(line, message, help, **diagnostic)
