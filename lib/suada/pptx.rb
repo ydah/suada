@@ -37,15 +37,16 @@ module Suada
           zip.comment = Manifest::PRIVATE_NOTES_MARKER if notes
           parts = {} #: Hash[String, String]
           count = 0
-          each_slide(deck, path, steps, editable, width, height, mixed, pages, scale) do |slide, step, xml, png, hyperlinks|
+          each_slide(deck, path, steps, editable, width, height, mixed, pages, scale) do |slide, step, xml, images, hyperlinks|
             count += 1
             n = count
             parts["slides/slide#{n}"] = "slide"
             add(zip, "ppt/slides/slide#{n}.xml", xml)
             links = [["slideLayout", "../slideLayouts/slideLayout1.xml"]]
-            if png
-              add(zip, "ppt/media/image#{n}.png", png)
-              links << ["image", "../media/image#{n}.png"]
+            images.each_with_index do |png, i|
+              name = "image#{n}#{"-#{i + 1}" if i.positive?}.png"
+              add(zip, "ppt/media/#{name}", png)
+              links << ["image", "../media/#{name}"]
             end
             if notes
               parts["notesSlides/notesSlide#{n}"] = "notesSlide"
@@ -95,7 +96,7 @@ module Suada
         BrowserOutput.each_image(deck, path, steps:, scale:) do |slide, step, png, browser, index|
           pages << { key: slide.key, step: step.number, mode: "image", losses: ["editable text"] }
           links = {} #: links
-          yield slide, step, page("sld", picture(width, height, slide.title) + link_areas(browser, index, links, destinations)), png, links
+          yield slide, step, page("sld", picture(width, height, slide.title) + link_areas(browser, index, links, destinations)), [png], links
         end
         return
       end
@@ -108,7 +109,7 @@ module Suada
           losses = browser.evaluate(<<~JS, index) #: Array[String]
             index => {
               const slide = document.querySelectorAll(".suada-page > .suada-slide")[index];
-              const losses = ["math","table","img","svg","audio","video"].filter(selector => slide.querySelector(selector));
+              const losses = ["table","audio","video"].filter(selector => slide.querySelector(selector));
               const nodes = [slide, ...slide.querySelectorAll("*")], styles = nodes.map(node => getComputedStyle(node));
               if (styles.some(style => style.backgroundImage !== "none")) losses.push("background");
               // Boxes become rectangles, which hides the small radius of an alert but not a circle or a pill.
@@ -129,19 +130,19 @@ module Suada
           if image
             clip = { x: 0, y: index * h, width: w, height: h, scale: }
             png = browser.command("Page.captureScreenshot", format: "png", clip:, captureBeyondViewport: true).fetch("data")
-            yield slide, step, page("sld", picture(width, height, slide.title) + link_areas(browser, index, links, destinations)), png.unpack1("m0"), links
+            yield slide, step, page("sld", picture(width, height, slide.title) + link_areas(browser, index, links, destinations)), [png.unpack1("m0")], links
             previous_text = false
             next
           end
           model_slide = model.fetch(slide.key)
           source = model_slide.steps.fetch(step.number - 1)
-          background, shapes = EditablePptx.measure(browser, index, source) { |href| hyperlink(href, links, destinations, EditablePptx::LINK_COLOR) }
+          background, shapes, images = EditablePptx.measure(browser, index, source, [scale, 2].max || 2) { |href| hyperlink(href, links, destinations, EditablePptx::LINK_COLOR) }
           incoming = steps == "last" ? model_slide.steps.fetch(0) : source
           adjacent = slide.index == previous_index ? step.number == previous_number + 1 : slide.index == previous_index + 1
           transition = previous_text && adjacent && incoming.transition == "morph" ? EditablePptx::MORPH : ""
           previous_text = true
           previous_index, previous_number = slide.index, step.number
-          yield slide, step, page("sld", shapes, transition.to_s, "", background), nil, links
+          yield slide, step, page("sld", shapes, transition.to_s, "", background), images, links
         end
       end
     end

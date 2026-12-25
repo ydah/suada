@@ -15,13 +15,42 @@ module Suada
     LINK_COLOR = '<a:extLst><a:ext uri="{A12FA001-AC4F-418D-AE19-62706E023703}">' \
                  '<ahyp:hlinkClr xmlns:ahyp="http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor" val="tx"/></a:ext></a:extLst>'
 
-    def self.measure(browser, index, step, &link)
+    # Hide everything else, so that a picture has a transparent background and no text over it.
+    ALONE = "html, body { background: none !important } body :not([data-suada-picture], [data-suada-picture] *) { visibility: hidden !important } " \
+            "[data-suada-picture] { visibility: visible !important }"
+
+    def self.measure(browser, index, step, scale, &link)
       keys = step.plan.persist + step.plan.enter.map { |entry| entry.fetch(:key) }
       drawing = browser.evaluate(MEASURE, index, step.slots.keys, keys) #: drawing
       bg = %(<p:bg><p:bgPr><a:solidFill><a:srgbClr val="#{drawing.fetch("background")}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>)
       fills = drawing.fetch("fills").each_with_index.map { |box, i| fill(box, i + 2) }
-      shapes = drawing.fetch("shapes").each_with_index.map { |box, i| shape(box, i + fills.size + 2, &link) }
-      [bg, (fills + shapes).join]
+      pictures = drawing.fetch("pictures")
+      images = pictures.each_with_index.map { |box, i| picture(box, i + fills.size + 2, "rId#{i + 2}", &link) }
+      shapes = drawing.fetch("shapes").each_with_index.map { |box, i| shape(box, i + fills.size + images.size + 2, &link) }
+      [bg, (fills + images + shapes).join, capture(browser, pictures, scale)]
+    end
+
+    def self.capture(browser, pictures, scale)
+      return [] if pictures.empty?
+
+      browser.command("Emulation.setDefaultBackgroundColorOverride", color: { r: 0, g: 0, b: 0, a: 0 })
+      browser.evaluate("css => { const style = document.createElement('style'); style.id = 'suada-alone'; style.textContent = css; document.head.append(style) }", ALONE)
+      pictures.map do |box|
+        clip = { x: box.fetch("pageX"), y: box.fetch("pageY"), width: box.fetch("width"), height: box.fetch("height"), scale: }
+        browser.command("Page.captureScreenshot", format: "png", clip:, captureBeyondViewport: true).fetch("data").unpack1("m0")
+      end
+    ensure
+      browser.evaluate("() => { document.getElementById('suada-alone')?.remove(); document.querySelectorAll('[data-suada-picture]').forEach(e => e.removeAttribute('data-suada-picture')) }")
+      browser.command("Emulation.setDefaultBackgroundColorOverride")
+    end
+
+    def self.picture(box, id, image, &link)
+      href = box["href"]
+      <<~XML
+        <p:pic><p:nvPicPr><p:cNvPr id="#{id}" name="#{CGI.escapeHTML(box.fetch("name"))}" descr="#{CGI.escapeHTML(box.fetch("alt"))}">#{link.call(href) if href}</p:cNvPr><p:cNvPicPr/><p:nvPr/></p:nvPicPr>
+        <p:blipFill><a:blip r:embed="#{image}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>
+        <p:spPr>#{frame(box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height"))}</p:spPr></p:pic>
+      XML
     end
 
     def self.frame(*pixels, shape: "rect")
@@ -73,6 +102,6 @@ module Suada
         <p:txBody><a:bodyPr#{wrap} lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/><a:p>#{list}#{runs.join}</a:p></p:txBody></p:sp>
       XML
     end
-    private_class_method :shape, :frame, :fill
+    private_class_method :shape, :frame, :fill, :capture, :picture
   end
 end

@@ -160,13 +160,16 @@ RSpec.describe "Public edition distribution boundary" do
     images = Dir.glob("#{png}/*.png").map { |path| File.binread(path) }
     expect(images.size).to eq(3)
     expect(images.uniq.size).to eq(3)
-    if system("ffmpeg", "-version", out: File::NULL, err: File::NULL)
+    check_diagram = lambda do |image|
+      next unless system("ffmpeg", "-version", out: File::NULL, err: File::NULL)
+
       rgb, status = Open3.capture2("ffmpeg", "-v", "error", "-i", "pipe:0", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1",
-                                  stdin_data: images.last, binmode: true)
+                                  stdin_data: image, binmode: true)
       expect(status).to be_success
       expect(rgb).to include("\x31\xef\x75".b * 30), "missing green audience diagram"
       expect(rgb).not_to include("\xf9\x37\x16".b * 30), "found red staff diagram"
     end
+    check_diagram.call(images.last)
     expect(Suada::CLI.start(["export", "pptx", *args, "--editable", "--mixed", "-o", pptx])).to eq(0)
     Zip::File.open(pptx) do |archive|
       expect(archive.glob("ppt/slides/slide*.xml").size).to eq(3)
@@ -179,7 +182,7 @@ RSpec.describe "Public edition distribution boundary" do
       expect(archive.read("ppt/slides/slide2.xml")).to include("PublicExcerpt", "PublicDetail")
       expect(archive.read("ppt/slides/slide3.xml")).to include("PublicDiagram", "<p:pic>")
       expect(archive.glob("ppt/media/*.png").map(&:name)).to eq(["ppt/media/image3.png"])
-      expect(Digest::SHA256.hexdigest(archive.read("ppt/media/image3.png"))).to eq(Digest::SHA256.hexdigest(images.last))
+      check_diagram.call(archive.read("ppt/media/image3.png"))
     end
   end
 end

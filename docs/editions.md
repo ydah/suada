@@ -70,7 +70,7 @@ A configured project requires a public edition for publish. Suada checks the exa
 
 Bundle export stages all requested formats before installing a new directory. Its `contents.json` lists payload sizes, slide keys, final steps, declared CSS fonts and asset credits. Pass `--licenses credits.json` with a JSON object such as `{"figures/tree.svg":"CC BY 4.0, Artist, https://example.org/tree"}`. Only values for included assets are exported. A null entry means the credit still needs review. Font declarations do not establish which system font rendered or grant redistribution rights.
 
-For PDF, PNG, WebP, handout and PPTX, `--steps keyframes` keeps selected intermediate states plus the final step once in source order. Editable PowerPoint output can lose tables, math, arrows, callouts or other styling. Use `suada export pptx deck.md --edition web --editable --mixed --report losses.json -o slides.pptx` to rasterize pages flagged by the exporter. Check the result in the target application.
+For PDF, PNG, WebP, handout and PPTX, `--steps keyframes` keeps selected intermediate states plus the final step once in source order. Editable PowerPoint output can lose tables, arrows, callouts or other styling. Use `suada export pptx deck.md --edition web --editable --mixed --report losses.json -o slides.pptx` to rasterize pages flagged by the exporter. Check the result in the target application.
 
 ## Use measured timings
 

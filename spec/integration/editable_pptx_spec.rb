@@ -59,6 +59,34 @@ RSpec.describe "editable PowerPoint export" do
     end
   end
 
+  it "places images and formulas as pictures and leaves room for them in the text" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      target = File.join(dir, "edit.pptx")
+      report = File.join(dir, "report.json")
+      File.write(File.join(dir, "box.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><circle cx="40" cy="20" r="20" fill="red"/></svg>')
+      File.write(deck, "# A\n\nBefore $x^2$ after\n\n[![A dot](box.svg)](https://example.com)\n")
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} --report #{report} -o #{target}])).to eq(0)
+      expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq([])
+      slide, links, *images = Zip::File.open(target) do |zip|
+        media = %w[image1 image1-2].map { |name| zip.read("ppt/media/#{name}.png") }
+        [Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict), zip.read("ppt/slides/_rels/slide1.xml.rels"), *media]
+      end
+      formula, dot = slide.xpath("//p:pic").to_a
+      expect(dot.at_xpath(".//p:cNvPr")["descr"]).to eq("A dot")
+      expect(links).to include(%(Id="#{dot.at_xpath(".//a:hlinkClick/@r:id")}"), 'Target="https://example.com"', "image1-2.png")
+      expect(%w[cx cy].map { |side| dot.at_xpath(".//a:xfrm/a:ext")[side].to_i / 9525 }).to match([80, be_between(40, 41)])
+      expect(images.map { |png| png.byteslice(0, 4) }).to eq(["\x89PNG".b] * 2)
+      expect(images.last.byteslice(16, 10).unpack("NNCC")).to match([160, be_between(80, 82), 8, 6])
+      text = slide.at_xpath("//p:sp[contains(., 'Before')]")
+      expect(text.xpath(".//a:t").text).to match(/\ABefore \u00A0+ after\z/)
+      left, right = [formula, text].map { |shape| shape.at_xpath(".//a:off")["x"].to_i }
+      expect(left).to be > right
+    end
+  end
+
   it "keeps the signs of a comparison apart from its code" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

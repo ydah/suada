@@ -55,14 +55,18 @@ module Suada
     type marker = { "indent" => pixels, "char" => String?, "scheme" => String?, "start" => Integer? }
     type box = { "name" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "runs" => Array[run], "wrap" => bool, "marker" => marker? }
     type fill = { "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "color" => String }
-    type drawing = { "background" => String, "fills" => Array[fill], "shapes" => Array[box] }
+    type drawing = { "background" => String, "fills" => Array[fill], "shapes" => Array[box], "pictures" => Array[image] }
+    type image = { "name" => String, "href" => String?, "alt" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "pageX" => pixels, "pageY" => pixels }
+    ALONE: String
     MEASURE: String
     MORPH: String
 
     LINK_COLOR: String
-    def self.measure: (Ferrum::Page, Integer, Model::Step) { (String) -> String } -> [String, String]
+    def self.measure: (Ferrum::Page, Integer, Model::Step, Integer) { (String) -> String } -> [String, String, Array[String]]
     private
     def self.frame: (*pixels, ?shape: String) -> String
+    def self.capture: (Ferrum::Page, Array[image], Integer) -> Array[String]
+    def self.picture: (image, Integer, String) { (String) -> String } -> String
     def self.fill: (fill, Integer) -> String
     def self.shape: (box, Integer) { (String) -> String } -> String
   end
@@ -79,7 +83,7 @@ module Suada
 
     def self.write: (Deck::Rendered, String, String, ?steps: String, ?notes: bool, ?editable: bool, ?mixed: bool, ?report: String?, ?scale: Integer) -> void
     private
-    def self.each_slide: (Deck::Rendered, String, String, bool, Integer, Integer, bool, Array[settings], Integer) { (Renderer::Slide, Renderer::Step, String, String?, links) -> void } -> void
+    def self.each_slide: (Deck::Rendered, String, String, bool, Integer, Integer, bool, Array[settings], Integer) { (Renderer::Slide, Renderer::Step, String, Array[String], links) -> void } -> void
     def self.hyperlink: (String, links, Hash[String, Integer], ?String) -> String
     def self.link_areas: (Ferrum::Page, Integer, links, Hash[String, Integer]) -> String
     def self.add: (Zip::OutputStream, String, String) -> void
