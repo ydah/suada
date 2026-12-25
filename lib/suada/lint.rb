@@ -17,6 +17,7 @@ module Suada
       "reserved-area" => ["SU0814", "warning", "move the content above the reserved screen area"],
       "broken-link" => ["SU0815", "warning", "link to a slide key in this deck"],
       "visible-note" => ["SU0816", "warning", "write speaker notes in an HTML comment such as <!-- Mention the date. -->"],
+      "visible-markup" => ["SU0819", "warning", "remove the syntax of another tool"],
       "ignored-directive" => ["SU0817", "warning", 'write slide settings as JSON, such as <!-- {"layout":"center","footer":false} -->'],
       "replaced-styles" => ["SU0818", "warning", "set theme: light in the frontmatter to keep the built-in styles and add yours"]
     }.freeze

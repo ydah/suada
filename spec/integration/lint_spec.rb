@@ -173,6 +173,8 @@ RSpec.describe Suada::Lint do
       expect(marp.grep(/SU0804/)).to match([/'bg' contains Marp keywords/, /'w:200 Sales' contains Marp keywords/])
       notes = lint.call("# One\n\nNote: secret\n\n---\n\n# Two\n\n???\nsecret\n\n---\n\n# Three\n\nNotable\n\n> Note: quoted\n\n<!-- Note: hidden -->")
       expect(notes.grep(/SU0816/)).to match([/after 'Note:'/, /after '\?\?\?'/])
+      markup = lint.call(["# A {.center}\n\nText", "# [fit] B\n\nText", "# C\n\none\n\n--\n\ntwo", "# D\n\none\n\n. . .\n\ntwo", "# E\n\nUse `--` and {braces} -- here\n\n`. . .`"].join("\n\n---\n\n"))
+      expect(markup.grep(/SU0819/)).to eq(["{.center}", "[fit]", "--", ". . ."].map { |text| "SU0819 the audience can see '#{text}'" })
       settings = lint.call("<!-- _class: lead -->\n# One\n\n^ secret\n\n---\n\n<!-- .slide: data-state=\"a\" -->\n# Two\n\nText\n\n---\n\n# Three\n\nText\n\n<!-- Classes: say hello -->")
       expect(settings.grep(/SU081[67]/)).to match([/after '\^'/, /'_class' has no effect/, /'.slide' has no effect/])
       expect(lint.call(%(<!-- {"layout":"used"} -->\n# Own))).to eq(["SU0807 layout 'spare' is not used"])
