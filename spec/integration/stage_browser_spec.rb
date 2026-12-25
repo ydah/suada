@@ -169,7 +169,7 @@ RSpec.describe "rehearsal and recovery in Chrome" do
           eventually { audience.evaluate("!!document.fullscreenElement") == i.zero? }
         end
         audience.keyboard.type(:right)
-        eventually { page.evaluate("location.hash") == "#intro/@question" }
+        eventually { [page, audience].all? { |view| view.evaluate("location.hash") == "#intro/@question" } }
         page.evaluate("document.querySelector('#stage-controls > summary').click()")
         eventually { page.evaluate("document.querySelector('#stage-controls').open") }
         expect(page.at_css("#agenda").text).to include("unmeasured")
