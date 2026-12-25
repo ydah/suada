@@ -148,12 +148,6 @@ RSpec.describe "preview and presentation in Chrome" do
           fits = "document.documentElement.scrollHeight <= innerHeight && " \
                  "document.querySelector('#step-notes').getBoundingClientRect().bottom <= document.querySelector('footer').getBoundingClientRect().top"
           expect(presenter.evaluate(fits)).to be(true)
-          presenter.command("Emulation.setDeviceMetricsOverride", width: 390, height: 740, deviceScaleFactor: 1, mobile: true)
-          eventually { presenter.evaluate("innerWidth") == 390 }
-          compact = "document.querySelector('footer').offsetHeight < 100 && " \
-                    "document.querySelector('#step-notes').getBoundingClientRect().top < document.querySelector('#notes').getBoundingClientRect().top"
-          expect(presenter.evaluate(compact)).to be(true)
-          presenter.command("Emulation.clearDeviceMetricsOverride")
 
           presenter.at_css("#audience").click
           audience = nil
@@ -171,6 +165,14 @@ RSpec.describe "preview and presentation in Chrome" do
           eventually { presenter.evaluate("document.querySelector('#step-notes').hidden && !document.querySelector('#step-notes').textContent") }
           eventually { presenter.evaluate(end_label) == '"End of slides"' }
           expect(presenter.evaluate("document.querySelector('#notes strong').textContent")).to eq("Shared speaker reminder")
+
+          audience.keyboard.type(:left)
+          eventually { presenter.evaluate("document.querySelector('#step-notes li')?.textContent") == "Middle cue" }
+          presenter.command("Emulation.setDeviceMetricsOverride", width: 390, height: 740, deviceScaleFactor: 1, mobile: true)
+          eventually { presenter.evaluate("innerWidth") == 390 }
+          compact = "document.querySelector('footer').offsetHeight < 100 && " \
+                    "document.querySelector('#step-notes').getBoundingClientRect().top < document.querySelector('#notes').getBoundingClientRect().top"
+          expect(presenter.evaluate(compact)).to be(true)
         end
       ensure
         chrome.quit

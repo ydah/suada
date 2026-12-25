@@ -78,6 +78,11 @@ RSpec.describe Suada::Watcher do
       image = File.join(dir, "image.png")
       File.write(deck, "first")
       File.write(image, "one")
+      # A plain write empties the file first, and the watcher could read it at that moment.
+      replace = lambda do |file, text|
+        File.write("#{file}~", text)
+        File.rename("#{file}~", file)
+      end
       builds = Queue.new
       watch = Thread.new do
         described_class.watch(deck, interval: 0.01) do
@@ -89,9 +94,9 @@ RSpec.describe Suada::Watcher do
       begin
         Timeout.timeout(3) do
           expect(builds.pop).to eq(%w[first one])
-          File.write(deck, "second")
+          replace.call(deck, "second")
           expect(builds.pop).to eq(%w[second one])
-          File.write(image, "two")
+          replace.call(image, "two")
           observed = builds.pop
           observed = builds.pop while observed == %w[second one]
           expect(observed).to eq(%w[second two])
