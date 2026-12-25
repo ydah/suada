@@ -227,6 +227,9 @@ module Suada
     ASSETS: String
     PREVIEW_ASSETS: Array[String]
 
+    class Log < WEBrick::Log
+    end
+
     class PreviewState
       type edit = { key: String, step: Integer }
       type changes = { slides: Array[String], css: bool, manifest: bool, ?steps: Hash[String, Hash[String, Integer]], ?edited: Array[edit] }

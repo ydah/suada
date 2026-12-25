@@ -14,6 +14,17 @@ module Suada
     ASSETS = File.expand_path("assets", __dir__ || raise)
     PREVIEW_ASSETS = %w[preview.html preview.js viewer.js motion.js inspector.js lint.js].map { |name| File.join(ASSETS, name) }.freeze
 
+    # A browser that closes or reloads a window can reset its connections. WEBrick would print a stack trace for each one.
+    class Log < WEBrick::Log
+      def error(message)
+        case message
+        when Errno::ECONNRESET, Errno::ECONNABORTED then nil
+        when Errno::EINVAL then super unless "#{message}".include?("getpeername")
+        else super
+        end
+      end
+    end
+
     class PreviewState
       def initialize
         @lock = Mutex.new
@@ -104,7 +115,7 @@ module Suada
     def run_session(port, open_browser)
       begin
         @http = WEBrick::HTTPServer.new(BindAddress: @remote ? "0.0.0.0" : "127.0.0.1", Port: port, AccessLog: [],
-                                        Logger: WEBrick::Log.new($stderr, WEBrick::Log::WARN))
+                                        Logger: Log.new($stderr, WEBrick::Log::WARN))
       rescue SystemCallError => e
         raise UsageError, "cannot listen on port #{port}: #{Hint.system(e)}\nchoose another --port or omit it to use a free one"
       end

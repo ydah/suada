@@ -108,6 +108,18 @@ RSpec.describe Suada::Watcher do
   end
 end
 
+RSpec.describe Suada::Server::Log do
+  it "leaves out dropped connections and prints every other error" do
+    output = StringIO.new
+    log = described_class.new(output, WEBrick::Log::WARN)
+    log.error(Errno::ECONNRESET.new)
+    log.error(Errno::EINVAL.new("getpeername(2)"))
+    expect(output.string).to be_empty
+    [Errno::EINVAL.new("read"), RuntimeError.new("broken")].each { |error| log.error(error.tap { it.set_backtrace([]) }) }
+    expect(output.string).to include("Errno::EINVAL", "broken")
+  end
+end
+
 RSpec.describe Suada::Server::PreviewState do
   it "keeps the last good generation while notifying waiting clients of an error and recovery" do
     state = described_class.new
