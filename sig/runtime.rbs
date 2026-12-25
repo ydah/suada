@@ -28,7 +28,7 @@ module Suada
     def self.step_png: (Deck::Rendered, Renderer::Slide, Renderer::Step) -> String
     MAX_SIDE: Integer
     def self.check_scale: (Deck::Rendered, Integer) -> void
-    def self.each_image: (Deck::Rendered, String, ?steps: String, ?format: String, ?scale: Integer) { (Renderer::Slide, Renderer::Step, String, Ferrum::Page, Integer) -> void } -> void
+    def self.each_image: (Deck::Rendered, String, ?steps: String, ?format: String, ?scale: Integer, ?finish: (^(Ferrum::Page) -> void)?) { (Renderer::Slide, Renderer::Step, String, Ferrum::Page, Integer) -> void } -> void
     def self.notes_for: (Deck::Rendered, Renderer::Slide, Renderer::Step) -> String
     def self.save_file: (String) { (String) -> void } -> void
     def self.cover: (Deck::Rendered, String, String) -> bool

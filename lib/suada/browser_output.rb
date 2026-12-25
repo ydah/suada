@@ -43,7 +43,7 @@ module Suada
       raise UsageError, "--scale must be between 1 and #{largest} for this canvas" unless scale.between?(1, largest)
     end
 
-    def self.each_image(deck, path, steps: "last", format: "png", scale: 1)
+    def self.each_image(deck, path, steps: "last", format: "png", scale: 1, finish: nil)
       check_scale(deck, scale)
       with_page(deck, path, steps) do |page, width, height|
         selected_steps(deck, steps).each_with_index do |(slide, step), index|
@@ -51,6 +51,7 @@ module Suada
           image = page.command("Page.captureScreenshot", format:, clip:, captureBeyondViewport: true).fetch("data")
           yield slide, step, image.unpack1("m0") || raise("empty screenshot"), page, index
         end
+        finish&.call(page)
       end
     end
 
@@ -137,16 +138,10 @@ module Suada
 
       thumbnails = [] #: Array[String]
       frames = [] #: Array[[Renderer::Slide, Renderer::Step]]
-      each_image(deck, path, steps:) do |slide, step, bytes|
-        frames << [slide, step]
-        thumbnails << "data:image/png;base64,#{[bytes].pack("m0")}"
-      end
-      html = Emitter::Static.handout(deck, thumbnails:, frames:, notes:)
-      return Emitter::Static.save(target, html) if ext == ".html"
+      finish = lambda do |page|
+        html = Emitter::Static.handout(deck, thumbnails:, frames:, notes:)
+        next Emitter::Static.save(target, html) if ext == ".html"
 
-      browser = launch_browser(1280, 720)
-      begin
-        page = browser.create_page
         page.command("Page.setDocumentContent", frameId: page.main_frame.id, html:)
         page.evaluate("Promise.all(Array.from(document.images, img => img.decode())).then(() => true)")
         save_file(target) do |temp|
@@ -154,8 +149,11 @@ module Suada
                    generateTaggedPDF: true, generateDocumentOutline: true)
           mark_private_pdf(temp) if notes
         end
-      ensure
-        browser.quit
+      end
+      # Print with the same Chrome, because starting another takes longer than printing.
+      each_image(deck, path, steps:, finish:) do |slide, step, bytes|
+        frames << [slide, step]
+        thumbnails << "data:image/png;base64,#{[bytes].pack("m0")}"
       end
     end
 
