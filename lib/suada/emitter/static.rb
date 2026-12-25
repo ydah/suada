@@ -14,6 +14,11 @@ module Suada
                ".ttf" => "font/ttf", ".otf" => "font/otf", ".mp4" => "video/mp4", ".webm" => "video/webm",
                ".ogv" => "video/ogg", ".mp3" => "audio/mpeg", ".ogg" => "audio/ogg", ".wav" => "audio/wav", ".m4a" => "audio/mp4" }.freeze
 
+      # The meaning that slides show only through CSS: marks, line numbers and changed lines.
+      EMPHASIS = "[data-mark]{background:#ffdb71;color:#20241f}[data-mark=b]{background:#94d9cc}" \
+                 "[data-line-number]::before{content:attr(data-line-number);display:inline-block;min-width:2ch;margin-inline-end:1ch;text-align:end;opacity:.65}" \
+                 "[data-diff=add]{background:#57b97740}[data-diff=delete]{background:#dc616640}"
+
       def self.public_base(value)
         url = URI.parse(value)
         unless url.is_a?(URI::HTTP) && url.host && !url.userinfo && !url.query && !url.fragment
@@ -181,7 +186,8 @@ module Suada
           <meta name="viewport" content="width=device-width, initial-scale=1"><title>#{name} · #{title}</title>
           <style>:root{color-scheme:light dark}@media print{:root{color-scheme:light}}body{max-width:48rem;margin:auto;padding:1rem;font:1.1rem/1.5 system-ui}section>img{width:min(24rem,100%);height:auto}pre{white-space:pre-wrap}h2,h3{break-after:avoid}section{break-inside:avoid}
           table{border-collapse:collapse}th,td{padding:.25em .6em;border-bottom:1px solid #ccc}th:not([align]){text-align:start}
-          blockquote,.markdown-alert{margin:1em 0;padding-inline-start:1em;border-inline-start:.2em solid #ccc}dt,.markdown-alert-title,[aria-current]{font-weight:bold}</style>
+          blockquote,.markdown-alert{margin:1em 0;padding-inline-start:1em;border-inline-start:.2em solid #ccc}dt,.markdown-alert-title,[aria-current]{font-weight:bold}
+          #{EMPHASIS}</style>
           </head><body><main><h1>#{name} · #{title}</h1>#{body}</main></body></html>
         HTML
       end
@@ -222,6 +228,7 @@ module Suada
             #reader :is(blockquote,.markdown-alert){margin:1em 0;padding-inline-start:1em;border-inline-start:.2em solid #ccc}#reader :is(dt,.markdown-alert-title,[aria-current]){font-weight:bold}
             #reader :is(img,video){max-width:100%;height:auto}#reader img{background:white}#reader small{display:block}#reader h2 a{color:inherit;text-decoration-thickness:1px}
             #reader input{max-width:100%;font:inherit}#reader button{color:inherit}
+            #{EMPHASIS if embedded}
             @media print{#reader label,#reader output,#reader button{display:none}#reader{max-height:none;color-scheme:light}}
           </style>
           <div id="reader"#{' popover' if embedded}>#{toggle}

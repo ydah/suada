@@ -11,6 +11,7 @@ module Suada
   module Emitter
     module Static
       MARKER: String
+      EMPHASIS: String
       MIME: Hash[String, String]
       def self.reader: (Deck::Rendered, ?embedded: bool, ?base_url: String?) -> String
       def self.public_base: (String) -> String

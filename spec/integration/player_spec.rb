@@ -158,6 +158,16 @@ RSpec.describe "reading a built deck in the browser" do
     expect(@page.evaluate("document.querySelector('h1').getBoundingClientRect().left === document.querySelector('h2').getBoundingClientRect().left")).to be(true)
   end
 
+  it "keeps marks and line numbers in the reading page" do
+    path = File.join(@dir, "marks.md")
+    File.write(path, "# A\n\n[word]{mark=a}\n\n```ruby {lines}\na = 1\n```\n")
+    file = File.join(@dir, "read.html")
+    File.write(file, Suada::Emitter::Static.reader(Suada.compile(path)))
+    @page.go_to("file://#{file}")
+    expect(@page.evaluate("getComputedStyle(document.querySelector('[data-mark=a]')).backgroundColor")).to eq("rgb(255, 219, 113)")
+    expect(@page.evaluate("getComputedStyle(document.querySelector('.suada-code-line'), '::before').content")).to include("1")
+  end
+
   it "offers the overview in a single-file deck" do
     file = File.join(@dir, "talk.html")
     Suada::Emitter::Static.single_file(@deck, file)
