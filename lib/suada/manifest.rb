@@ -60,7 +60,8 @@ module Suada
     def self.note_markup(notes)
       return "" if notes.empty?
 
-      options = { render: { unsafe: false }, extension: { header_ids: nil, footnotes: false } } #: Commonmarker::options
+      options = { render: { unsafe: false, hardbreaks: true, github_pre_lang: true, escaped_char_spans: true },
+                  extension: { header_ids: nil, table: true, autolink: true, strikethrough: true, tasklist: true, shortcodes: true } } #: Commonmarker::options
       markdown = notes.map(&:text).join("\n\n")
       html = Commonmarker.parse(markdown, options: options).to_html(options: options, plugins: { syntax_highlighter: nil })
       fragment = Nokogiri::HTML5.fragment(html)

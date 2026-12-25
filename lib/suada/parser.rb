@@ -24,8 +24,9 @@ module Suada
       def notes = speaker_notes.map(&:text).join("\n\n")
     end
     CachedSlide = Data.define(:offset, :text, :slide)
+    # Commonmarker 2 and 3 have different defaults, so name every option that matters.
     EXTENSIONS = { header_ids: nil, table: true, autolink: true, strikethrough: true, footnotes: true, math_dollars: true, alerts: true, highlight: true,
-                   cjk_friendly_emphasis: true, description_lists: true }.freeze
+                   cjk_friendly_emphasis: true, description_lists: true, tasklist: true, shortcodes: true }.freeze
 
     attr_reader :plugins, :moved
 
@@ -33,7 +34,7 @@ module Suada
       @components = components
       @source = source
       @settings = settings
-      @options = { extension: EXTENSIONS, render: { hardbreaks: settings.fetch(:breaks), unsafe: false } }
+      @options = { extension: EXTENSIONS, render: { hardbreaks: settings.fetch(:breaks), unsafe: false, github_pre_lang: true, escaped_char_spans: true } }
       @plugins = plugins || Plugins.for(source.path, settings)
       unless @plugins.transitions.include?(settings.fetch(:transition))
         raise BuildError.plugin(source.path, settings.dig(:lines, :transition), "unknown transition '#{settings.fetch(:transition)}'")

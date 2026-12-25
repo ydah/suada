@@ -97,7 +97,7 @@ RSpec.describe "the documentation site" do
     expect(windows.size).to eq(titles.size)
     expect(windows.map { |window| window.at_css(".show-preview input[checked]")["name"] }.uniq.size).to eq(titles.size)
     source = File.read(File.expand_path("../../docs/components.md", __dir__))
-    markdown = Nokogiri::HTML5.fragment(Commonmarker.to_html(source, plugins: { syntax_highlighter: nil }))
+    markdown = Nokogiri::HTML5.fragment(Commonmarker.to_html(source, options: { render: { github_pre_lang: true } }, plugins: { syntax_highlighter: nil }))
     expect(windows.css("pre code").map(&:text)).to eq(markdown.css('pre[lang="markdown"] code').map(&:text))
     windows.each do |window|
       expect(window.at_css(".show-code input")["name"]).to eq(window.at_css(".show-preview input")["name"])

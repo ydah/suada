@@ -153,7 +153,7 @@ def reference_index(chapters)
 end
 
 def render_markdown(file)
-  options = { extension: { header_ids: "" } }
+  options = { render: { hardbreaks: true, github_pre_lang: true }, extension: { header_ids: "", table: true, autolink: true, strikethrough: true, tasklist: true } }
   html = Commonmarker.to_html(file.read, options:, plugins: { syntax_highlighter: nil })
   fragment = Nokogiri::HTML5.fragment(html)
   fragment.css("a[href]").each do |link|
