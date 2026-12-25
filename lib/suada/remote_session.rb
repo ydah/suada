@@ -168,7 +168,7 @@ module Suada
         state = JSON.parse(body)
         return res.status = 400 unless valid_state?(state)
 
-        publish(JSON.generate(state))
+        publish(JSON.generate(state), order: state.values_at("revision", "sender"))
       end
       res.status = 204
     rescue JSON::ParserError
@@ -176,9 +176,9 @@ module Suada
     end
 
     def valid_state?(state)
-      return false unless state.is_a?(Hash) && state.keys.sort == %w[direction key overlay sender step timer type]
+      return false unless state.is_a?(Hash) && state.keys.sort == %w[direction key overlay revision sender step timer type]
       return false unless state["type"] == "state" && state["key"].is_a?(String) && state["step"].is_a?(Integer) && state["step"].positive?
-      return false unless state["sender"].is_a?(String) && [-1, 0, 1].include?(state["direction"])
+      return false unless state["sender"].is_a?(String) && state["revision"].is_a?(Integer) && [-1, 0, 1].include?(state["direction"])
 
       timer, overlay = state.values_at("timer", "overlay")
       return false unless timer.is_a?(Hash) && timer.keys.sort == %w[elapsed sections since] && timer["elapsed"].is_a?(Numeric)
@@ -195,10 +195,11 @@ module Suada
       point.is_a?(Array) && point.size == 2 && point.all? { |n| n.is_a?(Numeric) && n.between?(0, 1) }
     end
 
-    def publish(event, ended: false)
+    def publish(event, ended: false, order: nil)
       @lock.synchronize do
-        return if @ended
+        return if @ended || (order && (@order <=> order) == 1)
 
+        @order = order
         @revision += 1
         @event, @ended = event, ended
         @changed.broadcast

@@ -65,7 +65,7 @@ RSpec.describe "remote presentation access" do
   end
 
   it "streams state to a connected viewer and replays the latest state on reconnection" do
-    payload = {type: "state", sender: "a", key: "one", step: 1, direction: 0,
+    payload = {type: "state", sender: "a", revision: 2, key: "one", step: 1, direction: 0,
                timer: {elapsed: 0, since: nil, sections: {}}, overlay: {black: true, laser: nil, strokes: []}}
     payload[:overlay][:zoom] = 2
     expect(request(@control + "state", method: "POST", body: JSON.generate(payload)).status).to eq(400)
@@ -78,6 +78,7 @@ RSpec.describe "remote presentation access" do
       expect(messages.pop).to include("ready")
       expect(request(@control + "state", method: "POST", body: JSON.generate(payload)).status).to eq(204)
       expect(messages.pop).to include('"black":true')
+      expect(request(@control + "state", method: "POST", body: JSON.generate(payload.merge(key: "late", revision: 1))).status).to eq(204)
       replay = Thread.new { request(@viewer + "events").body.call(writer) }
       begin
         expect(messages.pop).to include('"key":"one"')

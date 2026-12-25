@@ -218,7 +218,7 @@ module Suada
     def command: (String, WEBrick::HTTPRequest, WEBrick::HTTPResponse) -> void
     def valid_state?: (untyped) -> bool
     def point?: (untyped) -> bool
-    def publish: (String, ?ended: bool) -> void
+    def publish: (String, ?ended: bool, ?order: [Integer, String]?) -> void
     def stream: (::_Writer) -> void
   end
 

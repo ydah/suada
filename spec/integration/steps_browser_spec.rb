@@ -490,6 +490,35 @@ RSpec.describe "step navigation in the browser" do
     expect([@page, audience].map { |page| page.evaluate("location.hash") }).to eq(%w[#intro #intro])
   end
 
+  it "keeps both windows on the same slide when one acts while it loads the other's slide or receives an old state" do
+    # Fail the background fetch so that the audience has to load the slide on demand.
+    later = File.join(@dir, "outro.html")
+    File.rename(later, "#{later}.offline")
+    @page.go_to("#{@url}/presenter.html#intro")
+    audience = open_audience("#intro")
+    [@page, audience].each { |page| wait_for { page.evaluate("performance.getEntriesByName(location.origin + '/outro.html').length") == 1 } }
+    File.rename("#{later}.offline", later)
+    audience.evaluate(<<~JS)
+      (() => {
+        const fetchSlide = window.fetch;
+        window.fetch = async (...args) => {
+          if (args[0] === "outro.html") await new Promise(resolve => window.releaseSlide = resolve);
+          return fetchSlide(...args);
+        };
+      })()
+    JS
+    @page.keyboard.type(:end)
+    wait_for { audience.evaluate("!!window.releaseSlide") }
+    audience.keyboard.type("b")
+    wait_for { @page.evaluate("document.querySelector('#blackout').getAttribute('aria-pressed')") == "true" }
+    @page.evaluate(<<~JS)
+      new BroadcastChannel("suada-sync").postMessage({type: "state", revision: 1, sender: "old", key: "intro", step: 1, direction: 0,
+        timer: {elapsed: 0, since: null, sections: {}}, overlay: {black: false, laser: null, strokes: []}})
+    JS
+    audience.evaluate("releaseSlide(); new Promise(resolve => setTimeout(resolve, 200))")
+    expect([@page, audience].map { |page| page.evaluate("location.hash") }).to eq(%w[#outro/2 #outro/2])
+  end
+
   it "keeps the screen awake during a talk and in a fullscreen deck, and again after the tab was hidden" do
     @page.command("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)
       window.locks = [];
