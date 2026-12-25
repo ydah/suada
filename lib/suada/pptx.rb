@@ -124,7 +124,7 @@ module Suada
               const losses = ["audio","video"].filter(selector => slide.querySelector(selector));
               const nodes = [slide, ...slide.querySelectorAll("*")], styles = nodes.map(node => getComputedStyle(node));
               // Shapes cannot show these. A small radius, like that of an alert, is not worth a picture.
-              const painted = styles.some((style, i) => i > 0 && (style.boxShadow !== "none" || parseFloat(style.borderTopLeftRadius) > 8 && boxed(style)));
+              const painted = slide.querySelector("input") !== null || styles.some((style, i) => i > 0 && (style.boxShadow !== "none" || parseFloat(style.borderTopLeftRadius) > 8 && boxed(style)));
               const generated = side => nodes.some(node => generates(node, side) &&
                 !(side === "::before" && getComputedStyle(node, side).content.startsWith('"') && node.matches(".suada-code-line")));
               if (styles.some(style => style.transform !== "none")) losses.push("transform");

@@ -145,16 +145,35 @@ RSpec.describe "editable PowerPoint export" do
       File.write(deck, [
         "| From | To | Message |\n| - | - | - |\n| Kiosk | API | Order |".then { |table| "::: {use=sequence}\n#{table}\n:::" },
         "::: {use=array}\n- 12\n- 18\n:::",
-        "::: {use=shortcuts}\n| Keys | Action |\n| - | - |\n| `B` | Blackout |\n:::",
+        "::: {use=shortcuts}\n| Keys | Action |\n| - | - |\n| `B` | Blackout |\n:::\n\n::: {use=timeline}\n- **07:00** Brew\n:::",
         "::: {use=code-wall}\n```sql\nSELECT 1\n```\n\nOne query.\n:::"
       ].each_with_index.map { |body, i| "# #{i}\n\n#{body}\n" }.join("\n---\n\n"))
       expect(Suada::CLI.start(%W[export pptx --editable #{deck} --report #{report} -o #{target}])).to eq(0)
       slides = Zip::File.open(target) { |zip| (1..4).map { |n| Nokogiri::XML(zip.read("ppt/slides/slide#{n}.xml"), &:strict) } }
       texts = slides.map { |slide| slide.xpath("//p:sp[.//a:t]").map { |shape| shape.xpath(".//a:t").text.strip }.drop(1) }
-      expect(texts.first(3)).to match([contain_exactly("Kiosk", "API", "Order"), contain_exactly("0", "12", "1", "18"), contain_exactly("Keys", "Action", "B", "Blackout")])
+      expect(texts.first(3)).to match([contain_exactly("Kiosk", "API", "Order"), contain_exactly("0", "12", "1", "18"), contain_exactly("Keys", "Action", "B", "Blackout", match(/\A07:00\u00A0{1,3} Brew\z/))])
       expect(slides[1].xpath("//p:sp[starts-with(p:nvSpPr/p:cNvPr/@name, '!!')]").map { |shape| shape.xpath(".//a:t").text }).to end_with("12", "18")
       expect(slides[2].xpath("//p:graphicFrame")).to be_empty
       expect(JSON.parse(File.read(report))["pages"].map { |page| page["losses"] }).to eq([[], [], [], ["overlapping text"]])
+    end
+  end
+
+  it "writes indented code as one text box with its own lines" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      target = File.join(dir, "edit.pptx")
+      code = "def a\n  if b\n\n    puts 1\n  end\nend"
+      File.write(deck, "# A\n\n```ruby\n#{code}\n```\n\n---\n\n# B\n\n```ruby {focus=2}\n#{code}\n```\n\n---\n\n# C\n\n```\n#{code}\n```\n")
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
+      texts = Zip::File.open(target) do |zip|
+        (1..3).map do |n|
+          slide = Nokogiri::XML(zip.read("ppt/slides/slide#{n}.xml"), &:strict)
+          slide.xpath("//p:sp[.//a:latin/@typeface='Courier New']").map { |shape| shape.xpath(".//a:t | .//a:br").map { |node| node.name == "br" ? "\n" : node.text }.join }
+        end
+      end
+      expect(texts).to eq([[code]] * 3)
     end
   end
 
@@ -170,7 +189,7 @@ RSpec.describe "editable PowerPoint export" do
       File.write(deck, "<!-- {\"key\":\"a\",\"layout\":\"pair\"} -->\n```text {compare=before}\nsame\n```\n\n```text {compare=after}\nsame\n  new\n```\n")
       expect(Suada::CLI.start(%W[export pptx --editable #{deck} --report #{report} -o #{target}])).to eq(0)
       slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
-      expect(slide.xpath("//p:sp[p:txBody]").map { |shape| shape.xpath(".//a:t").map(&:text) }).to eq([["same"], ["same"], ["  new"], ["+"]])
+      expect(slide.xpath("//p:sp[p:txBody]").map { |shape| shape.xpath(".//a:t").map(&:text) }).to eq([["same"], ["same", "  new"], ["+"]])
       expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq([])
     end
   end

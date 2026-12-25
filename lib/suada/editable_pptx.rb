@@ -154,7 +154,7 @@ module Suada
         href = run["href"]
         hyperlink = link.call(href) if href
         rpr = %(<a:rPr #{props}><a:solidFill><a:srgbClr val="#{run.fetch("color")}"/></a:solidFill>#{highlight}<a:latin typeface="#{font}"/><a:ea typeface="#{font}"/><a:cs typeface="#{font}"/>#{hyperlink}</a:rPr>)
-        run.fetch("text").split("\n", -1).map { |line| "<a:r>#{rpr}<a:t>#{CGI.escapeHTML(line)}</a:t></a:r>" }.join("<a:br/>")
+        run.fetch("text").split("\n", -1).map { |line| line.empty? ? "" : "<a:r>#{rpr}<a:t>#{CGI.escapeHTML(line)}</a:t></a:r>" }.join("<a:br/>")
       end.join
     end
     private_class_method :shape, :frame, :fill, :capture, :picture, :table, :cell, :text, :spacing
