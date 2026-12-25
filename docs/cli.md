@@ -212,7 +212,7 @@ Install `rubyzip`. The default embeds each page as an image. `--editable` conver
 
 `suada export video deck.md --edition web --fps 30 --hold 1.5s -o talk.mp4`
 
-Install FFmpeg. Choose `.mp4`, `.webm` or `.gif`. The default walks through all steps without audio. Set a positive integer frame rate with `--fps` (default 30) and a positive hold in seconds with `--hold` (default 1.5). Automatic steps use their configured timing. To make a short clip, choose slides with `--slides`.
+Install FFmpeg. Choose `.mp4`, `.webm` or `.gif`. The default walks through all steps without audio. Set a positive integer frame rate with `--fps` (default 30) and a positive hold in seconds with `--hold` (default 1.5). Automatic steps use their configured timing. To make a short clip, choose slides with `--slides`. `--scale 2` doubles the width and height for sharper text and takes longer to export.
 
 `--run ID` uses a completed, matching recording in place of fixed holds. It cannot be combined with `--slides`. Only this mode accepts the following options.
 

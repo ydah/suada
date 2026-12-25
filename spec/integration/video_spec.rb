@@ -59,6 +59,8 @@ RSpec.describe Suada::VideoExport do
       expect(status).to be_success
       expect(pixels.bytesize).to eq(6 * 100 * 60 * 3)
       expect(pixels.bytes.each_slice(3).uniq.size).to eq(1)
+      expect(Suada::CLI.start(%W[export video #{path} --slides 1 --scale 2 --fps 10 --hold 0.1s -o #{target}])).to eq(0)
+      expect(File.binread(target, 10).unpack("a6vv")).to eq(["GIF89a", 640, 360])
       expect { expect(Suada::CLI.start(%W[export video #{path} --slides 2 --run #{'0' * 32} -o #{target}])).to eq(2) }.to output(/not both/).to_stderr
     end
   end

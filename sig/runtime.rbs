@@ -113,11 +113,11 @@ module Suada
     def self.visits: (Deck::Rendered, String, Integer) -> Array[Visit]
     def self.invalid_run: (String) -> bot
     CODECS: Hash[String, Array[String]]
-    def self.write: (Deck::Rendered, String, String, fps: Integer, hold: Float, ?run: String?, ?audio: String?, ?captions: String?, ?chapters: bool) -> void
+    def self.write: (Deck::Rendered, String, String, fps: Integer, hold: Float, ?run: String?, ?audio: String?, ?captions: String?, ?chapters: bool, ?scale: Integer) -> void
 
     private
 
-    def self.capture: (Deck::Rendered, String, Integer, Float, Array[Visit]?) { (String) -> untyped } -> void
+    def self.capture: (Deck::Rendered, String, Integer, Float, Array[Visit]?, ?scale: Integer) { (String) -> untyped } -> void
     def self.write_gif: (String, String, String) -> void
     def self.encode: (Array[String], String, String, Integer, String?) { (IO) -> untyped } -> void
   end

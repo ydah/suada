@@ -74,7 +74,8 @@ module Suada
       ".gif" => %w[-c:v qtrle -pix_fmt rgb24]
     }.freeze
 
-    def self.write(deck, path, out, fps:, hold:, run: nil, audio: nil, captions: nil, chapters: false)
+    def self.write(deck, path, out, fps:, hold:, run: nil, audio: nil, captions: nil, chapters: false, scale: 1)
+      BrowserOutput.check_scale(deck, scale)
       extension = File.extname(out).downcase
       codec = CODECS.fetch(extension) { raise UsageError, "video output must end in .mp4, .webm, or .gif" }
       raise UsageError, "video fps and hold must be positive" unless fps.positive? && hold.finite? && hold.positive?
@@ -104,7 +105,7 @@ module Suada
           log = File.join(dir, "ffmpeg.log")
           video = extension == ".gif" ? File.join(dir, "frames.mov") : stage_path
           encode(codec, video, log, fps, audio) do |writer|
-            capture(deck, path, fps, hold, recorded) { |frame| writer.write(frame) }
+            capture(deck, path, fps, hold, recorded, scale:) { |frame| writer.write(frame) }
           end
           write_gif(video, stage_path, log) if extension == ".gif"
         end
@@ -128,9 +129,9 @@ module Suada
       })()
     JS
 
-    def self.capture(deck, path, fps, hold, recorded)
+    def self.capture(deck, path, fps, hold, recorded, scale: 1)
       BrowserOutput.with_page(deck, path, "last") do |page, width, height|
-        page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false)
+        page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: scale, mobile: false)
         page.go_to(URI.join(page.evaluate("location.href").to_s, "index.html").to_s)
         page.evaluate(<<~JS)
           (async () => {

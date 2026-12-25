@@ -151,7 +151,7 @@ module Suada
             p.on("--steps MODE", %w[last all keyframes]) { |v| opts[:steps] = v }
           end
           p.on("--slides LIST", Array) { |v| opts[:slides] = v } if %w[pdf png webp pptx handout video].include?(kind)
-          p.on("--scale N", Integer) { |v| opts[:scale] = v } if %w[png webp pptx].include?(kind)
+          p.on("--scale N", Integer) { |v| opts[:scale] = v } if %w[png webp pptx video].include?(kind)
           if kind == "pptx"
             p.on("--editable") { opts[:editable] = true }
             p.on("--mixed") { opts[:mixed] = true }
@@ -350,7 +350,7 @@ module Suada
       when "video"
         require_relative "video_export"
         VideoExport.write(deck, path, out, fps: opts.fetch(:fps, 30), hold: opts.fetch(:hold, 1.5), run: opts[:run],
-                          audio: opts[:audio], captions: opts[:captions], chapters: !!opts[:chapters])
+                          audio: opts[:audio], captions: opts[:captions], chapters: !!opts[:chapters], scale: opts.fetch(:scale, 1))
       else
         backends = deck.plugins.hooks.fetch(:backend)
         raise UsageError, unknown("export format", kind, EXPORTS + backends.keys) unless backends.key?(kind)
