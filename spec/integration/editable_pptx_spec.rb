@@ -28,6 +28,8 @@ RSpec.describe "editable PowerPoint export" do
       expect(wrapped).to match([start_with("long words")])
       heading = slide.at_xpath("//a:p[a:r/a:t='Lists']")
       expect(heading.element_children.map { |node| node.name == "br" ? "/" : node.text }.join).to eq("Lists/and more")
+      fonts = %w[nested a].to_h { |text| [text, slide.at_xpath("//a:r[a:t='#{text}']/a:rPr/a:latin")["typeface"]] }
+      expect(fonts).to eq("nested" => "Arial", "a" => "Courier New")
       shifted = slide.xpath("//a:r[a:rPr/@baseline]").map { |run| [run.at_xpath("a:t").text, run.at_xpath("a:rPr")["baseline"].to_i] }
       expect(shifted).to eq([["2", -25_000], ["3", 30_000]])
     end
