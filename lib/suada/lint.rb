@@ -17,7 +17,8 @@ module Suada
       "reserved-area" => ["SU0814", "warning", "move the content above the reserved screen area"],
       "broken-link" => ["SU0815", "warning", "link to a slide key in this deck"],
       "visible-note" => ["SU0816", "warning", "write speaker notes in an HTML comment such as <!-- Mention the date. -->"],
-      "ignored-directive" => ["SU0817", "warning", 'write slide settings as JSON, such as <!-- {"layout":"center","footer":false} -->']
+      "ignored-directive" => ["SU0817", "warning", 'write slide settings as JSON, such as <!-- {"layout":"center","footer":false} -->'],
+      "replaced-styles" => ["SU0818", "warning", "set theme: light in the frontmatter to keep the built-in styles and add yours"]
     }.freeze
     # Marp and reveal.js read these comments as settings. Here they are speaker notes.
     DIRECTIVE = /\A(_[a-z]+|class|paginate|background(?:Color|Image)|\.(?:slide|element))\s*:/i
@@ -54,9 +55,14 @@ module Suada
       end #: Array[row]
       used = deck.slides.flat_map { |slide| slide.steps.map(&:layout) }.uniq
       root = File.join(File.dirname(File.expand_path(deck.path)), "")
-      deck.layouts.each do |layout|
-        # A deck cannot remove a layout that comes from Suada or a theme gem.
-        next if used.include?(layout.name) || !File.expand_path(layout.file).start_with?(root)
+      own, shared = deck.layouts.partition { |layout| File.expand_path(layout.file).start_with?(root) }
+      # The built-in layouts depend on the built-in styles.
+      if shared.any? { |layout| used.include?(layout.name) } && !deck.css.include?(".suada-slide")
+        rows << { "rule" => "replaced-styles", "message" => "the deck's CSS replaces the styles of the built-in layouts" }
+      end
+      # A deck cannot remove a layout that comes from Suada or a theme gem.
+      own.each do |layout|
+        next if used.include?(layout.name)
 
         rows << { "rule" => "unused-layout", "message" => "layout '#{layout.name}' is not used", "file" => layout.file }
       end

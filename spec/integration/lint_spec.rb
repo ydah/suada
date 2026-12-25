@@ -129,6 +129,25 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "explains a deck whose CSS replaced the built-in styles" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      Dir.mkdir(File.join(dir, "css"))
+      File.write(File.join(dir, "css", "local.css"), "h1 { font-size: 60px }")
+      codes = lambda do |text|
+        File.write(path, text)
+        described_class.run(Suada.compile(path), path).map(&:code)
+      end
+      expect(codes.call("# A")).to include("SU0818")
+      expect(codes.call("---\ntheme: light\n---\n# A")).not_to include("SU0818")
+      Dir.mkdir(File.join(dir, "layouts"))
+      File.write(File.join(dir, "layouts", "own.html"), '<section class="own"><h1><slot name="title" accepts="inline" arity="1"></slot></h1></section>')
+      expect(codes.call('<!-- {"layout":"own"} -->' + "\n# A")).not_to include("SU0818")
+    end
+  end
+
   it "reports cut-off formulas, squeezed images and only the deck's own unused layouts" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

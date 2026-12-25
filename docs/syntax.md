@@ -18,7 +18,7 @@ Frontmatter starts and ends with a line containing `---`. The opening delimiter 
 | `footer` | Text at the bottom left of every slide. Style it with `.suada-footer`. | Empty. |
 | `page_numbers` | `true` shows the page number at the bottom right of every slide. Style it with `.suada-page-number`. | `false`. |
 | `layouts` | An HTML file or a directory of HTML files, inside the deck or selected theme. | The `layouts/` directory next to the deck, or the built-in layout when the directory is absent. |
-| `css` | A CSS file or a directory of CSS files, inside the deck or selected theme. | The `css/` directory next to the deck, or the built-in stylesheet when the directory is absent. |
+| `css` | A CSS file or a directory of CSS files, inside the deck or selected theme. | The `css/` directory next to the deck, or the built-in stylesheet when the directory is absent. To add rules to the built-in look, also set `theme: light`. |
 | `theme` | A bundled theme (`light`, `dark`, `talk`) or the suffix of an installed `suada-theme-NAME` gem. | The built-in layout and CSS when the deck supplies none. |
 | `aspect_ratio` | `16:9`, `4:3`, `9:16`, `1:1`, or `a4`. | `16:9`. |
 | `canvas` | Explicit `WIDTHxHEIGHT` in pixels. Takes precedence over `aspect_ratio`. | The dimensions of `aspect_ratio`. |

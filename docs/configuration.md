@@ -95,6 +95,7 @@ suada export handout deck.md --edition web --steps keyframes -o selected.pdf
 | `broken-link` | `warning` | A link such as `[Details](#details)` names a slide that is not in the deck. |
 | `visible-note` | `warning` | A paragraph starts with `Note:`, `Notes:`, `???` or `^`. Other tools hide such text as speaker notes, but Suada shows it. |
 | `ignored-directive` | `warning` | A comment holds a setting for another tool, such as `<!-- _class: lead -->` or `<!-- .slide: ... -->`. Suada treats it as a speaker note. |
+| `replaced-styles` | `warning` | The deck uses a built-in layout, but its own CSS replaces the built-in styles and has no rule for `.suada-slide`. |
 
 ## Validate a project
 
