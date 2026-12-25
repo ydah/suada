@@ -144,7 +144,7 @@ module Suada
   module Frontmatter
     DEFAULTS: { aspect_ratio: String, breaks: bool, lang: String, transition: String, notes: String }
     KEYS: Array[String]
-    MARP: Hash[String, String]
+    OTHER_TOOLS: Hash[String, String]
     CANVASES: Hash[String, [Integer, Integer]]
     VALUES: Hash[Symbol, String]
     LANGUAGE_TAG: Regexp
@@ -405,6 +405,7 @@ module Suada
 
     module CodeAttributes
       OPTIONS: Hash[Symbol, Attributes::rule]
+      LINE_STEPS: Regexp
 
       def self.parse: (String, String, Integer, ?Array[String]) -> [String?, settings]
 

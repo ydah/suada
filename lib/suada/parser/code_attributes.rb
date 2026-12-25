@@ -9,17 +9,22 @@ module Suada
       OPTIONS = { title: :string, src: :string, range: :string, region: :key, dedent: :flag, cite: :string, compare: %w[before after],
                   glyphs: :flag, k: :key, from: :key, flow: :flag, wipe: :string,
                   focus: :string, lines: :flag, diff: :flag, out: %w[fade sink none], in: %w[fade rise draw none], delay: 0..5000 }.freeze
+      # Slidev writes {1|2-3} and reveal.js writes [1|2-3].
+      LINE_STEPS = /\A[^\s{}\[]*\s*[\[{]((?:all|\*|\d[\d,-]*)(?:\|(?:all|\*|\d[\d,-]*))*)[\]}]/
 
       def self.parse(raw, path, line, fences = [])
         info = raw.sub(/\A {0,3}(?:\x60{3,}|~{3,})[ \t]*/, "").strip
+        ranges = info[LINE_STEPS, 1].to_s.split("|").grep(/\d/)
+        unless ranges.empty?
+          help = "write {focus=#{ranges[0]}}"
+          help += ", then +++ {carry} on its own line and the same code with {focus=#{ranges[1]}}" if ranges[1]
+          raise BuildError.new(kind: :parse, file: path, line:, message: "line numbers need an attribute name", help:)
+        end
+
         match = /\A([^\s{}]+)?\s*(?:\{(.*)\})?\z/.match(info)
         error(path, line, "unsupported code fence options") unless match
         language, body = match.captures
         return [language, {}] unless body
-
-        if body.match?(/\A\d[\d,-]*\z/)
-          raise BuildError.new(kind: :parse, file: path, line:, message: "line numbers need an attribute name", help: "write {focus=#{body}}")
-        end
 
         allowed = OPTIONS.dup
         if language && fences.include?(language)

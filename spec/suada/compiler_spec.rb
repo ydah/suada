@@ -367,6 +367,20 @@ RSpec.describe Suada::Pipeline do
     expect { compile("---\npage_numbers: 3\n---\n# One\n") }.to raise_error(Suada::BuildError, /invalid value for 'page_numbers'/)
   end
 
+  it "reports every wrong setting in one run" do
+    expect { compile("---\nmarp: true\ntitle: T\nstyle: x\npage_numbers: 3\n---\n# One\n") }.to raise_error(Suada::BuildErrors) do |error|
+      expect(error.errors.map { |item| [item.line, item.message[/'\w+'/]] }).to eq([[2, "'marp'"], [4, "'style'"], [5, "'page_numbers'"]])
+      expect(error.errors[1].help).to include("css/local.css")
+    end
+  end
+
+  it "suggests steps for line numbers written for another tool" do
+    { "{1|2-3|all}" => ["{focus=1}", "+++ {carry}", "{focus=2-3}"], "[1|2-3]" => ["{focus=1}", "{focus=2-3}"], "{2,3}" => ["{focus=2,3}"] }.each do |lines, parts|
+      expect { compile("# One\n\n```js #{lines}\na\nb\nc\n```\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include(*parts) }
+    end
+    expect { compile("# One\n\n```js {title=\"[1|2]\" focus=1}\na\n```\n") }.not_to raise_error
+  end
+
   it "binds deck, slide, and section values as escaped text" do
     write("layouts/talk.html", <<~HTML)
       <section>

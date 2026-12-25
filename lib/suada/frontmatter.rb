@@ -10,8 +10,11 @@ module Suada
   module Frontmatter
     DEFAULTS = { aspect_ratio: "16:9", breaks: false, lang: "en", transition: "cut", notes: "legacy" }.freeze
     KEYS = %w[title author description footer page_numbers layouts css theme time aspect_ratio canvas breaks lang transition notes dispatch date syntax_version plugins trusted_html].freeze
-    MARP = {
-      "marp" => "remove this line; it only applies to Marp", "paginate" => "did you mean 'page_numbers'?", "size" => "did you mean 'aspect_ratio'?"
+    OTHER_TOOLS = {
+      "marp" => "remove this line; it only applies to Marp", "paginate" => "did you mean 'page_numbers'?", "size" => "did you mean 'aspect_ratio'?",
+      "style" => "put the rules in css/local.css next to the deck, and set a theme such as theme: light to keep the other styles",
+      "header" => "use footer; there is no setting for text at the top", "math" => "remove this line; $x^2$ and $$x^2$$ need no setting",
+      "headingDivider" => "remove this line and write --- between slides", "layout" => 'write <!-- {"layout":"center"} --> at the start of the slide'
     }.freeze
     CANVASES = {
       "16:9" => [1280, 720].freeze, "4:3" => [960, 720].freeze,
@@ -45,12 +48,13 @@ module Suada
       return settings unless mapping
 
       fail_at(source, 2, "frontmatter must be a flat mapping") unless mapping.is_a?(Psych::Nodes::Mapping)
+      errors = [] #: Array[BuildError]
       mapping.children.each_slice(2) do |key, node|
         line = (key || raise).start_line.to_i + 2
         fail_at(source, line, "expected a setting name") unless key.is_a?(Psych::Nodes::Scalar)
         name = key.value
         unless KEYS.include?(name)
-          help = MARP.fetch(name) { Hint.near(name, KEYS, "use one of: #{KEYS.join(', ')}") }
+          help = OTHER_TOOLS.fetch(name) { Hint.near(name, KEYS, "use one of: #{KEYS.join(', ')}") }
           fail_at(source, line, "unknown setting '#{name}'", help, code: "SU0102")
         end
         name = name.to_sym
@@ -58,7 +62,11 @@ module Suada
         fail_at(source, line, "expected a scalar for '#{name}'") unless node.is_a?(Psych::Nodes::Scalar) && !node.tag
         setting_lines[name] = line
         settings[name] = value_for(name, node.value, source, line)
+      rescue BuildError => e
+        errors << e
       end
+      raise BuildErrors.new(errors) unless errors.empty?
+
       if settings.fetch(:plugins, []).empty? && !Attributes::TRANSITIONS.include?(settings.fetch(:transition))
         fail_at(source, setting_lines.fetch(:transition), "invalid value for 'transition': #{settings.fetch(:transition)}",
                 "use one of: #{Attributes::TRANSITIONS.join(', ')}")
