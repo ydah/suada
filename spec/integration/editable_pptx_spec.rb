@@ -135,6 +135,29 @@ RSpec.describe "editable PowerPoint export" do
     end
   end
 
+  it "writes only the visible text of components, each where it belongs" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      target = File.join(dir, "edit.pptx")
+      report = File.join(dir, "report.json")
+      File.write(deck, [
+        "| From | To | Message |\n| - | - | - |\n| Kiosk | API | Order |".then { |table| "::: {use=sequence}\n#{table}\n:::" },
+        "::: {use=array}\n- 12\n- 18\n:::",
+        "::: {use=shortcuts}\n| Keys | Action |\n| - | - |\n| `B` | Blackout |\n:::",
+        "::: {use=code-wall}\n```sql\nSELECT 1\n```\n\nOne query.\n:::"
+      ].each_with_index.map { |body, i| "# #{i}\n\n#{body}\n" }.join("\n---\n\n"))
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} --report #{report} -o #{target}])).to eq(0)
+      slides = Zip::File.open(target) { |zip| (1..4).map { |n| Nokogiri::XML(zip.read("ppt/slides/slide#{n}.xml"), &:strict) } }
+      texts = slides.map { |slide| slide.xpath("//p:sp[.//a:t]").map { |shape| shape.xpath(".//a:t").text.strip }.drop(1) }
+      expect(texts.first(3)).to match([contain_exactly("Kiosk", "API", "Order"), contain_exactly("0", "12", "1", "18"), contain_exactly("Keys", "Action", "B", "Blackout")])
+      expect(slides[1].xpath("//p:sp[starts-with(p:nvSpPr/p:cNvPr/@name, '!!')]").map { |shape| shape.xpath(".//a:t").text }).to end_with("12", "18")
+      expect(slides[2].xpath("//p:graphicFrame")).to be_empty
+      expect(JSON.parse(File.read(report))["pages"].map { |page| page["losses"] }).to eq([[], [], [], ["overlapping text"]])
+    end
+  end
+
   it "keeps the signs of a comparison apart from its code" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

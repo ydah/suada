@@ -110,23 +110,26 @@ module Suada
             index => {
               const slide = document.querySelectorAll(".suada-page > .suada-slide")[index];
               // The measuring script turns the marked tables into PowerPoint tables. Others are drawn as text and lines.
+              const generates = (node, side) => !["none", "normal"].includes(getComputedStyle(node, side).content);
+              const boxed = style => style.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(style.borderTopWidth) > 0;
               for (const table of slide.querySelectorAll("table")) {
                 const style = getComputedStyle(table), cells = [...table.querySelectorAll("th, td")];
-                table.toggleAttribute("data-suada-table", style.display === "table" && style.borderCollapse === "collapse" && cells.length > 0 &&
+                // A cell holds only text, so a swatch or the frame of a key would be lost.
+                const drawn = [...table.querySelectorAll("*:not(svg *, math *)")].some(node => generates(node, "::before") || generates(node, "::after") ||
+                  !node.matches("thead, tbody, tr, th, td, mark") && boxed(getComputedStyle(node)));
+                table.toggleAttribute("data-suada-table", style.display === "table" && style.borderCollapse === "collapse" && cells.length > 0 && !drawn &&
                   new Set(Array.from(table.rows, row => row.cells.length)).size === 1 && !table.querySelector("table, [data-k]:not(math *)") &&
                   cells.every(cell => cell.colSpan === 1 && cell.rowSpan === 1 && getComputedStyle(cell).display === "table-cell"));
               }
               const losses = ["audio","video"].filter(selector => slide.querySelector(selector));
               const nodes = [slide, ...slide.querySelectorAll("*")], styles = nodes.map(node => getComputedStyle(node));
               // Shapes cannot show these. A small radius, like that of an alert, is not worth a picture.
-              const rounded = styles.some((style, i) => i > 0 && parseFloat(style.borderTopLeftRadius) > 8 &&
-                (style.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(style.borderTopWidth) > 0));
-              const generated = side => nodes.some(node => {
-                const content = getComputedStyle(node, side).content;
-                return !["none", "normal"].includes(content) && !(side === "::before" && content.startsWith('"') && node.matches(".suada-code-line"));
-              });
+              const painted = styles.some((style, i) => i > 0 && (style.boxShadow !== "none" || parseFloat(style.borderTopLeftRadius) > 8 && boxed(style)));
+              const generated = side => nodes.some(node => generates(node, side) &&
+                !(side === "::before" && getComputedStyle(node, side).content.startsWith('"') && node.matches(".suada-code-line")));
               if (styles.some(style => style.transform !== "none")) losses.push("transform");
-              return [losses, rounded || generated("::before") || generated("::after") || styles.some(style => style.backgroundImage !== "none")];
+              if (slide.querySelector(".suada-code-wall")) losses.push("overlapping text");
+              return [losses, painted || generated("::before") || generated("::after") || styles.some(style => style.backgroundImage !== "none")];
             }
           JS
           image = mixed && !losses.empty?
