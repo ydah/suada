@@ -154,7 +154,7 @@ suada rehearse --edition stage --route short --from parse --limit 5m
 
 Write a static viewer, slides, assets, manifest and outline to `dist/` by default. Each successful build prints the slide count and destination. Serve directory builds over HTTP.
 
-Readers can swipe between steps on a touch screen or use these keys. The viewer loads the next slide and its images in advance.
+Readers can swipe between steps on a touch screen or use these keys. The viewer loads the next slide and its images in advance. Controls that cover the slide disappear after a short time. Move the pointer, tap the screen or press Tab to show them.
 
 | Key | Action |
 | --- | --- |

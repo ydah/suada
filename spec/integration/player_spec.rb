@@ -126,6 +126,25 @@ RSpec.describe "reading a built deck in the browser" do
     expect(shown?("second")).to be(true)
   end
 
+  it "hides unused controls only where they cover the slide" do
+    opacity = -> { @page.evaluate("Number(getComputedStyle(document.querySelector('nav')).opacity)") }
+    resize = ->(width, height) { @page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false) }
+    resize.call(1280, 720)
+    wait_for { opacity.call.zero? }
+    @page.keyboard.type(:right)
+    wait_for { shown?("second") }
+    expect(opacity.call).to eq(0)
+    @page.keyboard.type(:tab)
+    wait_for { opacity.call == 1 }
+    @page.evaluate("document.activeElement.blur()")
+    wait_for { opacity.call.zero? }
+    @page.mouse.move(x: 200, y: 200)
+    wait_for { opacity.call == 1 }
+    resize.call(600, 900)
+    sleep 3
+    expect(opacity.call).to eq(1)
+  end
+
   it "offers the overview in a single-file deck" do
     file = File.join(@dir, "talk.html")
     Suada::Emitter::Static.single_file(@deck, file)
