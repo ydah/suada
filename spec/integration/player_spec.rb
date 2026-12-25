@@ -145,6 +145,19 @@ RSpec.describe "reading a built deck in the browser" do
     expect(opacity.call).to eq(1)
   end
 
+  it "follows the system color scheme in the reading page but prints in light colors" do
+    file = File.join(@dir, "read.html")
+    File.write(file, Suada::Emitter::Static.reader(@deck))
+    @page.go_to("file://#{file}")
+    background = lambda do |media|
+      @page.command("Emulation.setEmulatedMedia", media:, features: [{ name: "prefers-color-scheme", value: "dark" }])
+      @page.evaluate("getComputedStyle(document.querySelector('#reader')).backgroundColor.match(/\\d+/)[0]").to_i
+    end
+    expect(background.call("screen")).to be < 60
+    expect(background.call("print")).to eq(255)
+    expect(@page.evaluate("document.querySelector('h1').getBoundingClientRect().left === document.querySelector('h2').getBoundingClientRect().left")).to be(true)
+  end
+
   it "offers the overview in a single-file deck" do
     file = File.join(@dir, "talk.html")
     Suada::Emitter::Static.single_file(@deck, file)
