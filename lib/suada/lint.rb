@@ -16,8 +16,11 @@ module Suada
       "heavy-motion" => ["SU0808", "warning", "split up the animated text"],
       "reserved-area" => ["SU0814", "warning", "move the content above the reserved screen area"],
       "broken-link" => ["SU0815", "warning", "link to a slide key in this deck"],
-      "visible-note" => ["SU0816", "warning", "write speaker notes in an HTML comment such as <!-- Mention the date. -->"]
+      "visible-note" => ["SU0816", "warning", "write speaker notes in an HTML comment such as <!-- Mention the date. -->"],
+      "ignored-directive" => ["SU0817", "warning", 'write slide settings as JSON, such as <!-- {"layout":"center","footer":false} -->']
     }.freeze
+    # Marp and reveal.js read these comments as settings. Here they are speaker notes.
+    DIRECTIVE = /\A(_[a-z]+|class|paginate|background(?:Color|Image)|\.(?:slide|element))\s*:/i
 
     def self.run(deck, path, projection: nil, measurements: nil)
       plugin_rules = deck.plugins.hooks.fetch(:lint).keys
@@ -56,6 +59,14 @@ module Suada
         next if used.include?(layout.name) || !File.expand_path(layout.file).start_with?(root)
 
         rows << { "rule" => "unused-layout", "message" => "layout '#{layout.name}' is not used", "file" => layout.file }
+      end
+      deck.slides.each do |slide|
+        slide.speaker_notes.each do |note|
+          next unless (name = note.text[DIRECTIVE, 1])
+
+          rows << { "rule" => "ignored-directive", "message" => "'#{name}' has no effect and becomes a speaker note", "line" => note.line,
+                    "key" => slide.key, "slide" => slide.number, "step" => note.step }
+        end
       end
       CompilationContext.broken_links(deck) do |error|
         slide = deck.slides.find { |item| item.key == error.slide_key } || raise

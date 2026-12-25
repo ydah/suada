@@ -3,6 +3,7 @@ module Suada
     type row = { "rule" => String, "message" => String, ?"file" => String, ?"line" => Integer?,
                  ?"status" => String, ?"help" => String, ?"slide" => Integer, ?"key" => String, ?"step" => Integer }
     RULES: Hash[String, [String, String, String]]
+    DIRECTIVE: Regexp
     def self.run: (Deck::Rendered, String, ?projection: Preflight::projection?, ?measurements: Array[row]?) -> Array[BuildError]
     private def self.compare_modes: (Ferrum::Page, Array[row]) -> void
     private def self.configuration: (String, ?Array[String]) -> Hash[String, String]

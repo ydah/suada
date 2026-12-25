@@ -93,7 +93,8 @@ suada export handout deck.md --edition web --steps keyframes -o selected.pdf
 | `heavy-motion` | `warning` | A step contains more than 500 motion glyphs. |
 | `reserved-area` | `warning` | Content overlaps a reserved screen area. |
 | `broken-link` | `warning` | A link such as `[Details](#details)` names a slide that is not in the deck. |
-| `visible-note` | `warning` | A paragraph starts with `Note:`, `Notes:` or `???`. Other tools hide such text as speaker notes, but Suada shows it. |
+| `visible-note` | `warning` | A paragraph starts with `Note:`, `Notes:`, `???` or `^`. Other tools hide such text as speaker notes, but Suada shows it. |
+| `ignored-directive` | `warning` | A comment holds a setting for another tool, such as `<!-- _class: lead -->` or `<!-- .slide: ... -->`. Suada treats it as a speaker note. |
 
 ## Validate a project
 
