@@ -148,6 +148,12 @@ RSpec.describe "preview and presentation in Chrome" do
           fits = "document.documentElement.scrollHeight <= innerHeight && " \
                  "document.querySelector('#step-notes').getBoundingClientRect().bottom <= document.querySelector('footer').getBoundingClientRect().top"
           expect(presenter.evaluate(fits)).to be(true)
+          presenter.command("Emulation.setDeviceMetricsOverride", width: 390, height: 740, deviceScaleFactor: 1, mobile: true)
+          eventually { presenter.evaluate("innerWidth") == 390 }
+          compact = "document.querySelector('footer').offsetHeight < 100 && " \
+                    "document.querySelector('#step-notes').getBoundingClientRect().top < document.querySelector('#notes').getBoundingClientRect().top"
+          expect(presenter.evaluate(compact)).to be(true)
+          presenter.command("Emulation.clearDeviceMetricsOverride")
 
           presenter.at_css("#audience").click
           audience = nil
