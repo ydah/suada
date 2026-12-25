@@ -19,29 +19,45 @@ module Suada
     ALONE = "html, body { background: none !important } body :not([data-suada-picture], [data-suada-picture] *) { visibility: hidden !important } " \
             "[data-suada-picture] { visibility: visible !important }"
 
-    def self.measure(browser, index, step, scale, &link)
+    # Hide what the file contains as text, tables and pictures. The rest becomes the background, where it does not get in the way of editing.
+    REST = "[data-suada-measured], [data-suada-measured] * { -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; text-shadow: none !important } " \
+           "[data-suada-measured] :not(.suada-code-line)::before, [data-suada-measured] ::after { -webkit-text-fill-color: currentcolor !important } " \
+           "[data-suada-measured] ::marker { color: transparent !important } [data-suada-measured] mark { background: none !important } " \
+           "[data-suada-measured] :is(.suada-mark, [data-suada-table], [data-suada-table] *, [data-suada-picture]) { visibility: hidden !important }"
+
+    def self.measure(browser, index, step, scale, decorated, &link)
       keys = step.plan.persist + step.plan.enter.map { |entry| entry.fetch(:key) }
       drawing = browser.evaluate(MEASURE, index, step.slots.keys, keys) #: drawing
-      bg = %(<p:bg><p:bgPr><a:solidFill><a:srgbClr val="#{drawing.fetch("background")}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>)
-      fills = drawing.fetch("fills").each_with_index.map { |box, i| fill(box, i + 2) }
+      rest = [drawing.fetch("page")].select { decorated }
+      paint = decorated ? %(<a:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>) : %(<a:solidFill><a:srgbClr val="#{drawing.fetch("background")}"/></a:solidFill>)
+      bg = "<p:bg><p:bgPr>#{paint}<a:effectLst/></p:bgPr></p:bg>"
+      fills = drawing.fetch("fills").reject { decorated }.each_with_index.map { |box, i| fill(box, i + 2) }
       tables = drawing.fetch("tables").each_with_index.map { |box, i| table(box, i + fills.size + 2, &link) }
       pictures = drawing.fetch("pictures")
-      images = pictures.each_with_index.map { |box, i| picture(box, i + fills.size + tables.size + 2, "rId#{i + 2}", &link) }
+      images = pictures.each_with_index.map { |box, i| picture(box, i + fills.size + tables.size + 2, "rId#{i + rest.size + 2}", &link) }
       shapes = drawing.fetch("shapes").each_with_index.map { |box, i| shape(box, i + fills.size + tables.size + images.size + 2, &link) }
-      [bg, (fills + tables + images + shapes).join, capture(browser, pictures, scale)]
+      media = capture(browser, REST, rest, scale) + capture(browser, ALONE, pictures, scale)
+      [bg, (fills + tables + images + shapes).join, media] #: [String, String, Array[String]]
+    ensure
+      browser.evaluate(<<~JS)
+        () => {
+          for (const slide of document.querySelectorAll("[data-suada-measured]")) slide.removeAttribute("data-suada-measured");
+          for (const picture of document.querySelectorAll("[data-suada-picture]")) picture.removeAttribute("data-suada-picture");
+        }
+      JS
     end
 
-    def self.capture(browser, pictures, scale)
-      return [] if pictures.empty?
+    def self.capture(browser, css, areas, scale)
+      return [] if areas.empty?
 
       browser.command("Emulation.setDefaultBackgroundColorOverride", color: { r: 0, g: 0, b: 0, a: 0 })
-      browser.evaluate("css => { const style = document.createElement('style'); style.id = 'suada-alone'; style.textContent = css; document.head.append(style) }", ALONE)
-      pictures.map do |box|
+      browser.evaluate("css => { const style = document.createElement('style'); style.id = 'suada-hide'; style.textContent = css; document.head.append(style) }", css)
+      areas.map do |box|
         clip = { x: box.fetch("pageX"), y: box.fetch("pageY"), width: box.fetch("width"), height: box.fetch("height"), scale: }
         browser.command("Page.captureScreenshot", format: "png", clip:, captureBeyondViewport: true).fetch("data").unpack1("m0")
       end
     ensure
-      browser.evaluate("() => { document.getElementById('suada-alone')?.remove(); document.querySelectorAll('[data-suada-picture]').forEach(e => e.removeAttribute('data-suada-picture')) }")
+      browser.evaluate("() => { document.getElementById('suada-hide')?.remove() }")
       browser.command("Emulation.setDefaultBackgroundColorOverride")
     end
 
@@ -110,7 +126,8 @@ module Suada
       if marker
         margin = (marker.fetch("indent") * 9525).round
         char = marker["char"]
-        bullet = char ? %(<a:buFont typeface="Arial"/><a:buChar char="#{char}"/>) : %(<a:buAutoNum type="#{marker["scheme"]}" startAt="#{marker["start"]}"/>)
+        bullet = %(<a:buClr><a:srgbClr val="#{marker.fetch("color")}"/></a:buClr>)
+        bullet << (char ? %(<a:buFont typeface="Arial"/><a:buChar char="#{char}"/>) : %(<a:buAutoNum type="#{marker["scheme"]}" startAt="#{marker["start"]}"/>))
         list = %( marL="#{margin}" indent="-#{margin}")
       end
       wrap = ' wrap="none"' unless box.fetch("wrap")

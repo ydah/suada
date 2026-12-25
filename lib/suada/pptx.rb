@@ -106,7 +106,7 @@ module Suada
         previous_text = false
         previous_index = previous_number = -1
         BrowserOutput.selected_steps(deck, steps).each_with_index do |(slide, step), index|
-          losses = browser.evaluate(<<~JS, index) #: Array[String]
+          losses, decorated = browser.evaluate(<<~JS, index) #: [Array[String], bool]
             index => {
               const slide = document.querySelectorAll(".suada-page > .suada-slide")[index];
               // The measuring script turns the marked tables into PowerPoint tables. Others are drawn as text and lines.
@@ -116,19 +116,17 @@ module Suada
                   new Set(Array.from(table.rows, row => row.cells.length)).size === 1 && !table.querySelector("table, [data-k]:not(math *)") &&
                   cells.every(cell => cell.colSpan === 1 && cell.rowSpan === 1 && getComputedStyle(cell).display === "table-cell"));
               }
-              const losses = ["table:not([data-suada-table])","audio","video"].filter(selector => slide.querySelector(selector)).map(name => name.split(":")[0]);
+              const losses = ["audio","video"].filter(selector => slide.querySelector(selector));
               const nodes = [slide, ...slide.querySelectorAll("*")], styles = nodes.map(node => getComputedStyle(node));
-              if (styles.some(style => style.backgroundImage !== "none")) losses.push("background");
-              // Boxes become rectangles, which hides the small radius of an alert but not a circle or a pill.
-              if (styles.some((style, i) => i > 0 && parseFloat(style.borderTopLeftRadius) > 8 &&
-                (style.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(style.borderTopWidth) > 0))) losses.push("rounded corners");
+              // Shapes cannot show these. A small radius, like that of an alert, is not worth a picture.
+              const rounded = styles.some((style, i) => i > 0 && parseFloat(style.borderTopLeftRadius) > 8 &&
+                (style.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(style.borderTopWidth) > 0));
               const generated = side => nodes.some(node => {
                 const content = getComputedStyle(node, side).content;
                 return !["none", "normal"].includes(content) && !(side === "::before" && content.startsWith('"') && node.matches(".suada-code-line"));
               });
-              if (generated("::before") || generated("::after")) losses.push("generated content");
               if (styles.some(style => style.transform !== "none")) losses.push("transform");
-              return losses;
+              return [losses, rounded || generated("::before") || generated("::after") || styles.some(style => style.backgroundImage !== "none")];
             }
           JS
           image = mixed && !losses.empty?
@@ -143,7 +141,7 @@ module Suada
           end
           model_slide = model.fetch(slide.key)
           source = model_slide.steps.fetch(step.number - 1)
-          background, shapes, images = EditablePptx.measure(browser, index, source, [scale, 2].max || 2) { |href| hyperlink(href, links, destinations, EditablePptx::LINK_COLOR) }
+          background, shapes, images = EditablePptx.measure(browser, index, source, [scale, 2].max || 2, decorated) { |href| hyperlink(href, links, destinations, EditablePptx::LINK_COLOR) }
           incoming = steps == "last" ? model_slide.steps.fetch(0) : source
           adjacent = slide.index == previous_index ? step.number == previous_number + 1 : slide.index == previous_index + 1
           transition = previous_text && adjacent && incoming.transition == "morph" ? EditablePptx::MORPH : ""

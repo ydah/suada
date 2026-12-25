@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "suada/cli"
+require "open3"
 require "tmpdir"
 require "zip"
 
@@ -24,6 +25,8 @@ RSpec.describe "editable PowerPoint export" do
         [shape.xpath(".//a:t").map(&:text).join, bullet && (bullet["char"] || [bullet["type"], bullet["startAt"]])]
       end
       expect(markers).to include("Listsand more" => nil, "Internal" => nil, "1" => nil, "one bold" => "•", "nested" => "◦", "nine" => %w[arabicPeriod 9], "ten" => %w[arabicPeriod 10])
+      colors = slide.xpath("//p:sp[.//a:buClr]").flat_map { |shape| shape.xpath(".//a:buClr/a:srgbClr/@val | .//a:r[1]/a:rPr/a:solidFill/a:srgbClr/@val").map(&:value) }
+      expect(colors.uniq.size).to eq(1)
       wrapped = slide.xpath("//p:sp[p:txBody/a:bodyPr[not(@wrap)]]").map { |shape| shape.xpath(".//a:t").text.strip }
       expect(wrapped).to match([start_with("long words")])
       heading = slide.at_xpath("//a:p[a:r/a:t='Lists']")
@@ -173,9 +176,17 @@ RSpec.describe "editable PowerPoint export" do
       ids = slide.xpath("//p:cNvPr").map { |node| node["id"] }
       expect(ids.uniq).to eq(ids)
       expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq([])
-      File.write(File.join(dir, "css", "own.css"), "blockquote { background: #ddeeff; border-radius: 50% }")
+      File.write(File.join(dir, "css", "own.css"), "blockquote { background: #ddeeff; border-radius: 50% } h1 { color: red }")
       expect(Suada::CLI.start(%W[export pptx --editable #{deck} --report #{report} -o #{target}])).to eq(0)
-      expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq(["rounded corners"])
+      expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq([])
+      xml, image = Zip::File.open(target) { |zip| [zip.read("ppt/slides/slide1.xml"), zip.read("ppt/media/image1.png")] }
+      expect(xml).to include('<p:bgPr><a:blipFill><a:blip r:embed="rId2"/>', "<a:t>Quote</a:t>")
+      expect(xml).not_to include('name="Fill')
+      next unless system("ffmpeg", "-version", out: File::NULL, err: File::NULL)
+
+      pixels, = Open3.capture2("ffmpeg", "-v", "error", "-i", "pipe:0", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1", stdin_data: image, binmode: true)
+      expect(pixels).to include("\xDD\xEE\xFF".b * 50)
+      expect(pixels).not_to include("\xFF\x00\x00".b * 3), "the text is also in the background"
     end
   end
 

@@ -52,24 +52,26 @@ module Suada
     type run = { "text" => String, "font" => String, "size" => Integer, "color" => String,
                  "bold" => bool, "italic" => bool, "underline" => bool, "strike" => bool, "highlight" => String?, "href" => String? }
     type pixels = Integer | Float
-    type marker = { "indent" => pixels, "char" => String?, "scheme" => String?, "start" => Integer? }
+    type marker = { "color" => String, "indent" => pixels, "char" => String?, "scheme" => String?, "start" => Integer? }
     type box = { "name" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "runs" => Array[run], "wrap" => bool, "leading" => pixels?, "marker" => marker? }
     type fill = { "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "color" => String }
-    type drawing = { "background" => String, "fills" => Array[fill], "tables" => Array[table], "shapes" => Array[box], "pictures" => Array[image] }
+    type area = { "pageX" => pixels, "pageY" => pixels, "width" => pixels, "height" => pixels }
+    type drawing = { "page" => area, "background" => String, "fills" => Array[fill], "tables" => Array[table], "shapes" => Array[box], "pictures" => Array[image] }
     type image = { "name" => String, "href" => String?, "alt" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "pageX" => pixels, "pageY" => pixels }
     type border = { "width" => pixels, "color" => String }
     type cell = { "runs" => Array[run], "leading" => pixels?, "size" => Integer, "fill" => String?, "borders" => Array[border?], "align" => String, "anchor" => String, "padding" => Array[pixels] }
     type row = { "height" => pixels, "cells" => Array[cell] }
     type table = { "x" => pixels, "y" => pixels, "columns" => Array[pixels], "rows" => Array[row] }
     ALONE: String
+    REST: String
     MEASURE: String
     MORPH: String
 
     LINK_COLOR: String
-    def self.measure: (Ferrum::Page, Integer, Model::Step, Integer) { (String) -> String } -> [String, String, Array[String]]
+    def self.measure: (Ferrum::Page, Integer, Model::Step, Integer, bool) { (String) -> String } -> [String, String, Array[String]]
     private
     def self.frame: (*pixels, ?shape: String) -> String
-    def self.capture: (Ferrum::Page, Array[image], Integer) -> Array[String]
+    def self.capture: (Ferrum::Page, String, Array[area] | Array[image], Integer) -> Array[String]
     def self.table: (table, Integer) { (String) -> String } -> String
     def self.cell: (cell) { (String) -> String } -> String
     def self.spacing: (box | cell) -> String?

@@ -98,7 +98,7 @@ RSpec.describe "Sharing and static export" do
     end
   end
 
-  it "keeps pages as pictures when editable text would lose arrows or callouts" do
+  it "keeps boxes, line numbers, arrows and callouts next to editable text" do
     skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
     Dir.mktmpdir do |dir|
       slides = ["Text with ==marks== and [more]{mark=a}\n\n> Quote\n\n- Item", "> [!NOTE]\n> Box", "```ruby {lines}\nx = 1\n```",
@@ -106,8 +106,14 @@ RSpec.describe "Sharing and static export" do
       File.write("#{dir}/deck.md", slides.map { |body| "# A\n\n#{body}\n" }.join("\n---\n\n"))
       expect(Suada::CLI.start(%W[export pptx #{dir}/deck.md --editable --mixed --report #{dir}/loss.json -o #{dir}/a.pptx])).to eq(0)
       pages = JSON.parse(File.read("#{dir}/loss.json"))["pages"]
-      expect(pages.map { |page| page["losses"] }).to eq([[], [], [], ["generated content"], ["generated content"]])
-      expect(pages.map { |page| page["mode"] }).to eq(%w[editable editable editable image image])
+      expect(pages.map { |page| page["losses"] }).to eq([[]] * 5)
+      expect(pages.map { |page| page["mode"] }).to eq(["editable"] * 5)
+      require "zip"
+      Zip::File.open("#{dir}/a.pptx") do |zip|
+        backgrounds = (1..5).map { |n| zip.read("ppt/slides/slide#{n}.xml")[%r{<p:bgPr><a:(\w+)}, 1] }
+        expect(backgrounds).to eq(%w[solidFill solidFill solidFill blipFill blipFill])
+        expect(zip.read("ppt/slides/slide4.xml")).to include("<a:t>One</a:t>")
+      end
     end
   end
 
@@ -115,9 +121,11 @@ RSpec.describe "Sharing and static export" do
     skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
     require "zip"
     Dir.mktmpdir do |dir|
-      File.write("#{dir}/deck.md", "# One\n\n---\n\n# Two\n\n::: {use=pipeline}\n- a\n- b\n:::\n\n---\n\n# Three\n")
+      FileUtils.mkdir_p("#{dir}/css")
+      File.write("#{dir}/css/own.css", "blockquote { transform: rotate(2deg) }")
+      File.write("#{dir}/deck.md", "# One\n\n---\n\n# Two\n\n> Tilted\n\n---\n\n# Three\n")
       expect(Suada::CLI.start(%W[export pptx #{dir}/deck.md --editable --mixed --report #{dir}/loss.json -o #{dir}/a.pptx])).to eq(0)
-      expect(JSON.parse(File.read("#{dir}/loss.json"))["pages"][1]).to include("key" => "two", "losses" => ["generated content"])
+      expect(JSON.parse(File.read("#{dir}/loss.json"))["pages"][1]).to include("key" => "two", "losses" => ["transform"])
       Zip::File.open("#{dir}/a.pptx") do |zip|
         expect(zip.read("ppt/slides/slide1.xml")).to include("One")
         expect(zip.read("ppt/slides/slide2.xml")).to include("<p:pic>")
