@@ -87,6 +87,24 @@ RSpec.describe "editable PowerPoint export" do
     end
   end
 
+  it "keeps the line height of text with several lines" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      target = File.join(dir, "edit.pptx")
+      File.write(deck, "# A\n\n#{"word " * 80}\n\nshort\n")
+      Dir.mkdir(File.join(dir, "css"))
+      File.write(File.join(dir, "css", "own.css"), "p { margin: 0; font: 20px/60px Arial }")
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
+      slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
+      long, short = slide.xpath("//p:sp[p:txBody]").to_a.last(2)
+      expect([long, short].map { |shape| shape.at_xpath(".//a:lnSpc/a:spcPts/@val")&.value }).to eq(["4500", nil])
+      top, single = [long, short].map { |shape| shape.at_xpath(".//a:off")["y"].to_i / 9525.0 }
+      expect((single - top) % 60).to be_within(2).of((60 - 23) / 2.0)
+    end
+  end
+
   it "keeps the signs of a comparison apart from its code" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

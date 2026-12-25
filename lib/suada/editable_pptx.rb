@@ -81,8 +81,10 @@ module Suada
         margin = (marker.fetch("indent") * 9525).round
         char = marker["char"]
         bullet = char ? %(<a:buFont typeface="Arial"/><a:buChar char="#{char}"/>) : %(<a:buAutoNum type="#{marker["scheme"]}" startAt="#{marker["start"]}"/>)
-        list = %(<a:pPr marL="#{margin}" indent="-#{margin}">#{bullet}</a:pPr>)
+        list = %( marL="#{margin}" indent="-#{margin}")
       end
+      leading = box["leading"]
+      spacing = %(<a:lnSpc><a:spcPts val="#{(leading * 75).round}"/></a:lnSpc>) if leading
       wrap = ' wrap="none"' unless box.fetch("wrap")
       runs = box.fetch("runs").map do |run|
         props = %(sz="#{run.fetch("size").clamp(100, 400_000)}" b="#{run.fetch("bold") ? 1 : 0}" i="#{run.fetch("italic") ? 1 : 0}")
@@ -99,7 +101,7 @@ module Suada
       <<~XML
         <p:sp><p:nvSpPr><p:cNvPr id="#{id}" name="#{CGI.escapeHTML(box.fetch("name"))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
         <p:spPr>#{frame(box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height"))}<a:noFill/></p:spPr>
-        <p:txBody><a:bodyPr#{wrap} lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/><a:p>#{list}#{runs.join}</a:p></p:txBody></p:sp>
+        <p:txBody><a:bodyPr#{wrap} lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/><a:p><a:pPr#{list}>#{spacing}#{bullet}</a:pPr>#{runs.join}</a:p></p:txBody></p:sp>
       XML
     end
     private_class_method :shape, :frame, :fill, :capture, :picture

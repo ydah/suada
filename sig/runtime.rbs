@@ -53,7 +53,7 @@ module Suada
                  "bold" => bool, "italic" => bool, "underline" => bool, "strike" => bool, "highlight" => String?, "href" => String? }
     type pixels = Integer | Float
     type marker = { "indent" => pixels, "char" => String?, "scheme" => String?, "start" => Integer? }
-    type box = { "name" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "runs" => Array[run], "wrap" => bool, "marker" => marker? }
+    type box = { "name" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "runs" => Array[run], "wrap" => bool, "leading" => pixels?, "marker" => marker? }
     type fill = { "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "color" => String }
     type drawing = { "background" => String, "fills" => Array[fill], "shapes" => Array[box], "pictures" => Array[image] }
     type image = { "name" => String, "href" => String?, "alt" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "pageX" => pixels, "pageY" => pixels }
