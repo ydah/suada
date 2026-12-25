@@ -105,6 +105,33 @@ RSpec.describe "editable PowerPoint export" do
     end
   end
 
+  it "writes ordinary tables as PowerPoint tables" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      target = File.join(dir, "edit.pptx")
+      report = File.join(dir, "report.json")
+      File.write(deck, "# A\n\n| a | b |\n| - | -: |\n| **c** and [d](https://example.com) | |\n\nAfter\n")
+      Dir.mkdir(File.join(dir, "css"))
+      File.write(File.join(dir, "css", "own.css"), <<~CSS)
+        table { border-collapse: collapse } td { width: 200px; height: 50px; padding: 4px 8px; background: #ddeeff }
+        th { border-bottom: 2px solid #445566 }
+      CSS
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} --report #{report} -o #{target}])).to eq(0)
+      slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
+      rows = slide.xpath("//p:graphicFrame//a:tr").map { |row| row.xpath("a:tc").to_a }
+      expect(rows.map { |row| row.map { |cell| cell.xpath(".//a:t").text } }).to eq([%w[a b], ["c and d", ""]])
+      expect(rows.map { |row| row.last.at_xpath(".//a:pPr")["algn"] }).to eq(%w[r r])
+      expect(rows.map { |row| row.first.xpath("a:tcPr/*[@w]").map { |line| [line.name, line["w"].to_i / 9525] } }).to eq([[["lnB", 2]], [["lnT", 2]]])
+      expect(rows.last.first.at_xpath("a:tcPr/a:solidFill/a:srgbClr")["val"]).to eq("DDEEFF")
+      expect(rows.last.first.at_xpath("a:tcPr")["marL"].to_i).to eq(8 * 9525)
+      expect(rows.last.first.at_xpath(".//a:hlinkClick")).not_to be_nil
+      expect(slide.xpath("//p:sp").map { |shape| shape.xpath(".//a:t").text }).to eq(%w[A After])
+      expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq([])
+    end
+  end
+
   it "keeps the signs of a comparison apart from its code" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 
@@ -128,27 +155,27 @@ RSpec.describe "editable PowerPoint export" do
     Dir.mktmpdir do |dir|
       deck = File.join(dir, "deck.md")
       target = File.join(dir, "edit.pptx")
-      File.write(deck, "# A\n\n> Quote\n\n| a | b |\n| - | - |\n| c | d |\n")
+      File.write(deck, "# A\n\n> Quote\n")
       Dir.mkdir(File.join(dir, "css"))
       File.write(File.join(dir, "css", "own.css"), <<~CSS)
-        blockquote { margin: 0; background: #ddeeff; border-left: 4px solid #112233 }
-        table { border-collapse: collapse } th { border-bottom: 2px solid #445566 } td { border-bottom: 1px solid #778899 }
+        h1 { border-bottom: 2px solid #445566 }
+        blockquote { margin: 0; background: #ddeeff; border-left: 4px solid #112233; border-bottom: 1px solid #778899 }
       CSS
       report = File.join(dir, "report.json")
       expect(Suada::CLI.start(%W[export pptx --editable #{deck} --report #{report} -o #{target}])).to eq(0)
       slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
       fills = slide.xpath("//p:sp[not(p:txBody)]")
-      expect(fills.map { |shape| shape.at_xpath(".//a:srgbClr")["val"] }).to eq(%w[DDEEFF 112233 445566])
-      expect(fills[1].at_xpath(".//a:ext")["cx"].to_i).to eq(4 * 9525)
+      expect(fills.map { |shape| shape.at_xpath(".//a:srgbClr")["val"] }).to eq(%w[445566 DDEEFF 112233])
+      expect(fills[2].at_xpath(".//a:ext")["cx"].to_i).to eq(4 * 9525)
       expect(slide.xpath("//p:sp").first(3)).to eq(fills.to_a)
       line = slide.at_xpath("//p:cxnSp[following-sibling::p:sp[p:txBody]]")
       expect([line.at_xpath(".//a:ln")["w"], line.at_xpath(".//a:ext")["cy"], line.at_xpath(".//a:srgbClr")["val"]]).to eq(%w[9525 0 778899])
       ids = slide.xpath("//p:cNvPr").map { |node| node["id"] }
       expect(ids.uniq).to eq(ids)
-      expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq(["table"])
+      expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq([])
       File.write(File.join(dir, "css", "own.css"), "blockquote { background: #ddeeff; border-radius: 50% }")
       expect(Suada::CLI.start(%W[export pptx --editable #{deck} --report #{report} -o #{target}])).to eq(0)
-      expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq(["table", "rounded corners"])
+      expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq(["rounded corners"])
     end
   end
 

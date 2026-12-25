@@ -115,9 +115,9 @@ RSpec.describe "Sharing and static export" do
     skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
     require "zip"
     Dir.mktmpdir do |dir|
-      File.write("#{dir}/deck.md", "# One\n\n---\n\n# Two\n\n| x | y |\n|---|---|\n| a | b |\n\n---\n\n# Three\n")
+      File.write("#{dir}/deck.md", "# One\n\n---\n\n# Two\n\n::: {use=pipeline}\n- a\n- b\n:::\n\n---\n\n# Three\n")
       expect(Suada::CLI.start(%W[export pptx #{dir}/deck.md --editable --mixed --report #{dir}/loss.json -o #{dir}/a.pptx])).to eq(0)
-      expect(JSON.parse(File.read("#{dir}/loss.json"))["pages"][1]).to include("key" => "two", "losses" => ["table"])
+      expect(JSON.parse(File.read("#{dir}/loss.json"))["pages"][1]).to include("key" => "two", "losses" => ["generated content"])
       Zip::File.open("#{dir}/a.pptx") do |zip|
         expect(zip.read("ppt/slides/slide1.xml")).to include("One")
         expect(zip.read("ppt/slides/slide2.xml")).to include("<p:pic>")

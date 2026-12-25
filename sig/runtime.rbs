@@ -55,8 +55,12 @@ module Suada
     type marker = { "indent" => pixels, "char" => String?, "scheme" => String?, "start" => Integer? }
     type box = { "name" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "runs" => Array[run], "wrap" => bool, "leading" => pixels?, "marker" => marker? }
     type fill = { "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "color" => String }
-    type drawing = { "background" => String, "fills" => Array[fill], "shapes" => Array[box], "pictures" => Array[image] }
+    type drawing = { "background" => String, "fills" => Array[fill], "tables" => Array[table], "shapes" => Array[box], "pictures" => Array[image] }
     type image = { "name" => String, "href" => String?, "alt" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "pageX" => pixels, "pageY" => pixels }
+    type border = { "width" => pixels, "color" => String }
+    type cell = { "runs" => Array[run], "leading" => pixels?, "size" => Integer, "fill" => String?, "borders" => Array[border?], "align" => String, "anchor" => String, "padding" => Array[pixels] }
+    type row = { "height" => pixels, "cells" => Array[cell] }
+    type table = { "x" => pixels, "y" => pixels, "columns" => Array[pixels], "rows" => Array[row] }
     ALONE: String
     MEASURE: String
     MORPH: String
@@ -66,6 +70,10 @@ module Suada
     private
     def self.frame: (*pixels, ?shape: String) -> String
     def self.capture: (Ferrum::Page, Array[image], Integer) -> Array[String]
+    def self.table: (table, Integer) { (String) -> String } -> String
+    def self.cell: (cell) { (String) -> String } -> String
+    def self.spacing: (box | cell) -> String?
+    def self.text: (Array[run]) { (String) -> String } -> String
     def self.picture: (image, Integer, String) { (String) -> String } -> String
     def self.fill: (fill, Integer) -> String
     def self.shape: (box, Integer) { (String) -> String } -> String

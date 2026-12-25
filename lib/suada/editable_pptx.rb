@@ -24,10 +24,11 @@ module Suada
       drawing = browser.evaluate(MEASURE, index, step.slots.keys, keys) #: drawing
       bg = %(<p:bg><p:bgPr><a:solidFill><a:srgbClr val="#{drawing.fetch("background")}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>)
       fills = drawing.fetch("fills").each_with_index.map { |box, i| fill(box, i + 2) }
+      tables = drawing.fetch("tables").each_with_index.map { |box, i| table(box, i + fills.size + 2, &link) }
       pictures = drawing.fetch("pictures")
-      images = pictures.each_with_index.map { |box, i| picture(box, i + fills.size + 2, "rId#{i + 2}", &link) }
-      shapes = drawing.fetch("shapes").each_with_index.map { |box, i| shape(box, i + fills.size + images.size + 2, &link) }
-      [bg, (fills + images + shapes).join, capture(browser, pictures, scale)]
+      images = pictures.each_with_index.map { |box, i| picture(box, i + fills.size + tables.size + 2, "rId#{i + 2}", &link) }
+      shapes = drawing.fetch("shapes").each_with_index.map { |box, i| shape(box, i + fills.size + tables.size + images.size + 2, &link) }
+      [bg, (fills + tables + images + shapes).join, capture(browser, pictures, scale)]
     end
 
     def self.capture(browser, pictures, scale)
@@ -42,6 +43,35 @@ module Suada
     ensure
       browser.evaluate("() => { document.getElementById('suada-alone')?.remove(); document.querySelectorAll('[data-suada-picture]').forEach(e => e.removeAttribute('data-suada-picture')) }")
       browser.command("Emulation.setDefaultBackgroundColorOverride")
+    end
+
+    def self.table(box, id, &link)
+      columns = box.fetch("columns").map { |px| (px * 9525).round }
+      heights = box.fetch("rows").map { |row| (row.fetch("height") * 9525).round }
+      rows = box.fetch("rows").zip(heights).map { |row, height| %(<a:tr h="#{height}">#{row.fetch("cells").map { |entry| cell(entry, &link) }.join}</a:tr>) }
+      <<~XML
+        <p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="#{id}" name="Table #{id - 1}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>
+        <p:xfrm><a:off x="#{(box.fetch("x") * 9525).round}" y="#{(box.fetch("y") * 9525).round}"/><a:ext cx="#{columns.sum}" cy="#{heights.sum}"/></p:xfrm>
+        <a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/>
+        <a:tblGrid>#{columns.map { |width| %(<a:gridCol w="#{width}"/>) }.join}</a:tblGrid>#{rows.join}</a:tbl></a:graphicData></a:graphic></p:graphicFrame>
+      XML
+    end
+
+    def self.cell(entry, &link)
+      margins = %w[marT marR marB marL].zip(entry.fetch("padding")).map { |name, px| %(#{name}="#{((px || 0) * 9525).round}") }.join(" ")
+      borders = entry.fetch("borders")
+      # The schema wants this order.
+      lines = { "L" => 3, "R" => 1, "T" => 0, "B" => 2 }.filter_map do |side, index|
+        border = borders[index]
+        next unless border
+
+        %(<a:ln#{side} w="#{(border.fetch("width") * 9525).round}"><a:solidFill><a:srgbClr val="#{border.fetch("color")}"/></a:solidFill></a:ln#{side}>)
+      end
+      fill = entry["fill"]
+      <<~XML
+        <a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:pPr algn="#{entry.fetch("align")}">#{spacing(entry)}</a:pPr>#{text(entry.fetch("runs"), &link)}<a:endParaRPr sz="#{entry.fetch("size").clamp(100, 400_000)}"/></a:p></a:txBody>
+        <a:tcPr #{margins} anchor="#{entry.fetch("anchor")}">#{lines.join}#{fill ? %(<a:solidFill><a:srgbClr val="#{fill}"/></a:solidFill>) : "<a:noFill/>"}</a:tcPr></a:tc>
+      XML
     end
 
     def self.picture(box, id, image, &link)
@@ -83,10 +113,21 @@ module Suada
         bullet = char ? %(<a:buFont typeface="Arial"/><a:buChar char="#{char}"/>) : %(<a:buAutoNum type="#{marker["scheme"]}" startAt="#{marker["start"]}"/>)
         list = %( marL="#{margin}" indent="-#{margin}")
       end
-      leading = box["leading"]
-      spacing = %(<a:lnSpc><a:spcPts val="#{(leading * 75).round}"/></a:lnSpc>) if leading
       wrap = ' wrap="none"' unless box.fetch("wrap")
-      runs = box.fetch("runs").map do |run|
+      <<~XML
+        <p:sp><p:nvSpPr><p:cNvPr id="#{id}" name="#{CGI.escapeHTML(box.fetch("name"))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
+        <p:spPr>#{frame(box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height"))}<a:noFill/></p:spPr>
+        <p:txBody><a:bodyPr#{wrap} lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/><a:p><a:pPr#{list}>#{spacing(box)}#{bullet}</a:pPr>#{text(box.fetch("runs"), &link)}</a:p></p:txBody></p:sp>
+      XML
+    end
+
+    def self.spacing(box)
+      leading = box["leading"]
+      %(<a:lnSpc><a:spcPts val="#{(leading * 75).round}"/></a:lnSpc>) if leading
+    end
+
+    def self.text(runs, &link)
+      runs.map do |run|
         props = %(sz="#{run.fetch("size").clamp(100, 400_000)}" b="#{run.fetch("bold") ? 1 : 0}" i="#{run.fetch("italic") ? 1 : 0}")
         props << ' u="sng"' if run.fetch("underline")
         props << ' strike="sngStrike"' if run.fetch("strike")
@@ -97,13 +138,8 @@ module Suada
         hyperlink = link.call(href) if href
         rpr = %(<a:rPr #{props}><a:solidFill><a:srgbClr val="#{run.fetch("color")}"/></a:solidFill>#{highlight}<a:latin typeface="#{font}"/><a:ea typeface="#{font}"/><a:cs typeface="#{font}"/>#{hyperlink}</a:rPr>)
         run.fetch("text").split("\n", -1).map { |line| "<a:r>#{rpr}<a:t>#{CGI.escapeHTML(line)}</a:t></a:r>" }.join("<a:br/>")
-      end
-      <<~XML
-        <p:sp><p:nvSpPr><p:cNvPr id="#{id}" name="#{CGI.escapeHTML(box.fetch("name"))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
-        <p:spPr>#{frame(box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height"))}<a:noFill/></p:spPr>
-        <p:txBody><a:bodyPr#{wrap} lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/><a:p><a:pPr#{list}>#{spacing}#{bullet}</a:pPr>#{runs.join}</a:p></p:txBody></p:sp>
-      XML
+      end.join
     end
-    private_class_method :shape, :frame, :fill, :capture, :picture
+    private_class_method :shape, :frame, :fill, :capture, :picture, :table, :cell, :text, :spacing
   end
 end

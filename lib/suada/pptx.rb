@@ -109,7 +109,14 @@ module Suada
           losses = browser.evaluate(<<~JS, index) #: Array[String]
             index => {
               const slide = document.querySelectorAll(".suada-page > .suada-slide")[index];
-              const losses = ["table","audio","video"].filter(selector => slide.querySelector(selector));
+              // The measuring script turns the marked tables into PowerPoint tables. Others are drawn as text and lines.
+              for (const table of slide.querySelectorAll("table")) {
+                const style = getComputedStyle(table), cells = [...table.querySelectorAll("th, td")];
+                table.toggleAttribute("data-suada-table", style.display === "table" && style.borderCollapse === "collapse" && cells.length > 0 &&
+                  new Set(Array.from(table.rows, row => row.cells.length)).size === 1 && !table.querySelector("table, [data-k]:not(math *)") &&
+                  cells.every(cell => cell.colSpan === 1 && cell.rowSpan === 1 && getComputedStyle(cell).display === "table-cell"));
+              }
+              const losses = ["table:not([data-suada-table])","audio","video"].filter(selector => slide.querySelector(selector)).map(name => name.split(":")[0]);
               const nodes = [slide, ...slide.querySelectorAll("*")], styles = nodes.map(node => getComputedStyle(node));
               if (styles.some(style => style.backgroundImage !== "none")) losses.push("background");
               // Boxes become rectangles, which hides the small radius of an alert but not a circle or a pill.
