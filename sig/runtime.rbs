@@ -62,7 +62,7 @@ module Suada
     LINK_COLOR: String
     def self.measure: (Ferrum::Page, Integer, Model::Step) { (String) -> String } -> [String, String]
     private
-    def self.frame: (box | fill) -> String
+    def self.frame: (*pixels, ?shape: String) -> String
     def self.fill: (fill, Integer) -> String
     def self.shape: (box, Integer) { (String) -> String } -> String
   end

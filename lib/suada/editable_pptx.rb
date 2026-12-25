@@ -24,15 +24,25 @@ module Suada
       [bg, (fills + shapes).join]
     end
 
-    def self.frame(box)
-      x, y, width, height = [box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height")].map { |px| (px * 9525).round }
-      %(<a:xfrm><a:off x="#{x}" y="#{y}"/><a:ext cx="#{width}" cy="#{height}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>)
+    def self.frame(*pixels, shape: "rect")
+      x, y, width, height = pixels.map { |px| (px * 9525).round }
+      %(<a:xfrm><a:off x="#{x}" y="#{y}"/><a:ext cx="#{width}" cy="#{height}"/></a:xfrm><a:prstGeom prst="#{shape}"><a:avLst/></a:prstGeom>)
     end
 
     def self.fill(box, id)
+      x, y, width, height, color = box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height"), box.fetch("color")
+      size = width < height ? width : height
+      # macOS Quick Look leaves out rectangles this thin, but it draws lines.
+      if size < 2
+        line = width < height ? frame(x + (size / 2.0), y, 0, height, shape: "line") : frame(x, y + (size / 2.0), width, 0, shape: "line")
+        return <<~XML
+          <p:cxnSp><p:nvCxnSpPr><p:cNvPr id="#{id}" name="Line #{id - 1}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr>
+          <p:spPr>#{line}<a:ln w="#{(size * 9525).round}"><a:solidFill><a:srgbClr val="#{color}"/></a:solidFill></a:ln></p:spPr></p:cxnSp>
+        XML
+      end
       <<~XML
         <p:sp><p:nvSpPr><p:cNvPr id="#{id}" name="Fill #{id - 1}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>
-        <p:spPr>#{frame(box)}<a:solidFill><a:srgbClr val="#{box.fetch("color")}"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>
+        <p:spPr>#{frame(x, y, width, height)}<a:solidFill><a:srgbClr val="#{color}"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>
       XML
     end
 
@@ -59,7 +69,7 @@ module Suada
       end
       <<~XML
         <p:sp><p:nvSpPr><p:cNvPr id="#{id}" name="#{CGI.escapeHTML(box.fetch("name"))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
-        <p:spPr>#{frame(box)}<a:noFill/></p:spPr>
+        <p:spPr>#{frame(box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height"))}<a:noFill/></p:spPr>
         <p:txBody><a:bodyPr#{wrap} lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/><a:p>#{list}#{runs.join}</a:p></p:txBody></p:sp>
       XML
     end

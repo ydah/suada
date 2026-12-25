@@ -69,7 +69,7 @@ RSpec.describe "editable PowerPoint export" do
       Dir.mkdir(File.join(dir, "css"))
       File.write(File.join(dir, "css", "own.css"), <<~CSS)
         blockquote { margin: 0; background: #ddeeff; border-left: 4px solid #112233 }
-        table { border-collapse: collapse } td { border-bottom: 2px solid #445566 }
+        table { border-collapse: collapse } th { border-bottom: 2px solid #445566 } td { border-bottom: 1px solid #778899 }
       CSS
       report = File.join(dir, "report.json")
       expect(Suada::CLI.start(%W[export pptx --editable #{deck} --report #{report} -o #{target}])).to eq(0)
@@ -78,7 +78,9 @@ RSpec.describe "editable PowerPoint export" do
       expect(fills.map { |shape| shape.at_xpath(".//a:srgbClr")["val"] }).to eq(%w[DDEEFF 112233 445566])
       expect(fills[1].at_xpath(".//a:ext")["cx"].to_i).to eq(4 * 9525)
       expect(slide.xpath("//p:sp").first(3)).to eq(fills.to_a)
-      ids = slide.xpath("//p:sp//p:cNvPr").map { |node| node["id"] }
+      line = slide.at_xpath("//p:cxnSp[following-sibling::p:sp[p:txBody]]")
+      expect([line.at_xpath(".//a:ln")["w"], line.at_xpath(".//a:ext")["cy"], line.at_xpath(".//a:srgbClr")["val"]]).to eq(%w[9525 0 778899])
+      ids = slide.xpath("//p:cNvPr").map { |node| node["id"] }
       expect(ids.uniq).to eq(ids)
       expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq(["table"])
       File.write(File.join(dir, "css", "own.css"), "blockquote { background: #ddeeff; border-radius: 50% }")
