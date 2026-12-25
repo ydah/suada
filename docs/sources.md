@@ -141,4 +141,4 @@ The file `en.md.suada-translation.lock` stores digests of titles, visible text a
 
 ## Rename a slide across editions
 
-Open the root deck in an editor connected to `suada lsp`. Rename an explicit slide key to preview coordinated edits to chapter links, edition settings, replacement manuscripts and local CSS selectors, including edition-specific stylesheets. The server uses open documents in preference to disk copies. Clients that support versioned edits can reject stale changes. Suada refuses a conflicting key, including one inferred from another chapter's heading.
+Open the root deck in an editor connected to `suada lsp`. Rename a slide key to preview coordinated edits to chapter links, edition settings, replacement manuscripts and local CSS selectors, including edition-specific stylesheets. The server uses open documents in preference to disk copies. Clients that support versioned edits can reject stale changes. Suada refuses a conflicting key, including one inferred from another chapter's heading. If the slide has no `key`, the rename adds one to its settings.

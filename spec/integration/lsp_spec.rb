@@ -269,6 +269,30 @@ RSpec.describe "suada lsp" do
     expect(File.read(config)).to include("intro, parse")
   end
 
+  it "adds a key when a rename starts from a slide without one" do
+    apply = lambda do |text, edits|
+      starts = text.lines.each_with_object([0]) { |line, sum| sum << (sum.last + line.length) }
+      edits.map { |edit| [*edit["range"].values_at("start", "end").map { |at| starts[at["line"]] + at["character"] }, edit["newText"]] }
+           .sort.reverse.reduce(text) { |result, (from, to, value)| result[0...from] + value + result[to..] }
+    end
+    chapter = File.join(@dir, "part.md")
+    File.write(chapter, "<!-- {\n  \"layout\": \"center\"\n} -->\n# 付録\n\n[Back](#slide-2)\n")
+    File.write(File.join(@dir, "suada.yml"), "chapters: [part.md]\n")
+    text = "# Intro\n\n[a](#slide-2) [b](#slide-3) [c](#demo) [d](#demo-2)\n\n---\n\n# 計画\n\n---\n\n<!-- {} -->\n# 詳細\n\n---\n\n# Demo\n\n---\n\n# Demo\n"
+    open_document(@uri, "#{text}\n[e](#slide-6)\n")
+    receive
+    plan = request("textDocument/rename", point(2, 7).merge(newName: "plan")).fetch("changes")
+    expect(apply.call(text, plan.fetch(@uri))).to include("[a](#plan) [b](#slide-3)", "---\n\n<!-- {\"key\":\"plan\"} -->\n# 計画\n")
+    expect(apply.call(File.read(chapter), plan.fetch(Suada::LSP.uri(chapter)))).to include("[Back](#plan)")
+    detail = request("textDocument/rename", point(2, 21).merge(newName: "detail")).fetch("changes")
+    expect(apply.call(text, detail.fetch(@uri))).to include("<!-- {\"key\":\"detail\"} -->\n# 詳細")
+    appendix = request("textDocument/rename", point(21, 7).merge(newName: "more")).fetch("changes")
+    expect(apply.call(File.read(chapter), appendix.fetch(Suada::LSP.uri(chapter)))).to start_with("<!-- {\"key\":\"more\",\n  \"layout\": \"center\"\n} -->")
+    send_message("textDocument/rename", point(2, 35).merge(newName: "first"), id: 1)
+    expect(receive.dig("error", "message")).to match(/same heading would get the key 'demo'/)
+    expect(request("textDocument/rename", point(2, 46).merge(newName: "second")).fetch("changes").fetch(@uri).size).to eq(2)
+  end
+
   it "uses document versions for a rename spanning unsaved edition settings" do
     request("initialize", { capabilities: { workspace: { workspaceEdit: { documentChanges: true } } } })
     open_document(@uri, "<!-- {\"key\":\"intro\"} -->\n# Intro\n")

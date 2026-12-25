@@ -216,6 +216,26 @@ module Suada
       nil
     end
 
+    # Finds where to write the key of a slide that takes its key from its heading or number.
+    def new_key(deck, name, new_name)
+      slide, file = deck.inferred_slide(name) || raise
+      source = document_for(file)
+      settings = slide.settings[:line]
+      at = source.offset({ "line" => (settings || slide.line) - 1, "character" => 0 })
+      text = %(<!-- {"key":"#{new_name}"} -->\n)
+      if settings
+        at = (source.text.index("{", at) || raise) + 1
+        text = %("key":"#{new_name}"#{',' unless source.text[at..].to_s.lstrip.start_with?('}')})
+      end
+      unsaved = @documents.values.to_h { |d| [d.path, d.text] }.merge(file => source.text.dup.insert(at, text))
+      edited = Deck.new(deck.uri, unsaved.fetch(deck.path, deck.text), 0)
+      edited.compile({}, unsaved)
+      unless edited.slide_keys == deck.slide_keys.map { |key| key == name ? new_name : key }
+        raise ArgumentError, "another slide with the same heading would get the key '#{name}'; add a key to that slide first"
+      end
+      [source, at, text]
+    end
+
     def navigation(doc, point, method, new_name)
       decks = owners(doc)
       decks << doc if doc.is_a?(Deck)
@@ -247,7 +267,8 @@ module Suada
         definitions.sort_by! { |t, loc| [loc[:uri] == doc.uri ? 0 : 1, t.start <= token.start ? 0 : 1, (t.start - token.start).abs] }
         return definitions.map { |_, loc| loc }
       end
-      return if definitions.empty?
+      owner = decks.find { |deck| deck.inferred_slide(token.name) } if definitions.empty? && token.kind == :slide
+      return if definitions.empty? && !owner
       raise ArgumentError, "invalid explicit key" unless new_name.is_a?(String) && Attributes::KEY.match?(new_name)
       occupied = token.kind == :slide && decks.any? { |deck| deck.uses_slide_key?(new_name) }
       occupied ||= docs.any? { |source| source.tokens.any? { |t| t.definition && t.kind == token.kind && t.name == new_name } }
@@ -256,6 +277,10 @@ module Suada
       end
       changes = {} #: Hash[String, Array[object]]
       locations.each { |_, loc| (changes[loc[:uri]] ||= []) << { range: loc[:range], newText: new_name } }
+      if owner
+        source, at, text = new_key(owner, token.name, new_name)
+        (changes[source.uri] ||= []) << { range: source.range(at, at), newText: text }
+      end
       return { changes: } unless @versioned_edits
 
       edits = changes.map do |uri, ranges|

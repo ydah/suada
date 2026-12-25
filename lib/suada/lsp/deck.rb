@@ -82,6 +82,14 @@ module Suada
         @session.parsed_deck&.slides.to_a.any? { |slide| slide.key == name }
       end
 
+      def slide_keys = @session.parsed_deck&.slides.to_a.map(&:key)
+
+      def inferred_slide(name)
+        parsed = @session.parsed_deck
+        slide = parsed&.slides&.find { |item| item.key == name && !item.settings[:key] }
+        [slide, parsed.files.fetch(name, path)] if parsed && slide
+      end
+
       def source_locations(doc, point, reverse)
         root = File.dirname(path)
         line = point.fetch("line") + 1

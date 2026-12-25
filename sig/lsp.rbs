@@ -26,6 +26,7 @@ module Suada
     private def actions: (String, params) -> Array[object]
     private def neighboring_deck: (Document) -> Deck?
     private def owners: (Document) -> Array[Deck]
+    private def new_key: (Deck, String, String) -> [Document, Integer, String]
     private def navigation: (Document, params, String, String?) -> (object | Array[object])?
 
     class Document
@@ -66,6 +67,8 @@ module Suada
       @step_names: Hash[String, Hash[String, Integer]]
       private def load_edition_files: (String, Hash[String, String]) -> void
       def uses_slide_key?: (String) -> bool
+      def slide_keys: () -> Array[String]
+      def inferred_slide: (String) -> [Parser::Slide, String]?
       def compile: (?Hash[String, String], ?Hash[String, String]) -> void
       def depends_on?: (String) -> bool
       def references: () -> Array[String]
