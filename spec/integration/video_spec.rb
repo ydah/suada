@@ -24,6 +24,24 @@ RSpec.describe Suada::VideoExport do
     end
   end
 
+  it "captures a still slide once but keeps capturing a slide that moves" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      Dir.mkdir(File.join(dir, "css"))
+      File.write(File.join(dir, "css/move.css"), "@keyframes spin { to { rotate: 1turn } } .suada-mark { animation: spin 1s infinite linear }")
+      images = ["# Still\n", "# [Moving]{mark=a}\n"].map do |text|
+        File.write(path, "---\ntheme: light\n---\n#{text}")
+        frames = []
+        described_class.send(:capture, Suada.compile(path), path, 10, 0.5, nil) { |frame| frames << frame }
+        expect(frames.size).to eq(5)
+        frames.map(&:object_id).uniq.size
+      end
+      expect(images).to eq([1, 5])
+    end
+  end
+
   it "uses the automatic delay for the preceding step" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     skip "install ffmpeg for video tests" unless system("ffmpeg", "-version", out: File::NULL, err: File::NULL)

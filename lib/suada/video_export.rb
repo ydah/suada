@@ -108,6 +108,20 @@ module Suada
       end
     end
 
+    # Waits for fonts and images, then tells whether later frames of the step would look the same.
+    # ponytail: misses an animated image in a CSS background, which would stay on its first frame
+    STILL = <<~JS
+      (async () => {
+        const root = document.querySelector("#stage .suada-host").shadowRoot;
+        const images = [...root.querySelectorAll("img")];
+        await document.fonts.ready;
+        await Promise.all(images.map(image => image.decode().catch(() => {})));
+        const running = [...document.getAnimations(), ...root.getAnimations()].some(animation => animation.playState === "running");
+        return !running && !root.querySelector("video, animate, animateTransform, animateMotion, set") &&
+          !images.some(image => /\\.(gif|webp|svg)$/i.test(image.src));
+      })()
+    JS
+
     def self.capture(deck, path, fps, hold, recorded)
       BrowserOutput.with_page(deck, path, "last") do |page, width, height|
         page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false)
@@ -149,10 +163,16 @@ module Suada
             duration = page.evaluate("window.suadaTimeline.show(#{index}, #{step.number}, #{direction})").to_f
             delay = slide.steps[step.number]&.auto
             length = delay ? [delay, duration].max : duration + (hold * 1000)
+            image = nil #: String?
+            still = false
             (length / period).ceil.times do |frame|
-              time = [frame * period, duration].min
-              page.evaluate("window.suadaTimeline.seek(#{time})")
-              yield page.screenshot(format: :png, encoding: :binary)
+              unless still
+                time = [frame * period, duration].min
+                page.evaluate("window.suadaTimeline.seek(#{time})")
+                still = time == duration && page.evaluate(STILL) == true
+                image = page.screenshot(format: :png, encoding: :binary)
+              end
+              yield(image || raise)
             end
           end
         end

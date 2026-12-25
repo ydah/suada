@@ -100,6 +100,7 @@ module Suada
     def timestamp: (Integer) -> String
   end
   module VideoExport
+    STILL: String
     class Visit < Data
       attr_reader index: Integer
       attr_reader step: Integer
