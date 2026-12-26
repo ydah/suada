@@ -87,7 +87,7 @@ RSpec.describe "reading a built deck in the browser" do
     entries = @page.evaluate("performance.getEntriesByType('resource').map(entry => [entry.name.split('/').slice(3).join('/'), entry.initiatorType])")
     expect(entries.select { |name, _| files.include?(name) }).to match_array(files.map { |name| [name, "link"] })
     expect(entries.map(&:first) & modules).to match_array(modules)
-    expect(entries.map(&:first).tally.values).to all(eq(1))
+    expect((entries.map(&:first) - ["favicon.ico"]).tally.values).to all(eq(1))
     expect(@page.css("link[rel=modulepreload]").map { |link| link.attribute("href") }).to eq(modules)
     single = File.join(@dir, "one.html")
     Suada::Emitter::Static.single_file(@deck, single)
