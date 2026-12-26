@@ -142,6 +142,14 @@ RSpec.describe "reading a built deck in the browser" do
     expect(@page.at_css("#reader output").text).to eq("1 ステップ")
   end
 
+  it "tells a screen reader the title of the slide that comes on screen" do
+    @page.keyboard.type(:right)
+    wait_for { @page.evaluate("document.querySelector('#slide-title').textContent") == "Second" }
+    status = @page.command("Accessibility.getFullAXTree").fetch("nodes").select { |node| node.dig("role", "value") == "status" }
+    expect(status.map { |node| node.fetch("properties").find { |item| item["name"] == "live" }&.dig("value", "value") }).to eq(%w[polite polite])
+    expect(@page.evaluate("document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight")).to be(true)
+  end
+
   it "hides unused controls only where they cover the slide" do
     opacity = -> { @page.evaluate("Number(getComputedStyle(document.querySelector('nav')).opacity)") }
     resize = ->(width, height) { @page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false) }
