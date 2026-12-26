@@ -79,6 +79,12 @@ module Suada
         "Presentation ended." => "発表を終了しました。"
       }.freeze
 
+      JAPANESE_TIMEKEEPER = {
+        "en" => "ja", "Timekeeper" => "時計係", "Time remaining" => "残り時間", "Connecting" => "接続しています", "No limit" => "制限なし",
+        "Running" => "進行中", "Paused" => "停止中", "Wrap up" => "まとめてください", "Hold" => "そのまま待ってください", "Clear cue" => "合図を消す",
+        "No cue" => "合図なし", "Disconnected" => "切断。再接続しています", "Cue could not be sent" => "合図を送れませんでした"
+      }.freeze
+
       def self.labels(deck, japanese = JAPANESE)
         deck.settings.fetch(:lang, "en").match?(/\Aja(-|\z)/i) ? japanese : japanese.to_h { |text, _| [text, text] }
       end

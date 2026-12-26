@@ -18,7 +18,7 @@ async function refresh() {
     const seconds = Math.floor(Math.abs(state.remainingMs) / 1000);
     document.querySelector("output").textContent = state.remainingMs == null ? "No limit" :
       (state.remainingMs < 0 ? "−" : "") + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2,"0");
-    status.textContent = (state.running ? "Running" : "Paused") + " · " + (state.cue || "No cue");
+    status.textContent = (state.running ? "Running" : "Paused") + " · " + ({wrap: "Wrap up", hold: "Hold"}[state.cue] || "No cue");
   } catch { status.textContent = "Disconnected"; }
 }
 for (const button of document.querySelectorAll("button")) button.onclick = async () => {

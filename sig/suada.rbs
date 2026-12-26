@@ -17,6 +17,7 @@ module Suada
       def self.public_base: (String) -> String
       JAPANESE: Hash[String, String]
       JAPANESE_STAGE: Hash[String, String]
+      JAPANESE_TIMEKEEPER: Hash[String, String]
       def self.labels: (Deck::Rendered, ?Hash[String, String]) -> Hash[String, String]
       def self.translate: (String, Deck::Rendered, ?Hash[String, String]) -> String
       def self.index: (Deck::Rendered, ?base_url: String?, ?cover: bool, ?reader: bool) -> String

@@ -48,7 +48,7 @@ module Suada
   class StageSession
     VERSION: String
     EMPTY: stage_data
-    @deck: Deck::Rendered
+    attr_reader deck: Deck::Rendered
     @plan: StagePlan
     @store: RunStore
     @clock: ^() -> Integer

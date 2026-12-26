@@ -84,6 +84,17 @@ RSpec.describe "optional stage roles" do
     expect(issue(:timekeeper, "next").status).to eq(403)
   end
 
+  it "shows the timekeeper of a Japanese deck a Japanese page" do
+    words = Suada::Emitter::Static::JAPANESE_TIMEKEEPER
+    text = ->(html) { html.scan(/(?<=[">])(?:#{Regexp.union(words.to_a.flatten)})(?="|<)/).uniq.sort }
+    expect(text.call(request(:timekeeper, "timekeeper.html").body)).to eq(words.keys.sort)
+    File.write(@deck.path, "---\nlang: ja\n---\n#{File.read(@deck.path)}")
+    @stage = Suada::StageSession.new(Suada.compile(@deck.path, edition: "stage"))
+    @session = Suada::RemoteSession.new(@http, @cache, stage: @stage, team: true)
+    @urls = @session.links("http://127.0.0.1:1234")
+    expect(text.call(request(:timekeeper, "timekeeper.html").body)).to eq(words.values.sort)
+  end
+
   it "keeps the last shared position while the speaker visits an excluded slide" do
     position = -> { JSON.parse(request(:follow, "position").body) }
     expect(position.call).to eq({"key" => "intro", "step" => 1})

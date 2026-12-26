@@ -8,6 +8,8 @@ module Suada
     VERSION = "suada.stage/1"
     EMPTY = {"laser" => nil, "strokes" => Array.new.freeze}.freeze
 
+    attr_reader :deck
+
     def initialize(deck, route: nil, record_run: false, recoverable: false, resume: nil, limit: nil, from: nil,
                    clock: -> { Process.clock_gettime(Process::CLOCK_MONOTONIC, :millisecond) })
       raise UsageError, "choose a stage edition for a route" if route && deck.purpose == "public"

@@ -121,7 +121,7 @@ module Suada
     def timekeeper(stage, path, req, res)
       if req.request_method == "GET" && path == "timekeeper.html"
         res.content_type = "text/html; charset=utf-8"
-        res.body = File.read(File.join(__dir__ || raise, "assets", "timekeeper.html"))
+        res.body = Emitter::Static.translate(File.read(File.join(__dir__ || raise, "assets", "timekeeper.html")), stage.deck, Emitter::Static::JAPANESE_TIMEKEEPER)
       elsif req.request_method == "GET" && path == "timing"
         res.content_type = "application/json"
         res.body = JSON.generate(stage.timing)
