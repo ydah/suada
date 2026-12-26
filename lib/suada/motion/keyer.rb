@@ -157,7 +157,7 @@ module Suada
         return false if node.classes.include?("suada-g")
         return true if node.key?("data-suada-line")
 
-        in_slot && (UNITS.include?(node.name) || node.classes.include?("markdown-alert") || (node.name == "span" && slot?(node)))
+        in_slot && (UNITS.include?(node.name) || node.classes.intersect?(%w[markdown-alert suada-caption]) || (node.name == "span" && slot?(node)))
       end
 
       def slot?(node)

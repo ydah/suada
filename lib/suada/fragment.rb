@@ -49,7 +49,7 @@ module Suada
       def html = nil
 
       def tag(src, attributes = "")
-        styles = attrs.except(:href).map { |name, value| "#{name == :fit ? 'object-fit' : name}:#{value}" }
+        styles = attrs.except(:href, :caption).map { |name, value| "#{name == :fit ? 'object-fit' : name}:#{value}" }
         style = %( style="#{styles.join(';')}") unless styles.empty?
         %(<img src="#{CGI.escapeHTML(src)}" alt="#{CGI.escapeHTML(alt)}"#{style}#{attributes}>)
       end

@@ -214,6 +214,7 @@ RSpec.describe Suada::Lint do
                                          "SU0807 layout 'spare' is not used", "SU0807 layout 'used' is not used")
       File.write(path, "---\ntheme: light\naspect_ratio: '9:16'\n---\n# Pair\n\n![A](image.svg) ![B](image.svg)\n")
       expect(described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path).map(&:message).grep(/leaves only/)).to be_empty
+      expect(lint.call("# Image\n\n#{list}\n\n![Large](image.svg \"Source\")").grep(/leaves only/).size).to eq(1)
       marp = lint.call("# One\n\n![bg](band.svg)\n\n---\n\n# Two\n\n![w:200 Sales](band.svg)\n\n---\n\n# Three\n\n![Sales, bg removed](band.svg)")
       expect(marp.grep(/SU0804/)).to match([/'bg' contains Marp keywords/, /'w:200 Sales' contains Marp keywords/])
       notes = lint.call("# One\n\nNote: secret\n\n---\n\n# Two\n\n???\nsecret\n\n---\n\n# Three\n\nNotable\n\n> Note: quoted\n\n<!-- Note: hidden -->")

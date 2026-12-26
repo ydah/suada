@@ -181,6 +181,12 @@ Write several images in one paragraph to place them side by side in the image sl
 [![Dashboard](images/dashboard.png)](https://example.com/dashboard){width=60%}
 ```
 
+To show a caption or a source below an image, write it in quotes after the file name. The image shrinks to leave room for it. The caption is plain text. An image inside a line of text and a video show no caption.
+
+```markdown
+![Rainfall rises every June](images/rain.png "Source: city survey, 2026"){width=70%}
+```
+
 An image also works inside text, headings, lists and tables, where it stays in the line. Set its size in pixels, as in `Press ![Save](images/save.png){height=32px} to finish.` Video and audio still need their own paragraph.
 
 A standalone `![Demo](video/demo.mp4)` or `![Narration](audio/talk.mp3)` goes to the `media` slot. Suada uses the description as the accessible name and shows native playback controls. Video accepts MP4, WebM and OGV. Audio accepts MP3, M4A, OGG and WAV. Like images, media and slide backgrounds must be local files inside the deck directory and are copied into the distribution.

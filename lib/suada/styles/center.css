@@ -9,3 +9,6 @@
 :where(.suada-center > div > :is(ul, ol, dl, table)) { width: fit-content; margin-inline: auto; }
 :where(.suada-center > div > :is(ul, ol, dl, pre, table)) { text-align: start; }
 :where(.suada-center > div > blockquote) { padding: 0; border: 0; }
+:where(.suada-center > [class="slot-image"] > a:only-child) { margin-inline: auto; }
+.suada-center :is(.suada-figure, .suada-figure > a) { align-items: center; }
+.suada-center .suada-figure:only-child { margin-inline: auto; }

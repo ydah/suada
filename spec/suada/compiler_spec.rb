@@ -557,6 +557,38 @@ RSpec.describe Suada::Pipeline do
     expect(text.at_css("[data-suada-line]")).to be_nil
   end
 
+  it "shows the title of a standalone image as a caption that moves with the image" do
+    write("a.png", "a")
+    deck = compile(<<~'MARKDOWN')
+      # Demo
+
+      ![A](a.png "Source: <b> & \"x\", https://example.com/a_b*c*"){width=40% height=50%}
+
+      +++ {carry}
+
+      Text
+
+      ---
+
+      # Pixels
+
+      [![A](a.png "Source")](https://example.com){height=80px}
+
+      ---
+
+      # Text
+
+      Press ![A](a.png "Hidden") now.
+    MARKDOWN
+    first, second = deck.slides.first.steps.map { |step| Nokogiri::HTML5.fragment(step.html).at_css(".slot-image > figure") }
+    expect(first.at_css("figcaption").inner_html).to eq('Source: &lt;b&gt; &amp; "x", https://example.com/a_b*c*')
+    expect([first["style"], first.at_css("img")["style"], first.at_css("img")["alt"]]).to eq(["width:40%;height:50%", "width:100%", "A"])
+    expect(second.css("[data-k]").map { |node| node["data-k"] }).to eq(first.css("[data-k]").map { |node| node["data-k"] }).and have_attributes(size: 2)
+    pixels = Nokogiri::HTML5.fragment(deck.slides[1].html).at_css(".suada-figure")
+    expect([pixels["style"], pixels.at_css("a > img")["style"]]).to eq([nil, "height:80px"])
+    expect(deck.slides[2].html).not_to match(/figcaption|Hidden/)
+  end
+
   it "resolves an image in the text from its chapter and reports a missing one on its line" do
     write("suada.yml", "chapters: [part/one.md]\n")
     write("part/icon.png", "icon")

@@ -128,6 +128,7 @@ module Suada
           attrs = attributes ? InlineSpans.image_attributes(attributes, @path, line) : {} #: settings
           # Commonmarker escapes the address and empties an unsafe one.
           attrs = attrs.merge(href: link.to_html(options: @options)[/<a href="([^"]*)"/, 1]) if link
+          attrs = attrs.merge(caption: image.title) unless image.title.strip.empty?
           return Fragment::Image.new(line, alt, src, attrs)
         end
 

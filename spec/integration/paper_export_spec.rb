@@ -298,10 +298,11 @@ RSpec.describe "document exports" do
     expect(boxes).to all(match([be > 200, be_between(600, 657), be_within(0.01).of(9.0 / 16)]))
   end
 
-  it "keeps a linked picture on the slide in every built-in layout" do
+  it "keeps linked and captioned pictures on the slide in every built-in layout" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     File.write(File.join(@dir, "tall.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1600"><rect width="900" height="1600"/></svg>')
-    links = ["", "{width=1500px}"].map { |size| "[![A](tall.svg)](https://example.com)#{size}" }
+    links = ['[![A](tall.svg)](https://example.com)', '[![A](tall.svg)](https://example.com){width=1500px}',
+             '![A](tall.svg "Source: survey")', '[![A](tall.svg "Source: survey")](https://example.com){width=100%}']
     slides = links.flat_map do |link|
       ["# Default\n\n#{link}\n", "# Compare\n\n::: {use=compare}\n## A\n\n#{link}\n\n## B\n\nText\n:::\n",
        "<!-- {\"layout\":\"columns\"} -->\n# Columns\n\n::: {slot=left}\n#{link}\n:::\n\n::: {slot=right}\nText\n:::\n"]
@@ -311,11 +312,12 @@ RSpec.describe "document exports" do
       page.evaluate(<<~JS)
         [...document.querySelectorAll(".suada-page > .suada-slide")].map(slide => {
           const frame = slide.getBoundingClientRect(), box = slide.querySelector("img").getBoundingClientRect();
-          return [box.right - frame.left, box.bottom - frame.top, box.height];
+          const bottom = (slide.querySelector("figcaption") ?? slide.querySelector("img")).getBoundingClientRect().bottom;
+          return [box.right - frame.left, bottom - frame.top, box.height];
         })
       JS
     end
-    expect(boxes.size).to eq(6)
+    expect(boxes.size).to eq(12)
     expect(boxes).to all(match([be <= 1201, be <= 657, be > 300]))
   end
 

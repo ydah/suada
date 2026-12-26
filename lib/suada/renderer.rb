@@ -278,6 +278,13 @@ module Suada
     def render_image(image, slide, images, preview: false)
       line = %( data-suada-source="#{image.line}") if preview
       src = images.resolve(image.src, image.line, slide)
+      if (caption = image.attrs[:caption])
+        # Percentages are relative to the slot, so the figure takes them. A height in pixels is the height of the image.
+        styles = image.attrs.select { |name, value| name == :width || (name == :height && value.end_with?("%")) }
+        style = %( style="#{styles.map { |name, value| "#{name}:#{value}" }.join(';')}") unless styles.empty?
+        image = image.with(attrs: image.attrs.except(:caption, *styles.keys).merge(styles.key?(:width) ? { width: "100%" } : {}))
+        return %(<figure class="suada-figure"#{style}>#{render_image(image, slide, images, preview:)}<figcaption class="suada-caption">#{CGI.escapeHTML(caption)}</figcaption></figure>)
+      end
       href = image.attrs[:href]
       return image.tag(src, line.to_s) unless href
 
