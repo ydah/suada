@@ -245,6 +245,26 @@ RSpec.describe "suada CLI" do
     expect(cli("export", "pdf")[1]).to start_with("export pdf requires -o PATH, such as -o talk.pdf\nUsage:")
   end
 
+  it "suggests a deck, a command or an output path after a likely mistake" do
+    expect(cli("check")[1]).to include("help: check the path, or run suada new talk to create a deck")
+    File.write(File.join(@dir, "README.md"), "# Read me\n")
+    File.write(File.join(@dir, "my slides.md"), "# Talk\n")
+    expect(cli("check")[1]).to include("help: did you mean 'my slides.md'?")
+    expect(cli("model")[1]).to include("help: did you mean 'my slides.md'?")
+    expect(cli("trace", "a.json", "--key", "a", "-o", "b.md")[1]).not_to include("did you mean")
+    expect(cli("my slides.md")[1]).to start_with("'my slides.md' is not a command\nto show this deck, run suada preview my\\ slides.md\n")
+    File.write(File.join(@dir, "talk.md"), "# Talk\n")
+    expect(cli("check")[1]).to include("help: name a Markdown file, such as my slides.md")
+    ["talk", "tolk.md", "../#{File.basename(@dir)}/talk"].each { |path| expect(cli("check", path)[1]).to match(%r{did you mean '(\.\./.+/)?talk\.md'}) }
+
+    { %w[pdf a.pptx] => "export pdf does not write a .pptx file\nuse a path such as -o talk.pdf, or run suada export pptx\n",
+      %w[png a.png] => "export png writes a directory of images\nuse a path such as -o images\n" }.each do |(kind, out), message|
+      error, status = cli("export", kind, "talk.md", "-o", out).last(2)
+      expect([error, status.exitstatus]).to match([start_with(message), 2])
+    end
+    expect(Dir.children(@dir)).to contain_exactly("README.md", "my slides.md", "talk.md")
+  end
+
   it "lists every command with a summary and keeps the list out of a typing error" do
     expect(Suada::CLI::SUMMARIES.keys).to match_array(Suada::CLI::COMMANDS.keys)
     expect(cli.first.scan(/^  (\S+)  +\S/).flatten).to eq(Suada::CLI::SUMMARIES.keys)

@@ -42,6 +42,7 @@ module Suada
     }.freeze
     EXPORTS = %w[bundle pdf png webp pptx handout video].freeze
     PATHS = { "bundle" => "delivery", "pdf" => "talk.pdf", "png" => "images", "webp" => "images", "pptx" => "talk.pptx", "handout" => "handout.pdf", "video" => "talk.mp4" }.freeze
+    EXTENSIONS = { ".pdf" => "pdf", ".html" => "handout", ".pptx" => "pptx", ".mp4" => "video", ".webm" => "video", ".gif" => "video", ".png" => "png", ".webp" => "webp" }.freeze
     EDITION_COMMANDS = %w[plugin-test build check layouts preview present rehearse export lint preflight publish model snippets].freeze
     DIAGNOSTIC_COMMANDS = %w[translations plugin-test trace snippets rehearse build check layouts present export lint preflight publish model migrate].freeze
 
@@ -57,6 +58,7 @@ module Suada
       return help(cmd) if args.include?("--help") || args.include?("-h")
       return puts(VERSION) || 0 if %w[version --version -v].include?(cmd) && args.empty?
 
+      raise UsageError, "'#{cmd}' is not a command\nto show this deck, run suada preview #{shell(cmd)}" if cmd.to_s.end_with?(".md") && File.file?(cmd.to_s)
       raise UsageError, unknown("command", cmd, COMMANDS.keys) unless COMMANDS.key?(cmd)
       raise UsageError, "-- COMMAND is only supported by publish" if !delegated.empty? && cmd != "publish"
 
@@ -81,6 +83,7 @@ module Suada
       path = File.join(path, "deck.md") if COMMANDS.fetch(cmd).include?("[DECK]") && File.directory?(path)
       run(cmd, path, options, delegated)
     rescue BuildError => e
+      e = with_deck_hint(e, path) if path && COMMANDS.fetch(cmd.to_s).include?("[DECK]")
       $stderr.puts diagnostic_output(e, options, color: !!color)
       1
     rescue UsageError, OptionParser::ParseError => e
@@ -95,6 +98,25 @@ module Suada
       $stderr.puts "Please report this error at https://github.com/ydah/suada/issues"
       3
     end
+
+    def self.with_deck_hint(error, path)
+      return error if error.kind != :source || error.file != File.expand_path(path) || File.exist?(path)
+
+      BuildError.new(kind: :source, message: error.message, help: missing_deck(path), file: error.file)
+    end
+
+    def self.missing_deck(path)
+      folder = File.dirname(path)
+      decks = File.directory?(folder) ? Dir.children(folder).grep(/\A(?!readme\.|changelog\.).+\.md\z/i).sort : [] #: Array[String]
+      name = File.basename(path)
+      deck = decks.find { |file| File.basename(file, ".*") == name } || DidYouMean::SpellChecker.new(dictionary: decks).correct(name).first || (decks.first if decks.one?)
+      return "did you mean '#{folder == "." ? deck : File.join(folder, deck)}'?" if deck
+
+      decks.empty? ? "check the path, or run suada new talk to create a deck" : "name a Markdown file, such as #{decks.first}"
+    end
+
+    # Shellwords also escapes Japanese letters, which shells accept as they are.
+    def self.shell(path) = Shellwords.escape(path).gsub(/\\([^[:ascii:]])/, '\1')
 
     def self.unknown(kind, name, choices) = "unknown #{kind}: #{name}\n#{Hint.near(name, choices, "")}".strip
 
@@ -243,12 +265,12 @@ module Suada
         return Snippets.check(Suada.compile(path, edition: opts[:edition]), update: !!opts[:update]) ? 0 : 1
       when "new"
         Scaffold.create(path, theme: opts.fetch(:theme))
-        puts "created #{path.chomp("/")}/", "next: suada preview #{Shellwords.escape(path).gsub(/\\([^[:ascii:]])/, '\1')}"
+        puts "created #{path.chomp("/")}/", "next: suada preview #{shell(path)}"
       when "lsp"
         require_relative "lsp"
         return LSP.new.run
       when "check"
-        errors = Suada.diagnostics(path, edition: opts[:edition])
+        errors = Suada.diagnostics(path, edition: opts[:edition]).map { |error| with_deck_hint(error, path) }
         format = opts.fetch(:format, "human")
         $stderr.puts Diagnostics.report(errors, format:) if !errors.empty? || %w[json sarif].include?(format)
         return errors.empty? ? 0 : 1
@@ -337,6 +359,7 @@ module Suada
     def self.export(path, opts)
       kind = opts.fetch(:export)
       out = opts.fetch(:out) { raise UsageError, "export #{kind} requires -o PATH#{", such as -o #{PATHS.fetch(kind)}" if PATHS.key?(kind)}" }
+      reject_extension(kind, out)
       deck = Suada.compile(path, edition: opts[:edition])
       warn_unselected(deck)
       deck.plugins.ensure_support!(kind) unless kind == "bundle"
@@ -374,6 +397,17 @@ module Suada
       0
     rescue SystemCallError => e
       raise BuildError.new(kind: :asset, message: Hint.system(e), file: opts[:out], help: "choose a writable output path")
+    end
+
+    # A PDF named talk.pptx would not open. Handout and video check their own extensions.
+    def self.reject_extension(kind, out)
+      extension = File.extname(out).downcase
+      owner = EXTENSIONS[extension]
+      return if !owner || %w[handout video].include?(kind) || !PATHS.key?(kind) || File.directory?(out)
+      return if owner == kind && %w[pdf pptx].include?(kind)
+
+      problem = %w[png webp].include?(kind) ? "export #{kind} writes a directory of images" : "export #{kind} does not write a #{extension} file"
+      raise UsageError, "#{problem}\nuse a path such as -o #{PATHS.fetch(kind)}#{", or run suada export #{owner}" unless owner == kind}"
     end
 
     def self.slides(count) = "#{count} #{count == 1 ? 'slide' : 'slides'}"
