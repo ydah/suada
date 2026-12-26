@@ -11,6 +11,7 @@
   background: var(--suada-background, #faf9f5);
   color: var(--suada-foreground, #20241f);
   font: 32px/1.45 system-ui, sans-serif;
+  overflow-wrap: break-word;
 }
 .suada-slide h1 { font-size: 64px; line-height: 1.08; margin: 0 0 40px; }
 .suada-slide figure { margin: 0; }

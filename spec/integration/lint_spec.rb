@@ -144,6 +144,38 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "wraps a long address and reports a formula that covers the other side of a comparison" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      sum = 16.times.map { |i| "x_{#{i}}" }.join(" + ")
+      File.write(path, <<~MARKDOWN)
+        # Address
+
+        See https://example.com/#{'averylongsegment' * 8} now
+
+        ---
+
+        # Compare
+
+        ::: {use=compare}
+        ## A
+
+        $$
+        #{sum}
+        $$
+
+        ## B
+
+        Text
+        :::
+      MARKDOWN
+      reports = described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path)
+      expect(reports.map { |report| [report.slide_key, report.message] }).to match([["compare", /\Athe left side covers the right side by \d{3}px\z/]])
+    end
+  end
+
   it "reports table cells and footnotes that Markdown leaves out" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
