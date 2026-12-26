@@ -131,6 +131,26 @@ RSpec.describe "reading a built deck in the browser" do
     expect(shown?("third")).to be(true)
   end
 
+  it "groups the overview by section and moves between its uneven rows" do
+    path = File.join(@dir, "parts.md")
+    slides = ["Intro", nil, "Design", nil, nil, nil, "End"].each_with_index.map { |name, i| "#{%(<!-- {"section":"#{name}"} -->\n) if name}# S#{i + 1}" }
+    File.write(path, slides.join("\n\n---\n\n"))
+    Suada::Emitter::Distribution.write(Suada.compile(path), out: File.join(@dir, "dist/parts"), cover: false)
+    @page.go_to(URI.join(@page.evaluate("location.href"), "/parts/index.html").to_s)
+    wait_for { @page.evaluate("!!window.suadaTimeline") }
+    @page.keyboard.type("o")
+    wait_for { @page.evaluate("document.querySelector('#overview').open") }
+    rows = @page.evaluate("[...document.querySelectorAll('#overview li')].map(item => item.firstChild.localName === 'h2' ? item.textContent : 0)")
+    expect(rows).to eq(["Intro", 0, 0, "Design", 0, 0, 0, 0, "End", 0])
+    columns = @page.evaluate("(buttons => buttons.filter(b => b.offsetTop === buttons[2].offsetTop).length)([...document.querySelectorAll('#overview li button')])")
+    expect(columns).to eq(3)
+    focused = -> { @page.evaluate("document.activeElement.dataset.slideKey") }
+    path = %i[right down down up up].map { |key| @page.keyboard.type(key) && focused.call }
+    expect(path).to eq(%w[s2 s4 s6 s3 s1])
+    @page.keyboard.type(:up)
+    expect(focused.call).to eq("s1")
+  end
+
   it "advances with Space except on a focused control" do
     @page.keyboard.type(:space)
     wait_for { shown?("second") }
