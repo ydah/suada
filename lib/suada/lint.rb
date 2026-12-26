@@ -31,12 +31,14 @@ module Suada
     def self.run(deck, path, projection: nil, measurements: nil)
       plugin_rules = deck.plugins.hooks.fetch(:lint).keys
       severities = configuration(path, plugin_rules)
-      script = File.read(File.join(__dir__ || raise, "assets", "lint.js")).sub("export function", "function")
+      script = File.read(File.join(__dir__ || raise, "assets", "lint.js")).gsub(/^export /, "")
       rows = BrowserOutput.with_page(deck, path, "all") do |page, width, _height|
         builtins = page.evaluate(<<~JS) #: Array[row]
-          (() => {
+          (async () => {
             #{script}
-            return [...document.querySelectorAll(".suada-page > .suada-slide")].flatMap(slide =>
+            const slides = [...document.querySelectorAll(".suada-page > .suada-slide")];
+            await loadPhotos(slides);
+            return slides.flatMap(slide =>
               inspectSlide(slide, #{width}, #{JSON.generate(projection || {})}, #{!measurements.nil?}));
           })()
         JS

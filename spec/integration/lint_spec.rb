@@ -102,6 +102,28 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "measures the contrast of text on a background photo" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      # The slide shows only the middle of this tall picture: white on the left, black on the right, and no red.
+      File.write(File.join(dir, "photo.svg"), <<~SVG)
+        <svg xmlns="http://www.w3.org/2000/svg" width="800" height="1600">
+          <rect width="800" height="1600" fill="red"/><rect y="500" width="400" height="600" fill="white"/><rect x="400" y="500" width="400" height="600"/>
+        </svg>
+      SVG
+      slide = "# Title\n\n::: {slot=left}\nLeft\n:::\n\n::: {slot=right}\nRight and [marked]{mark=a}\n:::\n"
+      run = lambda do |settings, theme|
+        File.write(path, "---\ntheme: #{theme}\n---\n<!-- {\"layout\":\"columns\",\"background\":\"photo.svg\"#{settings}} -->\n#{slide}")
+        described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path).map { |report| [report.line, report.message[/\Atext contrast is 1\.\d+:1 on part of the photo/]] }
+      end
+      expect(run.call("", "light")).to match([[12, a_string_starting_with("text")]])
+      expect(run.call("", "dark")).to match([[5, a_string_starting_with("text")]])
+      expect(run.call(',"dim":true', "light")).to eq([])
+    end
+  end
+
   it "keeps highlighted component text readable and does not misjudge text on filled shapes" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 
