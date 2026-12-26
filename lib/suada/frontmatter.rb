@@ -36,10 +36,21 @@ module Suada
       | en-gb-oed|sgn-(?:be-fr|be-nl|ch-de)
     )\z/ix
 
+    # Settings, code and addresses say nothing about the language. Speaker notes must not change the slides.
+    NOT_PROSE = %r{\A---$.*?^---$|^(```+|~~~+).*?^\1|<!--.*?-->|`[^`\n]*`|\]\([^)\n]*\)|https?://\S+}m
+
+    # A page in the wrong language gets the wrong voice from a screen reader. Chinese has no hiragana.
+    def self.language(text)
+      return DEFAULTS.fetch(:lang) unless text.match?(/\p{Hiragana}/)
+
+      prose = text.gsub(NOT_PROSE, "")
+      prose.match?(/\p{Hiragana}/) && prose.scan(/[\p{Hiragana}\p{Katakana}\p{Han}]/).size > prose.scan(/[a-z]+/i).size ? "ja" : DEFAULTS.fetch(:lang)
+    end
+
     def self.parse(source)
       setting_lines = {} #: Hash[Symbol, Integer]
-      settings = DEFAULTS.merge(lines: setting_lines, body_start_line: 1) #: settings
       lines = source.lines
+      settings = DEFAULTS.merge(lang: language(lines.join), lines: setting_lines, body_start_line: 1) #: settings
       return settings unless lines.first&.chomp == "---"
 
       finish = lines.each_index.find { |i| i.positive? && lines[i].chomp == "---" }

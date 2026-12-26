@@ -34,6 +34,17 @@ RSpec.describe Suada::Theme do
     expect { Suada.compile(@deck) }.to raise_error(Suada::BuildError) { |error| expect([error.code, error.line]).to eq(["SU0210", 4]) }
   end
 
+  it "recognises a deck that is mostly in Japanese unless it names a language" do
+    language = ->(text) { File.write(@deck, text) && Suada.compile(@deck).settings.fetch(:lang) }
+    japanese = "# 計画\n\n`bundle exec suada build deck.md` を実行します。\n\n```ruby\nputs one, two, three, four, five, six, seven, eight\n```\n"
+    expect(language.call(japanese)).to eq("ja")
+    expect(language.call("---\ntheme: light\n---\n#{japanese}")).to eq("ja")
+    expect(language.call("---\nlang: en\n---\n#{japanese}")).to eq("en")
+    expect(language.call("# Greetings\n\nPeople in Japan say こんにちは when they meet a friend in the street during the day.\n")).to eq("en")
+    expect(language.call("# Plan\n\nOne\n\n<!-- ここで会場の皆さんに質問をして、答えを待ちます。 -->\n")).to eq("en")
+    expect(language.call("# 计划\n\n这是一个中文演示文稿。\n")).to eq("en")
+  end
+
   it "gives alerts Japanese titles in a Japanese deck" do
     File.write(@deck, "---\nlang: ja\n---\n# A\n\n> [!WARNING]\n> 本文\n\n- 一覧\n  > [!NOTE]\n  > 本文\n\n> [!TIP] Shortcut\n> 本文\n")
     body = Nokogiri::HTML5.fragment(Suada.compile(@deck).slides.first.html)
