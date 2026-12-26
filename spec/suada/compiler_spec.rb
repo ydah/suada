@@ -96,6 +96,11 @@ RSpec.describe Suada::Pipeline do
     expect(deck.slides.first.title).to eq("A title")
   end
 
+  it "shows several code blocks in the default layout, and replaces them together in a step" do
+    steps = compile("# A\n\n```ruby\n1\n```\n\n```ruby\n2\n```\n\n+++ {carry}\n\n```ruby\n3\n```\n").slides.first.steps
+    expect(steps.map { |step| Nokogiri::HTML5.fragment(step.html).css("pre").map { |node| node.text.strip } }).to eq([%w[1 2], %w[3]])
+  end
+
   it "puts a group below the code, and leaves slides without one unchanged" do
     code = "```ruby\n1\n```\n"
     %w[default center untitled].each do |name|
@@ -293,6 +298,7 @@ RSpec.describe Suada::Pipeline do
   end
 
   it "reports the overflowing fragment and the line of missing required content" do
+    layout("talk", %w[title inline 1], %w[body blocks 0..*], %w[code code 0..1])
     expect { compile("# Demo\n\n```\none\n```\n\n```\ntwo\n```\n") }.to raise_error(Suada::BuildError) { |e|
       expect([e.kind, e.line, e.slide_key]).to eq([:arity, 7, "demo"])
     }
