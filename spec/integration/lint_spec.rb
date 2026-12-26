@@ -212,6 +212,8 @@ RSpec.describe Suada::Lint do
       reports = lint.call(%(# Formula\n\n$$\n#{sum}\n$$\n\n---\n\n# Image\n\n#{list}\n\n![Large](image.svg)\n\n---\n\n# Band\n\n![Wide](band.svg)))
       expect(reports).to contain_exactly(/\ASU0801 text overflows by \d{3,}px\z/, /\ASU0801 text leaves only \d+px of height for the image\z/,
                                          "SU0807 layout 'spare' is not used", "SU0807 layout 'used' is not used")
+      File.write(path, "---\ntheme: light\naspect_ratio: '9:16'\n---\n# Pair\n\n![A](image.svg) ![B](image.svg)\n")
+      expect(described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path).map(&:message).grep(/leaves only/)).to be_empty
       marp = lint.call("# One\n\n![bg](band.svg)\n\n---\n\n# Two\n\n![w:200 Sales](band.svg)\n\n---\n\n# Three\n\n![Sales, bg removed](band.svg)")
       expect(marp.grep(/SU0804/)).to match([/'bg' contains Marp keywords/, /'w:200 Sales' contains Marp keywords/])
       notes = lint.call("# One\n\nNote: secret\n\n---\n\n# Two\n\n???\nsecret\n\n---\n\n# Three\n\nNotable\n\n> Note: quoted\n\n<!-- Note: hidden -->")

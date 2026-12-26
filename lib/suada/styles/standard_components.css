@@ -11,13 +11,14 @@
 .suada-compare > div + div { border-color: #119789; }
 .suada-compare > div > :first-child { font-size: 1.12em; margin: 0 0 .6em; }
 .suada-compare > div > :last-child { margin-bottom: 0; }
+:where(.suada-compare > div > a) { display: flex; align-items: start; width: fit-content; max-width: 100%; }
 /* A side with only a heading and a picture shrinks the picture to the height left on the slide. */
-.suada-slide:where(.suada-fit:has(> .body > [class="slot-body"] > .suada-compare:only-child > div > :first-child + :is(img, video):last-child)) { display: flex; flex-direction: column; }
-:where(.suada-fit > .body:has(> [class="slot-body"] > .suada-compare:only-child > div > :first-child + :is(img, video):last-child)) { flex: 1; min-height: 0; }
-:where(.suada-fit > .body > [class="slot-body"]:has(> .suada-compare:only-child > div > :first-child + :is(img, video):last-child)) { height: 100%; }
-:where([class="slot-body"] > .suada-compare:only-child:has(> div > :first-child + :is(img, video):last-child)) { height: 100%; grid-template-rows: minmax(0, 1fr); }
-:where(.suada-compare > div:has(> :first-child + :is(img, video):last-child)) { display: flex; flex-direction: column; min-height: 0; }
-:where(.suada-compare > div > :first-child + :is(img, video):last-child) { min-height: 0; align-self: start; object-fit: contain; }
+.suada-slide:where(.suada-fit:has(> .body > [class="slot-body"] > .suada-compare:only-child > div > :first-child + :is(img, video, a):last-child)) { display: flex; flex-direction: column; }
+:where(.suada-fit > .body:has(> [class="slot-body"] > .suada-compare:only-child > div > :first-child + :is(img, video, a):last-child)) { flex: 1; min-height: 0; }
+:where(.suada-fit > .body > [class="slot-body"]:has(> .suada-compare:only-child > div > :first-child + :is(img, video, a):last-child)) { height: 100%; }
+:where([class="slot-body"] > .suada-compare:only-child:has(> div > :first-child + :is(img, video, a):last-child)) { height: 100%; grid-template-rows: minmax(0, 1fr); }
+:where(.suada-compare > div:has(> :first-child + :is(img, video, a):last-child)) { display: flex; flex-direction: column; min-height: 0; }
+:where(.suada-compare > div > :first-child + :is(img, video, a):last-child) { min-height: 0; align-self: start; object-fit: contain; }
 
 .suada-hero, .suada-metric {
   display: grid;
