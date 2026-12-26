@@ -49,12 +49,13 @@ The first command converts these parts:
 | `paginate`, `size` and the built-in themes | `page_numbers`, `aspect_ratio` and `theme: light` or `theme: dark` |
 | `class: lead` | The `center` layout |
 | `![bg](photo.jpg)` and `_backgroundImage` | The `background` setting |
+| `![bg brightness:.5](photo.jpg)`, or any value below 1 | `"dim":true` next to `background` |
 | `![bg left](photo.jpg)` and `![bg right](photo.jpg)` | The `columns` layout |
 | `![w:300 Chart](chart.png)` | `![Chart](chart.png){width=300px}` |
 | A list that starts with `*` | `"reveal":true` |
 | `<!-- fit -->` in a heading | The heading without it |
 
-Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as `style`, raw HTML and images from the Web. `suada lint` shows comments such as `_color` that have no effect. Look at each slide as well: the default layout puts text above code and images, whatever their order in the file. Marp themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
+Other filters on a background, such as `blur` and `opacity`, are left out. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as `style`, raw HTML and images from the Web. `suada lint` shows comments such as `_color` that have no effect. Look at each slide as well: the default layout puts text above code and images, whatever their order in the file. Marp themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
 
 ## Upgrade an older deck
 

@@ -92,6 +92,8 @@ module Suada
             text = columns(text, side, source)
           else
             settings[:background] = source
+            # Half the brightness is 50% or .5.
+            settings[:dim] = true if only[:alt].to_s.match?(/(?:\A|\s)brightness:(?:0?\.\d+|\d{1,2}%|0)(?:\s|\z)/)
           end
         end
         settings[:layout] ||= "untitled" unless prose.match?(/^ {0,3}(?:\#{1,6}\s|=+\s*$)/)

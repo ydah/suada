@@ -71,6 +71,12 @@ RSpec.describe Suada::Migration::Marp do
     end
   end
 
+  it "darkens a photo that Marp shows with less brightness" do
+    settings = ->(filter) { described_class.convert("![bg #{filter}](a.png)\n# A\n")[/<!-- (.*) -->/, 1] }
+    expect(["brightness:.5", "brightness:0.4 blur", "brightness:50%"].map(&settings)).to all(eq('{"background":"a.png","dim":true}'))
+    expect(["brightness:1.2", "brightness:120%", "brightness", "blur:5px"].map(&settings)).to all(eq('{"background":"a.png"}'))
+  end
+
   it "keeps what has no equivalent and applies a class to the following slides" do
     first, second, third = slides("---\nfooter: Team\npaginate: true\n---\n<!-- _color: red\n_paginate: false -->\n# A\n\n![bg](a.png) ![bg](b.png)\n\n---\n\n<!-- class: lead -->\n# B\n\n---\n\n# C\n")
     expect(first).to include("_color: red", "_paginate: false", "![bg](a.png) ![bg](b.png)")
