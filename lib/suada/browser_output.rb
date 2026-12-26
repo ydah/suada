@@ -387,7 +387,7 @@ module Suada
             page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false)
             yield page
           rescue Ferrum::TimeoutError => e
-            raise ToolError, "Chrome did not respond in time. Close other programs or set FERRUM_DEFAULT_TIMEOUT=30, then try again. #{e.message}"
+            raise ToolError, "Chrome did not respond in time. Close other programs or set FERRUM_DEFAULT_TIMEOUT=60, then try again. #{e.message}"
           rescue Ferrum::DeadBrowserError
             raise ToolError, "Chrome closed before the command finished. Run the command again. If Chrome keeps closing, close other programs to free memory."
           end
@@ -413,12 +413,14 @@ module Suada
                     "host-resolver-rules" => "MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
                     # A screenshot waits for several frames. Produce them without waiting for the display.
                     "disable-frame-rate-limit" => nil, "disable-gpu-vsync" => nil }
-        Ferrum::Browser.new(window_size: [width, height], browser_options: options)
+        # Ferrum gives up after 10 and 5 seconds, which is too soon on a busy computer.
+        Ferrum::Browser.new(window_size: [width, height], browser_options: options,
+                            process_timeout: ENV.fetch("FERRUM_PROCESS_TIMEOUT", 60).to_i, timeout: ENV.fetch("FERRUM_DEFAULT_TIMEOUT", 30).to_f)
       rescue Ferrum::BinaryNotFoundError
         raise ToolError, "this command needs Chrome or Chromium\ninstall it, or set BROWSER_PATH to its program file"
       rescue Ferrum::ProcessTimeoutError, Ferrum::TimeoutError, SystemCallError => e
         reason = e.is_a?(SystemCallError) ? Hint.system(e) : e.message
-        raise ToolError, "could not start Chrome. Check BROWSER_PATH, run suada doctor or set FERRUM_PROCESS_TIMEOUT=60 and FERRUM_DEFAULT_TIMEOUT=30 on a busy computer. #{reason}"
+        raise ToolError, "could not start Chrome. Check BROWSER_PATH, run suada doctor or set FERRUM_PROCESS_TIMEOUT=120 and FERRUM_DEFAULT_TIMEOUT=60 on a busy computer. #{reason}"
       end
     end
   end
