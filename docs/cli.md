@@ -125,7 +125,7 @@ suada compare deck.md --left stage --right web > comparison.json
 
 `suada present [DECK] [--route NAME] [--limit TIME] [--record-run] [--recoverable] [--resume ID] [--remote] [--team] [--follow-edition NAME]`
 
-Open the presenter and launch the audience view from it. Press O to pick a slide from thumbnails. The list includes slides with `skip`, so you can keep spare slides there for questions. If the deck sets `time`, the clock shows it next to the elapsed time and turns red when you run over. Ordinary local presentation creates no run log. See [stage controls and recovery](stage.md).
+Open the presenter and launch the audience view from it. Press O to pick a slide from thumbnails. The list includes slides with `skip`, so you can keep spare slides there for questions. If the deck sets `time`, the clock shows it next to the elapsed time and turns red when you run over. Press Space to start or pause it. The clock keeps its time if you reload the page. To start again from zero, pause it and select **Reset timer**. Ordinary local presentation creates no run log. See [stage controls and recovery](stage.md).
 
 - `--route` selects a stage route. The default is `main`, or non-skipped slides in source order when no routes are configured. Public editions reject explicit routes.
 - `--limit` sets a positive clock limit. Plain integers mean minutes. Units can be combined, as in `1h5m30s`. The starting plan or deck time supplies the default when available.

@@ -688,7 +688,7 @@ RSpec.describe "step navigation in the browser" do
 
   it "keeps the timer over a reload and leaves Space to it after a click on another button" do
     @page.go_to("#{@url}/presenter.html")
-    wait_for { @page.evaluate("document.querySelector('#clock').textContent") == "0:00" }
+    wait_for { @page.evaluate("document.querySelector('#now').textContent") != "" }
     @page.at_css("#blackout").click
     @page.keyboard.type(:space)
     wait_for { @page.evaluate("document.querySelector('#clock').textContent") == "0:01" }
@@ -696,10 +696,17 @@ RSpec.describe "step navigation in the browser" do
     @page.refresh
     wait_for { @page.evaluate("document.querySelector('#timer').textContent") == "Pause timer" }
     expect(@page.evaluate("document.querySelector('#clock').textContent")).not_to eq("0:00")
+    expect(@page.evaluate("document.querySelector('#reset-timer').hidden")).to be(true)
+    @page.keyboard.type(:space)
+    wait_for { !@page.evaluate("document.querySelector('#reset-timer').hidden") }
+    @page.at_css("#reset-timer").click
+    wait_for { @page.evaluate("document.querySelector('#clock').textContent") == "0:00" }
+    @page.keyboard.type(:space)
+    wait_for { @page.evaluate("document.querySelector('#clock').textContent") == "0:01" }
     @page.go_to("about:blank")
     @page.go_to("#{@url}/presenter.html")
-    wait_for { @page.evaluate("document.querySelector('#clock').textContent") == "0:00" }
-    expect(@page.evaluate("document.querySelector('#timer').textContent")).to eq("Start timer")
+    wait_for { @page.evaluate("document.querySelector('#now').textContent") != "" }
+    expect(@page.evaluate("['#clock', '#timer'].map(id => document.querySelector(id).textContent)")).to eq(["0:00", "Start timer"])
   end
 
   it "synchronizes the step within a slide and previews the following step" do
