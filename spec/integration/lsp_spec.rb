@@ -240,6 +240,20 @@ RSpec.describe "suada lsp" do
     expect(labels.call(6, "```text {src=no")).to include("notes.txt", "pic.png")
     expect(labels.call(1, "tr")).to include("transition", "theme")
     expect(labels.call(1, "transition: ")).to eq(%w[cut fade morph])
+    Dir.mkdir(File.join(@dir, "components"))
+    %w[price-card.html Bad\ name.html notes.txt].each { |name| File.write(File.join(@dir, "components", name), "") }
+    names = labels.call(6, "::: {use=")
+    expect(names).to include("price-card", "agenda", "arrow", "stopwatch")
+    expect(names).not_to include("Bad name", "notes", "use", "slot")
+    expect(labels.call(6, "::: {use=agenda ")).to include("k", "tone")
+    {
+      "+++ {transition=" => %w[cut fade morph], "+++ {carry transition=mo" => %w[cut fade morph], "+++ {name=" => [],
+      "[x]{k=a in=" => %w[draw fade none rise], "[x]{k=" => [], "```ruby {title=\"two words" => [], "```ruby {compare=\"" => %w[after before],
+      "![x](pic.png){" => %w[fit height width], "![x](pic.png){width=50% fit=" => %w[contain cover fill none scale-down],
+      "![x](demo.mp4){" => %w[captions lang play poster], '<!-- {"key":"a","transition":"' => %w[cut fade morph],
+      '<!-- {"reveal":' => %w[false true], '<!-- {"section":"' => []
+    }.each { |line, expected| expect(labels.call(6, line)).to eq(expected), line }
+    expect(labels.call(6, '<!-- {"key":"a","')).to include("section", "transition")
   end
 
   it "keeps the outline of a slide while it has an error" do

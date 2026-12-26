@@ -229,15 +229,29 @@ module Suada
                    selected = step&.attrs&.[](:layout) || slide&.settings&.[](:layout)
                    contracts = selected ? layouts.select { |l| l.name == selected } : layouts
                    contracts.flat_map { |l| l.slots.keys }
+                 when /\A:::.*\buse=["']?[\w-]*\z/
+                   own = Dir.glob("*.html", base: File.join(File.dirname(path), "components")).map { |name| File.basename(name, ".html") }
+                   Components::STYLES.values.flatten + own.grep(Attributes::KEY)
                  when /\b(from|call)=(?:["'][^"']*|[\w-]*)\z/
                    motion_candidates(slide, step, Regexp.last_match(1) == "from")
+                 when /"transition"\s*:\s*"[^"]*\z/ then Attributes::TRANSITIONS
+                 when /"(?:skip|draft|footer|reveal)"\s*:\s*\w*\z/ then %w[true false]
                  else
-                   case lines.fetch(index)
-                   when /\A:::/ then Parser::SlotFence::OPTIONS.keys
-                   when /\A\+\+\+/ then Parser::StepSplitter::OPTIONS.keys
-                   when /\A {0,3}(?:`{3,}|~{3,})/ then Parser::CodeAttributes::OPTIONS.keys
-                   when /\A\s*<!--/ then Parser::PageSettings::KEYS
-                   else Parser::InlineSpans::OPTIONS.keys
+                   options = case prefix
+                             when /\A:::/ then Parser::SlotFence::OPTIONS
+                             when /\A\+\+\+/ then Parser::StepSplitter::OPTIONS
+                             when /\A {0,3}(?:`{3,}|~{3,})/ then Parser::CodeAttributes::OPTIONS
+                             when /\A\s*<!--/ then Parser::PageSettings::KEYS.to_h { |key| [key.to_sym, nil] }
+                             when /!\[[^\]]*\]\(([^)]*)\)\{[^}]*\z/
+                               media = (Fragment::Media::VIDEO + Fragment::Media::AUDIO).include?(File.extname($1.to_s).downcase)
+                               media ? Parser::BlockClassifier::MEDIA_OPTIONS : Parser::InlineSpans::IMAGE_OPTIONS
+                             else Parser::InlineSpans::OPTIONS
+                             end
+                   name = prefix[/([\w-]+)(?:=|"\s*:\s*)(?:"[^"]*|'[^']*|[^\s"',}]*)\z/, 1]
+                   values = options[name.to_sym] if name
+                   if name.nil? then options.keys
+                   elsif values.is_a?(Array) then values
+                   else [] #: Array[String]
                    end
                  end
         labels.map(&:to_s).uniq.sort.map { |label| { label: } }

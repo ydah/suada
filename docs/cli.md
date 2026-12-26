@@ -260,7 +260,7 @@ Print the Ruby version and platform, the versions of `ferrum`, Chrome, `rubyzip`
 
 `suada lsp`
 
-Start the language server over stdin and stdout using LSP message framing and UTF-16 positions. Editors can request diagnostics, quick fixes for misspelled names, completion of attributes, settings, slide links and file paths, navigation, rename and preview. Send `shutdown` before `exit` for a clean exit. An `exit` request without shutdown returns status 1.
+Start the language server over stdin and stdout using LSP message framing and UTF-16 positions. Editors can request diagnostics, quick fixes for misspelled names, completion of attributes and their values, component names, settings, slide links and file paths, navigation, rename and preview. Send `shutdown` before `exit` for a clean exit. An `exit` request without shutdown returns status 1.
 
 ## suada mcp
 
