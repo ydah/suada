@@ -230,6 +230,24 @@ RSpec.describe "stage sessions" do
 end
 
 RSpec.describe "stage transport" do
+  it "shows the presenter view of a Japanese deck in Japanese, except for the names of keys" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      words = lambda do |text|
+        File.write(path, text)
+        server = Suada::Server.new(path, :present)
+        server.instance_variable_set(:@cache, File.join(dir, "cache"))
+        server.send(:publish_present, Suada.compile(path))
+        page = Nokogiri::HTML5(File.read(File.join(dir, "cache", "presenter.html")))
+        page.css("style, script").remove
+        (page.xpath("//text()").map(&:text) + page.xpath("//@aria-label | //@*[starts-with(name(), 'data-')]").map(&:value)).map(&:strip)
+      end
+      expect(words.call("# Plan")).to include("Start timer", "End the presentation?")
+      left = words.call("# 計画です").grep(/[A-Za-z]{2}/).uniq
+      expect(left).to contain_exactly("← / → または Page Up / Page Down", "Home / End", "番号、続けて Enter", "Space", "Escape", "prev", "next")
+    end
+  end
+
   it "boots a black standby audience, exposes no controller data and denies viewer writes" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")

@@ -568,7 +568,7 @@ RSpec.describe "step navigation in the browser" do
       expect(@page.evaluate("document.activeElement.textContent")).to eq("Keep presenting")
       @page.keyboard.type("b")
       @page.keyboard.type(:escape)
-      wait_for { @page.evaluate("!document.querySelector('#confirm-end')") }
+      wait_for { @page.evaluate("!document.querySelector('#confirm-end[open]')") }
     end
     expect(@page.evaluate("document.querySelector('#stage').classList.contains('blackout')")).to be(false)
     expect([@page, audience].map { |page| page.evaluate(ended) }).to eq([false, false])

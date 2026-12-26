@@ -34,11 +34,33 @@ module Suada
       JAPANESE = {
         "Slide" => "スライド", "Step" => "ステップ", "Slide navigation" => "スライドの操作", "All slides" => "スライド一覧",
         "Fullscreen" => "全画面表示", "Previous slide" => "前のスライド", "Next slide" => "次のスライド", "Close" => "閉じる",
-        "Read" => "読む", "Text outline" => "全文", "Search" => "検索", "Handout" => "配布資料", "Speaker notes" => "発表者ノート"
+        "Read" => "読む", "Text outline" => "全文", "Search" => "検索", "Handout" => "配布資料", "Speaker notes" => "発表者ノート",
+        "Presenter view" => "発表者画面", "Current time" => "現在時刻", "Elapsed time" => "経過時間", "Start timer" => "タイマーを開始",
+        "Pause timer" => "タイマーを停止", "Reset timer" => "タイマーを戻す", "Open audience window" => "聴衆用の画面を開く",
+        "Current slide" => "現在のスライド", "Up next" => "次", "Decrease notes text size" => "ノートの文字を小さくする",
+        "Increase notes text size" => "ノートの文字を大きくする", "Step notes" => "ステップのノート", "Agenda" => "進行表",
+        "Slide position" => "スライドの位置", "Slide number" => "スライド番号", "Go" => "移動", "Blackout" => "画面を暗くする",
+        "Focus zoom" => "注目箇所を拡大", "Laser" => "レーザー", "Draw" => "書き込み", "Clear ink" => "書き込みを消す", "Shortcuts" => "ショートカット",
+        "End presentation" => "発表を終了", "Choose a visible slide number." => "表示されるスライドの番号を入力してください。",
+        "Keyboard shortcuts" => "キーボードショートカット", "← / → or Page Up / Page Down" => "← / → または Page Up / Page Down",
+        "Previous or next step" => "前または次のステップ", "First or last slide" => "最初または最後のスライド", "Number, then Enter" => "番号、続けて Enter",
+        "Jump to a visible slide" => "その番号のスライドへ移動", "Show all slides" => "スライド一覧を表示",
+        "Toggle focus zoom or outline focused code and marks with reduced motion" => "注目箇所を拡大。動きを減らす設定では枠で囲む",
+        "B or ." => "B または .", "Toggle blackout" => "画面を暗くする、または戻す", "Start or pause timer" => "タイマーを開始または停止",
+        "Toggle fullscreen" => "全画面表示の切り替え", "Show shortcuts" => "この一覧を表示",
+        "Close this dialog, or end the presentation after a confirmation" => "この一覧を閉じる。または確認のうえ発表を終了",
+        "End the presentation?" => "発表を終了しますか？", "Keep presenting" => "発表を続ける", "unmeasured" => "未計測",
+        "Presentation" => "発表", "Audience slide" => "聴衆用のスライド"
       }.freeze
 
       def self.labels(deck)
         deck.settings.fetch(:lang, "en").match?(/\Aja(-|\z)/i) ? JAPANESE : JAPANESE.to_h { |text, _| [text, text] }
+      end
+
+      # Replaces the words that fill a whole element or attribute of a page.
+      def self.translate(html, deck)
+        words = labels(deck)
+        html.gsub(/(?<=[">])(?:#{Regexp.union(words.keys)})(?="| \(| <input|<)/) { |text| words.fetch(text) }
       end
 
       def self.index(deck, cover: false, reader: false, base_url: nil)
@@ -62,8 +84,7 @@ module Suada
         metadata += %(<link rel="preload" href="suada.css" as="style">)
         metadata += ["manifest.json", slide&.fetch(:src)].compact.map { |file| %(<link rel="preload" href="#{CGI.escapeHTML(file)}" as="fetch" crossorigin>) }.join
         words = labels(deck)
-        html = File.read(File.join(Distribution::ASSETS, "index.html"))
-            .gsub(/(?<=[">])(?:#{Regexp.union(words.keys)})(?="| \(|<)/) { |text| words.fetch(text) }
+        html = translate(File.read(File.join(Distribution::ASSETS, "index.html")), deck)
             .sub("<!doctype html>\n", MARKER)
             .sub('lang="en"') { %(lang="#{CGI.escapeHTML(manifest.fetch(:lang))}") }
             .sub("<title>Slides</title>") { "<title>#{title}</title>\n#{metadata}" }

@@ -236,7 +236,7 @@ module Suada
       copy_assets(@cache, %w[stage.js stage-panel.js]) if @stage
       %w[present.html presenter.html].each do |name|
         path = File.join(@cache, name)
-        html = File.read(path)
+        html = Emitter::Static.translate(File.read(path), rendered)
         html.sub!("<head>", '<head><link rel="suada-steps" href="steps.json">') unless rendered.step_names.empty?
         if @stage
           html.sub!("<html ", "<html data-stage ")
