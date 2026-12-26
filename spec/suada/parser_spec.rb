@@ -36,6 +36,29 @@ RSpec.describe Suada::Parser do
     expect { parse("---\ntitle: \"\"\n---\n# T\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("write some text") }
   end
 
+  it "rejects a code block that hides the next slide, step or slot and accepts Markdown examples" do
+    code = "# A\n\n```ruby\nputs 1\n"
+    { "---\n\n# B\n" => "---", "---\n\n# B\n\n```ruby\nputs 2\n```\n" => "---", "+++ {carry}\n\nx\n" => "+++ {carry}", ":::\n" => ":::" }.each do |rest, separator|
+      expect { parse("#{code}\n#{rest}") }.to raise_error(Suada::BuildError, "code block is not closed before the '#{separator}' on line 6") { |error|
+        expect([error.line, error.help]).to eq([3, "add a line with ``` after the code"])
+      }
+    end
+    ["```yaml\n---\na: 1\n---\n```", "````markdown\n# X\n\n---\n\n```ruby\nputs 1\n```\n````", "```ruby\nputs 1"].each do |block|
+      expect(parse("# A\n\n#{block}\n").slides.size).to eq(1)
+    end
+  end
+
+  it "shows how to write slide settings with invalid JSON or values" do
+    {
+      "{key: intro}" => 'write <!-- {"key":"intro"} -->', "{'key':'intro','skip':true,}" => 'write <!-- {"key":"intro","skip":true} -->',
+      '{“section”: “はじめに”, time: 5}' => 'write <!-- {"section":"はじめに","time":5} -->', '{key: a, section: "It\'s"}' => "write one JSON object in a standalone HTML comment",
+      '{"skip":"true"}' => "write true or false without quotes", '{"transition":"slide"}' => "use one of: cut, fade, morph"
+    }.each do |settings, help|
+      expect { parse("<!-- #{settings} -->\n# T\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq(help) }
+    end
+    expect(Suada::Parser::PageSettings::KEYS - Suada::Parser::PageSettings::VALUES.keys).to eq(["transition"])
+  end
+
   it "suggests the Markdown for common HTML tags" do
     help = lambda do |text|
       parse("# T\n\n#{text}")

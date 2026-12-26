@@ -348,6 +348,7 @@ module Suada
     private
 
     def protected_markdown: (Array[Commonmarker::Node], Integer) -> Set[Integer]
+    def reject_open_fence: (Commonmarker::Node, Integer) -> void
     def parse_slide: (Array[String], Integer, Integer, Set[Integer]) -> Slide
     def reject_yaml_settings: (Array[String], Integer) -> void
     def carry: (Array[Fragment::part], Array[Fragment::part]) -> Array[Fragment::part]
@@ -510,11 +511,15 @@ module Suada
 
     module PageSettings
       KEYS: Array[String]
+      HELP: String
+      SWITCH: String
+      VALUES: Hash[String, String]
 
       def self.parse: (String, String, Integer, ?Array[String]) -> settings
 
       private
 
+      def self.repair: (String) -> String?
       def self.error: (String, Integer, String, ?String) -> bot
     end
 

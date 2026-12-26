@@ -21,7 +21,8 @@ module Suada
         "center" => 'write <!-- {"layout":"center"} --> to center the slide',
         "span" => "write [text]{mark=a} to highlight text",
         "style" => "put the rules in css/local.css next to the deck, and set a theme such as theme: light to keep the other styles",
-        "a" => "write [text](https://example.com)",
+        "a" => "write [text](https://example.com)", "iframe" => "slides cannot embed a web page; write a link such as [Demo](https://example.com)",
+        "video" => "write ![Description](demo.mp4)", "audio" => "write ![Description](talk.mp3)",
         "v-click" => "write +++ {carry} on its own line to show what follows in a new step",
         "v-clicks" => 'write <!-- {"reveal":true} --> to show list items one at a time'
       }.freeze

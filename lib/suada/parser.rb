@@ -148,6 +148,7 @@ module Suada
     def protected_markdown(blocks, first)
       protected_lines = Set.new
       blocks.each do |block|
+        reject_open_fence(block, first) if block.type == :code_block
         block.walk do |node|
           next unless %i[code_block html_block math].include?(node.type)
           position = node.source_position
@@ -157,6 +158,23 @@ module Suada
         end
       end
       protected_lines
+    end
+
+    # Markdown ends an open code block at the next closing fence or at the end of the file, so it can hide the slides that follow.
+    # A Markdown example can contain separators. It closes, and no other code block starts in it.
+    def reject_open_fence(block, first)
+      position = block.source_position
+      from = position.fetch(:start_line)
+      to = position.fetch(:end_line)
+      opening, *rows = @source.lines[(first + from - 2)..(first + to - 2)].to_a
+      fence = /\A {0,3}(`{3,}|~{3,})/.match(opening.to_s)&.[](1)
+      separator = rows.index { |row| row.match?(/\A(?:-{3,}\s*$|\+{3}|:::)/) } if fence
+      return unless fence && separator
+
+      closed = rows.last.to_s.match?(/\A {0,3}#{fence}#{fence[0]}*\s*\z/)
+      return if closed && rows.drop(separator).none? { |row| row.match?(/\A {0,3}#{fence}\s*[\w{]/) }
+
+      fail_at(first + from - 1, "code block is not closed before the '#{rows.fetch(separator).strip}' on line #{first + from + separator}", "add a line with #{fence} after the code")
     end
 
     def expand_structures(slide)

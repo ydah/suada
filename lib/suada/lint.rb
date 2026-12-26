@@ -23,7 +23,7 @@ module Suada
       "replaced-styles" => ["SU0818", "warning", "set theme: light in the frontmatter to keep the built-in styles and add yours"]
     }.freeze
     # Marp and reveal.js read these comments as settings. Here they are speaker notes.
-    DIRECTIVE = /\A(_[a-z]+|class|paginate|background(?:Color|Image)|\.(?:slide|element))\s*:/i
+    DIRECTIVE = /\A(_[a-z]+|class|paginate|background(?:Color|Image)|layout|transition|\.(?:slide|element))\s*:/i
 
     def self.run(deck, path, projection: nil, measurements: nil)
       plugin_rules = deck.plugins.hooks.fetch(:lint).keys

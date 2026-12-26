@@ -8,6 +8,14 @@ module Suada
   class Parser
     module PageSettings
       KEYS = %w[key first_step layout section time skip draft transition variant background footer reveal].freeze
+      HELP = "write one JSON object in a standalone HTML comment"
+      SWITCH = "write true or false without quotes"
+      VALUES = {
+        "first_step" => "use lowercase letters, digits and hyphens, starting with a letter", "key" => "use lowercase letters, digits and hyphens, such as my-slide",
+        "variant" => "use lowercase letters, digits and hyphens", "section" => "write some text in quotes", "layout" => "write the name of a layout in quotes, such as \"center\"",
+        "background" => "write the path of an image in quotes", "skip" => SWITCH, "draft" => SWITCH, "footer" => SWITCH, "reveal" => SWITCH,
+        "time" => "write minutes such as 5, or a duration in quotes such as \"1m30s\""
+      }.freeze
 
       def self.parse(comment, file, line, transitions = Attributes::TRANSITIONS)
         fields = JSON.parse(comment)
@@ -23,7 +31,8 @@ module Suada
                   when "time" then !PlannedTime.parse(value).nil?
                   else raise ArgumentError, "unhandled setting #{name}"
                   end
-          error(file, line, "invalid value for '#{name}'") unless valid
+          help = name == "transition" ? "use one of: #{transitions.join(', ')}" : VALUES.fetch(name)
+          error(file, line, "invalid value for '#{name}'", help) unless valid
         end
         if fields.key?("section") != fields.key?("time")
           error(file, line, "section and time must appear together")
@@ -34,13 +43,23 @@ module Suada
         fields["time"] = PlannedTime.parse(fields["time"]) if fields.key?("time")
         fields.transform_keys(&:to_sym)
       rescue JSON::ParserError
-        error(file, line, "invalid JSON in page settings")
+        fixed = repair(comment)
+        error(file, line, "invalid JSON in page settings", fixed ? "write <!-- #{fixed} -->" : HELP)
       end
 
-      def self.error(file, line, message, help = "write one JSON object in a standalone HTML comment")
+      # Adds the quotes that JSON needs, as in {key: intro}, and replaces curly and single ones.
+      def self.repair(comment)
+        text = comment.tr("“”‘’'", '"').gsub(/([{,]\s*)(\w+)(?=\s*:)/, '\1"\2"').gsub(/(:\s*)(?!(?:true|false)\b)([[:alpha:]][^",{}]*?)(?=\s*[,}])/, '\1"\2"')
+        fields = JSON.parse(text.sub(/,\s*\}/, "}"))
+        JSON.generate(fields) if (fields.keys - KEYS).empty?
+      rescue JSON::ParserError
+        nil
+      end
+
+      def self.error(file, line, message, help = HELP)
         raise BuildError.new(kind: :parse, file:, line:, message:, help:)
       end
-      private_class_method :error
+      private_class_method :error, :repair
     end
   end
 end
