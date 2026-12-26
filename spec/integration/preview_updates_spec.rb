@@ -10,6 +10,40 @@ RSpec.describe "live preview updates in Chrome" do
     Timeout.timeout(12) { sleep 0.01 until yield }
   end
 
+  it "suggests how to improve the step on screen and follows the lint rules of the deck" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, "<!-- {\"key\":\"long\"} -->\n# Long\n\n#{(1..20).map { |i| "- #{i}" }.join("\n")}\n\n---\n\n<!-- _class: lead -->\n# Fine\n\nText\n\n+++ {carry}\n\nMore\n")
+      reader, writer = IO.pipe
+      child = Process.spawn(RbConfig.ruby, File.expand_path("../../exe/suada", __dir__), "preview", path, "--no-open", out: writer)
+      writer.close
+      chrome = Ferrum::Browser.new(timeout: 8)
+      page = chrome.create_page
+      page.go_to(Timeout.timeout(10) { reader.gets }.to_s.strip)
+      toggle = "document.querySelector('#review-toggle')"
+      wait_for { page.evaluate("!#{toggle}.hidden && #{toggle}.textContent") == "1 to improve" }
+      page.at_css("#review-toggle").click
+      expect(page.evaluate("document.querySelector('#review').innerText")).to match(/overflows by \d+px\nkeep content within the canvas \(line 1\)/)
+      page.keyboard.type(:right)
+      wait_for { page.evaluate("document.querySelector('#review').textContent.includes('_class')") }
+      page.keyboard.type(:right)
+      wait_for { page.evaluate("#{toggle}.hidden && document.querySelector('#review').hidden") }
+      File.write(File.join(dir, "suada.yml"), "lint: {overflow: 'off'}\n")
+      File.write(path, File.read(path).sub("# Long", "# Longer"))
+      wait_for { page.evaluate("location.hash") == "#long" }
+      sleep 1
+      expect(page.evaluate("#{toggle}.hidden")).to be(true)
+    ensure
+      chrome&.quit
+      reader&.close
+      if child
+        Process.kill("INT", child)
+        Process.wait(child)
+      end
+    end
+  end
+
   it "keeps the page, step, and overview through edits and restores the nearest slide after deletion" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

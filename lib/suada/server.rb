@@ -6,6 +6,7 @@ require "tmpdir"
 require "shellwords"
 require "webrick"
 require_relative "watcher"
+require_relative "lint"
 require_relative "remote_session"
 require_relative "stage_session"
 
@@ -190,7 +191,7 @@ module Suada
       File.write(File.join(target, "index.html"), preview_html(next_gen))
       copy_assets(target, %w[preview.js inspector.js lint.js])
       inspection = { origins: rendered.origins, layouts: rendered.layouts.to_h { |layout| [layout.name, (layout.copy_section || raise).to_html] },
-                     traces: rendered.traces, accepts: ACCEPTS }
+                     traces: rendered.traces, accepts: ACCEPTS, rules: Lint.advice(@path), findings: Lint.source_rows(rendered) }
       File.write(File.join(target, "inspect.json"), JSON.generate(inspection))
       write_notes(rendered, target)
       slide_html = rendered.slides.to_h { |slide| [slide.key, slide.html] }

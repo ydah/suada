@@ -5,6 +5,8 @@ module Suada
     RULES: Hash[String, [String, String, String]]
     DIRECTIVE: Regexp
     def self.run: (Deck::Rendered, String, ?projection: Preflight::projection?, ?measurements: Array[row]?) -> Array[BuildError]
+    def self.source_rows: (Deck::Rendered) -> Array[row]
+    def self.advice: (String) -> Hash[String, String]
     private def self.compare_modes: (Ferrum::Page, Array[row]) -> void
     private def self.configuration: (String, ?Array[String]) -> Hash[String, String]
   end

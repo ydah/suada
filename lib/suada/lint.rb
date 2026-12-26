@@ -68,6 +68,24 @@ module Suada
 
         rows << { "rule" => "unused-layout", "message" => "layout '#{layout.name}' is not used", "file" => layout.file }
       end
+      rows.concat(source_rows(deck))
+      rows.filter_map do |row|
+        rule = row.fetch("rule")
+        code, default, help = RULES.fetch(rule) { ["SU0800", "warning", "check the #{rule} plugin rule"] }
+        severity = severities.fetch(rule, default)
+        next if severity == "off"
+
+        key = row["key"]
+        file = key ? deck.files.fetch(key, deck.path) : deck.path
+        BuildError.new(kind: :lint, code:, severity:, message: row.fetch("message"), help: row.fetch("help", help),
+                       file: row["file"] || file, line: row["line"], slide_number: row["slide"],
+                       slide_key: row["key"], step_number: row["step"])
+      end
+    end
+
+    # The findings that need no browser and belong to a slide.
+    def self.source_rows(deck)
+      rows = [] #: Array[row]
       deck.slides.each do |slide|
         slide.speaker_notes.each do |note|
           next unless (name = note.text[DIRECTIVE, 1])
@@ -81,18 +99,17 @@ module Suada
         rows << { "rule" => error.code == "SU0820" ? "numbered-link" : "broken-link", "message" => error.message, "help" => error.help, "file" => error.file || deck.path,
                   "line" => error.line, "key" => slide.key, "slide" => slide.number, "step" => error.step_number || 1 }
       end
-      rows.filter_map do |row|
-        rule = row.fetch("rule")
-        code, default, help = RULES.fetch(rule) { ["SU0800", "warning", "check the #{rule} plugin rule"] }
-        severity = severities.fetch(rule, default)
-        next if severity == "off"
+      rows
+    end
 
-        key = row["key"]
-        file = key ? deck.files.fetch(key, deck.path) : deck.path
-        BuildError.new(kind: :lint, code:, severity:, message: row.fetch("message"), help: row.fetch("help", help),
-                       file: row["file"] || file, line: row["line"], slide_number: row["slide"],
-                       slide_key: row["key"], step_number: row["step"])
+    # The rules that preview applies to the slide on screen.
+    def self.advice(path)
+      severities = begin
+        configuration(path)
+      rescue UsageError
+        {} #: Hash[String, String]
       end
+      RULES.reject { |rule, _| severities[rule] == "off" }.transform_values { |_, _, help| help }
     end
 
     def self.compare_modes(page, measurements)

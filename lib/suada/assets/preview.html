@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en" data-generation="GENERATION"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Preview</title><style>
-*{box-sizing:border-box}body{margin:0;background:#191a1c;color:white;font:1rem system-ui}#stage{position:absolute;inset:0 0 3rem;overflow:hidden}nav{position:absolute;bottom:0;left:0;right:0;height:3rem;display:flex;align-items:center;justify-content:center;gap:.8rem}button{cursor:pointer;font:inherit;padding:.3rem .7rem}#overview{position:absolute;inset:0 0 3rem;overflow:auto;background:#24262a;padding:1.5rem}#overview ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:1rem;list-style:none;margin:0;padding:0}#overview button{width:100%;text-align:left;padding:1rem;overflow-wrap:anywhere}.thumbnail{display:block;position:relative;overflow:hidden;background:white;color:black;margin-bottom:.5rem;pointer-events:none}#error{position:fixed;bottom:3rem;left:1rem;right:1rem;max-height:45vh;overflow:auto;background:#fff4f3;color:#7a1e16;border-left:.3rem solid #b63c30;padding:1rem;white-space:pre-wrap}#error button{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline}
+*{box-sizing:border-box}body{margin:0;background:#191a1c;color:white;font:1rem system-ui}#stage{position:absolute;inset:0 0 3rem;overflow:hidden}nav{position:absolute;bottom:0;left:0;right:0;height:3rem;display:flex;align-items:center;justify-content:center;gap:.8rem}button{cursor:pointer;font:inherit;padding:.3rem .7rem}#overview{position:absolute;inset:0 0 3rem;overflow:auto;background:#24262a;padding:1.5rem}#overview ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:1rem;list-style:none;margin:0;padding:0}#overview button{width:100%;text-align:left;padding:1rem;overflow-wrap:anywhere}.thumbnail{display:block;position:relative;overflow:hidden;background:white;color:black;margin-bottom:.5rem;pointer-events:none}#error{position:fixed;bottom:3rem;left:1rem;right:1rem;max-height:45vh;overflow:auto;background:#fff4f3;color:#7a1e16;border-left:.3rem solid #b63c30;padding:1rem;white-space:pre-wrap}#review{position:fixed;bottom:3rem;left:1rem;right:1rem;max-height:45vh;overflow:auto;background:#fff8e1;color:#4a3500;border-left:.3rem solid #c98a00;padding:1rem}#review p{margin:0 0 .6rem;line-height:1.5}#review-toggle{position:absolute;right:1rem;background:#ffe08a;color:#332400;border:1px solid #c98a00}#error button,#review button{font:inherit;color:inherit;background:none;border:0;padding:0;text-decoration:underline}
 #inspect-stage{position:absolute;inset:0 min(25rem,46vw) 3rem 0;overflow:hidden;background:#191a1c}
 #inspector{position:absolute;inset:0 0 3rem auto;width:min(25rem,46vw);background:#262931;padding:1rem;overflow:auto;font-size:.9rem;line-height:1.5;overflow-wrap:anywhere}
 #inspector summary{cursor:pointer;font-weight:600}#inspector details{border-top:1px solid #586070;padding:.6rem 0}
@@ -12,7 +12,7 @@
 #inspect-camera-guide{background:#20809077;border:2px dashed #003040}
 #inspect-guide{background:#f0555655;border-top:2px dashed #a10e39}
 #inspect-highlight{outline:3px solid #05a3fd;box-shadow:0 0 0 5px #04274d}
-@media(max-width:640px){nav{gap:.2rem;font-size:.8rem}nav button{padding:.3rem}#inspect-stage{right:0;bottom:48%}#inspector{width:100%;top:52%}}
+@media(max-width:640px){#review-toggle{position:static}nav{gap:.2rem;font-size:.8rem}nav button{padding:.3rem}#inspect-stage{right:0;bottom:48%}#inspector{width:100%;top:52%}}
 </style></head><body>
 <main id="stage" aria-label="Slide preview"></main><section id="overview" aria-label="Slide overview" hidden><ul></ul></section>
 <div id="inspect-stage" hidden></div>
@@ -48,5 +48,5 @@
     <textarea id="inspect-css" rows="6" readonly aria-label="Copy CSS overrides"></textarea>
   </details>
 </aside>
-<nav aria-label="Preview navigation"><button id="inspect-toggle" aria-controls="inspector" aria-expanded="false">Inspect</button><button id="overview-toggle" aria-controls="overview" aria-expanded="false">Overview</button><button data-to="prev" aria-label="Previous slide">←</button><output id="position"></output><button data-to="next" aria-label="Next slide">→</button></nav><pre id="error" role="alert" hidden></pre>
+<nav aria-label="Preview navigation"><button id="inspect-toggle" aria-controls="inspector" aria-expanded="false">Inspect</button><button id="overview-toggle" aria-controls="overview" aria-expanded="false">Overview</button><button data-to="prev" aria-label="Previous slide">←</button><output id="position"></output><button data-to="next" aria-label="Next slide">→</button><button id="review-toggle" aria-controls="review" aria-expanded="false" hidden></button></nav><section id="review" aria-label="Suggestions for this step" hidden></section><pre id="error" role="alert" hidden></pre>
 <script type="module" src="preview.js"></script></body></html>
