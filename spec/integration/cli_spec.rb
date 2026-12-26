@@ -230,6 +230,8 @@ RSpec.describe "suada CLI" do
     expect(cli("explain", "SU0813").first).to include("SU0813", "offline", "rebuild")
     expect(cli("explain", "SU0814").first).to include("SU0814", "reserved", "above")
     expect(cli("explain", "SU9999").last.exitstatus).to eq(2)
+    expect(cli("explain", "overflow").first).to eq(cli("explain", "SU0801").first)
+    expect(cli("explain", "over-flow")[1]).to include("did you mean 'overflow'?")
   end
 
   it "reports the runtime and optional output tools through doctor" do
@@ -257,6 +259,7 @@ RSpec.describe "suada CLI" do
   it "shows an output path to use when export has none" do
     expect(Suada::CLI::PATHS.keys).to match_array(Suada::CLI::EXPORTS)
     expect(cli("export", "pdf")[1]).to start_with("export pdf requires -o PATH, such as -o talk.pdf\nUsage:")
+    expect(cli("export", "pfd")[1]).to start_with("export pfd requires -o PATH\npfd is not a built-in format. They are bundle, pdf,")
   end
 
   it "suggests a deck, a command or an output path after a likely mistake" do

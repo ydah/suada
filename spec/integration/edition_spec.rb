@@ -67,6 +67,10 @@ RSpec.describe "Edition compilation" do
     expect(Suada::Emitter::Static.outline(deck)).not_to include("秘密")
   end
 
+  it "names the editions when one is unknown" do
+    expect { Suada.compile(@path, edition: "wbe") }.to raise_error(Suada::BuildError, "unknown edition 'wbe'") { |error| expect(error.help).to match(/\Ause one of: .*\bweb\b/) }
+  end
+
   it "selects before rendering in all APIs and never includes speaker data in a public deck" do
     deck = Suada.compile(@path, edition: "web")
     expect(deck.slides.map(&:key)).to eq(%w[a c])

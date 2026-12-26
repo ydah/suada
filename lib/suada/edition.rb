@@ -30,7 +30,7 @@ module Suada
       @options = name ? editions[name] : {}
       return unless name
 
-      invalid("unknown edition '#{name}'", help: Hint.near(name, editions.keys.map(&:to_s), HELP)) unless @options.is_a?(Hash) && NAME.match?(name)
+      invalid("unknown edition '#{name}'", help: editions.empty? ? "add it under editions in suada.yml" : Hint.near(name, editions.keys.map(&:to_s), "use one of: #{editions.keys.join(', ')}")) unless @options.is_a?(Hash) && NAME.match?(name)
       check_fields(@options, %w[purpose include css routes keyframes replace])
       invalid("purpose must be stage or public", "purpose") unless %w[stage public].include?(@options["purpose"])
     end

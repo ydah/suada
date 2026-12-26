@@ -280,8 +280,8 @@ module Suada
         $stderr.puts Diagnostics.report(errors, format:) if !errors.empty? || %w[json sarif].include?(format)
         return errors.empty? ? 0 : 1
       when "explain"
-        code = path.upcase.sub(/\A(?=\d)/, "SU")
-        explanation = Diagnostics::EXPLANATIONS.fetch(code) { raise UsageError, unknown("diagnostic code", path, Diagnostics::EXPLANATIONS.keys) }
+        code = Lint::RULES.dig(path, 0) || path.upcase.sub(/\A(?=\d)/, "SU")
+        explanation = Diagnostics::EXPLANATIONS.fetch(code) { raise UsageError, unknown("diagnostic code", path, Diagnostics::EXPLANATIONS.keys + Lint::RULES.keys) }
         puts "#{code}\n#{explanation}"
       when "mcp"
         require_relative "mcp"
@@ -369,7 +369,7 @@ module Suada
 
     def self.export(path, opts)
       kind = opts.fetch(:export)
-      out = opts.fetch(:out) { raise UsageError, "export #{kind} requires -o PATH#{", such as -o #{PATHS.fetch(kind)}" if PATHS.key?(kind)}" }
+      out = opts.fetch(:out) { raise UsageError, "export #{kind} requires -o PATH#{", such as -o #{PATHS.fetch(kind)}" if PATHS.key?(kind)}#{"\n#{kind} is not a built-in format. They are #{EXPORTS.join(', ')}" unless EXPORTS.include?(kind)}" }
       reject_extension(kind, out)
       deck = Suada.compile(path, edition: opts[:edition])
       warn_unselected(deck)

@@ -67,7 +67,7 @@ suada preflight --edition stage --screen 1920x1080 --reserve-bottom 80 --offline
 
 `suada explain CODE`
 
-Print a diagnostic explanation, for example `suada explain SU0220`. You can omit the `SU` prefix. An unknown code returns 2.
+Print a diagnostic explanation, for example `suada explain SU0220`. You can omit the `SU` prefix. The name of a [lint rule](configuration.md#lint), such as `overflow`, works as well. An unknown code returns 2.
 
 ## suada layouts
 
