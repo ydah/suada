@@ -175,7 +175,7 @@ RSpec.describe "document exports" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     File.write(@deck, %w[One Two Three Four Five].map { |title| "# #{title}\n\n+++ {carry}\n\nMore\n" }.join("\n---\n\n"))
     dir = File.join(@dir, "images")
-    expect(Suada::CLI.start(%W[export png #{@deck} --slides five,2-3 -o #{dir}])).to eq(0)
+    expect { expect(Suada::CLI.start(%W[export png #{@deck} --slides five,2-3 -o #{dir}/])).to eq(0) }.to output("exported 3 slides → #{dir}/\n").to_stdout
     expect(Dir.children(dir).grep(/png\z/).sort).to eq(%w[slide-002-step-002.png slide-003-step-002.png slide-005-step-002.png])
     report = File.join(@dir, "report.json")
     expect(Suada::CLI.start(%W[export pptx #{@deck} --slides 4,five --editable --report #{report} -o #{File.join(@dir, "talk.pptx")}])).to eq(0)
@@ -312,7 +312,7 @@ RSpec.describe "document exports" do
     images, pptx = %w[images talk.pptx].map { |name| File.join(@dir, name) }
     expect(Suada::CLI.start(%W[export png #{@deck} --slides 1 --scale 3 -o #{images}])).to eq(0)
     expect(Dir.glob("#{images}/*.png").map { |file| size.call(File.binread(file)) }).to eq([[3840, 2160]])
-    expect(Suada::CLI.start(%W[export pptx #{@deck} --slides 1 --scale 2 -o #{pptx}])).to eq(0)
+    expect { expect(Suada::CLI.start(%W[export pptx #{@deck} --slides 1 --scale 2 -o #{pptx}])).to eq(0) }.to output("exported 1 slide → #{pptx}\n").to_stdout
     Zip::File.open(pptx) do |archive|
       expect(size.call(archive.read("ppt/media/image1.png"))).to eq([2560, 1440])
       expect(archive.read("ppt/presentation.xml")).to include(%(<p:sldSz cx="#{1280 * 9525}" cy="#{720 * 9525}"/>))

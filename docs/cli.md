@@ -180,7 +180,7 @@ suada build --edition web --single-file talk.html
 
 `suada export FORMAT [DECK] -o PATH`
 
-Put the format immediately after `export`. Use a file for document and video exports, a directory for images or bundles. Plugins may register additional formats.
+Put the format immediately after `export`. Use a file for document and video exports, a directory for images or bundles. When it finishes, the command prints the number of slides and the path. Plugins may register additional formats.
 
 PDF, PNG, WebP, handout and PPTX accept `--steps last|all|keyframes`. The default is `last` except for PPTX, which uses `all`. `keyframes` includes configured intermediate steps and the last step once. `--slides` limits these formats and video to a comma-separated list of slide keys, numbers and ranges, such as `--slides intro,3,5-8`. The export keeps deck order. PDF, handout and PPTX accept `--notes` for private copies. Public editions reject this flag.
 

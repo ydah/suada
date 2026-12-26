@@ -240,6 +240,11 @@ RSpec.describe "suada CLI" do
     expect { Suada::CLI.start(["doctor"]) }.to output(/^ferrum: not found.*gem install ferrum$.*^rubyzip: not found.*gem install rubyzip$/m).to_stdout
   end
 
+  it "shows an output path to use when export has none" do
+    expect(Suada::CLI::PATHS.keys).to match_array(Suada::CLI::EXPORTS)
+    expect(cli("export", "pdf")[1]).to start_with("export pdf requires -o PATH, such as -o talk.pdf\nUsage:")
+  end
+
   it "lists every command with a summary and keeps the list out of a typing error" do
     expect(Suada::CLI::SUMMARIES.keys).to match_array(Suada::CLI::COMMANDS.keys)
     expect(cli.first.scan(/^  (\S+)  +\S/).flatten).to eq(Suada::CLI::SUMMARIES.keys)

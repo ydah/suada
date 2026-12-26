@@ -148,6 +148,7 @@ module Suada
 
     COMMANDS: Hash[String, String]
     SUMMARIES: Hash[String, String]
+    PATHS: Hash[String, String]
     EXPORTS: Array[String]
     EDITION_COMMANDS: Array[String]
     DIAGNOSTIC_COMMANDS: Array[String]
@@ -168,6 +169,7 @@ module Suada
     def self.inspect_deck: (String, String, options) -> Integer
     def self.diagnostic_output: (BuildError, options?, color: bool) -> String
     def self.doctor: () -> void
+    def self.slides: (Integer) -> String
     def self.gem_version: (String, ?String) -> String?
     def self.chrome_path: () -> String?
     def self.probe: (String, *String) -> String?

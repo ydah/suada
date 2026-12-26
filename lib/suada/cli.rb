@@ -41,6 +41,7 @@ module Suada
       "version" => "print the version", "help" => "show the options of a command"
     }.freeze
     EXPORTS = %w[bundle pdf png webp pptx handout video].freeze
+    PATHS = { "bundle" => "delivery", "pdf" => "talk.pdf", "png" => "images", "webp" => "images", "pptx" => "talk.pptx", "handout" => "handout.pdf", "video" => "talk.mp4" }.freeze
     EDITION_COMMANDS = %w[plugin-test build check layouts preview present rehearse export lint preflight publish model snippets].freeze
     DIAGNOSTIC_COMMANDS = %w[translations plugin-test trace snippets rehearse build check layouts present export lint preflight publish model migrate].freeze
 
@@ -296,10 +297,10 @@ module Suada
         warn_unselected(deck)
         if file
           Emitter::Static.single_file(deck, file, manifest_version:, reader: !!opts[:reader])
-          puts "built #{deck.slides.size} slides → #{file}"
+          puts "built #{slides(deck.slides.size)} → #{file}"
         else
           result = Emitter::Distribution.write(deck, out: opts.fetch(:out, "dist"), manifest_version:, reader: !!opts[:reader], record: true, base_url: opts[:base_url])
-          puts "built #{result.slide_count} slides → #{result.out_dir}/"
+          puts "built #{slides(result.slide_count)} → #{result.out_dir}/"
         end
         deck.inputs
       end
@@ -335,7 +336,7 @@ module Suada
 
     def self.export(path, opts)
       kind = opts.fetch(:export)
-      out = opts.fetch(:out) { raise UsageError, "export #{kind} requires -o PATH" }
+      out = opts.fetch(:out) { raise UsageError, "export #{kind} requires -o PATH#{", such as -o #{PATHS.fetch(kind)}" if PATHS.key?(kind)}" }
       deck = Suada.compile(path, edition: opts[:edition])
       warn_unselected(deck)
       deck.plugins.ensure_support!(kind) unless kind == "bundle"
@@ -367,11 +368,15 @@ module Suada
         backends = deck.plugins.hooks.fetch(:backend)
         raise UsageError, unknown("export format", kind, EXPORTS + backends.keys) unless backends.key?(kind)
         deck.plugins.run(:backend, kind, { rendered: deck, model: Model.from_rendered(deck), out:, options: opts })
+        return 0
       end
+      puts "exported #{slides(deck.slides.size)} → #{out.chomp("/")}#{"/" if File.directory?(out)}"
       0
     rescue SystemCallError => e
       raise BuildError.new(kind: :asset, message: Hint.system(e), file: opts[:out], help: "choose a writable output path")
     end
+
+    def self.slides(count) = "#{count} #{count == 1 ? 'slide' : 'slides'}"
 
     def self.warn_unselected(deck)
       $stderr.puts "No --edition selected. Output includes all non-draft slides." if deck.project.configured && !deck.edition
