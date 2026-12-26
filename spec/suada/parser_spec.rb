@@ -23,6 +23,19 @@ RSpec.describe Suada::Parser do
     end
   end
 
+  it "shows how to write a setting that YAML rejects or reads in another way" do
+    {
+      "title: 第1回: 概要" => 'title: "第1回: 概要"', "title: @me" => 'title: "@me"', 'title: "a" b' => 'title: "\"a\" b"', "title: 'It's'" => %(title: "It's"),
+      "footer: #1 tool" => 'footer: "#1 tool"', "title: ! wow" => 'title: "! wow"', "title: [a]" => 'title: "[a]"', "title:foo" => "title: foo", "title：概要" => "title: 概要"
+    }.each do |row, fixed|
+      expect { parse("---\nbreaks: true\n#{row}\nlang: ja\n---\n# T\n") }.to raise_error(Suada::BuildError) { |error|
+        expect([error.line, error.help]).to match([3, end_with(": #{fixed}")])
+      }
+      expect(parse("---\nbreaks: true\n#{fixed}\n---\n# T\n").settings.values_at(:title, :footer).compact).to eq([Psych.load(fixed).values.first])
+    end
+    expect { parse("---\ntitle: \"\"\n---\n# T\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("write some text") }
+  end
+
   it "suggests the Markdown for common HTML tags" do
     help = lambda do |text|
       parse("# T\n\n#{text}")

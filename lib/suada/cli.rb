@@ -230,7 +230,7 @@ module Suada
         return Snippets.check(Suada.compile(path, edition: opts[:edition]), update: !!opts[:update]) ? 0 : 1
       when "new"
         Scaffold.create(path, theme: opts.fetch(:theme))
-        puts "created #{path.chomp("/")}/", "next: suada preview #{Shellwords.escape(path)}"
+        puts "created #{path.chomp("/")}/", "next: suada preview #{Shellwords.escape(path).gsub(/\\([^[:ascii:]])/, '\1')}"
       when "lsp"
         require_relative "lsp"
         return LSP.new.run

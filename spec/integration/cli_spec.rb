@@ -19,6 +19,7 @@ RSpec.describe "suada CLI" do
   it "creates a deck and builds a deterministic, notes-free distribution" do
     output, _, status = cli("new", "demo", "--theme", "dark")
     expect([output, status.exitstatus]).to eq(["created demo/\nnext: suada preview demo\n", 0])
+    expect(cli("new", "発表 1").first).to end_with("next: suada preview 発表\\ 1\n")
     path = "demo/deck.md"
     expect(cli("build", path, "-o", "first").last.exitstatus).to eq(0)
     expect(cli("build", path, "-o", "second").last.exitstatus).to eq(0)

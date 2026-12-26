@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "json"
 require "psych"
 require_relative "source"
 require_relative "plugins"
@@ -25,6 +26,8 @@ module Suada
       dispatch: "use strict or ranked", breaks: "use true or false", page_numbers: "use true or false", footer: "write some text", date: "write a date such as 2026-12-05", lang: "use a language tag such as ja or en-GB",
       syntax_version: "use 1", title: "write some text", author: "write a name", description: "write a sentence about the deck"
     }.freeze
+    TEXT = %w[title author description footer].freeze
+    FLAT = "write settings as flat key: value pairs"
     LANGUAGE_TAG = /\A(?:
       (?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?
       (?:-(?:[a-z\d]{5,8}|\d[a-z\d]{3}))*(?:-[0-9a-wy-z](?:-[a-z\d]{2,8})+)*
@@ -47,7 +50,7 @@ module Suada
       mapping = document.root if document
       return settings unless mapping
 
-      fail_at(source, 2, "frontmatter must be a flat mapping") unless mapping.is_a?(Psych::Nodes::Mapping)
+      reject(source, 1, "frontmatter must be a flat mapping") unless mapping.is_a?(Psych::Nodes::Mapping)
       errors = [] #: Array[BuildError]
       mapping.children.each_slice(2) do |key, node|
         line = (key || raise).start_line.to_i + 2
@@ -59,7 +62,9 @@ module Suada
         end
         name = name.to_sym
         fail_at(source, line, "duplicate setting '#{name}'") if setting_lines.key?(name)
-        fail_at(source, line, "expected a scalar for '#{name}'") unless node.is_a?(Psych::Nodes::Scalar) && !node.tag
+        help = rewrite(lines[line - 1])
+        fail_at(source, line, "expected a scalar for '#{name}'", help || FLAT) unless node.is_a?(Psych::Nodes::Scalar) && !node.tag
+        fail_at(source, line, "YAML does not read this value of '#{name}' as text", help) if help && node.value.empty? && !node.quoted
         setting_lines[name] = line
         settings[name] = value_for(name, node.value, source, line)
       rescue BuildError => e
@@ -73,7 +78,30 @@ module Suada
       end
       settings
     rescue Psych::SyntaxError => e
-      fail_at(source, e.line.to_i + 1, "invalid frontmatter: #{e.problem}")
+      reject(source, e.line.to_i, "invalid frontmatter: #{e.problem}")
+    end
+
+    # YAML can report the line before or after the wrong one, so look for a setting that is invalid on its own.
+    def self.reject(source, line, message)
+      rows = source.lines.drop(1).take_while { |row| row.chomp != "---" }
+      index = rows.index { |row| rewrite(row) && !valid?(row) }
+      fail_at(source, index ? index + 2 : line + 1, message, (rewrite(rows.fetch(index)) if index) || FLAT)
+    end
+
+    def self.valid?(row)
+      document = Psych.parse(row)
+      !!document && document.root.is_a?(Psych::Nodes::Mapping)
+    rescue Psych::SyntaxError
+      false
+    end
+
+    # Suggests how to write a line that YAML rejects or reads in another way, such as title: Part 1: Tea.
+    def self.rewrite(row)
+      name, colon, value = /\A(\w+)(:\s+|:|\s*：\s*)(\S.*?)\s*\z/.match(row.to_s)&.captures
+      return unless name && value && KEYS.include?(name)
+      return "write a colon and a space after the name: #{name}: #{value}" unless colon.to_s.match?(/\A:\s/)
+
+      %(put the value in quotes: #{name}: #{JSON.generate(value[/\A(['"])(.*)\1\z/, 2] || value)}) if TEXT.include?(name)
     end
 
     def self.value_for(name, raw, source, line)
@@ -118,12 +146,12 @@ module Suada
       else
         raise ArgumentError, "unhandled setting #{name}"
       end
-      fail_at(source, line, "invalid value for '#{name}': #{raw}", VALUES.fetch(name, "write settings as flat key: value pairs"))
+      fail_at(source, line, "invalid value for '#{name}': #{raw}", VALUES.fetch(name, FLAT))
     end
 
-    def self.fail_at(source, line, message, help = "write settings as flat key: value pairs", **diagnostic)
+    def self.fail_at(source, line, message, help = FLAT, **diagnostic)
       raise BuildError.new(kind: :frontmatter, file: source.path, line:, message:, help:, **diagnostic)
     end
-    private_class_method :fail_at, :value_for
+    private_class_method :fail_at, :value_for, :reject, :valid?, :rewrite
   end
 end
