@@ -14,6 +14,39 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "reports each image file over 2 MB once, where it first appears" do
+    Dir.mktmpdir do |dir|
+      { "big one.svg" => 2_100_000, "wall.svg" => 3_000_000, "small.svg" => 1_900_000 }.each do |name, size|
+        File.write(File.join(dir, name), %(<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><desc>#{name}#{' ' * size}</desc></svg>))
+      end
+      path = File.join(dir, "deck.md")
+      File.write(path, <<~MD)
+        # Small
+
+        ![Small](small.svg)
+
+        ---
+
+        <!-- {"key":"late"} -->
+        # Late
+
+        +++ {carry}
+
+        ![Big](<big one.svg>)
+
+        ---
+
+        <!-- {"key":"wall","background":"wall.svg"} -->
+        # Wall
+
+        ![Big again](<big one.svg>)
+      MD
+      rows = described_class.source_rows(Suada.compile(path))
+      expect(rows.map { |row| row.values_at("rule", "message", "key", "step", "line") })
+        .to contain_exactly(["heavy-image", "big one.svg is 2.1 MB", "late", 2, 12], ["heavy-image", "wall.svg is 3.0 MB", "wall", 1, 19])
+    end
+  end
+
   it "checks computed text, image descriptions, and configurable severities in Chrome" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

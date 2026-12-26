@@ -14,6 +14,7 @@ module Suada
       "font-not-loaded" => ["SU0806", "warning", "install the font or include it with the theme"],
       "unused-layout" => ["SU0807", "warning", "remove the unused layout or select it on a slide"],
       "heavy-motion" => ["SU0808", "warning", "split up the animated text"],
+      "heavy-image" => ["SU0821", "warning", "resize it to about twice its size on the slide, or save it as JPEG or WebP"],
       "reserved-area" => ["SU0814", "warning", "move the content above the reserved screen area"],
       "broken-link" => ["SU0815", "warning", "link to a slide key in this deck"],
       "numbered-link" => ["SU0820", "warning", "give the slide a key of its own"],
@@ -22,6 +23,7 @@ module Suada
       "ignored-directive" => ["SU0817", "warning", 'write slide settings as JSON, such as <!-- {"layout":"center","footer":false} -->'],
       "replaced-styles" => ["SU0818", "warning", "set theme: light in the frontmatter to keep the built-in styles and add yours"]
     }.freeze
+    HEAVY_IMAGE = 2_000_000
     # Marp and reveal.js read these comments as settings. Here they are speaker notes.
     DIRECTIVE = /\A(_[a-z]+|class|paginate|background(?:Color|Image)|layout|transition|\.(?:slide|element))\s*:/i
 
@@ -99,8 +101,27 @@ module Suada
         rows << { "rule" => error.code == "SU0820" ? "numbered-link" : "broken-link", "message" => error.message, "help" => error.help, "file" => error.file || deck.path,
                   "line" => error.line, "key" => slide.key, "slide" => slide.number, "step" => error.step_number || 1 }
       end
-      rows
+      rows.concat(heavy_images(deck))
     end
+
+    # Each image counts once, on the first step that shows it.
+    def self.heavy_images(deck)
+      deck.assets.filter_map do |name, source|
+        size = File.size?(source)
+        next unless size && size > HEAVY_IMAGE && source.match?(/\.(?:png|jpe?g|gif|webp|svg)\z/i)
+
+        url = "assets/#{URI.encode_uri_component(File.basename(name))}"
+        slide = deck.slides.find { |item| item.include?(url) }
+        step = slide&.steps&.find { |item| item.html.include?(url) }
+        next unless slide && step
+
+        origins = deck.origins.select { |row| row["position"].values_at("key", "step") == [slide.key, step.number] }
+        origin = origins.find { |row| row["kind"] == "image" } || origins.first
+        { "rule" => "heavy-image", "message" => "#{File.basename(source)} is #{(size / 1_000_000.0).round(1)} MB",
+          "line" => origin&.dig("declaredAt", "line"), "key" => slide.key, "slide" => slide.number, "step" => step.number }
+      end
+    end
+    private_class_method :heavy_images
 
     # The rules that preview applies to the slide on screen.
     def self.advice(path)
