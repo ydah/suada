@@ -83,6 +83,7 @@ module Suada
       def completion: (params) -> Array[object]
       private
       def destinations: () -> Hash[String, String?]
+      def media: (String, params, ?Array[String]) -> Array[object]
       def files: (String, ?Array[String]?) ?{ (String) -> String } -> Array[String]
       def replacements: (Array[String] | Hash[String, String?], String, params) -> Array[object]
     end

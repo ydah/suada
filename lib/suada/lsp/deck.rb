@@ -4,7 +4,7 @@ module Suada
   class LSP
     class Deck < Document
       SETTINGS = { "theme" => AssetResolver::OFFICIAL, "aspect_ratio" => Frontmatter::CANVASES.keys, "transition" => Attributes::TRANSITIONS,
-                   "dispatch" => %w[strict ranked], "notes" => %w[legacy step], "breaks" => %w[true false] }.freeze
+                   "dispatch" => %w[strict ranked], "notes" => %w[legacy step], "breaks" => %w[true false], "page_numbers" => %w[true false] }.freeze
       attr_reader :errors
 
       def initialize(uri, text, version)
@@ -215,13 +215,12 @@ module Suada
         prefix = lines.fetch(index)[0, offset(point) - @starts.fetch(index)].to_s
         case prefix
         when /\]\(#([^)\s]*)\z/ then return replacements(destinations, $1.to_s, point)
-        when /!\[[^\]]*\]\(([^)\s]*)\z/
-          typed = $1.to_s
-          types = ImageResolver::EXTENSIONS + Fragment::Media::VIDEO + Fragment::Media::AUDIO
-          return replacements(files(typed, types) { |name| name.gsub(/[ ()%#?]/) { |char| format("%%%02X", char.ord) } }, typed, point)
+        when /!\[[^\]]*\]\(([^)\s]*)\z/ then return media($1.to_s, point, Fragment::Media::VIDEO + Fragment::Media::AUDIO)
+        when /\A\s*<!--\s*\{.*"background"\s*:\s*"([^"]*)\z/ then return media($1.to_s, point)
         when /\{[^}]*\bsrc=["']?([^"'\s}]*)\z/ then return replacements(files($1.to_s), $1.to_s, point)
         end
         if lines.first == "---" && index.positive? && !lines[1..index].to_a.include?("---")
+          return media($1.to_s, point) if prefix =~ /\Alogo:\s+(\S*)\z/
           return replacements(SETTINGS.fetch($1.to_s, []), $2.to_s, point) if prefix =~ /\A(\w+):\s*(\S*)\z/
 
           return prefix.match?(/\A\w*\z/) ? replacements(Frontmatter::KEYS, prefix, point) : []
@@ -270,6 +269,11 @@ module Suada
         local_slides.to_h { |slide| [slide.key, nil] }.merge(@titles).flat_map do |key, title|
           [[key, title], *@step_names.fetch(key, Edition::EMPTY).keys.map { |name| ["#{key}/@#{name}", title] }]
         end.to_h
+      end
+
+      def media(typed, point, types = [])
+        found = files(typed, ImageResolver::EXTENSIONS + types) { |name| name.gsub(/[ ()%#?]/) { |char| format("%%%02X", char.ord) } }
+        replacements(found, typed, point)
       end
 
       # List one directory at a time, as the path is typed. Only files inside the deck directory can be used.
