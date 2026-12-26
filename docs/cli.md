@@ -246,9 +246,11 @@ Enable a plugin in the deck and run Chrome checks for normal display, reduced mo
 
 ## suada migrate
 
-`suada migrate [DECK] [--dry-run] [--notes legacy|step]`
+`suada migrate [DECK] [--from marp] [--dry-run | -o FILE] [--notes legacy|step]`
 
-Set `syntax_version: 1` and convert legacy glyph marker columns to grapheme positions. By default this rewrites the specified file in place and prints a confirmation. `--dry-run` prints the full proposed Markdown without writing. The notes mode stays unchanged unless you specify one.
+Set `syntax_version: 1` and convert legacy glyph marker columns to grapheme positions. By default this rewrites the specified file in place and prints a confirmation. `--dry-run` prints the full proposed Markdown without writing. The notes mode stays unchanged unless you specify one. `-o FILE` writes a new file in the same folder and leaves the original as it is.
+
+`--from marp` converts a [Marp deck](recipes.md#move-a-deck-from-marp) instead.
 
 ## suada doctor
 

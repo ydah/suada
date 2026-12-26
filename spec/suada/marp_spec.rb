@@ -1,0 +1,93 @@
+# frozen_string_literal: true
+
+require "suada/cli"
+require "suada/migration"
+
+RSpec.describe Suada::Migration::Marp do
+  def slides(text) = described_class.convert(text).split("\n---\n\n").drop(1)
+
+  it "converts a deck that then compiles" do
+    marp = <<~'MARKDOWN'
+      ---
+      marp: true
+      theme: gaia
+      title:
+      paginate: true
+      _paginate: false
+      _class: lead
+      size: 4:3
+      ---
+
+      # <!-- fit --> Report
+
+      Sales team
+
+      ---
+
+      ![bg right:40%](a.svg)
+
+      ## Split
+
+      Text
+
+      <!-- Say hello. -->
+
+      ---
+
+      ![bg blur](a.svg)
+
+      Words
+
+      ---
+
+      # Sizes
+
+      ![w:300 h:auto A chart](a.svg "Source")
+
+      [![height:50% B](a.svg)](https://example.com)
+
+      * First
+      * Second
+
+      ```md
+      ---
+      ![w:300 A](a.svg)
+      <!-- _class: lead -->
+      ```
+    MARKDOWN
+    expect(described_class.convert(marp).lines.first(8).join).to eq(%(---\ntheme: light\naspect_ratio: "4:3"\npage_numbers: true\nbreaks: true\n---\n\n<!-- {"layout":"center","footer":false} -->\n))
+    title, split, photo, sizes = slides(marp)
+    expect(title).to end_with("# Report\n\nSales team\n")
+    expect(split).to eq(%(<!-- {"layout":"columns"} -->\n## Split\n\n::: {slot=left}\nText\n\n<!-- Say hello. -->\n:::\n\n::: {slot=right}\n![](a.svg)\n:::\n))
+    expect(photo).to eq(%(<!-- {"background":"a.svg","layout":"untitled"} -->\nWords\n))
+    expect(sizes).to include('{"reveal":true}', '![A chart](a.svg "Source"){width=300px}', "[![B](a.svg)](https://example.com){height=50%}",
+                             "```md\n---\n![w:300 A](a.svg)\n<!-- _class: lead -->\n```")
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "a.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"/>')
+      File.write(File.join(dir, "deck.md"), described_class.convert(marp))
+      deck = Suada.compile(File.join(dir, "deck.md"))
+      expect(deck.slides.map { |slide| slide.steps.last.layout.to_s }).to eq(%w[center columns untitled default])
+      expect(deck.slides[1].notes).to eq("Say hello.")
+    end
+  end
+
+  it "keeps what has no equivalent and applies a class to the following slides" do
+    first, second, third = slides("---\nfooter: Team\npaginate: true\n---\n<!-- _color: red\n_paginate: false -->\n# A\n\n![bg](a.png) ![bg](b.png)\n\n---\n\n<!-- class: lead -->\n# B\n\n---\n\n# C\n")
+    expect(first).to include("_color: red", "_paginate: false", "![bg](a.png) ![bg](b.png)")
+    expect([second, third]).to all(start_with('<!-- {"layout":"center"} -->'))
+    expect(described_class.convert("# Only\n")).to eq("---\nbreaks: true\n---\n\n# Only\n")
+  end
+
+  it "writes a new file next to the original and never replaces one" do
+    Dir.mktmpdir do |dir|
+      source = File.join(dir, "talk.md")
+      target = File.join(dir, "deck.md")
+      File.write(source, "---\nmarp: true\n---\n# A\n")
+      expect { expect(Suada::CLI.start(["migrate", source, "--from", "marp", "-o", target])).to eq(0) }.to output(/suada check/).to_stdout
+      expect(File.read(source)).to include("marp: true")
+      expect(File.read(target)).not_to include("marp")
+      expect { expect(Suada::CLI.start(["migrate", source, "--from", "marp", "-o", target])).to eq(2) }.to output(/already exists/).to_stderr
+      expect { expect(Suada::CLI.start(["migrate", source, "--from", "marp", "-o", File.join(Dir.tmpdir, "other.md")])).to eq(2) }.to output(/folder of the original/).to_stderr
+    end
+  end
+end

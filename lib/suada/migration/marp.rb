@@ -1,0 +1,153 @@
+# frozen_string_literal: true
+
+require "json"
+
+module Suada
+  module Migration
+    # Rewrites what has an equivalent and leaves the rest, which check and lint then report.
+    module Marp
+      IMAGE = /(?<open>\[)?!\[(?<alt>[^\]\n]*)\]\((?<src>[^()\s]+)(?<title>\s+"[^"\n]*")?\)(?(<open>)(?<link>\]\([^()\n]*\)))/
+      SIZE = /\A(w|width|h|height):(?:(\d+(?:\.\d+)?)(px|%)?|auto)\z/
+      SIDE = /\A(left|right)(?::\S+)?\z/
+      COMMENT = /<!--(.*?)-->[ \t]*\n?/m
+      DIRECTIVE = /\A\s*(_?)(class|paginate|backgroundImage)\s*:\s*(.*?)\s*\z/
+
+      def self.convert(text)
+        head, body = split_head(text)
+        head = head.reject.with_index { |line, index| line.match?(/\A\w+:\s*\z/) && !head[index + 1].to_s.match?(/\A[ \t-]/) }
+        # A name that starts with _ belongs to the first slide.
+        first, head = head.partition { |line| line.match?(/\A_(?:class|paginate|backgroundImage):/) }
+        body = ["<!--\n", *first, "-->\n", *body] unless first.empty?
+        state = {} #: Hash[String, String]
+        head.reject! { |line| state["class"] = Regexp.last_match(1).to_s if line =~ /\Aclass:\s*["']?(lead|invert)["']?\s*\z/ }
+        head.reject! { |line| state["paginate"] = Regexp.last_match(1).to_s if line =~ /\Apaginate:\s*(\w+)\s*\z/ }
+        # One setting hides both the footer and the number, so a deck with a footer keeps the number.
+        state["footer"] = "true" if head.any? { |line| line.start_with?("footer:") }
+        slides = split_slides(body).map { |lines, code, stars| slide(lines, code, stars, state) }
+        numbered = slides.any? { |_, _, number| number }
+        text = slides.map do |settings, content, number|
+          settings = settings.merge(footer: false) if numbered && !number && !state["footer"]
+          [("<!-- #{JSON.generate(settings)} -->\n" unless settings.empty?), content].join
+        end.join("\n---\n\n")
+        "---\n#{settings(head, state, numbered).join}---\n\n#{text}"
+      end
+
+      def self.split_head(text)
+        lines = text.lines
+        finish = lines.drop(1).index { |line| line.strip == "---" } if lines.first&.strip == "---"
+        finish ? [lines[1..finish].to_a, lines.drop(finish + 2)] : [[], lines]
+      end
+      private_class_method :split_head
+
+      def self.settings(head, state, numbered)
+        lines = head.reject { |line| line.match?(/\A(?:marp|math):|\A\s*\z/) }
+        lines = lines.map do |line|
+          line.sub(/\Atheme:\s*["']?(?:default|gaia|uncover)["']?[ \t]*$/, "theme: #{state['class'] == 'invert' ? 'dark' : 'light'}")
+              .sub(/\Asize:\s*["']?(16:9|4:3)["']?[ \t]*$/, 'aspect_ratio: "\1"')
+        end
+        lines << "page_numbers: true\n" if numbered
+        # Marp shows every line break of the source.
+        lines << "breaks: true\n" unless lines.any? { |line| line.start_with?("breaks:") }
+        lines
+      end
+      private_class_method :settings
+
+      # Returns the lines of each slide, which of them are code, and whether its lists use the marker of a fragmented list.
+      def self.split_slides(lines)
+        breaks = [] #: Array[Integer]
+        code = [] #: Array[Integer]
+        lists = {} #: Hash[Integer, bool]
+        Commonmarker.parse(lines.join, options: { extension: Parser::EXTENSIONS }).each do |node|
+          index = node.source_position[:start_line] - 1
+          breaks << index if node.type == :thematic_break
+          lists[index] = lines.fetch(index).lstrip.start_with?("*") if node.type == :list
+          node.walk { |child| code.concat(((child.source_position[:start_line] - 1)...child.source_position[:end_line]).to_a) if child.type == :code_block }
+        end
+        [-1, *breaks].zip([*breaks, lines.size]).map do |before, after|
+          range = (before + 1)...after
+          stars = lists.select { |line, _| range.cover?(line) }.values
+          [lines[range].to_a, range.map { |index| code.include?(index) }, !stars.empty? && stars.all?]
+        end
+      end
+      private_class_method :split_slides
+
+      def self.slide(lines, code, stars, state)
+        settings = {} #: settings
+        local = {} #: Hash[String, String]
+        parts = lines.zip(code).chunk_while { |a, b| a[1] == b[1] }.map do |rows|
+          text = rows.map(&:first).join
+          rows.dig(0, 1) ? [text, true] : [directives(text, local, state), false]
+        end #: Array[[String, bool]]
+        prose = parts.filter_map { |text, inside| text unless inside }.join
+        backgrounds = prose.gsub(IMAGE).map { Regexp.last_match || raise }.select { |match| background?(match) }
+        # A slide has one background, so several of them stay for the writer to choose from.
+        only = backgrounds.first if backgrounds.one?
+        text = parts.map { |part, inside| inside ? part : part.gsub(IMAGE) { image(Regexp.last_match || raise, only) }.gsub(/\n{3,}/, "\n\n") }.join.strip
+        settings[:background] = local["backgroundImage"] if local["backgroundImage"]
+        settings[:layout] = "center" if local.fetch("class", state["class"]) == "lead"
+        if only
+          source = only[:src].to_s
+          if (side = only[:alt].to_s.split.filter_map { |word| word[SIDE, 1] }.first)
+            settings[:layout] = "columns"
+            text = columns(text, side, source)
+          else
+            settings[:background] = source
+          end
+        end
+        settings[:layout] ||= "untitled" unless prose.match?(/^ {0,3}(?:\#{1,6}\s|=+\s*$)/)
+        settings[:reveal] = true if stars
+        [settings, "#{text}\n", !["", "false"].include?(local.fetch("paginate", state["paginate"]).to_s)]
+      end
+      private_class_method :slide
+
+      def self.directives(text, local, state)
+        text.gsub(/<!--\s*fit\s*-->[ \t]*/, "").gsub(COMMENT) do |comment|
+          body = Regexp.last_match(1).to_s.lines
+          kept = body.reject do |line|
+            match = DIRECTIVE.match(line)
+            next line.strip.empty? unless match
+
+            name, value = match[2].to_s, match[3].to_s.delete(%q("'))
+            value = value[/\Aurl\((.*)\)\z/, 1] if name == "backgroundImage"
+            next false unless value && (name != "class" || value == "lead") && (name != "backgroundImage" || match[1] == "_")
+            next false if name == "paginate" && value == "false" && state["footer"]
+
+            local[name] = value
+            state[name] = value if match[1] == ""
+            true
+          end
+          next comment if kept == body
+
+          kept.empty? ? "" : "<!--#{kept.join}-->\n"
+        end
+      end
+      private_class_method :directives
+
+      def self.background?(match) = match[:alt].to_s.split.include?("bg")
+      private_class_method :background?
+
+      def self.image(match, only)
+        return only ? "" : match[0].to_s if background?(match)
+
+        sizes, words = match[:alt].to_s.split(/ /).partition { |word| SIZE.match?(word) }
+        return match[0].to_s if sizes.empty?
+
+        attributes = sizes.filter_map do |word|
+          name, number, unit = SIZE.match(word)&.captures
+          "#{name.to_s.start_with?('w') ? 'width' : 'height'}=#{number}#{unit || 'px'}" if number
+        end
+        braces = "{#{attributes.join(' ')}}" unless attributes.empty?
+        "#{match[:open]}![#{words.join(' ')}](#{match[:src]}#{match[:title]})#{match[:link]}#{braces}"
+      end
+      private_class_method :image
+
+      def self.columns(text, side, source)
+        heading, rest = text.match?(/\A\#{1,6}\s/) ? text.split("\n", 2) : [nil, text]
+        slots = { "left" => rest.to_s.strip, "right" => "![](#{source})" }
+        slots = { "left" => slots["right"], "right" => slots["left"] } if side == "left"
+        [heading, *slots.reject { |_, content| content.to_s.empty? }.map { |name, content| "::: {slot=#{name}}\n#{content}\n:::" }].compact.join("\n\n")
+      end
+      private_class_method :columns
+    end
+  end
+end

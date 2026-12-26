@@ -34,6 +34,28 @@ Run the check in a GitHub Actions job after checkout and Ruby setup.
 
 Build errors return status 1. Warnings alone leave lint and preflight at status 0. `--format sarif` produces a report for SARIF tools.
 
+## Move a deck from Marp
+
+```sh
+suada migrate talk.md --from marp -o deck.md
+suada check deck.md
+suada lint deck.md
+```
+
+The first command converts these parts:
+
+| Marp | Suada |
+| --- | --- |
+| `paginate`, `size` and the built-in themes | `page_numbers`, `aspect_ratio` and `theme: light` or `theme: dark` |
+| `class: lead` | The `center` layout |
+| `![bg](photo.jpg)` and `_backgroundImage` | The `background` setting |
+| `![bg left](photo.jpg)` and `![bg right](photo.jpg)` | The `columns` layout |
+| `![w:300 Chart](chart.png)` | `![Chart](chart.png){width=300px}` |
+| A list that starts with `*` | `"reveal":true` |
+| `<!-- fit -->` in a heading | The heading without it |
+
+Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as `style`, raw HTML and images from the Web. `suada lint` shows comments such as `_color` that have no effect. Look at each slide as well: the default layout puts text above code and images, whatever their order in the file. Marp themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
+
 ## Upgrade an older deck
 
 Run `suada migrate deck.md --dry-run` to see how numeric mark ranges change when counted as graphemes. Run `suada migrate deck.md` to apply the result. Include `--notes step` to switch notes explicitly. A second migration preserves ranges already marked with `syntax_version: 1`.

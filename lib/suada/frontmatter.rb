@@ -12,7 +12,7 @@ module Suada
     DEFAULTS = { aspect_ratio: "16:9", breaks: false, lang: "en", transition: "cut", notes: "legacy" }.freeze
     KEYS = %w[title author description footer page_numbers layouts css theme time aspect_ratio canvas breaks lang transition notes dispatch date syntax_version plugins trusted_html].freeze
     OTHER_TOOLS = {
-      "marp" => "remove this line; it only applies to Marp", "paginate" => "did you mean 'page_numbers'?", "size" => "did you mean 'aspect_ratio'?",
+      "marp" => "run suada migrate DECK --from marp -o NEW to convert a Marp deck", "paginate" => "did you mean 'page_numbers'?", "size" => "did you mean 'aspect_ratio'?",
       "style" => "put the rules in css/local.css next to the deck, and set a theme such as theme: light to keep the other styles",
       "header" => "use footer; there is no setting for text at the top", "math" => "remove this line; $x^2$ and $$x^2$$ need no setting",
       "headingDivider" => "remove this line and write --- between slides", "layout" => 'write <!-- {"layout":"center"} --> at the start of the slide'

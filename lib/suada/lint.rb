@@ -26,7 +26,7 @@ module Suada
     }.freeze
     HEAVY_IMAGE = 2_000_000
     # Marp and reveal.js read these comments as settings. Here they are speaker notes.
-    DIRECTIVE = /\A(_[a-z]+|class|paginate|background(?:Color|Image)|layout|transition|\.(?:slide|element))\s*:/i
+    DIRECTIVE = /\A(_[a-z]+|class|paginate|background(?:Color|Image)|header|footer|layout|transition|\.(?:slide|element))\s*:/i
 
     def self.run(deck, path, projection: nil, measurements: nil)
       plugin_rules = deck.plugins.hooks.fetch(:lint).keys

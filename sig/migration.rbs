@@ -1,7 +1,27 @@
 module Suada
   module Migration
-    def self.run: (String, ?dry_run: bool, ?notes: String?) -> String
+    def self.run: (String, ?dry_run: bool, ?notes: String?, ?from: String?, ?out: String?) -> String
+    def self.update: (Source, String?) -> String
+    def self.replace: (Source, String) -> void
     private def self.migrate_marker_line: (String, settings, Array[String], String, Integer) -> String
     private def self.migrate_range: (String, Array[String], String, Integer) -> String
+
+    module Marp
+      IMAGE: Regexp
+      SIZE: Regexp
+      SIDE: Regexp
+      COMMENT: Regexp
+      DIRECTIVE: Regexp
+
+      def self.convert: (String) -> String
+      private def self.split_head: (String) -> [Array[String], Array[String]]
+      private def self.settings: (Array[String], Hash[String, String], bool) -> Array[String]
+      private def self.split_slides: (Array[String]) -> Array[[Array[String], Array[bool], bool]]
+      private def self.slide: (Array[String], Array[bool], bool, Hash[String, String]) -> [settings, String, bool]
+      private def self.directives: (String, Hash[String, String], Hash[String, String]) -> String
+      private def self.background?: (MatchData) -> bool
+      private def self.image: (MatchData, MatchData?) -> String
+      private def self.columns: (String, String, String) -> String
+    end
   end
 end

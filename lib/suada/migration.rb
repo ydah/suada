@@ -3,11 +3,27 @@
 require "tempfile"
 require "strscan"
 require_relative "parser/code_attributes"
+require_relative "migration/marp"
 
 module Suada
   module Migration
-    def self.run(path, dry_run: false, notes: nil)
+    def self.run(path, dry_run: false, notes: nil, from: nil, out: nil)
       source = Source.read(path)
+      text = from ? Marp.convert(source.text) : update(source, notes)
+      return text if dry_run
+
+      if out
+        raise UsageError, "#{out} already exists" if File.exist?(out)
+        raise UsageError, "write the new deck to the folder of the original, where its images are" unless File.dirname(File.expand_path(out)) == source.dir
+
+        File.write(out, text)
+      elsif text != source.text
+        replace(source, text)
+      end
+      text
+    end
+
+    def self.update(source, notes)
       settings = Frontmatter.parse(source)
       lines = source.lines.dup
       offset = settings.fetch(:body_start_line) - 1
@@ -37,9 +53,10 @@ module Suada
         additions << "notes: #{notes}\n" if notes && !note_line
         lines.insert(offset - 1, *additions)
       end
-      text = lines.join
-      return text if dry_run || text == source.text
+      lines.join
+    end
 
+    def self.replace(source, text)
       raise UsageError, "migrate requires the original file, not a symbolic link" if File.symlink?(source.path)
 
       Tempfile.create(".suada-migrate-", source.dir) do |file|
@@ -48,7 +65,6 @@ module Suada
         file.close
         File.rename(file.path, source.path)
       end
-      text
     end
 
     def self.migrate_marker_line(raw, attrs, code, path, line)
