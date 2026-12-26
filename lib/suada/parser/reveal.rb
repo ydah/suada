@@ -2,28 +2,29 @@
 
 module Suada
   class Parser
-    # Turns a slide with the reveal setting into the steps an author would otherwise write by hand.
+    # Turns the reveal setting and focus=1|2-3 into the steps an author would otherwise write by hand.
     module Reveal
       module_function
 
       def expand(slide, path)
-        return slide unless slide.settings[:reveal]
+        lists = slide.settings.fetch(:reveal, false)
+        return slide unless lists || slide.steps.any? { |step| focuses(step.fragments) > 1 }
 
-        groups = slide.steps.map { |step| steps(step, slide.settings[:first_step]) }
+        groups = slide.steps.map { |step| steps(step, slide.settings[:first_step], lists) }
         if groups.sum(&:size) > 200
-          raise BuildError.new(kind: :parse, file: path, line: slide.line, message: "slide exceeds 200 steps", help: "split the lists across slides")
+          raise BuildError.new(kind: :parse, file: path, line: slide.line, message: "slide exceeds 200 steps", help: "split the content across slides")
         end
         starts = groups.map(&:size).inject([1]) { |sums, size| sums + [sums.fetch(-1) + size] }
         slide.with(steps: groups.flatten.map.with_index(1) { |step, number| step.with(number:) },
                    speaker_notes: slide.speaker_notes.map { |note| note.with(step: starts.fetch(note.step - 1)) }.freeze)
       end
 
-      def steps(step, first_name)
-        carried = step.carried
-        fresh = step.fragments.drop(carried.size)
-        count = fresh.flat_map { |part| part.is_a?(Fragment::SlotGroup) ? part.children : [part] }
-                     .sum { |part| part.is_a?(Fragment::List) || part.is_a?(Fragment::Definitions) ? items(part).size : 0 }
-        return [step] if count < 2
+      def steps(step, first_name, lists)
+        fresh = step.fragments.drop(step.carried.size)
+        carried = focus(step.carried, 200)
+        found = lists ? flat(fresh).sum { |part| part.is_a?(Fragment::List) || part.is_a?(Fragment::Definitions) ? items(part).size : 0 } : 0
+        count = [found, focuses(fresh)].max
+        return [step.with(fragments: carried + fresh)] if count < 2
 
         name = step.attrs[:name] || (first_name if step.number == 1)
         (1..count).map do |shown|
@@ -31,7 +32,23 @@ module Suada
           attrs = { **attrs.slice(:carry, :layout), name: ("#{name}-#{shown}" if name) }.compact if shown > 1
           # A callout may point at an item that is not there yet.
           callouts = step.callouts.select { shown == count }
-          step.with(fragments: carried + show(fresh, Fragment.title(fresh), [shown]), callouts:, attrs:)
+          visible = lists ? show(fresh, Fragment.title(fresh), [shown]) : fresh
+          step.with(fragments: carried + focus(visible, shown), callouts:, attrs:)
+        end
+      end
+
+      def flat(parts) = parts.flat_map { |part| part.is_a?(Fragment::SlotGroup) ? part.children : [part] }
+
+      def ranges(part) = part.is_a?(Fragment::Code) ? part.attrs[:focus].to_s.split("|", -1) : []
+
+      def focuses(parts) = flat(parts).map { |part| ranges(part).size }.max || 0
+
+      def focus(parts, shown)
+        parts.map do |part|
+          next part.with(children: focus(part.children, shown)) if part.is_a?(Fragment::SlotGroup)
+
+          all = ranges(part)
+          part.is_a?(Fragment::Code) && all.size > 1 ? part.with(attrs: part.attrs.merge(focus: all.fetch(shown - 1, all.last)).freeze) : part
         end
       end
 

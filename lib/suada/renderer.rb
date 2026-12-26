@@ -365,6 +365,8 @@ module Suada
     def code_lines(code, slide, path, part)
       lines = part.source.lines
       focused = part.attrs[:focus]&.split(",", -1)&.flat_map do |range|
+        next (1..lines.size).to_a if range == "all"
+
         match = /\A([1-9]\d*)(?:-([1-9]\d*))?\z/.match(range)
         first = match&.[](1).to_i
         last = (match&.[](2) || first).to_i

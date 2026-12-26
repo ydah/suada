@@ -14,11 +14,9 @@ module Suada
 
       def self.parse(raw, path, line, fences = [])
         info = raw.sub(/\A {0,3}(?:\x60{3,}|~{3,})[ \t]*/, "").strip
-        ranges = info[LINE_STEPS, 1].to_s.split("|").grep(/\d/)
-        unless ranges.empty?
-          help = "write {focus=#{ranges[0]}}"
-          help += ", then +++ {carry} on its own line and the same code with {focus=#{ranges[1]}}" if ranges[1]
-          raise BuildError.new(kind: :parse, file: path, line:, message: "line numbers need an attribute name", help:)
+        ranges = info[LINE_STEPS, 1].to_s
+        if ranges.match?(/\d/)
+          raise BuildError.new(kind: :parse, file: path, line:, message: "line numbers need an attribute name", help: "write {focus=#{ranges.gsub('*', 'all')}}")
         end
 
         match = /\A([^\s{}]+)?\s*(?:\{(.*)\})?\z/.match(info)
@@ -37,6 +35,9 @@ module Suada
            (!attrs[:src] || attrs.slice(:range, :region).size != 1 || fences.include?(language))
           raise BuildError.new(kind: :parse, code: "SU0220", file: path, line:, message: "invalid source excerpt",
                                help: "use src with either range or region on a regular code fence, without run")
+        end
+        if attrs[:focus]&.include?("|") && attrs[:focus].split("|", -1).any?(&:empty?)
+          raise BuildError.new(kind: :parse, file: path, line:, message: "invalid focus range ''", help: "write lines on both sides of |, such as focus=1|2-3|all")
         end
         error(path, line, "recorded needs the run attribute") if attrs[:recorded] && !attrs[:run]
         if (cite = attrs[:cite])

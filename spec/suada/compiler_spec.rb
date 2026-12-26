@@ -134,6 +134,21 @@ RSpec.describe Suada::Pipeline do
     expect(html.call("<!-- {\"key\":\"t\",\"reveal\":true} -->\n#{written.last}")).to eq(html.call("<!-- {\"key\":\"t\"} -->\n#{written.join("\n+++\n\n")}"))
   end
 
+  it "walks through code in the same steps as a slide written by hand" do
+    html = ->(markdown) { compile(markdown).slides.first.steps.map { |step| step.html.gsub(/ data-suada-line="\d+"/, "") } }
+    code = ->(focus) { "```ruby {k=c lines focus=#{focus}}\na = 1\nb = 2\nputs a\n```\n" }
+    written = ["1", "2-3", "all"].map { |focus| "# T\n\n#{code.call(focus)}" }
+    expect(html.call("# T\n\n#{code.call('1|2-3|all')}")).to eq(html.call(written.join("\n+++\n\n")))
+    dimmed = Nokogiri::HTML5.fragment(html.call(written.last).first).css(".suada-code-line").map { |line| line.key?("data-dim") }
+    expect(dimmed).to eq([false, false, false])
+
+    after = "\n+++ {carry}\n\ndone\n"
+    expect(html.call("# T\n\n#{code.call('1|2')}#{after}")).to eq(html.call("# T\n\n#{code.call('1')}\n+++\n\n# T\n\n#{code.call('2')}#{after}"))
+    lists = ["- one\n", "- one\n- two\n"].zip(%w[1 2]).map { |list, focus| "# T\n\n#{list}\n#{code.call(focus)}" }
+    expect(html.call("<!-- {\"key\":\"t\",\"reveal\":true} -->\n# T\n\n- one\n- two\n\n#{code.call('1|2')}")).to eq(html.call("<!-- {\"key\":\"t\"} -->\n#{lists.join("\n+++\n\n")}"))
+    ["1||2", "1|9", "1|"].each { |focus| expect { compile("# T\n\n#{code.call(focus)}") }.to raise_error(Suada::BuildError, /invalid focus range/) }
+  end
+
   it "reveals lists slot by slot and keeps notes, names and callouts on their steps" do
     settings = '"reveal":true,"layout":"columns","first_step":"start"'
     slide = compile(<<~MARKDOWN).slides.first
@@ -418,8 +433,8 @@ RSpec.describe Suada::Pipeline do
   end
 
   it "suggests steps for line numbers written for another tool" do
-    { "{1|2-3|all}" => ["{focus=1}", "+++ {carry}", "{focus=2-3}"], "[1|2-3]" => ["{focus=1}", "{focus=2-3}"], "{2,3}" => ["{focus=2,3}"] }.each do |lines, parts|
-      expect { compile("# One\n\n```js #{lines}\na\nb\nc\n```\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include(*parts) }
+    { "{1|2-3|all}" => "{focus=1|2-3|all}", "[1|2-3|*]" => "{focus=1|2-3|all}", "{2,3}" => "{focus=2,3}" }.each do |lines, attribute|
+      expect { compile("# One\n\n```js #{lines}\na\nb\nc\n```\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("write #{attribute}") }
     end
     expect { compile("# One\n\n```js {title=\"[1|2]\" focus=1}\na\n```\n") }.not_to raise_error
   end

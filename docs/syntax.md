@@ -97,6 +97,23 @@ Set `reveal` to `true` to show each top-level list item in its own step, without
 
 The first item appears with the heading. Nested items appear with their parent. Text that follows the list in the same slot appears with the last item. Code, images and other slots are visible from the start. With several lists, each one starts when the list before it is complete. The items count as steps, so `#plan/3` links to the third one, and a callout appears with the last item.
 
+### Code, one part at a time
+
+Separate line ranges with `|` to walk through the same code in steps, without repeating it.
+
+````markdown
+# Reading a file
+
+```ruby {focus=1|2-3|all}
+File.open("log.txt") do |file|
+  first = file.gets
+  puts first
+end
+```
+````
+
+Each step highlights its lines and dims the others. `all` highlights every line. With `reveal`, each list item appears together with the next range, so you can explain the code line by line. Several code blocks on a slide change together. Code inside a list, a quote or a component cannot use `|`.
+
 ## Definition lists
 
 Start the line after a term with a colon and a space to explain the term.
@@ -337,7 +354,7 @@ A code fence can declare a Rouge language followed by an attribute group. Fences
 | `wipe=a` | Draws the highlight for tone `a`. For multiple tones, quote a space-separated list. Each tone needs a corresponding `mark-TONE` attribute. |
 | `title="app.rb"` | Shows a file name or another short label above the code. Restyle it through the `suada-code-title` class. |
 | `lines` | Displays source line numbers. |
-| `focus=2-3` | Emphasizes the given line or inclusive range. Separate multiple ranges with commas, as in `focus=1,3-4`. |
+| `focus=2-3` | Emphasizes the given line or inclusive range. Separate multiple ranges with commas, as in `focus=1,3-4`. Separate steps with <code>&#124;</code> to [walk through the code](#code-one-part-at-a-time). |
 | `diff` | Marks lines beginning with `+` or `-` as additions or deletions. |
 
 A callout is one Markdown paragraph inside `::: {call=target}` and a closing `:::`. Targets must have explicit keys in the current step. Quote a space-separated list to target multiple elements. Use `tone=b` to choose a tone and `below` to place the callout below its targets.
