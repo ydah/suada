@@ -15,6 +15,6 @@
 ## Feedback
 
 - Run `suada check deck.md --format json`. Read the JSON report from stderr. Each diagnostic identifies its code, source span and suggested repair.
-- Start `suada mcp --root /path/to/decks` for stdio tools. Use `syntax` for the installed version, `layouts` for the deck's contracts, `check` after editing, `explain` for layout selection and `render_step` for a PNG.
+- Start `suada mcp --root /path/to/decks` for stdio tools. Use `syntax` for the installed version, `components` for examples of the built-in components, `layouts` for the deck's contracts, `check` after editing, `explain` for layout selection and `render_step` for a PNG.
 - Use `public_outline` and `compare_steps` with an explicit public edition for audience-facing content. Keep full models, diagnostics, rehearsal logs and edition comparisons private.
 - [Generation evaluation](https://github.com/ydah/suada/tree/main/eval) contains prompts and a reproducible one-repair evaluation.

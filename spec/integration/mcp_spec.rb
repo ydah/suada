@@ -46,10 +46,17 @@ RSpec.describe "suada mcp" do
     hello, list, syntax, contracts, trace = run_server(request("tools/list", 2), call("syntax"),
                                                       call("layouts", path: "deck.md"), call("explain", path: "deck.md", key: "hello", step: 2))
     expect(hello.fetch("result")).to include("protocolVersion" => "2025-11-25", "capabilities" => { "tools" => {} })
-    expect(list.dig("result", "tools").map { |tool| tool.fetch("name") }).to contain_exactly("check", "layouts", "syntax", "explain", "render_step", "public_outline", "compare_steps")
+    expect(list.dig("result", "tools").map { |tool| tool.fetch("name") }).to contain_exactly("check", "layouts", "syntax", "components", "explain", "render_step", "public_outline", "compare_steps")
     expect(content(syntax).fetch("text")).to eq(File.read(File.expand_path("../../docs/syntax.md", __dir__)))
     expect(JSON.parse(content(contracts).fetch("text")).first.fetch("slots")).to include("name" => "title", "accepts" => "inline", "arity" => "1")
     expect(content(trace).fetch("text")).to include("=> default")
+  end
+
+  it "returns an example of every built-in component" do
+    _, reply = run_server(call("components"))
+    reference = content(reply).fetch("text")
+    missing = Suada::Components::STYLES.values.flatten.reject { |name| reference.match?(/\{use=#{name}[ }]/) }
+    expect(missing).to be_empty
   end
 
   it "returns checker diagnostics and exposes layout contracts for a broken deck" do

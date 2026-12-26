@@ -7,7 +7,8 @@ module Suada
     PROTOCOL = "2025-11-25"
     EMPTY = {} #: Hash[String, parameter]
     EMPTY.freeze
-    SYNTAX = File.expand_path("../../docs/syntax.md", __dir__ || raise)
+    DOCS = File.expand_path("../../docs", __dir__ || raise)
+    REFERENCES = { "syntax" => %w[syntax], "components" => %w[standard-components structures diagrams stopwatch] }.freeze
     PATH = { type: "string", description: "Markdown deck path relative to the workspace root" }.freeze
     KEY = { type: "string", description: "Slide key, such as intro" }.freeze
     STEP = { type: "integer", minimum: 1, description: "One-based step number" }.freeze
@@ -21,7 +22,8 @@ module Suada
       "layouts" => ["List layout names, priorities and slot contracts for a deck.", { "path" => PATH }],
       "explain" => ["Explain how Suada selected the layout at a slide and step.", POSITION],
       "render_step" => ["Capture the specified slide and step as a PNG image.", POSITION],
-      "syntax" => ["Read the Markdown, layout and motion syntax reference for this version of Suada.", EMPTY]
+      "syntax" => ["Read the Markdown, layout and motion syntax reference for this version of Suada.", EMPTY],
+      "components" => ["Read an example of each built-in component, such as an agenda, a timeline or a diagram.", EMPTY]
     }.freeze
 
     def initialize(root)
@@ -123,7 +125,9 @@ module Suada
                 end
         raise UsageError, "Invalid #{key}: expected #{schema.fetch(:type)}" unless valid
       end
-      return text(File.read(SYNTAX, encoding: "UTF-8")) if name == "syntax"
+      if (files = REFERENCES[name])
+        return text(files.map { |file| File.read(File.join(DOCS, "#{file}.md"), encoding: "UTF-8") }.join("\n"))
+      end
 
       path = deck_path(args.fetch("path"))
       case name
