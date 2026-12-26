@@ -414,8 +414,15 @@ module Suada
                     # A screenshot waits for several frames. Produce them without waiting for the display.
                     "disable-frame-rate-limit" => nil, "disable-gpu-vsync" => nil }
         # Ferrum gives up after 10 and 5 seconds, which is too soon on a busy computer.
-        Ferrum::Browser.new(window_size: [width, height], browser_options: options,
-                            process_timeout: ENV.fetch("FERRUM_PROCESS_TIMEOUT", 60).to_i, timeout: ENV.fetch("FERRUM_DEFAULT_TIMEOUT", 30).to_f)
+        limit = ENV.fetch("FERRUM_PROCESS_TIMEOUT", 60).to_i
+        # Chrome sometimes hangs while it starts. Waiting longer does not help, but a second start does.
+        waits = [[limit, 20].min, limit]
+        begin
+          Ferrum::Browser.new(window_size: [width, height], browser_options: options,
+                              process_timeout: waits.shift, timeout: ENV.fetch("FERRUM_DEFAULT_TIMEOUT", 30).to_f)
+        rescue Ferrum::ProcessTimeoutError
+          waits.empty? ? raise : retry
+        end
       rescue Ferrum::BinaryNotFoundError
         raise ToolError, "this command needs Chrome or Chromium\ninstall it, or set BROWSER_PATH to its program file"
       rescue Ferrum::ProcessTimeoutError, Ferrum::TimeoutError, SystemCallError => e

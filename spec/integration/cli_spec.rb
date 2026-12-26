@@ -99,6 +99,18 @@ RSpec.describe "suada CLI" do
     expect { Suada::BrowserOutput.save_file(File.join(@dir, "file", "a.pdf")) { nil } }.to raise_error(Suada::BuildError, "File exists")
   end
 
+  it "starts Chrome a second time when it hangs, but not a third time" do
+    require "ferrum"
+    require "suada/browser_output"
+    hang = Ferrum::ProcessTimeoutError.new(20, "")
+    browser = instance_double(Ferrum::Browser)
+    starts = [hang, browser, hang, hang, browser]
+    allow(Ferrum::Browser).to receive(:new) { starts.shift.then { |start| start == hang ? raise(hang) : start } }
+    expect(Suada::BrowserOutput.launch_browser(1280, 720)).to be(browser)
+    expect { Suada::BrowserOutput.launch_browser(1280, 720) }.to raise_error(Suada::UsageError, /could not start Chrome/)
+    expect(starts).to eq([browser])
+  end
+
   it "explains how to wait longer for a slow browser" do
     require "ferrum"
     require "suada/lint"
