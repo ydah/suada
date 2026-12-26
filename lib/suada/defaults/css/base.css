@@ -17,6 +17,8 @@
 /* Browsers that support it break the lines of a Japanese heading between phrases and not inside a word. */
 :where(.suada-slide :is(h1, h2, h3)) { word-break: auto-phrase; }
 .suada-slide figure { margin: 0; }
+/* In a Japanese browser, monospace alone sets letters in a narrow Japanese font. Lines that fit there can overflow elsewhere. */
+:where(.suada-slide :is(pre, code, kbd, samp)) { font-family: ui-monospace, Menlo, Consolas, monospace; }
 .suada-slide pre { white-space: pre-wrap; font-size: .8em; }
 .suada-slide :is(img, video) { max-width: 100%; max-height: 100%; }
 /* The limits above would squash an image that sets only its width or height. */
@@ -42,8 +44,8 @@
 :where(.suada-untitled) { display: flex; flex-direction: column; justify-content: safe center; }
 :where(.suada-untitled > [class="slot-image"]) { justify-content: safe center; text-align: center; }
 :where(.suada-untitled > [class="slot-image"] > a:only-child) { margin-inline: auto; }
-:where(.suada-code-title) { margin-block-end: -.7em; font: .75em ui-monospace, monospace; opacity: .75; }
-:where(.suada-slide :not(pre) > code) { padding: .05em .25em; border-radius: .25em; background: color-mix(in srgb, currentColor 9%, transparent); font-family: ui-monospace, monospace; font-size: .9em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+:where(.suada-code-title) { margin-block-end: -.7em; font: .75em ui-monospace, Menlo, Consolas, monospace; opacity: .75; }
+:where(.suada-slide :not(pre) > code) { padding: .05em .25em; border-radius: .25em; background: color-mix(in srgb, currentColor 9%, transparent); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 :where(.suada-slide kbd) { padding: 0 .35em; border: 1px solid; border-radius: .25em; font-size: .85em; }
 :where([class|="slot"] > blockquote) { margin-inline: 0; padding-inline-start: .8em; border-inline-start: .15em solid color-mix(in srgb, currentColor 35%, transparent); }
 :where([class|="slot"] > dl > dt) { font-weight: 700; }

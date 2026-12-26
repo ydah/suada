@@ -342,7 +342,7 @@
   display: inline-block;
   padding: .08em .35em;
   min-width: .85em;
-  font: 650 .92em/1.1 ui-monospace, monospace;
+  font: 650 .92em/1.1 ui-monospace, Menlo, Consolas, monospace;
   text-align: center;
   border: .04em solid;
   border-bottom-width: .1em;
@@ -374,7 +374,7 @@
 .suada-anatomy td:first-child {
   align-content: center;
   padding: .3em .15em;
-  font: 600 1em/1.35 ui-monospace, monospace;
+  font: 600 1em/1.35 ui-monospace, Menlo, Consolas, monospace;
   background: color-mix(in srgb, currentColor 8%, transparent);
 }
 .suada-anatomy td + td::before {
