@@ -353,6 +353,14 @@ RSpec.describe Suada::Pipeline do
     expect { compile("---\nauthor:\n---\n# Hello\n") }.to raise_error(Suada::BuildError, /invalid value for 'author'/) { |error| expect(error.line).to eq(2) }
   end
 
+  it "adds a logo to every slide except those that turn the footer off" do
+    write("logo.png", "logo")
+    slides = %(<!-- {"footer":false} -->\n# Cover\n\n---\n\n# One\n\n---\n\n# Two\n)
+    deck = compile("---\nlogo: logo.png\n---\n#{slides}")
+    expect(deck.slides.map { |slide| Nokogiri::HTML5.fragment(slide.html).css(".suada-footer > .suada-logo").map { |image| image["src"] } }).to eq([[], deck.assets.keys, deck.assets.keys])
+    expect { compile("---\nlogo: lost.png\n---\n#{slides}") }.to raise_error(Suada::BuildError) { |error| expect([error.line, error.message]).to match([2, /lost\.png/]) }
+  end
+
   it "adds a footer and page number to every slide except those that turn it off" do
     slides = %(<!-- {"footer":false} -->\n# Cover\n\n---\n\n# One\n\n+++\n\n# Two\n)
     footers = lambda do |settings|

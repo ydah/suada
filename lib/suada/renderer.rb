@@ -35,7 +35,7 @@ module Suada
           step.number == 1 ? source.settings.fetch(:transition, settings.fetch(:transition, "cut")) : "morph"
         end
         root = slide_html(frame, index, path, images, preview:)
-        add_footer(root, index, settings) unless source.settings[:footer] == false
+        add_footer(root, index, settings, images, frame) unless source.settings[:footer] == false
         root["data-step"] = step.number.to_s
         root["data-steps"] = frames.size.to_s
         root["data-transition"] = transition
@@ -69,11 +69,12 @@ module Suada
                 title.to_s, steps.fetch(0).layout, steps.freeze)
     end
 
-    def add_footer(root, index, settings)
+    def add_footer(root, index, settings, images, frame)
       page = %(<span class="suada-page-number">#{index + 1}</span>) if settings[:page_numbers]
-      return unless page || settings[:footer]
+      logo = %(<img class="suada-logo" alt="" src="#{images.resolve(settings[:logo], settings.dig(:lines, :logo), frame)}">) if settings[:logo]
+      return unless page || logo || settings[:footer]
 
-      root.add_child(%(<footer class="suada-footer"><span>#{CGI.escapeHTML(settings[:footer].to_s)}</span>#{page}</footer>))
+      root.add_child(%(<footer class="suada-footer">#{logo}<span>#{CGI.escapeHTML(settings[:footer].to_s)}</span>#{page}</footer>))
     end
 
     def bind_values(root, title, index, bindings)

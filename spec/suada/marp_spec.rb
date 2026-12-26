@@ -82,6 +82,7 @@ RSpec.describe Suada::Migration::Marp do
     expect(first).to include("_color: red", "_paginate: false", "![bg](a.png) ![bg](b.png)")
     expect([second, third]).to all(start_with('<!-- {"layout":"center"} -->'))
     expect(described_class.convert("---\nsize: 4K\n---\n# Only\n")).to start_with(%(---\naspect_ratio: "16:9"\n))
+    expect(described_class.convert("---\nfooter: ![width:80px](images/logo.png)\n---\n# Only\n")).to start_with("---\nlogo: images/logo.png\n")
     expect(described_class.convert("# Only\n")).to eq("---\nbreaks: true\n---\n\n# Only\n")
   end
 

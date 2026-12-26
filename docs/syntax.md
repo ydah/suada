@@ -16,6 +16,7 @@ Frontmatter starts and ends with a line containing `---`. The opening delimiter 
 | `author` | The author for the published page, PowerPoint properties and `data-bind="author"`. | Empty. |
 | `description` | A summary for search engines, link previews and PowerPoint properties. | Link previews use the text of the first slide. |
 | `footer` | Text at the bottom left of every slide. Style it with `.suada-footer`. | Empty. |
+| `logo` | The path of an image to show at the bottom left of every slide, before the footer text. To change its size, set `height` on `.suada-logo`. | Empty. |
 | `page_numbers` | `true` shows the page number at the bottom right of every slide. Style it with `.suada-page-number`. | `false`. |
 | `layouts` | An HTML file or a directory of HTML files, inside the deck or selected theme. | The `layouts/` directory next to the deck, or the built-in layout when the directory is absent. |
 | `css` | A CSS file or a directory of CSS files, inside the deck or selected theme. | The `css/` directory next to the deck, or the built-in stylesheet when the directory is absent. To add rules to the built-in look, also set `theme: light`. |
@@ -50,7 +51,7 @@ Use one standalone HTML comment containing a JSON object to configure a slide. P
 | `skip` | `true` skips the slide during presentation. The slide stays in the build. |
 | `draft` | `true` omits the slide from the build. A draft cannot start a section or also have `skip: true`. |
 | `reveal` | `true` shows list items [one at a time](#lists-one-item-at-a-time). |
-| `footer` | `false` hides the footer and page number on this slide, such as a title slide. |
+| `footer` | `false` hides the footer, logo and page number on this slide, such as a title slide. |
 | `variant` | A name that styles a particular slide variant. Matches `data-variant` on the slide section. |
 
 An ordinary standalone HTML comment is a private speaker note. In the default `legacy` mode, the presenter sees all notes on the slide as plain text. If a note follows a step separator, Suada's presenter shows how to opt in to step notes or keep the current behavior.

@@ -47,6 +47,7 @@ The first command converts these parts:
 | Marp | Suada |
 | --- | --- |
 | `paginate`, `size` and the built-in themes | `page_numbers`, `aspect_ratio` and `theme: light` or `theme: dark` |
+| A `footer` that is only an image | `logo` |
 | `class: lead` | The `center` layout |
 | `![bg](photo.jpg)` and `_backgroundImage` | The `background` setting |
 | `![bg brightness:.5](photo.jpg)`, or any value below 1 | `"dim":true` next to `background` |

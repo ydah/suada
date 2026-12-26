@@ -147,6 +147,8 @@ module Suada
         context ||= CompilationContext.new(Source.from_text(path, ""), nil, {}, {})
         frames = {} #: Hash[Parser::Slide, Array[Mapper::Frame]]
         frames.compare_by_identity
+        # Report a wrong path once and not for each slide.
+        ImageResolver.new(path).resolve(checked.settings[:logo], checked.settings.dig(:lines, :logo), checked.slides.fetch(0)) if checked.settings[:logo] && checked.slides.any?
         checked.slides.each { |frame| (frames[frame.source] ||= []) << frame }
         bindings = Renderer.deck_bindings(checked)
         keys = {} #: Hash[String, Array[String]]

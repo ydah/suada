@@ -43,6 +43,7 @@ module Suada
         lines = head.reject { |line| line.match?(/\A(?:marp|math):|\A\s*\z/) }
         lines = lines.map do |line|
           line.sub(/\Atheme:\s*["']?(?:default|gaia|uncover)["']?[ \t]*$/, "theme: #{state['class'] == 'invert' ? 'dark' : 'light'}")
+              .sub(/\Afooter:\s*["']?!\[[^\]]*\]\(([^()\s]+)\)["']?[ \t]*$/, 'logo: \1')
               .sub(/\Asize:\s*["']?(16:9|4:3|4K)["']?[ \t]*$/i) { %(aspect_ratio: "#{Regexp.last_match(1).to_s.sub(/4k/i, '16:9')}") }
         end
         lines << "page_numbers: true\n" if numbered

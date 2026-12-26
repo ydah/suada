@@ -10,7 +10,7 @@ require_relative "planned_time"
 module Suada
   module Frontmatter
     DEFAULTS = { aspect_ratio: "16:9", breaks: false, lang: "en", transition: "cut", notes: "legacy" }.freeze
-    KEYS = %w[title author description footer page_numbers layouts css theme time aspect_ratio canvas breaks lang transition notes dispatch date syntax_version plugins trusted_html].freeze
+    KEYS = %w[title author description footer logo page_numbers layouts css theme time aspect_ratio canvas breaks lang transition notes dispatch date syntax_version plugins trusted_html].freeze
     OTHER_TOOLS = {
       "marp" => "run suada migrate DECK --from marp -o NEW to convert a Marp deck", "paginate" => "did you mean 'page_numbers'?", "size" => "did you mean 'aspect_ratio'?",
       "style" => "put the rules in css/local.css next to the deck, and set a theme such as theme: light to keep the other styles",
@@ -23,7 +23,7 @@ module Suada
     }.freeze
     VALUES = {
       aspect_ratio: "use one of: #{CANVASES.keys.join(', ')}, or set canvas such as canvas: 1600x1000", canvas: "write WIDTHxHEIGHT in pixels, such as 1280x720",
-      dispatch: "use strict or ranked", breaks: "use true or false", page_numbers: "use true or false", footer: "write some text", date: "write a date such as 2026-12-05", lang: "use a language tag such as ja or en-GB",
+      dispatch: "use strict or ranked", breaks: "use true or false", page_numbers: "use true or false", footer: "write some text", logo: "write the path of an image, such as images/logo.svg", date: "write a date such as 2026-12-05", lang: "use a language tag such as ja or en-GB",
       syntax_version: "use 1", title: "write some text", author: "write a name", description: "write a sentence about the deck"
     }.freeze
     TEXT = %w[title author description footer].freeze
@@ -141,7 +141,7 @@ module Suada
       when :title, :author, :description, :footer
         text = raw.split.join(" ")
         return text unless text.empty?
-      when :layouts, :css
+      when :layouts, :css, :logo
         return raw unless raw.strip.empty? || raw.include?("\0")
       else
         raise ArgumentError, "unhandled setting #{name}"
