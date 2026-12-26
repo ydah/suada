@@ -34,6 +34,7 @@ module Suada
     def self.cover: (Deck::Rendered, String, String) -> bool
     def self.mark_cover: (String, String) -> String
     def self.saved_cover: (String, String) -> String?
+    def self.draw_cover: (Deck::Rendered, String, Array[[Renderer::Slide, Renderer::Step]], String) -> String?
     def self.handout: (Deck::Rendered, String, String, ?steps: String, ?notes: bool) -> void
     def self.with_page: [T] (Deck::Rendered, String, String, ?print: bool, ?notes: bool) { (Ferrum::Page, Integer, Integer) -> T } -> T
     def self.with_distribution: (Deck::Rendered, Integer, Integer) { (Ferrum::Page, String, String) -> void } -> void

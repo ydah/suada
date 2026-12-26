@@ -222,27 +222,35 @@ module Suada
     def self.cover(deck, stage, previous)
       slide = deck.slides.first
       return false unless slide
-      begin
-        require "ferrum"
-      rescue LoadError
-        return false
-      end
-      return false unless ENV["BROWSER_PATH"] || Ferrum::Browser::Options::Chrome.options.detect_path
 
       frames = [[slide, slide.steps.fetch(0)]] #: Array[[Renderer::Slide, Renderer::Step]]
       # A build repeats the cover unless its slide or the stylesheet changed. Asset names contain their digests.
       key = JSON.generate([VERSION, print_html(deck, Manifest.for(deck), frames, print: false, notes: false), deck.css])
       saved_key, png = @cover
-      unless png && saved_key == key
-        png = saved_cover(previous, key) || mark_cover(render_page(deck, stage, frames) do |page, width, height|
-          page.screenshot(format: "png", encoding: :binary, area: { x: 0, y: 0, width:, height: })
-        end, key)
-        @cover = [key, png]
-      end
+      png = saved_cover(previous, key) || draw_cover(deck, stage, frames, key) unless saved_key == key
+      return false unless png
+
+      @cover = [key, png]
       File.binwrite(File.join(stage, "og.png"), png)
       true
-    rescue Ferrum::Error, SystemCallError, UsageError
+    rescue SystemCallError
       false
+    end
+
+    # Loading Ferrum takes a quarter of a small build, so do it only for a new cover.
+    def self.draw_cover(deck, stage, frames, key)
+      begin
+        require "ferrum"
+      rescue LoadError
+        return
+      end
+      return unless ENV["BROWSER_PATH"] || Ferrum::Browser::Options::Chrome.options.detect_path
+
+      mark_cover(render_page(deck, stage, frames) do |page, width, height|
+        page.screenshot(format: "png", encoding: :binary, area: { x: 0, y: 0, width:, height: })
+      end, key)
+    rescue Ferrum::Error, SystemCallError, UsageError
+      nil
     end
 
     # Stores a digest of the cover and its source in a PNG text chunk before the final IEND chunk.
@@ -388,7 +396,7 @@ module Suada
         end
       end
     end
-    private_class_method :with_captures, :render_page, :print_html, :open_page, :mark_cover, :saved_cover
+    private_class_method :with_captures, :render_page, :print_html, :open_page, :mark_cover, :saved_cover, :draw_cover
 
     def self.launch_browser(width, height, local_authority: nil)
       begin

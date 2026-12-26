@@ -214,8 +214,11 @@ RSpec.describe "document exports" do
       File.binread(cover)
     end
     first = build.call
+    allow(Suada::BrowserOutput).to receive(:require).and_call_original
+    allow(Suada::BrowserOutput).to receive(:require).with("ferrum").and_raise(LoadError)
     expect(build.call).to eq(first)
     expect(Suada::BrowserOutput).to have_received(:launch_browser).once
+    allow(Suada::BrowserOutput).to receive(:require).with("ferrum").and_call_original
     File.binwrite(cover, first.dup.tap { |png| png.setbyte(60, png.getbyte(60) ^ 1) })
     expect(build.call).to eq(first)
     expect(Suada::BrowserOutput).to have_received(:launch_browser).twice
