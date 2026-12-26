@@ -112,7 +112,7 @@ end
 ```
 ````
 
-Each step highlights its lines and dims the others. `all` highlights every line. With `reveal`, each list item appears together with the next range, so you can explain the code line by line. Several code blocks on a slide change together. Code inside a list, a quote or a component cannot use `|`.
+Each step highlights its lines and dims the others. `all` highlights every line. End with `all` if you also share the slides, because PDFs, handouts and the reading version show the last step. With `reveal`, each list item appears together with the next range, so you can explain the code line by line. Several code blocks on a slide change together. Code inside a list, a quote or a component cannot use `|`.
 
 ## Definition lists
 
