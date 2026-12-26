@@ -8,6 +8,8 @@ module Suada
     def self.source_rows: (Deck::Rendered) -> Array[row]
     HEAVY_IMAGE: Integer
     private def self.lost_text: (String) -> Array[row]
+    private def self.inline?: (untyped) -> bool
+    DEFINITION: Regexp
     private def self.heavy_images: (Deck::Rendered) -> Array[row]
     def self.advice: (String) -> Hash[String, String]
     private def self.compare_modes: (Ferrum::Page, Array[row]) -> void

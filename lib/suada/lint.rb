@@ -28,6 +28,9 @@ module Suada
     # Marp and reveal.js read these comments as settings. Here they are speaker notes.
     DIRECTIVE = /\A(_[a-z]+|class|paginate|background(?:Color|Image)|header|footer|layout|transition|\.(?:slide|element))\s*:/i
 
+    # "[Note]: Free" is a link definition to Markdown. A web address, a file name or "#" shows that the author wanted one.
+    DEFINITION = /^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(\[[^\]^\n][^\]\n]*\]):[ \t]*\n?[ \t]*(?!\w+:|\S*[\/#<]|\S*\.[a-z]\w*$)(\S+)[ \t]*$/i
+
     def self.run(deck, path, projection: nil, measurements: nil)
       plugin_rules = deck.plugins.hooks.fetch(:lint).keys
       severities = configuration(path, plugin_rules)
@@ -107,14 +110,21 @@ module Suada
       rows.concat(heavy_images(deck), [deck.path, *deck.files.values].uniq.flat_map { |file| lost_text(file) })
     end
 
-    # Markdown drops the cells beyond the last column and the footnotes that no text refers to.
+    # Markdown drops the cells beyond the last column, and the footnotes and link definitions that no text refers to.
+    # Suada shows the title of an image as its caption, but not in the middle of text.
     def self.lost_text(file)
       lines = File.readlines(file, encoding: "UTF-8")
       rows = [] #: Array[row]
       code = [] #: Array[Integer]
+      shown = [] #: Array[Integer]
       Commonmarker.parse(lines.join, options: { extension: Parser::EXTENSIONS }).walk do |node|
         position = node.source_position
-        code.concat((position[:start_line]..position[:end_line]).to_a) if node.type == :code_block
+        code.concat((position[:start_line]..position[:end_line]).to_a) if %i[code_block html_block].include?(node.type)
+        shown << position[:start_line] if node.type == :text
+        if node.type == :image && !node.title.empty? && inline?(node)
+          rows << { "rule" => "lost-text", "message" => "an image inside text does not show its caption '#{node.title}'", "file" => file,
+                    "line" => position[:start_line], "help" => "put the image in a paragraph of its own, or write the caption as text" }
+        end
         next unless node.type == :table
 
         width = node.first.to_a.size
@@ -127,7 +137,7 @@ module Suada
           rows << { "rule" => "lost-text", "message" => "the table does not show '#{cells.drop(width).join('|').strip}'", "file" => file, "line" => line }
         end
       end
-      text = lines.each_with_index.map { |line, index| code.include?(index + 1) ? "" : line }
+      text = lines.each_with_index.map { |line, index| code.include?(index + 1) ? "\n" : line }
       text.each_with_index do |line, index|
         name = line[/\A {0,3}\[\^([^\]\s]+)\]:/, 1]
         next if !name || text.join.scan("[^#{name}]").size > 1
@@ -135,9 +145,29 @@ module Suada
         rows << { "rule" => "lost-text", "message" => "no text refers to footnote '#{name}', so it does not appear", "file" => file, "line" => index + 1,
                   "help" => "write [^#{name}] where the text refers to it, or remove the footnote" }
       end
+      source = text.join
+      source.scan(DEFINITION) do |label, words|
+        line = source.byteslice(0, Regexp.last_match&.byteoffset(1)&.first || raise).to_s.count("\n") + 1
+        next if shown.include?(line) || source.scan(label.to_s).size > 1
+
+        rows << { "rule" => "lost-text", "message" => "Markdown reads '#{label}: #{words}' as a link definition, so it does not appear", "file" => file,
+                  "line" => line, "help" => "write \\#{label}: #{words}" }
+      end
       rows
     end
-    private_class_method :lost_text
+
+    def self.inline?(image)
+      parent = image.parent || raise
+      item = parent.type == :link ? parent : image
+      paragraph = item.parent || raise
+      return true unless paragraph.type == :paragraph && paragraph.parent&.type == :document
+
+      line = image.source_position[:start_line]
+      paragraph.any? do |node|
+        node.source_position[:start_line] == line && !%i[image link softbreak].include?(node.type) && !(node.type == :text && node.string_content.strip.empty?)
+      end
+    end
+    private_class_method :lost_text, :inline?
 
     # Each image counts once, on the first step that shows it.
     def self.heavy_images(deck)

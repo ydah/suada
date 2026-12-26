@@ -221,12 +221,39 @@ RSpec.describe Suada::Lint do
 
         ```text
         [^code]: not a footnote
+        [code]: words
         ```
+
+        [注]: 予算は税抜きです
+
+        [Price]:
+        Free
+
+        [//]: # (comment)
+        [site]: https://example.com
+        [page]: guide.html
+        [used]: Words
+        [used]
+
+        Text
+        [shown]: Words
+
+        \\[escaped]: Words
+
+        ![A](a.svg "Shown") ![B](a.svg "Shown")
+
+        Text ![A](a.svg "Lost")
+
+        - ![A](a.svg "Item")
       MARKDOWN
+      File.write(File.join(dir, "a.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"></svg>')
       rows = described_class.source_rows(Suada.compile(path))
       expect(rows.map { |row| row.values_at("rule", "line", "message") }).to eq([
         ["lost-text", 5, "the table does not show 'b` | either'"], ["lost-text", 11, "the table does not show '2'"],
-        ["lost-text", 16, "no text refers to footnote 'gone', so it does not appear"]
+        ["lost-text", 41, "an image inside text does not show its caption 'Lost'"], ["lost-text", 43, "an image inside text does not show its caption 'Item'"],
+        ["lost-text", 16, "no text refers to footnote 'gone', so it does not appear"],
+        ["lost-text", 23, "Markdown reads '[注]: 予算は税抜きです' as a link definition, so it does not appear"],
+        ["lost-text", 25, "Markdown reads '[Price]: Free' as a link definition, so it does not appear"]
       ])
     end
   end
