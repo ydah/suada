@@ -81,6 +81,7 @@ RSpec.describe Suada::Migration::Marp do
     first, second, third = slides("---\nfooter: Team\npaginate: true\n---\n<!-- _color: red\n_paginate: false -->\n# A\n\n![bg](a.png) ![bg](b.png)\n\n---\n\n<!-- class: lead -->\n# B\n\n---\n\n# C\n")
     expect(first).to include("_color: red", "_paginate: false", "![bg](a.png) ![bg](b.png)")
     expect([second, third]).to all(start_with('<!-- {"layout":"center"} -->'))
+    expect(described_class.convert("---\nsize: 4K\n---\n# Only\n")).to start_with(%(---\naspect_ratio: "16:9"\n))
     expect(described_class.convert("# Only\n")).to eq("---\nbreaks: true\n---\n\n# Only\n")
   end
 
