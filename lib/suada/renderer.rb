@@ -17,13 +17,14 @@ module Suada
     module_function
 
     def deck_bindings(checked)
-      return unless checked.layouts.any?(&:binds_values?)
+      return unless checked.slides.any?(&:binds_values?)
 
       first = checked.slides.first
       items = first&.assigned&.fetch("title", []).to_a
       title = items.filter_map { |part| part.text if part.is_a?(Fragment::Heading) }.join(" ")
       title = checked.settings.fetch(:title, title)
-      Bindings.new(checked.parsed.slides.size, title, checked.settings[:author].to_s, checked.settings[:date].to_s, checked.settings.fetch(:sections, []))
+      Bindings.new(checked.parsed.slides.size, title, checked.settings[:author].to_s, checked.settings[:date].to_s,
+                   checked.settings.fetch(:sections, []).map { |entry| entry.merge("key" => checked.parsed.slides.fetch(entry.fetch("start")).key) })
     end
 
     def render_slide(source, frames, index, path, images, settings, keyer, preview: false, bindings: nil)
@@ -46,7 +47,13 @@ module Suada
                     root.css(".slot-title").find { |node| node.ancestors.none? { |ancestor| ancestor.key?("data-component") } }
                   end
         step_title = heading&.text.to_s.tr("\n", " ")
-        bind_values(root, step_title, index, bindings) if bindings && frame.layout.binds_values?
+        if bindings && frame.binds_values?
+          bind_values(root, step_title, index, bindings)
+          if root.at_css("[data-agenda]:empty")
+            raise BuildError.for_frame(frame, path, :accepts, step.line, "the agenda has no sections to list",
+                                       'add <!-- {"section":"Introduction"} --> to the first slide of the deck and of each section')
+          end
+        end
         keyer.apply(root, frame, transition)
         if preview
           root["data-suada-line"] = frame.step.line.to_s
@@ -74,6 +81,11 @@ module Suada
       values = { "page" => (index + 1).to_s, "total" => bindings.total.to_s, "section" => section&.fetch("name").to_s,
                  "title" => title, "deck-title" => bindings.title, "author" => bindings.author, "date" => bindings.date }
       root.css("[data-bind]").each { |node| node.inner_html = CGI.escapeHTML(values.fetch(node["data-bind"].to_s)) }
+      items = bindings.sections.map do |entry|
+        current = ' aria-current="true"' if entry == section
+        %(<li#{current}><a data-section href="##{entry.fetch('key')}">#{CGI.escapeHTML(entry.fetch('name'))}</a></li>)
+      end
+      root.css("[data-agenda]").each { |list| list.inner_html = items.join }
     end
 
     def slide_html(slide, index, path, images, preview: false)

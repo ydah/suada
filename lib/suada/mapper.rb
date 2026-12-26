@@ -8,6 +8,13 @@ module Suada
       def component_layouts
         components.values.flat_map { |frame| [frame.layout, *frame.component_layouts] }
       end
+
+      # Whether the slide shows a value from elsewhere in the deck, such as the number of slides or the sections.
+      def binds_values? = layout.binds_values? || assigned.any? { |_, items| agenda?(items) }
+
+      private
+
+      def agenda?(parts) = parts.any? { |part| part.is_a?(Fragment::Component) && (part.name == "agenda" || agenda?(part.children)) }
     end
     module_function
 

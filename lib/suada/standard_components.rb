@@ -3,7 +3,7 @@
 module Suada
   module StandardComponents
     NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall
-               layers checklist code-result quote bars matrix branch shortcuts anatomy sequence waterfall breakdown].freeze
+               layers checklist code-result quote bars matrix branch shortcuts anatomy sequence waterfall breakdown agenda].freeze
     SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy sequence waterfall].freeze
 
     def self.render(part, frame, path, rendered)
@@ -58,6 +58,9 @@ module Suada
           box["aria-label"] = label
         end
         body = list.to_html
+      when "agenda"
+        invalid.call("leave the agenda empty, because it lists the sections of the deck") unless kinds.empty?
+        body = "<ol data-agenda></ol>"
       when "exclusions"
         invalid.call("write one flat list of excluded choices") unless kinds == [:list]
         list = Nokogiri::HTML5.fragment(body)

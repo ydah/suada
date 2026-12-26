@@ -169,7 +169,8 @@ RSpec.describe Suada::Parser do
     "a setting within a slot" => ["::: {slot=a}\n<!-- {} -->\n:::", 2],
     "a second page setting" => ["<!-- {} -->\n<!-- {} -->\n# A", 2],
     "a broken page setting" => ["<!-- {bad -->\n# A", 1],
-    "section missing time" => ['<!-- {"section":"x"} -->', 1],
+    "time without a section" => ['<!-- {"time":"1m"} -->', 1],
+    "a section without the time that the others have" => ["<!-- {\"section\":\"a\",\"time\":1} -->\n# A\n\n---\n\n<!-- {\"section\":\"b\"} -->\n# B", 6],
     "draft with skip" => ['<!-- {"draft":true,"skip":true} -->', 1],
     "all drafts" => ['<!-- {"draft":true} -->', 1],
     "duplicate keys" => ["<!-- {\"key\":\"same\"} -->\n# A\n\n---\n\n<!-- {\"key\":\"same\"} -->\n# B", 6]
@@ -184,6 +185,13 @@ RSpec.describe Suada::Parser do
       .to raise_error(Suada::BuildError, /first slide/)
     expect { parse("---\ntime: 2\n---\n<!-- {\"section\":\"one\",\"time\":1} -->\n# One") }
       .to raise_error(Suada::BuildError, /total/)
+  end
+
+  it "accepts sections without times and keeps the time of the deck" do
+    deck = parse("---\ntime: 5m\n---\n<!-- {\"section\":\"one\"} -->\n# One\n\n---\n\n<!-- {\"section\":\"two\"} -->\n# Two")
+    expect(deck.settings.fetch(:time)).to eq(300_000)
+    expect(deck.settings.fetch(:sections).map { |section| section.values_at("name", "plannedMs", "start") }).to eq([["one", 0, 0], ["two", 0, 1]])
+    expect(parse("<!-- {\"section\":\"one\"} -->\n# One").settings).not_to have_key(:time)
   end
 
   it "preserves file, line and message when adding slide context" do

@@ -128,6 +128,8 @@ module Suada
       attr_reader layout: Layout
       attr_reader components: Hash[Fragment::Component, Frame]
       def component_layouts: () -> Array[Layout]
+      def binds_values?: () -> bool
+      private def agenda?: (Array[untyped]) -> bool
       attr_reader assigned: assignments
       attr_reader unassigned: unassigned
       def self.new: (source: Parser::Slide, step: Parser::Step, layout: Layout, assigned: assignments, unassigned: unassigned, components: Hash[Fragment::Component, Frame]) -> Frame

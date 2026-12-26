@@ -173,7 +173,7 @@ module Suada
           incomplete = morph && missing
           prior = morph && !missing ? previous : nil
           incoming = prior&.continuity if cache
-          slide_bindings = bindings if bindings && group.any? { |frame| frame.layout.binds_values? }
+          slide_bindings = bindings if bindings && group.any?(&:binds_values?)
           entry = nil
           if cache && !incomplete
             entry = cache[source.number]&.reuse(source, index, incoming, moved[source.number], preview, slide_bindings)

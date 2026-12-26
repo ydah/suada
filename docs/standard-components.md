@@ -2,7 +2,7 @@
 
 These components work with the default slide layout. Copy an example into `deck.md` and run `suada preview deck.md`. To match the previews, save the [demo stylesheet](https://ydah.github.io/suada/reference/slides.css) as `css/slides.css` in a new project. A local template in `components/` takes precedence over a built-in component with the same name.
 
-Branch, Shortcuts, Anatomy, Sequence, Waterfall and Breakdown require Suada 1.2 or later.
+Branch, Shortcuts, Anatomy, Sequence, Waterfall and Breakdown require Suada 1.2 or later. Agenda requires Suada 1.14 or later.
 
 ## Compare
 
@@ -434,5 +434,33 @@ Show how each item contributes to a total. Use a two-column table of labels and 
 | Latte | 50   |
 | Mocha | 30   |
 | Tea   | 20   |
+:::
+```
+
+## Agenda
+
+List the sections of the deck. Suada marks the section on screen, and each name links to the first slide of its section. The list follows the deck when you add, move or rename a section. Leave the group empty and set `section` on the first slide of each section.
+
+```markdown
+<!-- {"section":"Beans"} -->
+# Today at the bar
+
+::: {use=agenda}
+:::
+
+---
+
+<!-- {"section":"Water"} -->
+# Water
+
+::: {use=agenda}
+:::
+
+---
+
+<!-- {"section":"Milk"} -->
+# Milk
+
+::: {use=agenda}
 :::
 ```

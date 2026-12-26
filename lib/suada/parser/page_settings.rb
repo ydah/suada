@@ -34,8 +34,8 @@ module Suada
           help = name == "transition" ? "use one of: #{transitions.join(', ')}" : VALUES.fetch(name)
           error(file, line, "invalid value for '#{name}'", help) unless valid
         end
-        if fields.key?("section") != fields.key?("time")
-          error(file, line, "section and time must appear together")
+        if fields.key?("time") && !fields.key?("section")
+          error(file, line, "time belongs to a section", 'add the name of the section, such as "section":"Introduction"')
         end
         if fields["draft"] && (fields["skip"] || fields.key?("section"))
           error(file, line, "a draft slide cannot be skipped or start a section")

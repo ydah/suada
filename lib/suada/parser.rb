@@ -66,17 +66,22 @@ module Suada
 
     def sections(slides, settings = @settings)
       entries = [] #: Array[Manifest::section]
+      timed = false
       slides.each_with_index do |slide, index|
         next unless slide.settings[:section]
         if entries.empty? && index.positive?
           fail_at(slide.line, "the first slide must start a section", "add section and time to the first slide", slide)
         end
         entries.last["end"] = index - 1 unless entries.empty?
-        entries << { "name" => slide.settings[:section], "plannedMs" => slide.settings.fetch(:time),
+        if entries.any? && slide.settings.key?(:time) != timed
+          fail_at(slide.line, "only some sections have a time", "add time to every section or to none", slide)
+        end
+        timed = slide.settings.key?(:time)
+        entries << { "name" => slide.settings[:section], "plannedMs" => slide.settings.fetch(:time, 0),
                      "start" => index, "end" => slides.size - 1 }
       end
       settings[:sections] = entries
-      return if entries.empty?
+      return unless timed
 
       total = entries.sum { |entry| entry.fetch("plannedMs") }
       if settings[:time] && settings[:time] != total

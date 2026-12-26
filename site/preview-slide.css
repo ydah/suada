@@ -247,6 +247,7 @@ section.suada-slide {
 .suada-slide .suada-layers { width: 82%; margin-inline: auto; font-size: 66px; }
 .suada-slide .suada-layers li { background: #263558; }
 .suada-slide .suada-layers li[aria-current] { background: var(--accent); color: var(--ink); box-shadow: none; }
+.suada-slide .suada-agenda { font-size: 78px; }
 .suada-slide .suada-checklist { font-size: 78px; font-weight: 550; line-height: 1.36; }
 .suada-slide .suada-checklist input:checked { color: var(--accent); }
 .suada-slide .suada-code-result > pre { font-size: 76px; }

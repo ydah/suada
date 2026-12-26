@@ -36,8 +36,10 @@
   <button popovertarget="outline" aria-label="Text outline" title="Text outline"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/></svg></button>
 </nav>
 <script>
-  window.addEventListener("suada:stepchange", ({detail: {step, steps}}) => {
+  window.addEventListener("suada:stepchange", ({detail: {index, total, ...detail}}) => {
+    const [step, steps] = total > 1 ? [index + 1, total] : [detail.step, detail.steps];
     if (steps === 1) return;
+    if (total > 1) document.querySelector("#step span").textContent = "Slide ";
     document.querySelector("#step b").textContent = step + " / " + steps;
     document.querySelector('[data-to="prev"]').disabled = step === 1;
     document.querySelector('[data-to="next"]').disabled = step === steps;

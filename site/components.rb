@@ -26,13 +26,14 @@ def component_preview(title, blocks)
       end
     end
     deck = Suada.compile(root.join("deck.md").to_s)
-    raise "#{title} must contain a single slide" unless deck.slides.one?
+    single = deck.slides.all? { |slide| slide.steps.one? }
+    raise "#{title} must contain a single slide or slides with a single step" unless deck.slides.one? || single
 
     path = root.join("example.html")
     Suada::Emitter::Static.single_file(deck, path.to_s)
     viewer = Nokogiri::HTML5(path.read)
     toolbar = Nokogiri::HTML5.fragment(File.read(File.join(__dir__, "preview.html")))
-    toolbar.css("[data-to], #step").remove if deck.slides.first.steps.one?
+    toolbar.css("[data-to], #step").remove if deck.slides.one? && single
     viewer.at_css("head").add_child(toolbar.at_css("style"))
     viewer.at_css("nav").replace(toolbar)
     viewer.to_html

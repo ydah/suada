@@ -3,7 +3,7 @@ module Suada
     PRIVATE_NOTES_MARKER: String
 
     type slide = { index: Integer, key: String, src: String, steps: Integer, transition: String, hasNotes: bool, skip: bool }
-    type section = { "name" => String, "plannedMs" => Integer, "start" => Integer, "end" => Integer }
+    type section = { "name" => String, "plannedMs" => Integer, "start" => Integer, "end" => Integer, ?"key" => String }
     type manifest = { version: Integer, generator: String, generatorVersion: String, title: String,
                       lang: String, slideCount: Integer, aspectRatio: String, canvasWidth: Integer,
                       canvasHeight: Integer, ?plannedDurationMs: Integer, sections: Array[section], slides: Array[slide],

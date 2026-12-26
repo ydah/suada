@@ -412,6 +412,27 @@ RSpec.describe Suada::Pipeline do
     expect(root.at_css("footer details")).to be_nil
   end
 
+  it "lists the sections of the deck in an agenda and marks the one on screen" do
+    agenda = "::: {use=agenda}\n:::"
+    text = "<!-- {\"section\":\"Start\"} -->\n# はじめに\n\n#{agenda}\n\n---\n\n# Detail\n\n---\n\n<!-- {\"key\":\"plan\",\"section\":\"<Plan>\"} -->\n# Next\n\n#{agenda}\n"
+    write("deck.md", text)
+    session = Suada::Pipeline::Session.new(File.join(@dir, "deck.md"))
+    lists = -> { session.compile.slides.values_at(0, 2).map { |slide| Nokogiri::HTML5.fragment(slide.html).css(".suada-agenda li") } }
+    first, last = lists.call
+    expect(first.map { |item| [item.text, item.at_css("a")["href"], item["aria-current"]] }).to eq([["Start", "#slide-1", "true"], ["<Plan>", "#plan", nil]])
+    expect(last.map { |item| item["aria-current"] }).to eq([nil, "true"])
+    links = []
+    Suada::CompilationContext.broken_links(session.compile) { |error| links << error }
+    expect(links).to be_empty
+
+    write("deck.md", text.sub("<Plan>", "Design"))
+    expect(lists.call.map { |list| list.map(&:text) }).to eq([%w[Start Design]] * 2)
+    write("deck.md", "# Alone\n\n#{agenda}\n")
+    expect { session.compile }.to raise_error(Suada::BuildErrors, /no sections to list/)
+    write("deck.md", "<!-- {\"section\":\"A\"} -->\n# A\n\n::: {use=agenda}\n- Mine\n:::\n")
+    expect { session.compile }.to raise_error(Suada::BuildErrors, /invalid content for 'agenda'/)
+  end
+
   it "picks only one compatible layout and explains rejected alternatives" do
     layout("short", %w[title inline 1])
     layout("long", %w[title inline 1], %w[body blocks 1..*])
