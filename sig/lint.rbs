@@ -7,6 +7,7 @@ module Suada
     def self.run: (Deck::Rendered, String, ?projection: Preflight::projection?, ?measurements: Array[row]?) -> Array[BuildError]
     def self.source_rows: (Deck::Rendered) -> Array[row]
     HEAVY_IMAGE: Integer
+    private def self.lost_text: (String) -> Array[row]
     private def self.heavy_images: (Deck::Rendered) -> Array[row]
     def self.advice: (String) -> Hash[String, String]
     private def self.compare_modes: (Ferrum::Page, Array[row]) -> void

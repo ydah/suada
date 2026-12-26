@@ -42,6 +42,12 @@ RSpec.describe "media alternatives" do
     expect(page.css("figcaption").map(&:text)).to eq(["Look & listen", "Listen"])
   end
 
+  it "shows the title of a video or an audio file as a caption" do
+    doc = Nokogiri::HTML5.fragment(compile("![Look](demo.mp4 \"May & June\"){play}\n\n![Listen](talk.mp3)").slides.last.html)
+    expect(doc.css(".suada-figure > video[data-play] + figcaption").map(&:text)).to eq(["May & June"])
+    expect(doc.css("figcaption").size).to eq(1)
+  end
+
   it "refuses missing, remote or invalid caption files at the media declaration" do
     File.write(File.join(@dir, "part/broken.vtt"), "unrelated file")
     %w[missing.vtt https://example.org/ja.vtt broken.vtt].each do |name|

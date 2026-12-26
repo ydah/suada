@@ -235,6 +235,7 @@ module Suada
     def self?.render_component: (Fragment::Component, Mapper::Frame, String, ImageResolver, preview: bool) -> String
     def self?.scope_footnotes: (Nokogiri::XML::Node, Integer, Integer) -> void
     def self?.render_media: (Fragment::Media, Mapper::Frame, ImageResolver, ?preview: bool) -> String
+    def self?.figure: (String, String, ?String?) -> String
     def self?.render_image: (Fragment::Image, Mapper::Frame, ImageResolver, ?preview: bool) -> String
     def self?.code_lines: (Nokogiri::XML::Node, Mapper::Frame, String, Fragment::Code) -> void
     def self?.render_code: (Fragment::Code, String, Mapper::Frame, String) -> String

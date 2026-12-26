@@ -91,6 +91,7 @@ suada export handout deck.md --edition web --steps keyframes -o selected.pdf
 | `font-not-loaded` | `warning` | The first requested font family has a failed font face and no loaded face. |
 | `unused-layout` | `warning` | No step in the selected deck uses a layout from the deck's own directory. |
 | `heavy-motion` | `warning` | A step contains more than 500 motion glyphs. |
+| `lost-text` | `warning` | A table row has more cells than the heading row, or no text refers to a footnote. Markdown leaves this text out. |
 | `heavy-image` | `warning` | An image file is larger than 2 MB. The first step that shows the image reports it. |
 | `reserved-area` | `warning` | Content overlaps a reserved screen area. |
 | `broken-link` | `warning` | A link such as `[Details](#details)` names a slide that is not in the deck. |

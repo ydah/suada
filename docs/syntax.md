@@ -181,7 +181,7 @@ Write several images in one paragraph to place them side by side in the image sl
 [![Dashboard](images/dashboard.png)](https://example.com/dashboard){width=60%}
 ```
 
-To show a caption or a source below an image, write it in quotes after the file name. The image shrinks to leave room for it. The caption is plain text. An image inside a line of text and a video show no caption.
+To show a caption or a source below an image, a video or an audio player, write it in quotes after the file name. The image or video shrinks to leave room for it. The caption is plain text. An image inside a line of text shows no caption.
 
 ```markdown
 ![Rainfall rises every June](images/rain.png "Source: city survey, 2026"){width=70%}

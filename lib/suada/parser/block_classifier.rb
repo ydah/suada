@@ -137,6 +137,7 @@ module Suada
         if attrs[:lang] && (!attrs[:captions] || !/\A[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*\z/.match?(attrs[:lang]))
           error(line, "invalid caption language", "use captions=demo.vtt lang=ja")
         end
+        attrs = attrs.merge(caption: image.title) unless image.title.strip.empty?
         Fragment::Media.new(line, alt, src, element, attrs.fetch(:play, false), attrs.except(:play))
       end
 

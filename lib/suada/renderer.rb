@@ -283,7 +283,7 @@ module Suada
         styles = image.attrs.select { |name, value| name == :width || (name == :height && value.end_with?("%")) }
         style = %( style="#{styles.map { |name, value| "#{name}:#{value}" }.join(';')}") unless styles.empty?
         image = image.with(attrs: image.attrs.except(:caption, *styles.keys).merge(styles.key?(:width) ? { width: "100%" } : {}))
-        return %(<figure class="suada-figure"#{style}>#{render_image(image, slide, images, preview:)}<figcaption class="suada-caption">#{CGI.escapeHTML(caption)}</figcaption></figure>)
+        return figure(render_image(image, slide, images, preview:), caption, style)
       end
       href = image.attrs[:href]
       return image.tag(src, line.to_s) unless href
@@ -292,6 +292,10 @@ module Suada
       width = image.attrs[:width]
       image = image.with(attrs: image.attrs.merge(width: "100%")) if width
       %(<a href="#{href}"#{%( style="width:#{width}") if width}>#{image.tag(src, line.to_s)}</a>)
+    end
+
+    def figure(html, caption, style = nil)
+      %(<figure class="suada-figure"#{style}>#{html}<figcaption class="suada-caption">#{CGI.escapeHTML(caption)}</figcaption></figure>)
     end
 
     def render_media(media, slide, images, preview: false)
@@ -309,7 +313,8 @@ module Suada
         lang = CGI.escapeHTML(media.attrs.fetch(:lang, "und"))
         track = %(<track kind="captions" src="#{CGI.escapeHTML(url)}" srclang="#{lang}" label="#{lang}" default>)
       end
-      %(<#{media.element} src="#{src}" aria-label="#{CGI.escapeHTML(media.alt)}" controls preload="none"#{play}#{line}#{fallback}>#{track}</#{media.element}>)
+      html = %(<#{media.element} src="#{src}" aria-label="#{CGI.escapeHTML(media.alt)}" controls preload="none"#{play}#{line}#{fallback}>#{track}</#{media.element}>)
+      media.attrs[:caption] ? figure(html, media.attrs[:caption]) : html
     end
 
     def render_code(part, css_class, slide, path)

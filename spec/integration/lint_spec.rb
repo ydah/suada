@@ -144,6 +144,39 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "reports table cells and footnotes that Markdown leaves out" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, <<~'MARKDOWN')
+        # Table
+
+        | Op | Meaning |
+        |---|---|
+        | `a || b` | either |
+        | `a \| b` | pipe |
+        | short |
+
+        > | x |
+        > |---|
+        > | 1 | 2 |
+
+        Text[^used]
+
+        [^used]: Shown
+        [^gone]: Lost
+
+        ```text
+        [^code]: not a footnote
+        ```
+      MARKDOWN
+      rows = described_class.source_rows(Suada.compile(path))
+      expect(rows.map { |row| row.values_at("rule", "line", "message") }).to eq([
+        ["lost-text", 5, "the table does not show 'b` | either'"], ["lost-text", 11, "the table does not show '2'"],
+        ["lost-text", 16, "no text refers to footnote 'gone', so it does not appear"]
+      ])
+    end
+  end
+
   it "reports a left side that covers the right side" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 
@@ -219,8 +252,8 @@ RSpec.describe Suada::Lint do
       expect(marp.grep(/SU0804/)).to match([/'bg' contains Marp keywords/, /'w:200 Sales' contains Marp keywords/])
       notes = lint.call("# One\n\nNote: secret\n\n---\n\n# Two\n\n???\nsecret\n\n---\n\n# Three\n\nNotable\n\n> Note: quoted\n\n<!-- Note: hidden -->")
       expect(notes.grep(/SU0816/)).to match([/after 'Note:'/, /after '\?\?\?'/])
-      markup = lint.call(["# A {.center}\n\nText", "# [fit] B\n\nText", "# C\n\none\n\n--\n\ntwo", "# D\n\none\n\n. . .\n\ntwo", "# R\n\none\n\n::right::\n\ntwo", "# E\n\nUse `--` and {braces} -- here\n\n`. . .`"].join("\n\n---\n\n"))
-      expect(markup.grep(/SU0819/)).to eq(["{.center}", "[fit]", "--", ". . .", "::right::"].map { |text| "SU0819 the audience can see '#{text}'" })
+      markup = lint.call(["# A {.center}\n\nText", "# [fit] B\n\nText", "# C\n\none\n\n--\n\ntwo", "# D\n\none\n\n. . .\n\ntwo", "# R\n\none\n\n::right::\n\ntwo", "# F\n\nText[^typo]", "# E\n\nUse `--` and {braces} -- here\n\n`. . .`"].join("\n\n---\n\n"))
+      expect(markup.grep(/SU0819/)).to eq(["{.center}", "[fit]", "--", ". . .", "::right::", "[^typo]"].map { |text| "SU0819 the audience can see '#{text}'" })
       settings = lint.call("<!-- _class: lead -->\n<!-- layout: center -->\n# One\n\n^ secret\n\n---\n\n<!-- .slide: data-state=\"a\" -->\n# Two\n\nText\n\n---\n\n# Three\n\nText\n\n<!-- Classes: say hello -->")
       expect(settings.grep(/SU081[67]/)).to match([/after '\^'/, /'_class' has no effect/, /'layout' has no effect/, /'.slide' has no effect/])
       expect(lint.call(%(<!-- {"layout":"used"} -->\n# Own))).to eq(["SU0807 layout 'spare' is not used"])

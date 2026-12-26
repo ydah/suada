@@ -58,6 +58,7 @@ module Suada
       "SU0819" => "Syntax for another tool is visible on the slide. Remove it or write the Suada form.",
       "SU0820" => "A link depends on the position of a slide. Set a key on that slide and link to the key.",
       "SU0821" => "An image file is larger than 2 MB, so the slide appears late on a slow connection. Resize the image or save it as JPEG or WebP.",
+      "SU0822" => "Markdown leaves out table cells beyond the last column and footnotes that no text refers to. Add the column or the reference, or write \\| for a bar inside a cell.",
       "SU1000" => "Plugin activation or execution failed. Check the project selection, installed gem, and operator permissions.",
       "SU0900" => "Publish verification failed. Build a fresh distribution before running the publish command.",
       "SU0901" => "A private speaker note appears in the distribution. Remove the copied text before publishing.",

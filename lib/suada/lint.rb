@@ -15,6 +15,7 @@ module Suada
       "unused-layout" => ["SU0807", "warning", "remove the unused layout or select it on a slide"],
       "heavy-motion" => ["SU0808", "warning", "split up the animated text"],
       "heavy-image" => ["SU0821", "warning", "resize it to about twice its size on the slide, or save it as JPEG or WebP"],
+      "lost-text" => ["SU0822", "warning", "write \\| for a bar inside a table cell, or add a column to the heading row"],
       "reserved-area" => ["SU0814", "warning", "move the content above the reserved screen area"],
       "broken-link" => ["SU0815", "warning", "link to a slide key in this deck"],
       "numbered-link" => ["SU0820", "warning", "give the slide a key of its own"],
@@ -101,8 +102,40 @@ module Suada
         rows << { "rule" => error.code == "SU0820" ? "numbered-link" : "broken-link", "message" => error.message, "help" => error.help, "file" => error.file || deck.path,
                   "line" => error.line, "key" => slide.key, "slide" => slide.number, "step" => error.step_number || 1 }
       end
-      rows.concat(heavy_images(deck))
+      rows.concat(heavy_images(deck), [deck.path, *deck.files.values].uniq.flat_map { |file| lost_text(file) })
     end
+
+    # Markdown drops the cells beyond the last column and the footnotes that no text refers to.
+    def self.lost_text(file)
+      lines = File.readlines(file, encoding: "UTF-8")
+      rows = [] #: Array[row]
+      code = [] #: Array[Integer]
+      Commonmarker.parse(lines.join, options: { extension: Parser::EXTENSIONS }).walk do |node|
+        position = node.source_position
+        code.concat((position[:start_line]..position[:end_line]).to_a) if node.type == :code_block
+        next unless node.type == :table
+
+        width = node.first.to_a.size
+        node.each do |row|
+          line = row.source_position[:start_line]
+          text = lines.fetch(line - 1).byteslice((position[:start_column] - 1)..).to_s.strip
+          cells = text.delete_prefix("|").sub(/(?<!\\)\|\z/, "").split(/(?<!\\)\|/, -1)
+          next unless cells.size > width
+
+          rows << { "rule" => "lost-text", "message" => "the table does not show '#{cells.drop(width).join('|').strip}'", "file" => file, "line" => line }
+        end
+      end
+      text = lines.each_with_index.map { |line, index| code.include?(index + 1) ? "" : line }
+      text.each_with_index do |line, index|
+        name = line[/\A {0,3}\[\^([^\]\s]+)\]:/, 1]
+        next if !name || text.join.scan("[^#{name}]").size > 1
+
+        rows << { "rule" => "lost-text", "message" => "no text refers to footnote '#{name}', so it does not appear", "file" => file, "line" => index + 1,
+                  "help" => "write [^#{name}] where the text refers to it, or remove the footnote" }
+      end
+      rows
+    end
+    private_class_method :lost_text
 
     # Each image counts once, on the first step that shows it.
     def self.heavy_images(deck)
