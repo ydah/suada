@@ -6,7 +6,7 @@ Branch, Shortcuts, Anatomy, Sequence, Waterfall and Breakdown require Suada 1.2 
 
 ## Compare
 
-Give each side a heading followed by its content. The second heading starts the right column. Code fences keep their normal syntax highlighting and [code attributes](syntax.md#motion-attributes).
+Give each side a heading followed by its content. The second heading starts the right column. If a side has only a heading and an image or a video, it shrinks to fit the slide. Code fences keep their normal syntax highlighting and [code attributes](syntax.md#motion-attributes).
 
 ```markdown
 # Count the cups

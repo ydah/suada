@@ -287,6 +287,17 @@ RSpec.describe "document exports" do
     expect(ratios.last).to be > 2
   end
 
+  it "shrinks the pictures that a slide compares to the height of the slide" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    File.write(File.join(@dir, "tall.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="1600"><rect width="900" height="1600"/></svg>')
+    File.write(@deck, "---\ntheme: light\n---\n# Screens\n\n::: {use=compare}\n## Before\n\n![Old](tall.svg)\n\n## After\n\n![New](tall.svg)\n:::\n")
+    boxes = Suada::BrowserOutput.with_page(Suada.compile(@deck), @deck, "last") do |page, *|
+      page.evaluate("[...document.querySelectorAll('.suada-page img')].map(image => image.getBoundingClientRect()).map(({top, bottom, width, height}) => [top, bottom, width / height])")
+    end
+    expect(boxes.size).to eq(2)
+    expect(boxes).to all(match([be > 200, be_between(600, 657), be_within(0.01).of(9.0 / 16)]))
+  end
+
   it "uses the portrait canvas in the Web viewer and the exported PDF" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     File.write(@deck, "---\naspect_ratio: '9:16'\n---\n# Portrait example\n\nRead this slide vertically.\n")
