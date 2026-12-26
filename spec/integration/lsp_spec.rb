@@ -246,6 +246,8 @@ RSpec.describe "suada lsp" do
     expect(names).to include("price-card", "agenda", "arrow", "stopwatch")
     expect(names).not_to include("Bad name", "notes", "use", "slot")
     expect(labels.call(6, "::: {use=agenda ")).to include("k", "tone")
+    wall = complete.call(6, "::: {use=code-w").find { |item| item["label"] == "code-wall" }
+    expect(wall["textEdit"]).to eq("range" => { "start" => { "line" => 6, "character" => 9 }, "end" => { "line" => 6, "character" => 15 } }, "newText" => "code-wall")
     {
       "+++ {transition=" => %w[cut fade morph], "+++ {carry transition=mo" => %w[cut fade morph], "+++ {name=" => [],
       "[x]{k=a in=" => %w[draw fade none rise], "[x]{k=" => [], "```ruby {title=\"two words" => [], "```ruby {compare=\"" => %w[after before],

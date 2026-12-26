@@ -261,7 +261,7 @@ module Suada
                    else [] #: Array[String]
                    end
                  end
-        labels.map(&:to_s).uniq.sort.map { |label| { label: } }
+        replacements(labels.map(&:to_s).uniq.sort, prefix[/[\w-]*\z/].to_s, point)
       end
 
       private
@@ -288,7 +288,7 @@ module Suada
         []
       end
 
-      # Editors guess the word to replace, and their guess stops at slashes and dots.
+      # Editors guess the word to replace, and their guess stops at slashes, dots and hyphens.
       def replacements(labels, typed, point)
         finish = offset(point)
         range = range(finish - typed.length, finish)
