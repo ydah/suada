@@ -70,7 +70,7 @@ The demo's [HTML layout](site/eclipse/layouts/eclipse.html) names the Sun and Mo
 
 Use explicit keys to animate text and code between steps. See the [syntax reference](docs/syntax.md) and the [motion catalog](docs/motion-catalog.md).
 
-See the [presentation recipes](docs/recipes.md) for preflight, remote control, offline decks and exports. Browse the [API reference](docs/api.md) for manifests, browser control and plugins.
+See the [presentation recipes](docs/recipes.md) for a logo, photos, preflight, remote control, offline decks and exports. Browse the [API reference](docs/api.md) for manifests, browser control and plugins.
 
 ## Check a layout
 
@@ -89,7 +89,8 @@ Run `suada layouts site/eclipse/deck.md --explain eclipse/2` from this repositor
 | `suada export pptx --editable -o talk.pptx` | Experimental editable text boxes with PowerPoint Morph on morph steps. |
 | `suada export pptx --notes -o talk.pptx` | Place each step on a PowerPoint slide as an image. Use `--steps last` for one slide per source slide. |
 | `suada export handout -o handout.html` | Write final-step thumbnails and text. Choose an `.html` or `.pdf` file and add `--notes` to include speaker notes. |
-| `suada lint` | Find slots, markers, and callouts that overflow a slide. |
+| `suada lint` | Find text that leaves the slide, is too small or is hard to read, and content that does not appear. |
+| `suada migrate talk.md --from marp -o deck.md` | Convert a [Marp deck](docs/recipes.md#move-a-deck-from-marp) and keep the original. |
 | `suada publish -- COMMAND [ARG...]` | Check the distribution for private notes and presenter files, then run your deployment command. |
 
 In the presenter window, press **B** for blackout, type a slide number and press **Enter** to jump, or press **?** for keyboard shortcuts. Select **Laser** or **Draw** and point at the current slide. **Clear ink** erases the marks. Navigation clears them on both screens. Use **A−** and **A+** to change the notes size. The agenda shows how far each section is under or over its planned time.

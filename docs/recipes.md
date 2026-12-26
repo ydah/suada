@@ -34,6 +34,26 @@ Run the check in a GitHub Actions job after checkout and Ruby setup.
 
 Build errors return status 1. Warnings alone leave lint and preflight at status 0. `--format sarif` produces a report for SARIF tools.
 
+## Add a logo, a background photo and a source
+
+```markdown
+---
+logo: images/logo.svg
+footer: Example Inc.
+---
+
+<!-- {"background":"images/city.jpg","dim":true,"footer":false} -->
+# City report
+
+---
+
+# Rainfall
+
+![Rainfall by month](images/rain.png "Source: city survey, 2026")
+```
+
+`logo` and `footer` appear on every slide except those with `"footer":false`. `"dim":true` darkens the photo and turns the text white. The words in quotes after the file name become a caption below the image.
+
 ## Move a deck from Marp
 
 ```sh
