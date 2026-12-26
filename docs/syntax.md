@@ -135,7 +135,7 @@ Suada rejects all other HTML in slides.
 
 ## Alerts
 
-Start a block quote with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` to show it as a colored box. Text after the marker replaces the default title.
+Start a block quote with `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]` to show it as a colored box. Text after the marker replaces the default title. A deck with `lang: ja` has Japanese default titles.
 
 ```markdown
 > [!WARNING] Before you start

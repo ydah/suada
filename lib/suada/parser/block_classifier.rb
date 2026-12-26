@@ -26,10 +26,14 @@ module Suada
         "v-click" => "write +++ {carry} on its own line to show what follows in a new step",
         "v-clicks" => 'write <!-- {"reveal":true} --> to show list items one at a time'
       }.freeze
+      # The default titles in a Japanese deck.
+      ALERTS = { "Note" => "補足", "Tip" => "ヒント", "Important" => "重要", "Warning" => "警告", "Caution" => "注意" }.freeze
+      ALERT_TITLE = %r{(?<=<p class="markdown-alert-title">)(?:#{ALERTS.keys.join('|')})(?=</p>)}
       NESTED_CODE = %r{<pre lang="([^"]*)"><code>(.*?)</code></pre>}m
 
-      def initialize(source, options, plugins)
+      def initialize(source, options, plugins, lang)
         @plugins = plugins
+        @japanese = lang.match?(/\Aja(-|\z)/i)
         @source = source
         @path = source.path
         @options = options
@@ -74,7 +78,9 @@ module Suada
           end
           klass = BLOCKS[node.type]
           error(line, "unsupported Markdown construct '#{node.type}'", RAW_HELP) unless klass
-          klass.new(line, spans.html(highlight(node.to_html(options: @options, plugins: NO_HIGHLIGHTER))))
+          html = highlight(node.to_html(options: @options, plugins: NO_HIGHLIGHTER))
+          html = html.gsub(ALERT_TITLE, ALERTS) if @japanese
+          klass.new(line, spans.html(html))
         end
       end
 

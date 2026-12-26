@@ -206,6 +206,7 @@ module Suada
         css = Theme.build(css_files, checked.slides, checked.layouts, keys, tones.to_a, fonts: checked.resolver.font_urls, stylesheets:)
         css += "\n#{CodeComparison::STYLE}" if slides.any? { |slide| slide.include?(' data-compare="') }
         css += "\n" + File.read(File.join(__dir__ || raise, "styles", "alerts.css")) if slides.any? { |slide| slide.include?('class="markdown-alert ') }
+        css += "\n" + File.read(File.join(__dir__ || raise, "styles", "tasks.css")) if slides.any? { |slide| slide.include?('<input type="checkbox"') }
         css += "\n" + File.read(File.join(__dir__ || raise, "styles", "footer.css")) if slides.any? { |slide| slide.include?('class="suada-footer"') }
         css += "\n" + File.read(File.join(__dir__ || raise, "styles", "dim.css")) if checked.slides.any? { |frame| frame.source.settings[:dim] }
         %w[columns center].each do |name|

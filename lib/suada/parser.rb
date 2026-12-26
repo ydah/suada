@@ -39,7 +39,7 @@ module Suada
       unless @plugins.transitions.include?(settings.fetch(:transition))
         raise BuildError.plugin(source.path, settings.dig(:lines, :transition), "unknown transition '#{settings.fetch(:transition)}'")
       end
-      @classifier = BlockClassifier.new(source, @options, @plugins)
+      @classifier = BlockClassifier.new(source, @options, @plugins, settings.fetch(:lang, "en"))
       @moved = {}
     end
 

@@ -389,6 +389,8 @@ module Suada
       BLOCKS: Hash[Symbol, singleton(Fragment::Paragraph) | singleton(Fragment::List) |
                           singleton(Fragment::Blockquote) | singleton(Fragment::Table)]
       NO_HIGHLIGHTER: Commonmarker::plugins
+      ALERTS: Hash[String, String]
+      ALERT_TITLE: Regexp
       NESTED_CODE: Regexp
       RAW_HELP: String
       TAG_HELP: Hash[String, String]
@@ -398,7 +400,8 @@ module Suada
       @options: Commonmarker::options
 
       @plugins: Plugins
-      def initialize: (Source, Commonmarker::options, Plugins) -> void
+      @japanese: bool
+      def initialize: (Source, Commonmarker::options, Plugins, String) -> void
       def footnote: (Commonmarker::Node, Integer) -> [String, [Integer, String]]
       def classify: (Commonmarker::Node, Integer) -> (Fragment::block | Note | settings | Array[Fragment::Image | Fragment::Media])
 

@@ -34,6 +34,18 @@ RSpec.describe Suada::Theme do
     expect { Suada.compile(@deck) }.to raise_error(Suada::BuildError) { |error| expect([error.code, error.line]).to eq(["SU0210", 4]) }
   end
 
+  it "gives alerts Japanese titles in a Japanese deck" do
+    File.write(@deck, "---\nlang: ja\n---\n# A\n\n> [!WARNING]\n> 本文\n\n- 一覧\n  > [!NOTE]\n  > 本文\n\n> [!TIP] Shortcut\n> 本文\n")
+    body = Nokogiri::HTML5.fragment(Suada.compile(@deck).slides.first.html)
+    expect(body.css(".markdown-alert-title").map(&:text)).to eq(%w[警告 補足 Shortcut])
+  end
+
+  it "styles task lists only in decks that use them" do
+    expect(Suada.compile(@deck).css).not_to include("checkbox")
+    File.write(@deck, "# A\n\n- [x] Done\n- [ ] Open\n")
+    expect(Suada.compile(@deck).css).to include(':where(li > input[type="checkbox"])')
+  end
+
   it "renders highlights, and emphasis that touches Japanese punctuation" do
     File.write(@deck, "# ==見出し==の話\n\nこれは**「重要」**です。**注意。**次へ ==[要点]{k=point}==を a == b == c と `==x==`\n")
     slide = Nokogiri::HTML5.fragment(Suada.compile(@deck).slides.first.html)
