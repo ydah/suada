@@ -289,7 +289,9 @@ module Suada
           file = origin&.dig("declaredAt", "file")
           file = nil if file == File.basename(@path)
         end
-        open_source(req.query["line"], res, file, req.query["gen"])
+        # The error panel sends the location of an error on screen. Its deck has no generation of its own.
+        reported = @state.status[:diagnostics].to_a.any? { |row| row.dig("span", "file") == file && (row.dig("span", "line") || 1).to_s == req.query["line"] }
+        open_source(req.query["line"], res, file, req.query["gen"], reported: !!file && reported)
       when "/__suada/close"
         return res.status = 403 unless @mode != :preview && local_post?(req)
 
@@ -326,7 +328,7 @@ module Suada
       req.request_method == "POST" && req["origin"] == "http://127.0.0.1:#{@http.config[:Port]}"
     end
 
-    def open_source(line, res, file = nil, generation = nil)
+    def open_source(line, res, file = nil, generation = nil, reported: false)
       return res.status = 400 if generation && generation != @state.status.fetch(:gen).to_s
       return res.status = 400 unless line && /\A[1-9]\d{0,8}\z/.match?(line)
       path = @path
@@ -335,7 +337,7 @@ module Suada
           (row.dig("declaredAt", "file") == file && row.dig("declaredAt", "line") == line.to_i) ||
             (row.dig("source", "file") == file && row.dig("source", "lines").include?(line.to_i))
         end
-        return res.status = 400 unless generation && allowed
+        return res.status = 400 unless reported || (generation && allowed)
 
         root = File.realpath(File.dirname(@path))
         path = File.realpath(file, root)

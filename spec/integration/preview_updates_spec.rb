@@ -98,6 +98,9 @@ RSpec.describe "live preview updates in Chrome" do
       write_slides.call("<b>invalid</b>", "<i>another invalid slide</i>")
       wait_for { page.evaluate("document.querySelector('#error').textContent.split('SU0210').length") == 3 }
       expect(page.evaluate("#{root}.textContent.includes('Updated body')")).to be(true)
+      File.delete(opened)
+      page.at_css("#error button").click
+      wait_for { File.exist?(opened) && File.read(opened) == "+1\n#{File.realpath(path)}" }
       write_slides.call(first, *tail)
       wait_for { page.evaluate("location.hash") == "#one" && page.evaluate("document.querySelector('#error').hidden") }
       expect(page.evaluate("window.originalDocument === document")).to be(true)

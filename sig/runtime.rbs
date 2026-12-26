@@ -326,7 +326,7 @@ module Suada
     def preview_html: (Integer) -> String
     def serve: (WEBrick::HTTPRequest, WEBrick::HTTPResponse) -> void
     def local_post?: (WEBrick::HTTPRequest) -> bool
-    def open_source: (String?, WEBrick::HTTPResponse, ?String?, ?String?) -> void
+    def open_source: (String?, WEBrick::HTTPResponse, ?String?, ?String?, ?reported: bool) -> void
     def json: (WEBrick::HTTPResponse, PreviewState::status) -> void
     def launch: (String) -> void
   end

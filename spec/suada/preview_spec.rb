@@ -175,4 +175,27 @@ RSpec.describe "preview generations" do
       expect(send_request.call("POST", origin, "3")).to eq(204)
     end
   end
+
+  it "opens the location of an error on screen and no other file" do
+    Dir.mktmpdir do |dir|
+      dir = File.realpath(dir)
+      path = File.join(dir, "deck.md")
+      %w[deck.md part.md other.md].each { |name| File.write(File.join(dir, name), "# A\n\ntext\n") }
+      server = Suada::Server.new(path, :preview, editor: "vscode")
+      server.instance_variable_set(:@http, double(config: { Port: 1234 }))
+      rows = [["part.md", 3], ["other.md", nil], ["../secret.md", 1]].map { |file, line| { "span" => { "file" => file, "line" => line } } }
+      server.instance_variable_get(:@state).failure("broken", rows)
+      statuses = [["part.md", "3"], ["other.md", "1"], ["part.md", "2"], ["deck.md", "1"], ["../secret.md", "1"]].map do |file, line|
+        req = double(path: "/__suada/source", request_method: "POST", query: { "file" => file, "line" => line })
+        allow(req).to receive(:[]).with("origin").and_return("http://127.0.0.1:1234")
+        allow(Process).to receive_messages(spawn: 42, detach: nil)
+        res = WEBrick::HTTPResponse.new(WEBrick::Config::HTTP)
+        server.send(:serve, req, res)
+        res.status
+      end
+      expect(statuses).to eq([204, 204, 400, 400, 422])
+      expect(Process).to have_received(:spawn).with("code", "--goto", "#{dir}/part.md:3", any_args).once
+      expect(Process).to have_received(:spawn).twice
+    end
+  end
 end
