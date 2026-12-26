@@ -162,6 +162,11 @@ RSpec.describe "source excerpts" do
     expect(result.origins.first.dig("declaredAt", "file")).to eq("deck.md")
   end
 
+  it "names a missing file without Ruby internals" do
+    File.write(@path, "# A\n\n```ruby {src=missing.rb range=1}\n```\n")
+    expect { Suada.compile(@path) }.to raise_error(Suada::BuildError, "missing.rb: No such file or directory")
+  end
+
   it "collects excerpt failures on different slides in the diagnostics pass" do
     File.write(@path, ["one", "two"].map { |id| "# #{id}\n\n```ruby {src=missing.rb range=1}\n```\n" }.join("\n---\n\n"))
     expect(Suada.diagnostics(@path).map(&:slide_number)).to eq([1, 2])

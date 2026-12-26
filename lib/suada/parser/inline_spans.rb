@@ -39,7 +39,7 @@ module Suada
         attrs.slice(:width, :height).each do |name, size|
           next if SIZE.match?(size)
 
-          raise BuildError.new(kind: :parse, file:, line:, message: "invalid image #{name} '#{size}'", help: "use a percentage or a length in pixels")
+          raise BuildError.new(kind: :parse, file:, line:, message: "invalid image #{name} '#{size}'", help: "use a percentage or a length in pixels, such as #{name}=40% or #{name}=300px")
         end
         attrs
       end

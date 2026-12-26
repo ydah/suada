@@ -137,8 +137,9 @@ module Suada
       if lines && path && !lines.empty?
         related << Span.new(file: path, line: lines.length, column: nil, end_line: nil, end_column: nil)
       end
-      raise BuildError.new(kind: :parse, code: "SU0220", file:, line: part.line, related:,
-                           message: "#{src}: #{error.message}", help: "select a valid range or region in a local UTF-8 file inside the deck directory")
+      reason, help = error.message, "select a valid range or region in a local UTF-8 file inside the deck directory"
+      reason, help = Hint.system(error), "write the path from the folder of this Markdown file" if error.is_a?(SystemCallError)
+      raise BuildError.new(kind: :parse, code: "SU0220", file:, line: part.line, related:, message: "#{src}: #{reason}", help:)
     end
 
     def read(path)

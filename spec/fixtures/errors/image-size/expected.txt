@@ -1,2 +1,2 @@
 error: deck.md:3, slide 1 ('demo'): invalid image width 'wide'
- help: use a percentage or a length in pixels
+ help: use a percentage or a length in pixels, such as width=40% or width=300px
