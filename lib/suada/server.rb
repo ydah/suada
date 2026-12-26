@@ -15,10 +15,11 @@ module Suada
     PREVIEW_ASSETS = %w[preview.html preview.js viewer.js motion.js inspector.js lint.js].map { |name| File.join(ASSETS, name) }.freeze
 
     # A browser that closes or reloads a window can reset its connections. WEBrick would print a stack trace for each one.
+    # Browsers also ask for a favicon on their own.
     class Log < WEBrick::Log
       def error(message)
         case message
-        when Errno::ECONNRESET, Errno::ECONNABORTED then nil
+        when Errno::ECONNRESET, Errno::ECONNABORTED, "'/favicon.ico' not found." then nil
         when Errno::EINVAL then super unless "#{message}".include?("getpeername")
         else super
         end
