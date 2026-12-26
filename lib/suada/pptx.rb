@@ -45,9 +45,9 @@ module Suada
             parts["slides/slide#{n}"] = "slide"
             add(zip, "ppt/slides/slide#{n}.xml", xml)
             links = [["slideLayout", "../slideLayouts/slideLayout1.xml"]]
-            images.each_with_index do |png, i|
-              name = "image#{n}#{"-#{i + 1}" if i.positive?}.png"
-              add(zip, "ppt/media/#{name}", png)
+            images.each_with_index do |image, i|
+              name = "image#{n}#{"-#{i + 1}" if i.positive?}.#{image.start_with?("\xFF\xD8".b) ? "jpeg" : "png"}"
+              add(zip, "ppt/media/#{name}", image)
               links << ["image", "../media/#{name}"]
             end
             if notes
@@ -82,7 +82,7 @@ module Suada
           end
           add(zip, "[Content_Types].xml", <<~XML)
             <Types xmlns="#{PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-            <Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>
+            <Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>
             #{overrides.join}</Types>
           XML
         end

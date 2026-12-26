@@ -77,6 +77,30 @@ RSpec.describe "editable PowerPoint export" do
     end
   end
 
+  it "stores a photo as JPEG unless a part of it is transparent" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    jpeg = "/9j/4AAQSkZJRgABAgAAAQABAAD/2wBDAAg+Pkk+SVVVVVVVVWRdZGhoaGRkZGRoaGhwcHCDg4NwcHBoaHBwfHyDg4+Tj4eHg4eTk5ubm7q6sr" \
+             "LZ2eD/////xABLAAEBAAAAAAAAAAAAAAAAAAAABwEBAAAAAAAAAAAAAAAAAAAAABABAAAAAAAAAAAAAAAAAAAAABEBAAAAAAAAAAAAAAAAAAAA" \
+             "AP/AABEIABAAEAMBIgACEQADEQD/2gAMAwEAAhEDEQA/AL+AD//Z"
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      target = File.join(dir, "edit.pptx")
+      File.binwrite(File.join(dir, "photo.jpg"), jpeg.unpack1("m"))
+      Dir.mkdir(File.join(dir, "css"))
+      File.write(File.join(dir, "css", "a.css"), '[data-slide-key="round"] img { border-radius: 50% }')
+      photo = "![Photo](photo.jpg){width=99.5px}"
+      File.write(deck, "---\ntheme: light\n---\n# A\n\n#{photo}\n\n---\n\n<!-- {\"key\":\"round\"} -->\n# B\n\n#{photo}\n")
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
+      Zip::File.open(target) do |zip|
+        expect(zip.glob("ppt/media/*").map(&:name)).to contain_exactly("ppt/media/image1.jpeg", "ppt/media/image2.png")
+        expect(zip.read("ppt/media/image1.jpeg").byteslice(0, 2)).to eq("\xFF\xD8".b)
+        expect(zip.read("ppt/slides/_rels/slide1.xml.rels")).to include("image1.jpeg")
+        expect(zip.read("[Content_Types].xml")).to include('Extension="jpeg" ContentType="image/jpeg"')
+      end
+    end
+  end
+
   it "places images and formulas as pictures and leaves room for them in the text" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

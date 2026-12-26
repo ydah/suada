@@ -58,7 +58,7 @@ module Suada
     type fill = { "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "color" => String }
     type area = { "pageX" => pixels, "pageY" => pixels, "width" => pixels, "height" => pixels }
     type drawing = { "page" => area, "background" => String, "fills" => Array[fill], "tables" => Array[table], "shapes" => Array[box], "pictures" => Array[image] }
-    type image = { "name" => String, "href" => String?, "alt" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "pageX" => pixels, "pageY" => pixels }
+    type image = { "name" => String, "href" => String?, "alt" => String, "jpeg" => bool, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "pageX" => pixels, "pageY" => pixels }
     type border = { "width" => pixels, "color" => String }
     type cell = { "runs" => Array[run], "leading" => pixels?, "size" => Integer, "fill" => String?, "borders" => Array[border?], "align" => String, "anchor" => String, "padding" => Array[pixels] }
     type row = { "height" => pixels, "cells" => Array[cell] }

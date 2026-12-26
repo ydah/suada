@@ -54,7 +54,7 @@ module Suada
       browser.evaluate("css => { const style = document.createElement('style'); style.id = 'suada-hide'; style.textContent = css; document.head.append(style) }", css)
       areas.map do |box|
         clip = { x: box.fetch("pageX"), y: box.fetch("pageY"), width: box.fetch("width"), height: box.fetch("height"), scale: }
-        browser.command("Page.captureScreenshot", format: "png", clip:, captureBeyondViewport: true).fetch("data").unpack1("m0")
+        browser.command("Page.captureScreenshot", **(box["jpeg"] ? { format: "jpeg", quality: 90 } : { format: "png" }), clip:, captureBeyondViewport: true).fetch("data").unpack1("m0")
       end
     ensure
       browser.evaluate("() => { document.getElementById('suada-hide')?.remove() }")
