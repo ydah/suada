@@ -248,7 +248,7 @@ module Suada
             #reader pre,#reader table{display:block;overflow:auto;white-space:pre;max-width:100%}
             #reader table{white-space:nowrap;border-collapse:collapse}#reader :is(th,td){padding:.25em .6em;border-bottom:1px solid #ccc}#reader th:not([align]){text-align:start}
             #reader :is(blockquote,.markdown-alert){margin:1em 0;padding-inline-start:1em;border-inline-start:.2em solid #ccc}#reader :is(dt,.markdown-alert-title,[aria-current]){font-weight:bold}
-            #reader :is(img,video){max-width:100%;height:auto}#reader img{background:white}#reader small{display:block}#reader h2 a{color:inherit;text-decoration-thickness:1px}
+            #reader :is(img,video){max-width:100%;height:auto}#reader img{background:white}#reader img:not([style*="width"][style*="height"]){object-fit:contain}#reader small{display:block}#reader h2 a{color:inherit;text-decoration-thickness:1px}
             #reader input{max-width:100%;font:inherit}#reader button{color:inherit}
             #{EMPHASIS if embedded}
             @media print{#reader label,#reader output,#reader button{display:none}#reader{max-height:none;color-scheme:light}}
