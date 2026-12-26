@@ -92,6 +92,8 @@ RSpec.describe "suada mcp" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     File.write(File.join(@workspace, "long.md"), "# Long\n\n#{"A line of text.\n\n" * 40}")
     _, clean, long, broken = run_server(call("lint", path: "deck.md"), call("lint", path: "long.md"), call("lint", path: "../outside.md"))
+    # A failure shows the whole message, such as the reason why Chrome did not start.
+    expect(content(clean).fetch("text")).to start_with("{")
     expect(JSON.parse(content(clean).fetch("text")).fetch("diagnostics")).to be_empty
     finding = JSON.parse(content(long).fetch("text")).fetch("diagnostics").first
     expect(finding).to include("message" => /overflow/, "slide_key" => "long", "span" => include("file" => "long.md"))

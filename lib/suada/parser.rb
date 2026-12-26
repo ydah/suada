@@ -85,7 +85,11 @@ module Suada
 
       total = entries.sum { |entry| entry.fetch("plannedMs") }
       if settings[:time] && settings[:time] != total
-        fail_at(settings[:lines].fetch(:time), "section total does not match deck time",
+        planned, sum = [settings[:time], total].map do |ms|
+          minutes, seconds = (ms / 1000).divmod(60)
+          "#{"#{minutes}m" unless minutes.zero?}#{"#{seconds}s" unless seconds.zero?}"
+        end
+        fail_at(settings[:lines].fetch(:time), "section total #{sum} does not match deck time #{planned}",
                 "make the section durations add up to the deck time")
       end
       settings[:time] = total

@@ -16,8 +16,9 @@ module Suada
       def self.reader: (Deck::Rendered, ?embedded: bool, ?base_url: String?) -> String
       def self.public_base: (String) -> String
       JAPANESE: Hash[String, String]
-      def self.labels: (Deck::Rendered) -> Hash[String, String]
-      def self.translate: (String, Deck::Rendered) -> String
+      JAPANESE_STAGE: Hash[String, String]
+      def self.labels: (Deck::Rendered, ?Hash[String, String]) -> Hash[String, String]
+      def self.translate: (String, Deck::Rendered, ?Hash[String, String]) -> String
       def self.index: (Deck::Rendered, ?base_url: String?, ?cover: bool, ?reader: bool) -> String
       def self.single_file: (Deck::Rendered, String, ?manifest_version: Integer, ?reader: bool) -> void
       type anchors = Hash[[String, Integer], String]

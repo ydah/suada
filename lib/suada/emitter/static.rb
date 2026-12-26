@@ -50,17 +50,42 @@ module Suada
         "Toggle fullscreen" => "全画面表示の切り替え", "Show shortcuts" => "この一覧を表示",
         "Close this dialog, or end the presentation after a confirmation" => "この一覧を閉じる。または確認のうえ発表を終了",
         "End the presentation?" => "発表を終了しますか？", "Keep presenting" => "発表を続ける", "unmeasured" => "未計測",
-        "Presentation" => "発表", "Audience slide" => "聴衆用のスライド"
+        "over" => "超過", "under" => "短い", "on time" => "予定どおり", "Presentation" => "発表", "Audience slide" => "聴衆用のスライド"
       }.freeze
 
-      def self.labels(deck)
-        deck.settings.fetch(:lang, "en").match?(/\Aja(-|\z)/i) ? JAPANESE : JAPANESE.to_h { |text, _| [text, text] }
+      JAPANESE_STAGE = {
+        "unmeasured" => "未計測", "Time forecast" => "時間の見込み", "Project this position" => "この位置を映す", "Return to talk" => "発表に戻る",
+        "Media fallback (M)" => "動画の代わりの画像 (M)", "Routes, questions and rehearsal" => "経路、質問、リハーサル", "Route" => "経路",
+        "Use route" => "この経路にする", "Find slide" => "スライドを探す", "Destination" => "移動先", "Show supplement" => "補足を映す",
+        "Go to slide" => "スライドへ移動", "Bookmark current step" => "このステップに印を付ける", "Recall" => "印の位置へ戻る",
+        "Add to queue" => "あとで映す列に加える", "Show queued slide" => "列のスライドを映す", "Swap screens" => "画面を入れ替える",
+        "Large clock" => "時計を大きくする", "Next key" => "次へ進むキー", "Default" => "標準", "Venue check" => "会場での確認",
+        "Open the audience window and check the display. Mirroring can expose private notes." =>
+          "聴衆用の画面を開き、映り方を確かめます。ミラーリングではノートが聴衆に見えるおそれがあります。",
+        "Press F to check fullscreen, margins and text size." => "F を押し、全画面表示、余白、文字の大きさを確かめます。",
+        "Check sound and the media fallback with M." => "音と、M で切り替わる代わりの画像を確かめます。",
+        "Test the clicker, blackout with B, and your backup HTML or PDF." => "クリッカー、B での暗転、予備の HTML か PDF を試します。",
+        "Reset timer and start a new run" => "タイマーを戻して新しく始める", "Compare rehearsals" => "リハーサルを比べる", "median" => "中央値",
+        "measured runs" => "計測回数", "complete" => "完了", "partial" => "途中まで", "longest detour" => "最長の寄り道", "over by" => "超過",
+        "Delete run" => "この記録を消す", "Delete this run and its recovery data?" => "この記録と復旧用のデータを消しますか？",
+        "No previous rehearsals for this plan." => "この計画でのリハーサルの記録はまだありません。", "Hand over" => "操作を渡す",
+        "Take back control" => "操作を取り戻す", "co-presenter" => "共同発表者", "host" => "主発表者", "Your turn" => "あなたの番", "Observing" => "待機中",
+        "Next: " => "次: ", "Wrap up" => "まとめてください", "Hold" => "そのまま待ってください", "Session " => "セッション ", "saves" => "短縮",
+        "BLACKOUT" => "暗転中", "left" => "残り", "estimate" => "見込み", "over" => "超過", "spare" => "余裕", "planned" => "予定",
+        "On return: " => "戻ったあと: ", "Return to" => "戻る:", " Last save: " => " 最後の保存: ",
+        "Source changed since the checkpoint. Check your notes." => "記録の時点から原稿が変わっています。ノートを確かめてください。",
+        "Disconnected · retrying" => "切断。再接続しています", "Connected" => "接続中", "Media unavailable" => "再生できません",
+        "Presentation ended." => "発表を終了しました。"
+      }.freeze
+
+      def self.labels(deck, japanese = JAPANESE)
+        deck.settings.fetch(:lang, "en").match?(/\Aja(-|\z)/i) ? japanese : japanese.to_h { |text, _| [text, text] }
       end
 
-      # Replaces the words that fill a whole element or attribute of a page.
-      def self.translate(html, deck)
-        words = labels(deck)
-        html.gsub(/(?<=[">])(?:#{Regexp.union(words.keys)})(?="| \(| <input|<)/) { |text| words.fetch(text) }
+      # Replaces the words that fill a whole element, attribute or string of a page or script.
+      def self.translate(html, deck, japanese = JAPANESE)
+        words = labels(deck, japanese)
+        html.gsub(/(?<=[">])(?:#{Regexp.union(words.keys)})(?="| \(| <input| <select|<)/) { |text| words.fetch(text) }
       end
 
       def self.index(deck, cover: false, reader: false, base_url: nil)

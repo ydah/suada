@@ -233,7 +233,12 @@ module Suada
       Emitter::Distribution.write(rendered, out: @cache, cover: false)
       copy_assets(@cache, %w[present.html presenter.html shell.js presenter.js presentation-tools.js presentation-sync.js presentation.css])
       write_notes(rendered, @cache)
-      copy_assets(@cache, %w[stage.js stage-panel.js]) if @stage
+      if @stage
+        %w[stage.js stage-panel.js].each do |name|
+          script = File.read(File.join(ASSETS, name))
+          File.write(File.join(@cache, name), Emitter::Static.translate(script, rendered, Emitter::Static::JAPANESE_STAGE))
+        end
+      end
       %w[present.html presenter.html].each do |name|
         path = File.join(@cache, name)
         html = Emitter::Static.translate(File.read(path), rendered)

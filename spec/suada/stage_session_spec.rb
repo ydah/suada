@@ -230,6 +230,24 @@ RSpec.describe "stage sessions" do
 end
 
 RSpec.describe "stage transport" do
+  it "translates every text of the rehearsal controls and keeps the scripts intact" do
+    words = Suada::Emitter::Static::JAPANESE_STAGE
+    scripts = %w[stage.js stage-panel.js].to_h { |name| [name, File.read(File.expand_path("../../lib/suada/assets/#{name}", __dir__))] }
+    words.each_key { |word| expect(scripts.values.join).to match(/[">]#{Regexp.escape(word)}(?="| \(| <input| <select|<)/), word }
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      translate = lambda do |text|
+        File.write(path, text)
+        deck = Suada.compile(path)
+        scripts.transform_values { |script| Suada::Emitter::Static.translate(script, deck, words) }
+      end
+      expect(translate.call("# Plan")).to eq(scripts)
+      panel = translate.call("# 計画です").fetch("stage-panel.js")
+      expect(panel.scan(/>([A-Z][^<$]*)</).flatten.grep(/[a-z]{2}/)).to eq(["Enter"])
+      expect(panel).to include('send("handoff")', 'byId("runs")', '`${"印の位置へ戻る"} ${mark.key}/${mark.step}`')
+    end
+  end
+
   it "shows the presenter view of a Japanese deck in Japanese, except for the names of keys" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
@@ -245,6 +263,7 @@ RSpec.describe "stage transport" do
       expect(words.call("# Plan")).to include("Start timer", "End the presentation?")
       left = words.call("# 計画です").grep(/[A-Za-z]{2}/).uniq
       expect(left).to contain_exactly("← / → または Page Up / Page Down", "Home / End", "番号、続けて Enter", "Space", "Escape", "prev", "next")
+      expect(File.read(File.join(dir, "cache", "presenter.html"))).to include("[data-pace=over]", 'data-over="超過"')
     end
   end
 
