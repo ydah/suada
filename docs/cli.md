@@ -266,7 +266,7 @@ Start the language server over stdin and stdout using LSP message framing and UT
 
 `suada mcp [--root DIRECTORY]`
 
-Start the MCP server using newline-delimited JSON-RPC on stdin and stdout. It exits when stdin closes. The root defaults to the working directory. Clients supply workspace-relative Markdown paths. The tools include the syntax and component references, checking, layout inspection, step rendering and public edition comparisons.
+Start the MCP server using newline-delimited JSON-RPC on stdin and stdout. It exits when stdin closes. The root defaults to the working directory. Clients supply workspace-relative Markdown paths. The tools include the syntax and component references, checking, linting, layout inspection, step rendering and public edition comparisons.
 
 ## suada version
 

@@ -19,6 +19,7 @@ module Suada
       "public_outline" => ["Read a public edition without notes.", PUBLIC_DECK],
       "compare_steps" => ["Compare two rendered steps of a public edition.", PUBLIC_DECK.merge("left" => ADDRESS, "right" => ADDRESS, "visual" => { type: "boolean", description: "Count changed pixels using local Chrome" })],
       "check" => ["Check a deck and return its versioned JSON diagnostics.", { "path" => PATH }],
+      "lint" => ["Find text that overflows, is too small or is hard to read, using local Chrome. Return versioned JSON diagnostics.", { "path" => PATH }],
       "layouts" => ["List layout names, priorities and slot contracts for a deck.", { "path" => PATH }],
       "explain" => ["Explain how Suada selected the layout at a slide and step.", POSITION],
       "render_step" => ["Capture the specified slide and step as a PNG image.", POSITION],
@@ -146,6 +147,7 @@ module Suada
         result[:changedPixels] = BrowserOutput.changed_pixels(deck, frames) if args["visual"]
         text(JSON.generate(result))
       when "check" then text(Diagnostics.json(Suada.diagnostics(path), base_dir: @root))
+      when "lint" then text(Diagnostics.json(Lint.run(Pipeline::Session.new(path, preview: true).compile, path), base_dir: @root))
       when "layouts"
         parsed = Deck::Parsed.parse(Source.read(path), errors: Diagnostics::Collection.new(path))
         layouts = AssetResolver.new(parsed).files(:layouts).map do |file|

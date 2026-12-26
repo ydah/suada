@@ -46,7 +46,7 @@ RSpec.describe "suada mcp" do
     hello, list, syntax, contracts, trace = run_server(request("tools/list", 2), call("syntax"),
                                                       call("layouts", path: "deck.md"), call("explain", path: "deck.md", key: "hello", step: 2))
     expect(hello.fetch("result")).to include("protocolVersion" => "2025-11-25", "capabilities" => { "tools" => {} })
-    expect(list.dig("result", "tools").map { |tool| tool.fetch("name") }).to contain_exactly("check", "layouts", "syntax", "components", "explain", "render_step", "public_outline", "compare_steps")
+    expect(list.dig("result", "tools").map { |tool| tool.fetch("name") }).to contain_exactly("check", "lint", "layouts", "syntax", "components", "explain", "render_step", "public_outline", "compare_steps")
     expect(content(syntax).fetch("text")).to eq(File.read(File.expand_path("../../docs/syntax.md", __dir__)))
     expect(JSON.parse(content(contracts).fetch("text")).first.fetch("slots")).to include("name" => "title", "accepts" => "inline", "arity" => "1")
     expect(content(trace).fetch("text")).to include("=> default")
@@ -86,6 +86,16 @@ RSpec.describe "suada mcp" do
       expect(content(reply)).to include("type" => "image")
       expect(other.wait_readable(0)).to be_nil
     end
+  end
+
+  it "reports text that overflows its slide" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    File.write(File.join(@workspace, "long.md"), "# Long\n\n#{"A line of text.\n\n" * 40}")
+    _, clean, long, broken = run_server(call("lint", path: "deck.md"), call("lint", path: "long.md"), call("lint", path: "../outside.md"))
+    expect(JSON.parse(content(clean).fetch("text")).fetch("diagnostics")).to be_empty
+    finding = JSON.parse(content(long).fetch("text")).fetch("diagnostics").first
+    expect(finding).to include("message" => /overflow/, "slide_key" => "long", "span" => include("file" => "long.md"))
+    expect(broken.dig("result", "isError")).to be(true)
   end
 
   it "returns PNG data for the selected step and rejects an unknown step" do

@@ -137,7 +137,7 @@ Open `deck.md` or a `*.suada.md` file for diagnostics, completion, definitions a
 
 Configure a stdio MCP client to launch `suada mcp --root /absolute/path/to/decks`. The root defaults to the working directory. If using Bundler, launch `bundle exec suada mcp --root /absolute/path/to/decks` in the project bundle.
 
-Use `syntax` for the installed syntax reference and `components` for examples of the built-in components. Pass a workspace-relative Markdown `path` to `check` for JSON diagnostics or `layouts` for slot contracts. Both `explain` and `render_step` take the same `path`, a slide `key`, and a one-based `step`. The former returns the layout dispatch trace. The latter uses Ferrum and Chrome to return a PNG from local assets. The server writes protocol messages to stdout and exits when stdin closes. It supports the [2025-11-25 MCP stdio protocol](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
+Use `syntax` for the installed syntax reference and `components` for examples of the built-in components. Pass a workspace-relative Markdown `path` to `check` for JSON diagnostics, `lint` for text that overflows or is hard to read, or `layouts` for slot contracts. Both `explain` and `render_step` take the same `path`, a slide `key`, and a one-based `step`. The former returns the layout dispatch trace. The latter uses Ferrum and Chrome, as `lint` does, to return a PNG from local assets. The server writes protocol messages to stdout and exits when stdin closes. It supports the [2025-11-25 MCP stdio protocol](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
 
 See the [agent guide](llms.txt) and [generation evaluation](eval/README.md) for a reproducible generate, check and repair loop.
 
