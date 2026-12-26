@@ -20,6 +20,9 @@
 /* In a Japanese browser, monospace alone sets letters in a narrow Japanese font. Lines that fit there can overflow elsewhere. */
 :where(.suada-slide :is(pre, code, kbd, samp)) { font-family: ui-monospace, Menlo, Consolas, monospace; }
 .suada-slide pre { white-space: pre-wrap; font-size: .8em; }
+/* Only the rest of a wrapped line is indented, so that it does not look like a line of its own. */
+:where(.suada-slide pre) { text-indent: 4ch hanging each-line; }
+:where(.suada-slide pre:has([data-line-number])) { text-indent: 7ch hanging each-line; }
 .suada-slide :is(img, video) { max-width: 100%; max-height: 100%; }
 /* The limits above would squash an image that sets only its width or height. */
 :where(.suada-slide img[style]:not([style*="width"][style*="height"])) { object-fit: contain; }

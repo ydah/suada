@@ -77,6 +77,23 @@ RSpec.describe "editable PowerPoint export" do
     end
   end
 
+  it "wraps long code next to its line numbers and not below them" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      target = File.join(dir, "edit.pptx")
+      File.write(deck, "# A\n\n```ruby {lines}\ncall(#{(1..30).map { |i| "arg#{i}" }.join(", ")})\nshort\n```\n")
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
+      slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
+      code, number = [/\Acall/, /\A1\z/].map { |text| slide.xpath("//p:sp").find { |shape| shape.xpath(".//a:t").map(&:text).join.match?(text) } }
+      expect(code.at_xpath(".//a:bodyPr")["wrap"]).to be_nil
+      left, width = code.at_xpath(".//a:off")["x"].to_i, code.at_xpath(".//a:ext[@cx]")["cx"].to_i
+      expect(left).to be > number.at_xpath(".//a:off")["x"].to_i
+      expect((left + width) / 9525).to be_between(1100, 1280)
+    end
+  end
+
   it "stores a photo as JPEG unless a part of it is transparent" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 
