@@ -11,6 +11,21 @@ RSpec.describe "editable PowerPoint export" do
     expect { expect(Suada::CLI.start(%w[help export])).to eq(0) }.to output(/--editable/).to_stdout
   end
 
+  it "highlights inline code without a space around it and keeps its table" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      File.write(deck, "# Set`name`now\n\n| A | B |\n| --- | --- |\n| `width` | 2 |\n")
+      target = File.join(dir, "edit.pptx")
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
+      slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
+      expect(slide.xpath("//p:sp").map { |shape| shape.xpath(".//a:t").map(&:text).join }).to include("Setnamenow")
+      expect(slide.xpath("//a:r[a:rPr/a:highlight]/a:t").map(&:text)).to contain_exactly("name", "width")
+      expect(slide.xpath("//p:graphicFrame//a:tc").size).to eq(4)
+    end
+  end
+
   it "keeps list markers and lets only wrapped paragraphs wrap" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

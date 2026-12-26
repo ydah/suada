@@ -22,7 +22,7 @@ module Suada
     # Hide what the file contains as text, tables and pictures. The rest becomes the background, where it does not get in the way of editing.
     REST = "[data-suada-measured], [data-suada-measured] * { -webkit-text-fill-color: transparent !important; text-decoration-color: transparent !important; text-shadow: none !important } " \
            "[data-suada-measured] :not(.suada-code-line)::before, [data-suada-measured] ::after { -webkit-text-fill-color: currentcolor !important } " \
-           "[data-suada-measured] ::marker { color: transparent !important } [data-suada-measured] mark { background: none !important } " \
+           "[data-suada-measured] ::marker { color: transparent !important } [data-suada-measured] :is(mark, :not(pre) > code) { background: none !important } " \
            "[data-suada-measured] :is(.suada-mark, [data-suada-table], [data-suada-table] *, [data-suada-picture]) { visibility: hidden !important }"
 
     def self.measure(browser, index, step, scale, decorated, &link)

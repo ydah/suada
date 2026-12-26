@@ -41,6 +41,7 @@
 :where(.suada-untitled > [class="slot-image"]) { justify-content: safe center; text-align: center; }
 :where(.suada-untitled > [class="slot-image"] > a:only-child) { margin-inline: auto; }
 :where(.suada-code-title) { margin-block-end: -.7em; font: .75em ui-monospace, monospace; opacity: .75; }
+:where(.suada-slide :not(pre) > code) { padding: .05em .25em; border-radius: .25em; background: color-mix(in srgb, currentColor 9%, transparent); font-family: ui-monospace, monospace; font-size: .9em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 :where(.suada-slide kbd) { padding: 0 .35em; border: 1px solid; border-radius: .25em; font-size: .85em; }
 :where([class|="slot"] > blockquote) { margin-inline: 0; padding-inline-start: .8em; border-inline-start: .15em solid color-mix(in srgb, currentColor 35%, transparent); }
 :where([class|="slot"] > dl > dt) { font-weight: 700; }
