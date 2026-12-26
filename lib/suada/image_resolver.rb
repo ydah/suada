@@ -19,14 +19,15 @@ module Suada
       nil
     end
 
-    # chapter is the file that contains the slide. Errors name it.
-    def initialize(path, track: false, chapter: path)
+    # chapter is the file that contains the slide. Errors name it. Resolvers share digests, so that a repeated image is read once.
+    def initialize(path, track: false, chapter: path, digests: {})
       @path = path
       @chapter = chapter
       @directory = File.realpath(File.dirname(path))
       @assets = {}
       @track = track
       @stamps = {}
+      @digests = digests
     end
 
     # A standalone file is already relative to the deck. A path in the text is still relative to its chapter.
@@ -55,14 +56,15 @@ module Suada
         end
       end
       asset = File.expand_path(local, File.dirname(@path))
-      @stamps[asset] = self.class.stamp(asset, path) if @track
-      digest = if actual.include?(".svg")
-                 bytes = File.binread(path)
-                 validate_svg(bytes, src, line, slide)
-                 Digest::SHA256.hexdigest(bytes)
-               else
-                 Digest::SHA256.file(path).hexdigest
-               end
+      stamp = self.class.stamp(asset, path)
+      @stamps[asset] = stamp if @track
+      digest = @digests[stamp] ||= if actual.include?(".svg")
+                                    bytes = File.binread(path)
+                                    validate_svg(bytes, src, line, slide)
+                                    Digest::SHA256.hexdigest(bytes)
+                                  else
+                                    Digest::SHA256.file(path).hexdigest
+                                  end
       destination = "assets/#{digest[0, 16]}-#{File.basename(local)}"
       @assets[destination] = asset
       # The output filename is literal. HTML URLs must escape filename characters such as percent.

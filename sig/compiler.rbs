@@ -82,7 +82,9 @@ module Suada
 
   class ImageResolver
     type stamp = [String, Integer, Integer, Integer, Time, Time]
+    type digests = Hash[stamp?, String]
     @track: bool
+    @digests: digests
     attr_reader stamps: Hash[String, stamp?]
     def self.stamp: (String, ?String?) -> stamp?
     attr_reader assets: Hash[String, String]
@@ -92,7 +94,7 @@ module Suada
     @directory: String
 
     @chapter: String
-    def initialize: (String, ?track: bool, ?chapter: String) -> void
+    def initialize: (String, ?track: bool, ?chapter: String, ?digests: digests) -> void
     def resolve: (String, Integer, Mapper::Frame, ?extensions: Array[String], ?inline: bool) -> String
 
     private

@@ -147,8 +147,9 @@ module Suada
         context ||= CompilationContext.new(Source.from_text(path, ""), nil, {}, {})
         frames = {} #: Hash[Parser::Slide, Array[Mapper::Frame]]
         frames.compare_by_identity
+        digests = {} #: ImageResolver::digests
         # Report a wrong path once and not for each slide.
-        ImageResolver.new(path).resolve(checked.settings[:logo], checked.settings.dig(:lines, :logo), checked.slides.fetch(0)) if checked.settings[:logo] && checked.slides.any?
+        ImageResolver.new(path, digests:).resolve(checked.settings[:logo], checked.settings.dig(:lines, :logo), checked.slides.fetch(0)) if checked.settings[:logo] && checked.slides.any?
         checked.slides.each { |frame| (frames[frame.source] ||= []) << frame }
         bindings = Renderer.deck_bindings(checked)
         keys = {} #: Hash[String, Array[String]]
@@ -183,7 +184,7 @@ module Suada
           unless entry
             file = checked.parsed.files.fetch(source.key, path)
             keyer = Motion::Keyer.new(file, previous: prior, preview:, missing_previous: incomplete)
-            images = ImageResolver.new(path, track: !cache.nil?, chapter: file)
+            images = ImageResolver.new(path, track: !cache.nil?, chapter: file, digests:)
             slide = Renderer.render_slide(source, group, index, file, images, checked.settings, keyer, preview:, bindings: slide_bindings)
             entry = Pipeline::Entry.new(source, slide, incoming, keyer, images, slide_bindings)
           end

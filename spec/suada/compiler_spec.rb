@@ -361,6 +361,13 @@ RSpec.describe Suada::Pipeline do
     expect { compile("---\nlogo: lost.png\n---\n#{slides}") }.to raise_error(Suada::BuildError) { |error| expect([error.line, error.message]).to match([2, /lost\.png/]) }
   end
 
+  it "reads an image that repeats on many slides once" do
+    write("logo.png", "logo")
+    allow(Digest::SHA256).to receive(:file).and_call_original
+    compile("---\nlogo: logo.png\n---\n# One\n\n---\n\n# Two\n\n---\n\n# Three\n")
+    expect(Digest::SHA256).to have_received(:file).with(a_string_ending_with("logo.png")).once
+  end
+
   it "adds a footer and page number to every slide except those that turn it off" do
     slides = %(<!-- {"footer":false} -->\n# Cover\n\n---\n\n# One\n\n+++\n\n# Two\n)
     footers = lambda do |settings|
