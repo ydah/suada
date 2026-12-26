@@ -209,7 +209,11 @@ module Suada
           p.on("--base-url URL") { |v| opts[:base_url] = v }
           p.on("--reader") { opts[:reader] = true }
           p.on("--watch") { opts[:watch] = true }
-          p.on("--single-file FILE") { |v| opts[:single_file] = v }
+          p.on("--single-file FILE") do |v|
+            raise OptionParser::MissingArgument if v.start_with?("-")
+
+            opts[:single_file] = v
+          end
           p.on("--manifest-version VERSION", %w[2 3]) { |v| opts[:manifest_version] = v.to_i }
         end
         if DIAGNOSTIC_COMMANDS.include?(cmd)
@@ -374,6 +378,8 @@ module Suada
       if File.file?(out) && deck.inputs.any? { |file| File.identical?(out, file) }
         raise UsageError, "export output would overwrite a deck input: #{out}"
       end
+      keep_other_file(out, { "pdf" => "%PDF", "pptx" => "PK" }[kind], PATHS[kind])
+      keep_other_file(opts[:report], "{", "report.json") if opts[:report]
       raise UsageError, "choose --slides or --run, not both" if opts[:slides] && opts[:run]
       deck = deck.pick(opts[:slides]) if opts[:slides]
       notes = !!opts[:notes]
@@ -415,6 +421,14 @@ module Suada
 
       problem = %w[png webp].include?(kind) ? "export #{kind} writes a directory of images" : "export #{kind} does not write a #{extension} file"
       raise UsageError, "#{problem}\nuse a path such as -o #{PATHS.fetch(kind)}#{", or run suada export #{owner}" unless owner == kind}"
+    end
+
+    # With -o talk.md, the export would replace a manuscript that is not the exported deck.
+    def self.keep_other_file(path, start, example)
+      return if !start || !example || File.extname(path).downcase == File.extname(example) || !File.size?(path) || !File.file?(path)
+      return if File.binread(path, start.bytesize) == start
+
+      raise UsageError, "output is an existing file of another kind: #{path}\nuse a path such as #{example}"
     end
 
     def self.slides(count) = "#{count} #{count == 1 ? 'slide' : 'slides'}"

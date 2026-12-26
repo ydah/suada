@@ -267,6 +267,19 @@ RSpec.describe "suada CLI" do
     expect(Dir.children(@dir)).to contain_exactly("README.md", "my slides.md", "talk.md")
   end
 
+  it "never exports over a manuscript, but updates an earlier export without an extension" do
+    %w[deck.md talk.md].each { |name| File.write(File.join(@dir, name), "# #{name}\n") }
+    [%w[pdf -o talk.md], %w[pptx -o talk.md], %w[handout -o talk.md], %w[pptx -o a.pptx --report talk.md]].each do |args|
+      _, error, status = cli("export", *args)
+      expect([args, status.exitstatus, File.read(File.join(@dir, "talk.md"))]).to eq([args, 2, "# talk.md\n"]), error
+    end
+    expect(cli("export", "pdf", "-o", "talk.md")[1]).to start_with("output is an existing file of another kind: talk.md\nuse a path such as talk.pdf\n")
+    earlier = File.join(@dir, "talk")
+    File.write(earlier, "%PDF-1.4")
+    expect { Suada::CLI.keep_other_file(earlier, "%PDF", "talk.pdf") }.not_to raise_error
+    expect(cli("build", "--single-file", "-o", "a.html")[1]).to start_with("missing argument: --single-file\n")
+  end
+
   it "lists every command with a summary and keeps the list out of a typing error" do
     expect(Suada::CLI::SUMMARIES.keys).to match_array(Suada::CLI::COMMANDS.keys)
     expect(cli.first.scan(/^  (\S+)  +\S/).flatten).to eq(Suada::CLI::SUMMARIES.keys)
