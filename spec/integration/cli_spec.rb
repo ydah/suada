@@ -110,7 +110,9 @@ RSpec.describe "suada CLI" do
     allow(browser).to receive(:create_page).and_raise(Ferrum::TimeoutError)
     allow(Ferrum::Browser).to receive(:new).and_return(browser)
     expect { Suada::Lint.run(deck, deck.path) }.to raise_error(Suada::UsageError, /did not respond in time.*FERRUM_DEFAULT_TIMEOUT/)
-    expect(browser).to have_received(:quit)
+    allow(browser).to receive(:create_page).and_raise(Ferrum::DeadBrowserError)
+    expect { Suada::Lint.run(deck, deck.path) }.to raise_error(Suada::UsageError, /Chrome closed before the command finished/)
+    expect(browser).to have_received(:quit).twice
   end
 
   it "quits a preview at once and quietly while a browser waits for changes" do

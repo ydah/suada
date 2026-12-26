@@ -388,6 +388,8 @@ module Suada
             yield page
           rescue Ferrum::TimeoutError => e
             raise ToolError, "Chrome did not respond in time. Close other programs or set FERRUM_DEFAULT_TIMEOUT=30, then try again. #{e.message}"
+          rescue Ferrum::DeadBrowserError
+            raise ToolError, "Chrome closed before the command finished. Run the command again. If Chrome keeps closing, close other programs to free memory."
           end
         ensure
           browser&.quit
