@@ -14,10 +14,11 @@ module Suada
                ".ttf" => "font/ttf", ".otf" => "font/otf", ".mp4" => "video/mp4", ".webm" => "video/webm",
                ".ogv" => "video/ogg", ".mp3" => "audio/mpeg", ".ogg" => "audio/ogg", ".wav" => "audio/wav", ".m4a" => "audio/mp4" }.freeze
 
-      # The meaning that slides show only through CSS: marks, line numbers and changed lines.
+      # The meaning that slides show only through CSS: marks, inline code, line numbers and changed lines. A task has a box and no bullet.
       EMPHASIS = "[data-mark]{background:#ffdb71;color:#20241f}[data-mark=b]{background:#94d9cc}" \
                  "[data-line-number]::before{content:attr(data-line-number);display:inline-block;min-width:2ch;margin-inline-end:1ch;text-align:end;opacity:.65}" \
-                 "[data-diff=add]{background:#57b97740}[data-diff=delete]{background:#dc616640}"
+                 "[data-diff=add]{background:#57b97740}[data-diff=delete]{background:#dc616640}" \
+                 ":not(pre)>code{padding:.05em .25em;border-radius:.25em;background:#8883}li:has(>input[type=checkbox]){list-style:none}"
 
       def self.public_base(value)
         url = URI.parse(value)
