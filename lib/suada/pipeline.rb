@@ -282,13 +282,15 @@ module Suada
         text ||= unsaved[@path]
         source = text ? Source.from_text(@path, text) : Source.read(@path)
         settings = Frontmatter.parse(source)
+        context = CompilationContext.new(source, @edition, unsaved, @source_cache)
+        chapters = context.edition.chapters
+        settings[:lang] = Frontmatter.language([source, *chapters].flat_map(&:lines).join) unless chapters.empty? || settings.fetch(:lines).key?(:lang)
         if settings != @settings || !settings.fetch(:plugins, []).empty?
           @parsed.clear
           @layouts = []
           @components = nil
         end
         @settings = settings.dup
-        context = CompilationContext.new(source, @edition, unsaved, @source_cache)
         parsed = Deck::Parsed.parse(source, settings, cache: @parsed, errors:, context:)
         @parsed_deck = parsed
         components = @components ||= Components.new(@path, parsed.plugins.slots)

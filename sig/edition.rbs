@@ -16,6 +16,7 @@ module Suada
     HELP: String
     @root: String
     @chapters: Array[String]
+    @sources: Array[Source]?
     @unsaved: Hash[String, String]
     @configured: bool
     @lines: Hash[String, Integer]

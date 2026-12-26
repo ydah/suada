@@ -202,6 +202,17 @@ RSpec.describe "Edition boundaries" do
     expect(Suada.compile(@path, edition: "web").slides.first).to have_attributes(title: "Explained", notes: "")
   end
 
+  it "recognises the language from the chapters, also while one is edited" do
+    File.write(@config, "chapters: [chapter.md]")
+    chapter = File.join(@dir, "chapter.md")
+    File.write(chapter, "# 計画\n\nここに日本語の本文を書きます。\n")
+    session = Suada::Pipeline::Session.new(@path)
+    expect(session.compile.settings.fetch(:lang)).to eq("ja")
+    expect(session.compile(unsaved: { chapter => "# Plan\n" }).settings.fetch(:lang)).to eq("en")
+    File.write(@path, "---\nlang: en\n---\n# A\n")
+    expect(session.compile.settings.fetch(:lang)).to eq("en")
+  end
+
   it "reports missing layouts at the declaring chapter and honors unsaved text" do
     chapter = File.join(@dir, "chapter.md")
     File.write(@config, "chapters: [chapter.md]")

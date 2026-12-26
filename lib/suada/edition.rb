@@ -41,7 +41,7 @@ module Suada
     def keyframes = options.fetch("keyframes", EMPTY)
 
     def chapters
-      @chapters.map { |name| read_chapter(name) }
+      @sources ||= @chapters.map { |name| read_chapter(name) }
     end
 
     def select(parsed, parser)
