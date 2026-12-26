@@ -77,6 +77,16 @@ RSpec.describe Suada::Migration::Marp do
     expect(["brightness:1.2", "brightness:120%", "brightness", "blur:5px"].map(&settings)).to all(eq('{"background":"a.png"}'))
   end
 
+  it "keeps text below the code or the image that it follows" do
+    code = "```ruby\n1\n```\n"
+    below = "::: {slot=below}\nAfter\n:::\n"
+    expect(slides("# A\n\nBefore\n\n#{code}\nAfter\n")).to eq(["# A\n\nBefore\n\n#{code}\n#{below}"])
+    expect(slides("# A\n\n![w:200](a.png)\n\nAfter\n")).to eq(["# A\n\n![](a.png){width=200px}\n\n#{below}"])
+    expect(slides("# A\n\n#{code}\nAfter[^1]\n\n[^1]: Source\n").first).to end_with("After[^1]\n:::\n\n[^1]: Source\n")
+    ["# A\n\n#{code}\n<!-- Note -->\n", "# A\n\n- one\n\n  ```\n  1\n  ```\n\n  more\n", "![w:200](a.png)\n\n# A\n\nAfter\n",
+     "![bg right](a.png)\n\n# A\n\n#{code}\nAfter\n"].each { |text| expect(slides(text).join).not_to include("slot=below") }
+  end
+
   it "keeps what has no equivalent and applies a class to the following slides" do
     first, second, third = slides("---\nfooter: Team\npaginate: true\n---\n<!-- _color: red\n_paginate: false -->\n# A\n\n![bg](a.png) ![bg](b.png)\n\n---\n\n<!-- class: lead -->\n# B\n\n---\n\n# C\n")
     expect(first).to include("_color: red", "_paginate: false", "![bg](a.png) ![bg](b.png)")

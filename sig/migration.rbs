@@ -8,6 +8,7 @@ module Suada
 
     module Marp
       IMAGE: Regexp
+      FIGURE: Regexp
       SIZE: Regexp
       SIDE: Regexp
       COMMENT: Regexp
@@ -18,6 +19,7 @@ module Suada
       private def self.settings: (Array[String], Hash[String, String], bool) -> Array[String]
       private def self.split_slides: (Array[String]) -> Array[[Array[String], Array[bool], bool]]
       private def self.slide: (Array[String], Array[bool], bool, Hash[String, String]) -> [settings, String, bool]
+      private def self.below: (String) -> String
       private def self.directives: (String, Hash[String, String], Hash[String, String]) -> String
       private def self.background?: (MatchData) -> bool
       private def self.image: (MatchData, MatchData?) -> String

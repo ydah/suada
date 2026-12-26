@@ -86,9 +86,10 @@ The first command converts these parts:
 | `![bg left](photo.jpg)` and `![bg right](photo.jpg)` | The `columns` layout |
 | `![w:300 Chart](chart.png)` | `![Chart](chart.png){width=300px}` |
 | A list that starts with `*` | `"reveal":true` |
+| Text after the last code block or image | The `below` slot |
 | `<!-- fit -->` in a heading | The heading without it |
 
-Other filters on a background, such as `blur` and `opacity`, are left out. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as `style`, raw HTML and images from the Web. `suada lint` shows comments such as `_color` that have no effect. Look at each slide as well: the default layout puts text above code and images, whatever their order in the file. Marp themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
+Other filters on a background, such as `blur` and `opacity`, are left out. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as `style`, raw HTML and images from the Web. `suada lint` shows comments such as `_color` that have no effect. Look at each slide as well: text between two code blocks or images moves above them, and so does the text of a slide whose heading comes after the image. Marp themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
 
 ## Upgrade an older deck
 

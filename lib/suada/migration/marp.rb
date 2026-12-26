@@ -7,6 +7,7 @@ module Suada
     # Rewrites what has an equivalent and leaves the rest, which check and lint then report.
     module Marp
       IMAGE = /(?<open>\[)?!\[(?<alt>[^\]\n]*)\]\((?<src>[^()\s]+)(?<title>\s+"[^"\n]*")?\)(?(<open>)(?<link>\]\([^()\n]*\)))/
+      FIGURE = /\A#{IMAGE}(?:\{[^}\n]*\})?\z/
       SIZE = /\A(w|width|h|height):(?:(\d+(?:\.\d+)?)(px|%)?|auto)\z/
       SIDE = /\A(left|right)(?::\S+)?\z/
       COMMENT = /<!--(.*?)-->[ \t]*\n?/m
@@ -99,9 +100,25 @@ module Suada
         end
         settings[:layout] ||= "untitled" unless prose.match?(/^ {0,3}(?:\#{1,6}\s|=+\s*$)/)
         settings[:reveal] = true if stars
+        text = below(text) unless settings[:layout] == "columns"
         [settings, "#{text}\n", !["", "false"].include?(local.fetch("paginate", state["paginate"]).to_s)]
       end
       private_class_method :slide
+
+      # Marp keeps the order of the source. The layouts of Suada show text above code and images unless it is in this slot.
+      def self.below(text)
+        lines = text.lines
+        nodes = Commonmarker.parse(text, options: { extension: Parser::EXTENSIONS }).to_a
+        last = nodes.rindex do |node|
+          node.type == :code_block || (node.type == :paragraph && lines[(node.source_position[:start_line] - 1)...node.source_position[:end_line]].to_a.join.strip.match?(FIGURE))
+        end
+        after = nodes.drop(last ? last + 1 : nodes.size).reject { |node| node.type == :footnote_definition }
+        return text if after.all? { |node| node.type == :html_block } || after.any? { |node| node.type == :heading }
+
+        range = (after.first.source_position[:start_line] - 1)...after.last.source_position[:end_line]
+        [lines[0...range.begin], "::: {slot=below}\n", lines[range].to_a.join.chomp, "\n:::\n", lines[range.end..]].join.strip
+      end
+      private_class_method :below
 
       def self.directives(text, local, state)
         text.gsub(/<!--\s*fit\s*-->[ \t]*/, "").gsub(COMMENT) do |comment|
