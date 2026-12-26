@@ -29,6 +29,17 @@ module Suada
       "lsp" => "", "mcp" => "[--root DIRECTORY]", "doctor" => "", "explain" => "CODE", "model" => "[DECK]",
       "migrate" => "[DECK] [--dry-run] [--notes legacy|step]", "version" => "", "help" => "[COMMAND]"
     }.freeze
+    SUMMARIES = {
+      "new" => "create a deck", "preview" => "show the deck and reload it when you save", "check" => "find errors in the source",
+      "lint" => "find text that overflows, is too small or is hard to read", "present" => "open the presenter and audience windows",
+      "build" => "write a website or a single HTML file", "export" => "write PDF, PowerPoint, images, video or handouts",
+      "doctor" => "check for Chrome and the other optional tools", "preflight" => "check the deck against the venue's screen", "rehearse" => "present and record your timing",
+      "layouts" => "list layouts and explain which one a slide uses", "explain" => "explain an error code", "publish" => "verify a build, then run your deploy command",
+      "compare" => "compare two editions", "translations" => "compare a deck with its translation", "snippets" => "check quoted code for changes",
+      "trace" => "make slides from a recording or benchmark data", "model" => "print the deck as JSON", "migrate" => "update old syntax",
+      "plugin-test" => "check a plugin", "lsp" => "start the language server for editors", "mcp" => "start the MCP server for AI tools",
+      "version" => "print the version", "help" => "show the options of a command"
+    }.freeze
     EXPORTS = %w[bundle pdf png webp pptx handout video].freeze
     EDITION_COMMANDS = %w[plugin-test build check layouts preview present rehearse export lint preflight publish model snippets].freeze
     DIAGNOSTIC_COMMANDS = %w[translations plugin-test trace snippets rehearse build check layouts present export lint preflight publish model migrate].freeze
@@ -74,7 +85,7 @@ module Suada
     rescue UsageError, OptionParser::ParseError => e
       $stderr.puts e.message
       $stderr.puts "export #{options&.dig(:export)} does not support this option" if cmd == "export" && e.is_a?(OptionParser::InvalidOption) && usage(cmd).include?("[#{e.args.first}")
-      $stderr.puts usage(cmd)
+      $stderr.puts COMMANDS.key?(cmd) ? usage(cmd) : "run suada help to list the commands" unless e.is_a?(ToolError)
       2
     rescue Interrupt
       0
@@ -93,7 +104,8 @@ module Suada
         return "Usage: suada #{cmd} #{COMMANDS.fetch(cmd)}#{edition}#{format}".rstrip
       end
 
-      "Usage: suada COMMAND [options]\n" + COMMANDS.keys.map { |name| usage(name).sub("Usage: ", "  ") }.join("\n")
+      rows = SUMMARIES.map { |name, summary| "  #{name.ljust(SUMMARIES.keys.map(&:size).max.to_i)}  #{summary}" }
+      ["Usage: suada COMMAND [options]", *rows, "", "Run suada help COMMAND to see its options."].join("\n")
     end
 
     def self.help(cmd)
@@ -391,16 +403,29 @@ module Suada
       puts "Ruby #{RUBY_VERSION} (#{RUBY_PLATFORM})"
       chrome = chrome_path
       version = probe(chrome, "--version") if chrome
-      puts "Chrome: #{version || 'not found'}"
+      ferrum = gem_version("ferrum")
+      puts "ferrum: #{ferrum || 'not found. To lint or export, run gem install ferrum'}"
+      puts "Chrome: #{version || (ferrum || chrome ? 'not found. Install Chrome or Chromium, or set BROWSER_PATH to its program file' : 'unknown. Suada needs ferrum to look for it')}"
+      puts "rubyzip: #{gem_version("rubyzip", "zip") || 'not found. To export PowerPoint, run gem install rubyzip'}"
       ffmpeg = probe("ffmpeg", "-version")
-      puts "ffmpeg: #{ffmpeg&.lines&.first&.strip || 'not found'}"
+      puts "ffmpeg: #{ffmpeg&.lines&.first&.strip || 'not found. Install it to export video'}"
       fonts = probe("fc-list", ":", "family")
       puts "Fonts: #{fonts ? "#{fonts.lines.uniq.size} families reported by fontconfig" : 'fontconfig not available'}"
     end
 
+    def self.gem_version(name, feature = name)
+      require feature
+      spec = Gem.loaded_specs[name] #: Gem::Specification?
+      spec&.version&.to_s
+    rescue LoadError
+      nil
+    end
+
     def self.chrome_path
+      return ENV["BROWSER_PATH"] if ENV["BROWSER_PATH"]
+
       require "ferrum"
-      ENV["BROWSER_PATH"] || Ferrum::Browser::Options::Chrome.options.detect_path
+      Ferrum::Browser::Options::Chrome.options.detect_path
     rescue LoadError
       nil
     end

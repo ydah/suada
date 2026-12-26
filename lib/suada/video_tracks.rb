@@ -33,7 +33,7 @@ module Suada
         raise UsageError, "audio must match the recorded #{@duration} ms within one frame"
       end
     rescue Errno::ENOENT
-      raise UsageError, "install ffprobe to check the audio duration"
+      raise ToolError, "ffprobe checks the audio duration\ninstall it with ffmpeg from https://ffmpeg.org or with your package manager"
     end
 
     def read_captions(path)

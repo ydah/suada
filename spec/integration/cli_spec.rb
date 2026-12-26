@@ -3,6 +3,7 @@
 require "open3"
 require "tmpdir"
 require "suada/browser_output"
+require "suada/cli"
 require "json"
 require "net/http"
 require "socket"
@@ -222,6 +223,27 @@ RSpec.describe "suada CLI" do
 
     expect(status.exitstatus).to eq(0)
     expect(out).to include("Ruby #{RUBY_VERSION}", "Chrome:", "ffmpeg:", "Fonts:")
+    expect(out).to match(/^ferrum: \d.*^rubyzip: \d/m)
+  end
+
+  it "says how to install a missing gem and leaves out the usage" do
+    path = File.join(@dir, "deck.md")
+    File.write(path, "# Talk\n")
+    allow(Suada::BrowserOutput).to receive(:require).and_call_original
+    allow(Suada::BrowserOutput).to receive(:require).with("ferrum").and_raise(LoadError)
+    allow(Suada::CLI).to receive(:require).and_call_original
+    %w[ferrum zip].each { |name| allow(Suada::CLI).to receive(:require).with(name).and_raise(LoadError) }
+
+    expect { expect(Suada::CLI.start(["lint", path])).to eq(2) }.to output(
+      "this command needs the ferrum gem\nrun gem install ferrum, or add it to your Gemfile if you use Bundler\n"
+    ).to_stderr
+    expect { Suada::CLI.start(["doctor"]) }.to output(/^ferrum: not found.*gem install ferrum$.*^rubyzip: not found.*gem install rubyzip$/m).to_stdout
+  end
+
+  it "lists every command with a summary and keeps the list out of a typing error" do
+    expect(Suada::CLI::SUMMARIES.keys).to match_array(Suada::CLI::COMMANDS.keys)
+    expect(cli.first.scan(/^  (\S+)  +\S/).flatten).to eq(Suada::CLI::SUMMARIES.keys)
+    expect(cli("previeww")[1]).to eq("unknown command: previeww\ndid you mean 'preview'?\nrun suada help to list the commands\n")
   end
 
   it "snapshots ranked dispatch and reports slides whose selected layout changes" do

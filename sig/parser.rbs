@@ -5,6 +5,10 @@ module Suada
   class UsageError < Error
   end
 
+  class ToolError < UsageError
+    def self.gems: (String, *String) -> ToolError
+  end
+
   type settings = Hash[Symbol, untyped]
 
   class Span < Data

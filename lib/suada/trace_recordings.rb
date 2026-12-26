@@ -47,7 +47,7 @@ module Suada
       begin
         require "csv"
       rescue LoadError
-        raise UsageError, "install the csv gem to read benchmark data"
+        raise ToolError.gems("benchmark data", "csv")
       end
       rows = CSV.parse(text, headers: true)
       unless rows.headers == %w[category value unit trials code focus] && !rows.empty?

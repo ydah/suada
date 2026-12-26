@@ -379,7 +379,7 @@ module Suada
             page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false)
             yield page
           rescue Ferrum::TimeoutError => e
-            raise UsageError, "Chrome did not respond in time. Close other programs or set FERRUM_DEFAULT_TIMEOUT=30, then try again. #{e.message}"
+            raise ToolError, "Chrome did not respond in time. Close other programs or set FERRUM_DEFAULT_TIMEOUT=30, then try again. #{e.message}"
           end
         ensure
           browser&.quit
@@ -394,7 +394,7 @@ module Suada
       begin
         require "ferrum"
       rescue LoadError
-        raise UsageError, "install the ferrum gem and Chrome to export or lint a deck"
+        raise ToolError.gems("this command", "ferrum")
       end
 
       begin
@@ -404,11 +404,11 @@ module Suada
                     # A screenshot waits for several frames. Produce them without waiting for the display.
                     "disable-frame-rate-limit" => nil, "disable-gpu-vsync" => nil }
         Ferrum::Browser.new(window_size: [width, height], browser_options: options)
-      rescue Ferrum::BinaryNotFoundError => e
-        raise UsageError, "install Chrome for exporting and linting: #{e.message}"
+      rescue Ferrum::BinaryNotFoundError
+        raise ToolError, "this command needs Chrome or Chromium\ninstall it, or set BROWSER_PATH to its program file"
       rescue Ferrum::ProcessTimeoutError, Ferrum::TimeoutError, SystemCallError => e
         reason = e.is_a?(SystemCallError) ? Hint.system(e) : e.message
-        raise UsageError, "could not start Chrome. Check BROWSER_PATH, run suada doctor or set FERRUM_PROCESS_TIMEOUT=60 and FERRUM_DEFAULT_TIMEOUT=30 on a busy computer. #{reason}"
+        raise ToolError, "could not start Chrome. Check BROWSER_PATH, run suada doctor or set FERRUM_PROCESS_TIMEOUT=60 and FERRUM_DEFAULT_TIMEOUT=30 on a busy computer. #{reason}"
       end
     end
   end

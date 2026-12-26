@@ -254,7 +254,7 @@ Set `syntax_version: 1` and convert legacy glyph marker columns to grapheme posi
 
 `suada doctor`
 
-Print the Ruby version and platform, detected Chrome and FFmpeg versions, and fontconfig availability. A missing optional tool is reported without failing the command.
+Print the Ruby version and platform, the versions of `ferrum`, Chrome, `rubyzip` and FFmpeg, and fontconfig availability. A missing optional tool is reported with a way to install it, without failing the command.
 
 ## suada lsp
 
@@ -274,4 +274,4 @@ Start the MCP server using newline-delimited JSON-RPC on stdin and stdout. It ex
 
 ## suada help
 
-`suada help [COMMAND]` prints usage. Running `suada` alone lists commands. Use `suada COMMAND -h` or `suada COMMAND --help` for one command.
+`suada help` or `suada` alone lists the commands. `suada help COMMAND` prints the options of one command. Use `suada COMMAND -h` or `suada COMMAND --help` for one command.

@@ -27,7 +27,7 @@ module Suada
       begin
         require "zip"
       rescue LoadError
-        raise UsageError, "install the rubyzip gem to export PowerPoint"
+        raise ToolError.gems("PowerPoint export", "ferrum", "rubyzip")
       end
       manifest = Manifest.for(deck)
       width = manifest.fetch(:canvasWidth) * 9525

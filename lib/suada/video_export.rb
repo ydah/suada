@@ -229,7 +229,7 @@ module Suada
     rescue Errno::ENOENT => e
       raise unless e.message.include?("ffmpeg")
 
-      raise UsageError, "install ffmpeg to export video"
+      raise ToolError, "video export needs ffmpeg\ninstall it from https://ffmpeg.org or with your package manager"
     ensure
       input&.close unless input&.closed?
       writer&.close unless writer&.closed?

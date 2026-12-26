@@ -4,6 +4,13 @@ module Suada
   class Error < StandardError; end
   class UsageError < Error; end
 
+  # The command is right but a program or gem that it needs is missing or fails, so the CLI leaves out the usage.
+  class ToolError < UsageError
+    def self.gems(task, *names)
+      new("#{task} needs the #{names.join(' and ')} #{names.one? ? 'gem' : 'gems'}\nrun gem install #{names.join(' ')}, or add #{names.one? ? 'it' : 'them'} to your Gemfile if you use Bundler")
+    end
+  end
+
   module Hint
     def self.near(name, choices, help)
       match = DidYouMean::SpellChecker.new(dictionary: choices).correct(name.to_s).first

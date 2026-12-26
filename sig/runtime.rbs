@@ -147,6 +147,7 @@ module Suada
                      ?root: String, ?export: String, ?editable: bool, ?notes: bool, ?fps: Integer, ?hold: Float, ?steps: String, ?single_file: String, ?manifest_version: Integer, ?watch: bool, ?format: String, ?explain: String, ?editor: String, ?remote: bool, ?snapshot: bool, ?diff: bool, ?screen: String, ?dry_run: bool, ?notes_mode: String }
 
     COMMANDS: Hash[String, String]
+    SUMMARIES: Hash[String, String]
     EXPORTS: Array[String]
     EDITION_COMMANDS: Array[String]
     DIAGNOSTIC_COMMANDS: Array[String]
@@ -167,6 +168,7 @@ module Suada
     def self.inspect_deck: (String, String, options) -> Integer
     def self.diagnostic_output: (BuildError, options?, color: bool) -> String
     def self.doctor: () -> void
+    def self.gem_version: (String, ?String) -> String?
     def self.chrome_path: () -> String?
     def self.probe: (String, *String) -> String?
     def self.layout_snapshot: (Deck::Rendered, write: bool) -> Integer

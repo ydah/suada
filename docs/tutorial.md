@@ -34,4 +34,6 @@ Save the file. Advance with Right Arrow and go back with Left Arrow. Press `O` i
 
 Run `suada check deck.md` to check the draft. Run `suada present deck.md` when you want a presenter window with notes. Write `<!-- {"layout":"center"} -->` above the heading of a cover or closing slide to center it. Add your own layout in `layouts/` when the built-in layout no longer fits the deck. See [layout contracts](syntax.md#layout-contracts).
 
+`suada lint deck.md` finds text that overflows or is hard to read, and `suada export pdf deck.md -o talk.pdf` writes a PDF. These commands and the PowerPoint export need Chrome and two more gems. Install them with `gem install ferrum rubyzip`, then run `suada doctor` to check that everything is found.
+
 Run `suada build deck.md -o dist` to share the deck on a static web host. Use `suada build deck.md --single-file talk.html` for a file you can open directly in a browser. See the [recipes](recipes.md) for notes, exports and remote control.

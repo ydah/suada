@@ -96,9 +96,9 @@ In the presenter window, press **B** for blackout, type a slide number and press
 
 Remote mode listens on the network using HTTP. Use a trusted LAN and keep the controller link and QR code private. Controllers can read notes, change slides, and end the session. Share the viewer link with the audience. Viewers follow the current slide, step, blackout, and annotations, including after reconnecting. Ending the presentation invalidates both links.
 
-Editable PPTX places text from slide slots and keyed layout labels at positions measured by Chrome. It preserves a solid slide background, font family, size, text color, bold, italic, underline, strikethrough and highlighted text. PowerPoint matches text boxes named `!!key` during Morph. Installed fonts and line wrapping can change their appearance. Images, media, equations, list markers, table borders, CSS backgrounds on elements, gradients, transformations, decorations, per-glyph motion and other browser animations are omitted. The default image-based PowerPoint export preserves these visuals as still images.
+The default PowerPoint export embeds each page as an image. `--editable` converts text and tables to editable ones, and places images, drawings and formulas as separate pictures. PowerPoint matches text boxes named `!!key` during Morph. Installed fonts and line wrapping can change the appearance, and browser animations are omitted. See [export](docs/cli.md#suada-export).
 
-Serve `dist/` over HTTP. Document exports include private speaker notes only when you pass `--notes`. Export and lint require Chrome or Chromium and the `ferrum` gem. PowerPoint export also requires `rubyzip` (`gem install rubyzip` or add it to your Gemfile). Install it with `gem install ferrum`, or add it to your Gemfile when using Bundler.
+Serve `dist/` over HTTP. Document exports include private speaker notes only when you pass `--notes`. Export and lint require Chrome or Chromium and the `ferrum` gem. PowerPoint export also requires `rubyzip`. Run `gem install ferrum rubyzip`, or add them to your Gemfile when using Bundler. `suada doctor` shows what is missing.
 
 Build errors go to standard error. Use `--format json` to read their stable diagnostic codes in scripts. See [diagnostics](docs/syntax.md#diagnostics).
 
