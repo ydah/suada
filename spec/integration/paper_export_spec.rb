@@ -336,6 +336,22 @@ RSpec.describe "document exports" do
     end
   end
 
+  it "divides the PowerPoint slides into the sections of the deck" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    require "zip"
+    pptx = File.join(@dir, "talk.pptx")
+    sections = lambda do |*options|
+      expect(Suada::CLI.start(["export", "pptx", @deck, *options, "-o", pptx])).to eq(0)
+      xml = Nokogiri::XML(Zip::File.open(pptx) { |archive| archive.read("ppt/presentation.xml") }).remove_namespaces!
+      expect(xml.xpath("//section/@id").map(&:value).uniq.size).to eq(xml.xpath("//section").size)
+      xml.xpath("//section").map { |section| [section["name"], section.xpath(".//sldId/@id").map { |id| id.value.to_i - 255 }] }
+    end
+    expect(sections.call).to be_empty
+    File.write(@deck, "<!-- {\"section\":\"Q&A <1>\"} -->\n# A\n\n+++ {carry}\n\nMore\n\n---\n\n# B\n\n---\n\n<!-- {\"section\":\"End\"} -->\n# C\n")
+    expect(sections.call).to eq([["Q&A <1>", [1, 2, 3]], ["End", [4]]])
+    expect(sections.call("--slides", "2-3")).to eq([["Q&A <1>", [1]], ["End", [2]]])
+  end
+
   it "rejects a scale that the canvas or format cannot use" do
     { %w[png --scale 0] => /between 1 and 12/, %w[webp --scale 13] => /between 1 and 12/, %w[pptx --editable --scale 2] => /requires --mixed/ }.each do |options, message|
       expect { expect(Suada::CLI.start(["export", *options, @deck, "-o", File.join(@dir, "out")])).to eq(2) }.to output(message).to_stderr

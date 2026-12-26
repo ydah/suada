@@ -94,6 +94,7 @@ module Suada
 
     def self.write: (Deck::Rendered, String, String, ?steps: String, ?notes: bool, ?editable: bool, ?mixed: bool, ?report: String?, ?scale: Integer) -> void
     private
+    def self.sections: (Deck::Rendered, Array[Renderer::Slide]) -> String
     def self.each_slide: (Deck::Rendered, String, String, bool, Integer, Integer, bool, Array[settings], Integer) { (Renderer::Slide, Renderer::Step, String, Array[String], links) -> void } -> void
     def self.hyperlink: (String, links, Hash[String, Integer], ?String) -> String
     def self.link_areas: (Ferrum::Page, Integer, links, Hash[String, Integer]) -> String

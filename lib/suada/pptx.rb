@@ -37,9 +37,11 @@ module Suada
           zip.comment = Manifest::PRIVATE_NOTES_MARKER if notes
           parts = {} #: Hash[String, String]
           count = 0
+          shown = [] #: Array[Renderer::Slide]
           each_slide(deck, path, steps, editable, width, height, mixed, pages, scale) do |slide, step, xml, images, hyperlinks|
             count += 1
             n = count
+            shown << slide
             parts["slides/slide#{n}"] = "slide"
             add(zip, "ppt/slides/slide#{n}.xml", xml)
             links = [["slideLayout", "../slideLayouts/slideLayout1.xml"]]
@@ -68,7 +70,7 @@ module Suada
           end
           add(zip, "ppt/presentation.xml", <<~XML)
             <p:presentation #{NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>
-            #{note_master}<p:sldIdLst>#{ids}</p:sldIdLst><p:sldSz cx="#{width}" cy="#{height}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>
+            #{note_master}<p:sldIdLst>#{ids}</p:sldIdLst><p:sldSz cx="#{width}" cy="#{height}"/><p:notesSz cx="6858000" cy="9144000"/>#{sections(deck, shown)}</p:presentation>
           XML
           relationships(zip, "ppt", "presentation.xml", links)
           add(zip, "docProps/core.xml", properties(deck))
@@ -88,6 +90,22 @@ module Suada
       if report
         BrowserOutput.save_file(report) { |temp| File.write(temp, JSON.pretty_generate(version: "suada.pptx/1", pages:)) }
       end
+    end
+
+    # PowerPoint repairs a file whose sections leave out a slide, so list them only if they cover every slide.
+    def self.sections(deck, shown)
+      groups = shown.each_with_index.group_by do |slide, _|
+        deck.settings.fetch(:sections, []).find { |entry| slide.index.between?(entry.fetch("start"), entry.fetch("end")) }
+      end
+      return "" if groups.empty? || groups.key?(nil)
+
+      items = groups.map do |entry, slides|
+        name = entry&.fetch("name").to_s
+        id = Digest::SHA256.hexdigest("#{entry&.fetch('start')} #{name}").upcase.unpack("a8a4a4a4a12").join("-")
+        ids = slides.map { |_, index| %(<p14:sldId id="#{256 + index}"/>) }.join
+        %(<p14:section name="#{CGI.escapeHTML(name)}" id="{#{id}}"><p14:sldIdLst>#{ids}</p14:sldIdLst></p14:section>)
+      end
+      %(<p:extLst><p:ext uri="{521415D9-36F7-43E2-AB2F-B90AF26B5E84}"><p14:sectionLst xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main">#{items.join}</p14:sectionLst></p:ext></p:extLst>)
     end
 
     def self.each_slide(deck, path, steps, editable, width, height, mixed, pages, scale)
@@ -246,6 +264,6 @@ module Suada
         <p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>#{paragraphs.empty? ? "<a:p/>" : paragraphs}</p:txBody></p:sp>
       XML
     end
-    private_class_method :each_slide, :hyperlink, :link_areas, :add, :properties, :relationships, :page, :masters, :picture, :note_shape
+    private_class_method :sections, :each_slide, :hyperlink, :link_areas, :add, :properties, :relationships, :page, :masters, :picture, :note_shape
   end
 end
