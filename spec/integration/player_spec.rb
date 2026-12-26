@@ -81,6 +81,19 @@ RSpec.describe "reading a built deck in the browser" do
     expect(shown?("slide-1")).to be(true)
   end
 
+  it "asks for every file of the first slide at once and for nothing twice" do
+    modules = %w[viewer.js motion.js]
+    files = ["suada.css", "manifest.json", Suada::Manifest.for(@deck).dig(:slides, 0, :src)]
+    entries = @page.evaluate("performance.getEntriesByType('resource').map(entry => [entry.name.split('/').slice(3).join('/'), entry.initiatorType])")
+    expect(entries.select { |name, _| files.include?(name) }).to match_array(files.map { |name| [name, "link"] })
+    expect(entries.map(&:first) & modules).to match_array(modules)
+    expect(entries.map(&:first).tally.values).to all(eq(1))
+    expect(@page.css("link[rel=modulepreload]").map { |link| link.attribute("href") }).to eq(modules)
+    single = File.join(@dir, "one.html")
+    Suada::Emitter::Static.single_file(@deck, single)
+    expect(File.read(single)).not_to match(/<link rel="\w*preload"/)
+  end
+
   it "loads only the next slide and its images ahead of time" do
     resources = "performance.getEntriesByType('resource').map(entry => entry.name)"
     wait_for { @page.evaluate("#{resources}.some(name => name.endsWith('-later.svg'))") }

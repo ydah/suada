@@ -55,6 +55,11 @@ module Suada
         metadata += %(<meta property="og:url" content="#{base}">) if base
         metadata += %(<meta property="og:image" content="#{base}og.png">) if cover
         metadata += %(<link rel="suada-steps" href="steps.json">) unless deck.step_names.empty?
+        # Without these, the browser learns about each file only after it has the one before.
+        slide = manifest.fetch(:slides).find { |entry| !entry[:skip] }
+        metadata += %w[viewer.js motion.js].map { |file| %(<link rel="modulepreload" href="#{file}">) }.join
+        metadata += %(<link rel="preload" href="suada.css" as="style">)
+        metadata += ["manifest.json", slide&.fetch(:src)].compact.map { |file| %(<link rel="preload" href="#{CGI.escapeHTML(file)}" as="fetch" crossorigin>) }.join
         words = labels(deck)
         html = File.read(File.join(Distribution::ASSETS, "index.html"))
             .gsub(/(?<=[">])(?:#{Regexp.union(words.keys)})(?="| \(|<)/) { |text| words.fetch(text) }
@@ -105,7 +110,7 @@ module Suada
         unless deck.step_names.empty?
           script = %(<script type="application/json" id="suada-steps">#{JSON.generate(deck.step_names)}</script>) + script
         end
-        html = index(deck).sub('<link rel="suada-steps" href="steps.json">', "").sub(%(<a href="outline.html">#{name}</a>), outline_button)
+        html = index(deck).sub('<link rel="suada-steps" href="steps.json">', "").gsub(/<link rel="(?:module)?preload"[^>]*>/, "").sub(%(<a href="outline.html">#{name}</a>), outline_button)
                           .sub(%r{<script type="module">.*?</script>}m) { outline + script }
         save(path, html)
       rescue SystemCallError => e
