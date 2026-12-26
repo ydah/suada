@@ -96,6 +96,18 @@ RSpec.describe Suada::Pipeline do
     expect(deck.slides.first.title).to eq("A title")
   end
 
+  it "puts a group below the code, and leaves slides without one unchanged" do
+    code = "```ruby\n1\n```\n"
+    %w[default center untitled].each do |name|
+      heading = name == "untitled" ? "" : "# A\n\n"
+      settings = name == "default" ? "" : %(<!-- {"layout":"#{name}"} -->\n)
+      plain, below = ["Later", "::: {slot=below}\nLater\n:::"].map { |text| compile("#{settings}#{heading}First\n\n#{code}\n#{text}\n").slides.first.html }
+      expect(Nokogiri::HTML5.fragment(below).css("p, pre").map { |node| node.text.strip }).to eq(%w[First 1 Later]), name
+      expect(Nokogiri::HTML5.fragment(plain).css("p, pre").map { |node| node.text.strip }).to eq(%w[First Later 1]), name
+      expect(plain).not_to include("slot-below")
+    end
+  end
+
   it "offers a layout without a title only to slides that name it" do
     deck = compile(%(<!-- {"layout":"untitled"} -->\n```ruby\n1\n```\n\n```ruby\n2\n```\n\n---\n\n# Second\n\nText\n))
     expect(deck.slides.map { |slide| [slide.layout, slide.title] }).to eq([["untitled", ""], %w[default Second]])

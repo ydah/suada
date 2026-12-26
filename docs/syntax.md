@@ -173,6 +173,20 @@ Layout templates and partials contain passive HTML. Keep scripts, event handlers
 
 Suada sends the shallowest heading to `title`, code blocks to `code`, and other blocks to `body`. A standalone image goes to the layout's only image slot. Use an explicit group when the layout has several image slots. Supported files are PNG, JPEG, GIF, WebP, and SVG. Images must stay inside the deck directory. SVGs need positive, absolute width and height.
 
+The layout sets the order on the slide, not the Markdown. The built-in layouts for one column show the text first, then the code, then the images. Text that you write after a code block still appears above it. To put text below the code or the image, use the `below` slot:
+
+````markdown
+```ruby
+puts 1 + 2
+```
+
+::: {slot=below}
+The code above prints 3.
+:::
+````
+
+A deck with its own `layouts/` directory, such as one from `suada new`, needs this slot in its layout file.
+
 Use `![Diagram](images/model.png){width=40% fit=contain}` to size a standalone image. Both `width` and `height` accept a nonnegative percentage or pixel length, such as `40%` or `320px`. The `fit` values are `contain`, `cover`, `fill`, `none`, and `scale-down`. An image keeps its proportions unless you set both `width` and `height` or another `fit`. In the default layout, images and videos shrink to fit the height left below the text, and a percentage `height` is relative to that space.
 
 Write several images in one paragraph to place them side by side in the image slot. Wrap an image in a link to open an address when it is clicked, and put its attributes after the link.
