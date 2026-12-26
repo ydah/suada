@@ -142,6 +142,13 @@ module Suada
       end
 
       def hover(point)
+        line = lines.fetch(point.fetch("line"))
+        column = offset(point) - @starts.fetch(point.fetch("line"))
+        if (match = /\A:::.*?\buse=["']?([\w-]+)/.match(line)) && column.between?(match.begin(1), match.end(1))
+          name = match[1].to_s
+          help = Components.help(name) if Components.new(path).builtin?(name)
+          return { contents: { kind: "markdown", value: help } } if help
+        end
         slide, step = slide_step(point)
         trace = @rendered&.traces&.[]("#{slide.key}/#{step.number}") if slide && step
         { contents: { kind: "plaintext", value: trace } } if trace

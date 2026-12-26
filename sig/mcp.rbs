@@ -1,8 +1,7 @@
 module Suada
   class MCP
     PROTOCOL: String
-    DOCS: String
-    REFERENCES: Hash[String, Array[String]]
+    SYNTAX: String
     type parameter = { type: String, description: String, ?minimum: Integer }
     EMPTY: Hash[String, parameter]
     PATH: parameter

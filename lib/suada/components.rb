@@ -11,10 +11,27 @@ module Suada
       "standard_components" => StandardComponents::NAMES, "structures" => Structures::NAMES,
       "diagram" => Diagram::NAMES, "stopwatch" => %w[stopwatch], "interactive" => Interactive::NAMES
     }.freeze
+    DOCUMENTS = %w[standard-components structures diagrams stopwatch].map { |name| File.expand_path("../../docs/#{name}.md", __dir__ || raise) }.freeze
     ELEMENTS = %w[div span p article aside header footer main nav section figure figcaption h1 h2 h3 h4 h5 h6
                   strong em b i small sub sup code pre kbd samp mark cite q blockquote ol ul li dl dt dd
                   table caption thead tbody tfoot tr th td br hr time details summary slot].freeze
     ATTRIBUTES = %w[class id role lang dir title data-k].freeze
+
+    def self.reference = DOCUMENTS.map { |file| File.read(file, encoding: "UTF-8") }.join("\n")
+
+    # The part of the reference that describes a component. The headings inside its examples do not divide it.
+    def self.help(name)
+      fence = nil #: String?
+      parts = reference.lines.slice_before do |line|
+        mark = line[/\A(?:`{3,}|~{3,})/]
+        if fence then fence = nil if line.start_with?(fence)
+        elsif mark then fence = mark
+        else next line.start_with?("#")
+        end
+        false
+      end
+      parts.map(&:join).find { |part| part.match?(/\{use=#{Regexp.escape(name)}[ }]/) }&.gsub(/\[([^\]]+)\]\([\w-]+\.md[^)]*\)/, '\1')
+    end
 
     def initialize(deck, aliases = {})
       @aliases = aliases

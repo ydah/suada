@@ -7,8 +7,7 @@ module Suada
     PROTOCOL = "2025-11-25"
     EMPTY = {} #: Hash[String, parameter]
     EMPTY.freeze
-    DOCS = File.expand_path("../../docs", __dir__ || raise)
-    REFERENCES = { "syntax" => %w[syntax], "components" => %w[standard-components structures diagrams stopwatch] }.freeze
+    SYNTAX = File.expand_path("../../docs/syntax.md", __dir__ || raise)
     PATH = { type: "string", description: "Markdown deck path relative to the workspace root" }.freeze
     KEY = { type: "string", description: "Slide key, such as intro" }.freeze
     STEP = { type: "integer", minimum: 1, description: "One-based step number" }.freeze
@@ -126,9 +125,8 @@ module Suada
                 end
         raise UsageError, "Invalid #{key}: expected #{schema.fetch(:type)}" unless valid
       end
-      if (files = REFERENCES[name])
-        return text(files.map { |file| File.read(File.join(DOCS, "#{file}.md"), encoding: "UTF-8") }.join("\n"))
-      end
+      return text(File.read(SYNTAX, encoding: "UTF-8")) if name == "syntax"
+      return text(Components.reference) if name == "components"
 
       path = deck_path(args.fetch("path"))
       case name

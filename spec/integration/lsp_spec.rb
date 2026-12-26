@@ -256,6 +256,17 @@ RSpec.describe "suada lsp" do
     expect(labels.call(6, '<!-- {"key":"a","')).to include("section", "transition")
   end
 
+  it "explains a built-in component under the cursor" do
+    request("initialize")
+    open_document(@uri, "# A\n\n::: {use=compare}\n## B\n\nx\n\n## C\n\ny\n:::\n")
+    expect(receive.dig("params", "diagnostics")).to be_empty
+    hover = ->(column) { request("textDocument/hover", point(2, column)).dig("contents", "value") }
+    expect(hover.call(10)).to start_with("## Compare").and include("{use=compare}", "## Cups").and(satisfy { |text| !text.include?("{use=metric}") })
+    expect(hover.call(1)).to include("=> default")
+    helps = Suada::Components::STYLES.values.flatten.to_h { |name| [name, Suada::Components.help(name)] }
+    expect(helps.select { |_, text| text.nil? || text.include?(".md") }).to be_empty
+  end
+
   it "keeps the outline of a slide while it has an error" do
     request("initialize")
     open_document(@uri, "# One\n\nText\n\n---\n\n# Two\n")
