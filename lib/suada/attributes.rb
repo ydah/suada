@@ -47,7 +47,14 @@ module Suada
           return integer if type.cover?(integer)
         end
       end
-      fail_at(file, line, "invalid value for '#{name}'")
+      help = case type
+             when :flag then "write #{name} without a value"
+             when :key then "use lowercase ASCII letters, digits and hyphens, as in #{name}=first-part"
+             when Array then "use one of: #{type.join(', ')}"
+             when Range then "use a whole number from #{type.begin} to #{type.end}"
+             else %(give it a value, as in #{name}="value")
+             end
+      fail_at(file, line, "invalid value for '#{name}'", help)
     end
 
     def self.fail_at(file, line, message, help = HELP)
