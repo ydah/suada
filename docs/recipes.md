@@ -54,6 +54,18 @@ footer: Example Inc.
 
 `logo` and `footer` appear on every slide except those with `"footer":false`. `"dim":true` darkens the photo and turns the text white. The words in quotes after the file name become a caption below the image.
 
+## Write a deck in Japanese
+
+A deck that is mostly in Japanese needs no `lang` setting. Suada then shows the presenter view and the controls of the published pages in Japanese. To choose the language yourself, set [`lang`](syntax.md#deck-settings).
+
+Long headings break between phrases in browsers that support it. To break paragraphs and lists the same way, set `theme: light` and add this rule to `css/japanese.css` next to the deck:
+
+```css
+.suada-slide :is(p, li) { word-break: auto-phrase; }
+```
+
+This keeps most numbers next to their units, as in 1,234,567円. Lines can become shorter, so run `suada lint` afterwards to find text that no longer fits. Leave tables out of the rule, because it can make them wider than the slide.
+
 ## Move a deck from Marp
 
 ```sh
