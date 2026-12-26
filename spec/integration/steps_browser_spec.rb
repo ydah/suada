@@ -686,6 +686,22 @@ RSpec.describe "step navigation in the browser" do
     wait_for { @page.evaluate("document.querySelector('#clock').hasAttribute('data-over')") }
   end
 
+  it "keeps the timer over a reload and leaves Space to it after a click on another button" do
+    @page.go_to("#{@url}/presenter.html")
+    wait_for { @page.evaluate("document.querySelector('#clock').textContent") == "0:00" }
+    @page.at_css("#blackout").click
+    @page.keyboard.type(:space)
+    wait_for { @page.evaluate("document.querySelector('#clock').textContent") == "0:01" }
+    expect(@page.evaluate("document.querySelector('#stage').classList.contains('blackout')")).to be(true)
+    @page.refresh
+    wait_for { @page.evaluate("document.querySelector('#timer').textContent") == "Pause timer" }
+    expect(@page.evaluate("document.querySelector('#clock').textContent")).not_to eq("0:00")
+    @page.go_to("about:blank")
+    @page.go_to("#{@url}/presenter.html")
+    wait_for { @page.evaluate("document.querySelector('#clock').textContent") == "0:00" }
+    expect(@page.evaluate("document.querySelector('#timer').textContent")).to eq("Start timer")
+  end
+
   it "synchronizes the step within a slide and previews the following step" do
     @page.go_to("#{@url}/presenter.html")
     wait_for { @page.evaluate("document.querySelector('#next .suada-host')?.shadowRoot?.querySelector('h1')?.textContent") == "intro 2" }
