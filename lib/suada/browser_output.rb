@@ -43,12 +43,12 @@ module Suada
       raise UsageError, "--scale must be between 1 and #{largest} for this canvas" unless scale.between?(1, largest)
     end
 
-    def self.each_image(deck, path, steps: "last", format: "png", scale: 1, finish: nil)
+    def self.each_image(deck, path, steps: "last", format: "png", scale: 1, quick: false, finish: nil)
       check_scale(deck, scale)
       with_page(deck, path, steps) do |page, width, height|
         selected_steps(deck, steps).each_with_index do |(slide, step), index|
           clip = { x: 0, y: index * height, width:, height:, scale: }
-          image = page.command("Page.captureScreenshot", format:, clip:, captureBeyondViewport: true).fetch("data")
+          image = page.command("Page.captureScreenshot", format:, clip:, captureBeyondViewport: true, optimizeForSpeed: quick).fetch("data")
           yield slide, step, image.unpack1("m0") || raise("empty screenshot"), page, index
         end
         finish&.call(page)
@@ -150,8 +150,8 @@ module Suada
           mark_private_pdf(temp) if notes
         end
       end
-      # Print with the same Chrome, because starting another takes longer than printing.
-      each_image(deck, path, steps:, finish:) do |slide, step, bytes|
+      # Print with the same Chrome, because starting another takes longer than printing. Chrome compresses the images again in a PDF.
+      each_image(deck, path, steps:, quick: ext == ".pdf", finish:) do |slide, step, bytes|
         frames << [slide, step]
         thumbnails << "data:image/png;base64,#{[bytes].pack("m0")}"
       end

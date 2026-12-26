@@ -132,7 +132,8 @@ RSpec.describe "static exports" do
           include: [calc, finish]
           keyframes: {calc: [2, 3]}
     YAML
-    allow(Suada::BrowserOutput).to receive(:each_image) do |rendered, _, steps:, finish:, &capture|
+    allow(Suada::BrowserOutput).to receive(:each_image) do |rendered, _, steps:, quick:, finish:, &capture|
+      expect(quick).to be(false)
       Suada::BrowserOutput.selected_steps(rendered, steps).each do |slide, step|
         capture.call(slide, step, "#{slide.number}/#{step.number}")
       end

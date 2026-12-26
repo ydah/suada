@@ -156,7 +156,7 @@ module Suada
               time = duration if frame == visit.frames - 1
               unless still
                 page.evaluate("window.suadaTimeline.seek(#{time})")
-                image = page.screenshot(format: :png, encoding: :binary)
+                image = frame_png(page)
                 still = image if visit.blackout || time == duration
               end
               yield(still || image || raise)
@@ -177,13 +177,18 @@ module Suada
                 time = [frame * period, duration].min
                 page.evaluate("window.suadaTimeline.seek(#{time})")
                 still = time == duration && page.evaluate(STILL) == true
-                image = page.screenshot(format: :png, encoding: :binary)
+                image = frame_png(page)
               end
               yield(image || raise)
             end
           end
         end
       end
+    end
+
+    # FFmpeg decodes the frame at once, so a quick compression costs nothing.
+    def self.frame_png(page)
+      page.command("Page.captureScreenshot", format: "png", optimizeForSpeed: true).fetch("data").unpack1("m0") || raise("empty screenshot")
     end
 
     # One pass would hold every frame in memory until the palette is ready.
@@ -229,6 +234,6 @@ module Suada
       input&.close unless input&.closed?
       writer&.close unless writer&.closed?
     end
-    private_class_method :capture, :encode, :write_gif
+    private_class_method :capture, :frame_png, :encode, :write_gif
   end
 end
