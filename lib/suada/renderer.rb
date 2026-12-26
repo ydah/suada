@@ -99,6 +99,7 @@ module Suada
         url = images.resolve(background, slide.source.settings.fetch(:line), slide)
         background_style = %(background-image:url("#{url}");background-size:cover;background-position:center)
         section["style"] = [section["style"], background_style].compact.join(";")
+        section["data-dim-background"] = "" if slide.source.settings[:dim]
       end
       fill_slots(section, slide, path, images, preview:)
       keep_words(section) if slide.layout.file == AssetResolver::NAMED["columns"]

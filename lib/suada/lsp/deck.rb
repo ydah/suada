@@ -242,7 +242,7 @@ module Suada
                  when /\b(from|call)=(?:["'][^"']*|[\w-]*)\z/
                    motion_candidates(slide, step, Regexp.last_match(1) == "from")
                  when /"transition"\s*:\s*"[^"]*\z/ then Attributes::TRANSITIONS
-                 when /"(?:skip|draft|footer|reveal)"\s*:\s*\w*\z/ then %w[true false]
+                 when /"(?:dim|skip|draft|footer|reveal)"\s*:\s*\w*\z/ then %w[true false]
                  else
                    options = case prefix
                              when /\A:::/ then Parser::SlotFence::OPTIONS

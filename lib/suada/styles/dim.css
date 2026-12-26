@@ -1,0 +1,16 @@
+/* White text on a white photo still has a contrast ratio of 7. An inset shadow lies above the photo and below the content. */
+.suada-slide[data-dim-background] {
+  --suada-background: #171a20;
+  --suada-foreground: #fff;
+  --suada-plate: #252a33;
+  --suada-plate-border: #414957;
+  --suada-mark-a: #574300;
+  --suada-mark-b: #114c42;
+  box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / .65);
+  color-scheme: dark;
+}
+:where(.suada-slide[data-dim-background] a) { color: inherit; }
+.suada-slide[data-dim-background] .highlight :is(.k, .kd, .kn) { color: #e5a3d6; }
+.suada-slide[data-dim-background] .highlight :is(.s, .s1, .s2) { color: #8ddbc4; }
+.suada-slide[data-dim-background] .highlight :is(.mi, .mf) { color: #e9c989; }
+.suada-slide[data-dim-background] .highlight :is(.c, .c1) { color: #b1bdb5; }

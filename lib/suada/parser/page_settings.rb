@@ -7,13 +7,13 @@ require_relative "../planned_time"
 module Suada
   class Parser
     module PageSettings
-      KEYS = %w[key first_step layout section time skip draft transition variant background footer reveal].freeze
+      KEYS = %w[key first_step layout section time skip draft transition variant background dim footer reveal].freeze
       HELP = "write one JSON object in a standalone HTML comment"
       SWITCH = "write true or false without quotes"
       VALUES = {
         "first_step" => "use lowercase letters, digits and hyphens, starting with a letter", "key" => "use lowercase letters, digits and hyphens, such as my-slide",
         "variant" => "use lowercase letters, digits and hyphens", "section" => "write some text in quotes", "layout" => "write the name of a layout in quotes, such as \"center\"",
-        "background" => "write the path of an image in quotes", "skip" => SWITCH, "draft" => SWITCH, "footer" => SWITCH, "reveal" => SWITCH,
+        "background" => "write the path of an image in quotes", "dim" => SWITCH, "skip" => SWITCH, "draft" => SWITCH, "footer" => SWITCH, "reveal" => SWITCH,
         "time" => "write minutes such as 5, or a duration in quotes such as \"1m30s\""
       }.freeze
 
@@ -27,7 +27,7 @@ module Suada
                   when "key", "variant" then value.is_a?(String) && Attributes::KEY.match?(value)
                   when "transition" then transitions.include?(value)
                   when "section", "layout", "background" then value.is_a?(String) && !value.strip.empty?
-                  when "skip", "draft", "footer", "reveal" then [true, false].include?(value)
+                  when "dim", "skip", "draft", "footer", "reveal" then [true, false].include?(value)
                   when "time" then !PlannedTime.parse(value).nil?
                   else raise ArgumentError, "unhandled setting #{name}"
                   end
@@ -36,6 +36,9 @@ module Suada
         end
         if fields.key?("time") && !fields.key?("section")
           error(file, line, "time belongs to a section", 'add the name of the section, such as "section":"Introduction"')
+        end
+        if fields["dim"] && !fields.key?("background")
+          error(file, line, "dim needs a background image", 'add the path of the image, such as "background":"images/photo.jpg"')
         end
         if fields["draft"] && (fields["skip"] || fields.key?("section"))
           error(file, line, "a draft slide cannot be skipped or start a section")

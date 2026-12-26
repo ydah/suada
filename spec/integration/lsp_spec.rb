@@ -253,7 +253,7 @@ RSpec.describe "suada lsp" do
       "[x]{k=a in=" => %w[draw fade none rise], "[x]{k=" => [], "```ruby {title=\"two words" => [], "```ruby {compare=\"" => %w[after before],
       "![x](pic.png){" => %w[fit height width], "![x](pic.png){width=50% fit=" => %w[contain cover fill none scale-down],
       "![x](demo.mp4){" => %w[captions lang play poster], '<!-- {"key":"a","transition":"' => %w[cut fade morph],
-      '<!-- {"reveal":' => %w[false true], '<!-- {"section":"' => []
+      '<!-- {"reveal":' => %w[false true], '<!-- {"dim":' => %w[false true], '<!-- {"section":"' => []
     }.each { |line, expected| expect(labels.call(6, line)).to eq(expected), line }
     expect(labels.call(6, '<!-- {"key":"a","')).to include("section", "transition")
   end

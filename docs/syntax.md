@@ -46,6 +46,7 @@ Use one standalone HTML comment containing a JSON object to configure a slide. P
 | `transition` | The entrance transition for the first step. Overrides the deck setting. |
 | `section` and `time` | A section name and its planned duration. Put them on the first slide of each section. If the deck has sections, its first slide must start one. Omit `time` from every section if you do not plan durations. Otherwise every section needs one, and the durations must equal `time` in frontmatter when it is set. Sections divide the slide overview, the PDF bookmarks and the slides in PowerPoint. The [agenda](standard-components.md#agenda) lists them. |
 | `background` | A local image path. Suada centers the image and scales it to cover every step on the slide. |
+| `dim` | `true` darkens the `background` image and turns the text white, so that you can read it on any photo. |
 | `skip` | `true` skips the slide during presentation. The slide stays in the build. |
 | `draft` | `true` omits the slide from the build. A draft cannot start a section or also have `skip: true`. |
 | `reveal` | `true` shows list items [one at a time](#lists-one-item-at-a-time). |

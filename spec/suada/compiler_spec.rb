@@ -505,6 +505,15 @@ RSpec.describe Suada::Pipeline do
     end
   end
 
+  it "darkens a background image only where a slide asks for it" do
+    write("photo.png", "photo")
+    deck = compile(%(<!-- {"background":"photo.png","dim":true} -->\n# Dim\n\n---\n\n<!-- {"background":"photo.png"} -->\n# Plain\n))
+    expect(deck.slides.map { |slide| slide.html.include?("data-dim-background") }).to eq([true, false])
+    expect(deck.css).to include(".suada-slide[data-dim-background]")
+    expect(compile("# Plain\n").css).not_to include("data-dim-background")
+    expect { compile("<!-- {\"dim\":true} -->\n# Dim\n") }.to raise_error(Suada::BuildError, /dim needs a background image/)
+  end
+
   it "packages sized images, backgrounds and local media with native playback controls" do
     write("diagram.png", "diagram")
     write("sample.mp4", "video")
