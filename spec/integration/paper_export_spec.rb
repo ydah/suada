@@ -40,6 +40,20 @@ RSpec.describe "document exports" do
     end
   end
 
+  it "labels the pages of a Japanese deck in Japanese and leaves the slide text alone" do
+    File.write(@deck, "---\nlang: ja-JP\ntitle: Read\nnotes: step\n---\n# Search\n<!-- 補足 -->\n+++ {carry}\nClose\n\n---\n\n# 本文\n")
+    deck = Suada.compile(@deck)
+    single = File.join(@dir, "one.html")
+    Suada::Emitter::Static.single_file(deck, single, reader: true)
+    pages = [Suada::Emitter::Static.index(deck, reader: true), Suada::Emitter::Static.reader(deck), Suada::Emitter::Static.outline(deck),
+             Suada::Emitter::Static.handout(deck, thumbnails: %w[a.png b.png], notes: true), File.read(single)].map { |html| Nokogiri::HTML5(html) }
+    names = pages.map { |page| page.css("nav a, nav button, dialog button, label, section > aside h3, [popovertarget]").map { |node| node["aria-label"] || node.text.strip } + page.css("[title], [aria-label]").flat_map { |node| [node["title"], node["aria-label"]].compact } }
+    expect(names.flatten.grep(/[a-z]{2}/)).to be_empty
+    expect(names.first).to include("読む", "全文", "スライド一覧", "次のスライド", "閉じる")
+    expect(pages.map { |page| page.at_css("h1")&.text }).to eq([nil, "読む · Read", "全文 · Read", "配布資料 · Read", nil])
+    expect(pages[2].css("h2, h3, p").map(&:text)).to include("Search", "ステップ 2", "Close")
+  end
+
   it "describes drawings and numbers in text without the slide styles" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")

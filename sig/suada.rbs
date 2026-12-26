@@ -15,6 +15,8 @@ module Suada
       MIME: Hash[String, String]
       def self.reader: (Deck::Rendered, ?embedded: bool, ?base_url: String?) -> String
       def self.public_base: (String) -> String
+      JAPANESE: Hash[String, String]
+      def self.labels: (Deck::Rendered) -> Hash[String, String]
       def self.index: (Deck::Rendered, ?base_url: String?, ?cover: bool, ?reader: bool) -> String
       def self.single_file: (Deck::Rendered, String, ?manifest_version: Integer, ?reader: bool) -> void
       type anchors = Hash[[String, Integer], String]
@@ -28,7 +30,7 @@ module Suada
       def self.data_uri: (String, String) -> String
       def self.content: (Renderer::Step, ?media: bool) -> [String, String]
       def self.reading_steps: (Array[Renderer::Step]) -> Array[[Renderer::Step, String, String]]
-      def self.section: (Renderer::Slide, Array[Renderer::Step], ?image: String?, ?notes: bool, ?anchors: anchors) -> String
+      def self.section: (Renderer::Slide, Array[Renderer::Step], Hash[String, String], ?image: String?, ?notes: bool, ?anchors: anchors) -> String
       def self.sections: (Deck::Rendered, ?anchors: anchors) -> String
       def self.document: (Deck::Rendered, String, String) -> String
     end

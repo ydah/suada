@@ -22,7 +22,7 @@ Frontmatter starts and ends with a line containing `---`. The opening delimiter 
 | `theme` | A bundled theme (`light`, `dark`, `talk`) or the suffix of an installed `suada-theme-NAME` gem. | The built-in layout and CSS when the deck supplies none. |
 | `aspect_ratio` | `16:9`, `4:3`, `9:16`, `1:1`, or `a4`. | `16:9`. |
 | `canvas` | Explicit `WIDTHxHEIGHT` in pixels. Takes precedence over `aspect_ratio`. | The dimensions of `aspect_ratio`. |
-| `lang` | A language tag such as `ja` or `en-GB`. | `en`. |
+| `lang` | A language tag such as `ja` or `en-GB`. With `ja`, the controls and headings of the published pages and handouts are in Japanese. | `en`. |
 | `breaks` | `true` renders soft line breaks as HTML line breaks. Otherwise a line break becomes a space, or nothing between two Chinese or Japanese characters. | `false`. |
 | `notes` | `legacy` combines notes as plain text. `step` renders Markdown notes for each step. | `legacy`. |
 | `dispatch` | `strict` requires a unique match. `ranked` uses layout priorities and slot use. | `strict`. |

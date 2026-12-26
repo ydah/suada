@@ -29,6 +29,17 @@ module Suada
         raise UsageError, "invalid --base-url"
       end
 
+      # The controls and headings that readers of a Japanese deck see.
+      JAPANESE = {
+        "Slide" => "スライド", "Step" => "ステップ", "Slide navigation" => "スライドの操作", "All slides" => "スライド一覧",
+        "Fullscreen" => "全画面表示", "Previous slide" => "前のスライド", "Next slide" => "次のスライド", "Close" => "閉じる",
+        "Read" => "読む", "Text outline" => "全文", "Search" => "検索", "Handout" => "配布資料", "Speaker notes" => "発表者ノート"
+      }.freeze
+
+      def self.labels(deck)
+        deck.settings.fetch(:lang, "en").match?(/\Aja(-|\z)/i) ? JAPANESE : JAPANESE.to_h { |text, _| [text, text] }
+      end
+
       def self.index(deck, cover: false, reader: false, base_url: nil)
         manifest = Manifest.for(deck)
         first = deck.slides.first&.steps&.first
@@ -44,11 +55,13 @@ module Suada
         metadata += %(<meta property="og:url" content="#{base}">) if base
         metadata += %(<meta property="og:image" content="#{base}og.png">) if cover
         metadata += %(<link rel="suada-steps" href="steps.json">) unless deck.step_names.empty?
+        words = labels(deck)
         html = File.read(File.join(Distribution::ASSETS, "index.html"))
+            .gsub(/(?<=[">])(?:#{Regexp.union(words.keys)})(?="| \(|<)/) { |text| words.fetch(text) }
             .sub("<!doctype html>\n", MARKER)
             .sub('lang="en"') { %(lang="#{CGI.escapeHTML(manifest.fetch(:lang))}") }
             .sub("<title>Slides</title>") { "<title>#{title}</title>\n#{metadata}" }
-        reader ? html.sub('<a href="outline.html">', '<a href="read.html">Read</a><a href="outline.html">') : html
+        reader ? html.sub('<a href="outline.html">', '<a href="read.html">' + words.fetch("Read") + '</a><a href="outline.html">') : html
       end
 
       def self.single_file(deck, path, manifest_version: 2, reader: false)
@@ -81,16 +94,18 @@ module Suada
           #{File.read(File.join(Distribution::ASSETS, "single_file.js"))}
           </script>
         HTML
-        outline_button = %(<button popovertarget="outline">Text outline</button>)
-        outline = %(<aside id="outline" popover aria-label="Text outline"><button popovertarget="outline">Close</button>#{sections(deck)}</aside>)
+        words = labels(deck)
+        name = words.fetch("Text outline")
+        outline_button = %(<button popovertarget="outline">#{name}</button>)
+        outline = %(<aside id="outline" popover aria-label="#{name}"><button popovertarget="outline">#{words.fetch('Close')}</button>#{sections(deck)}</aside>)
         if reader
-          outline_button += %(<button popovertarget="reader">Read</button>)
+          outline_button += %(<button popovertarget="reader">#{words.fetch('Read')}</button>)
           outline += self.reader(deck, embedded: true)
         end
         unless deck.step_names.empty?
           script = %(<script type="application/json" id="suada-steps">#{JSON.generate(deck.step_names)}</script>) + script
         end
-        html = index(deck).sub('<link rel="suada-steps" href="steps.json">', "").sub('<a href="outline.html">Text outline</a>', outline_button)
+        html = index(deck).sub('<link rel="suada-steps" href="steps.json">', "").sub(%(<a href="outline.html">#{name}</a>), outline_button)
                           .sub(%r{<script type="module">.*?</script>}m) { outline + script }
         save(path, html)
       rescue SystemCallError => e
@@ -160,25 +175,26 @@ module Suada
         end
       end
 
-      def self.section(slide, steps, image: nil, notes: false, anchors: Edition::EMPTY)
+      def self.section(slide, steps, words, image: nil, notes: false, anchors: Edition::EMPTY)
         first, *rest = steps
         title, first_body = content(first || raise)
-        title = "Slide #{slide.index + 1}" if title.empty?
+        title = "#{words.fetch('Slide')} #{slide.index + 1}" if title.empty?
         body = +%(<section>#{anchors[[slide.key, first.number]]}<h2>#{CGI.escapeHTML(title)}</h2>)
         body << %(<img src="#{CGI.escapeHTML(image)}" alt="">) if image
         body << first_body
         rest.each do |step|
           heading, html = content(step)
-          label = heading.empty? || heading == title ? "Step #{step.number}" : heading
+          label = heading.empty? || heading == title ? "#{words.fetch('Step')} #{step.number}" : heading
           body << "#{anchors[[slide.key, step.number]]}<h3>#{CGI.escapeHTML(label)}</h3>#{html}"
         end
         if notes && !slide.speaker_notes.empty?
-          body << "<aside><h3>Speaker notes</h3>#{Manifest.note_markup(slide.speaker_notes)}</aside>"
+          body << "<aside><h3>#{words.fetch('Speaker notes')}</h3>#{Manifest.note_markup(slide.speaker_notes)}</aside>"
         end
         body + "</section>"
       end
 
       def self.document(deck, name, body)
+        name = labels(deck).fetch(name)
         title = CGI.escapeHTML(deck.title)
         lang = CGI.escapeHTML(deck.settings.fetch(:lang, "en"))
         <<~HTML
@@ -193,15 +209,16 @@ module Suada
       end
 
       def self.reader(deck, embedded: false, base_url: nil)
+        words = labels(deck)
         base = embedded ? "" : "#{public_base(base_url) if base_url}index.html"
         sections = deck.slides.map do |slide|
-          title = slide.title.empty? ? "Slide #{slide.index + 1}" : slide.title
+          title = slide.title.empty? ? "#{words.fetch('Slide')} #{slide.index + 1}" : slide.title
           names = deck.step_names.fetch(slide.key, Edition::EMPTY).invert
           contents = reading_steps(slide.steps)
           heading_link = ""
           steps = contents.map do |step, heading, body|
             destination = names[step.number] ? "@#{names[step.number]}" : step.number
-            label = heading.empty? || heading == title ? "Step #{step.number}" : heading
+            label = heading.empty? || heading == title ? "#{words.fetch('Step')} #{step.number}" : heading
             body = body.gsub(/(id="|href="#)(fn(?:ref)?-\d+-\d+-\d+)"/) { %(#{$1}read-#{$2}") }
             unless embedded
               body = body.gsub(/href="(#[a-z0-9-]+(?:\/(?:@[-a-z0-9]+|\d+))?)"/) do |link|
@@ -218,7 +235,7 @@ module Suada
           heading = "#{heading_link}#{CGI.escapeHTML(title)}#{'</a>' unless heading_link.empty?}"
           "<section><h2>#{heading}</h2>#{steps.join}</section>"
         end
-        toggle = embedded ? '<button popovertarget="reader">Close</button>' : ""
+        toggle = embedded ? %(<button popovertarget="reader">#{words.fetch('Close')}</button>) : ""
         script = File.read(File.join(Distribution::ASSETS, "reader.js"))
         html = <<~HTML
           <style>
@@ -232,14 +249,14 @@ module Suada
             @media print{#reader label,#reader output,#reader button{display:none}#reader{max-height:none;color-scheme:light}}
           </style>
           <div id="reader"#{' popover' if embedded}>#{toggle}
-          <label>Search <input type="search"></label> <output aria-live="polite"></output>
+          <label>#{words.fetch('Search')} <input type="search"></label> <output aria-live="polite"></output>
           #{sections.join("\n")}</div>
           <script type="module">#{script}</script>
         HTML
         embedded ? html : document(deck, "Read", html)
       end
 
-      def self.sections(deck, anchors: Edition::EMPTY) = deck.slides.map { |slide| section(slide, slide.steps, anchors:) }.join("\n")
+      def self.sections(deck, anchors: Edition::EMPTY) = deck.slides.map { |slide| section(slide, slide.steps, labels(deck), anchors:) }.join("\n")
 
       def self.outline(deck)
         frames = deck.slides.flat_map { |slide| slide.steps.map { |step| [slide, step] } } #: Array[[Renderer::Slide, Renderer::Step]]
@@ -249,7 +266,7 @@ module Suada
       def self.handout(deck, thumbnails:, frames: deck.slides.map { |slide| [slide, slide.steps.fetch(-1)] }, notes: false)
         anchors = anchors(deck, frames)
         body = frames.each_with_index.map do |(slide, step), index|
-          section(slide, [step], image: thumbnails.fetch(index), notes: notes && step == slide.steps.last, anchors:)
+          section(slide, [step], labels(deck), image: thumbnails.fetch(index), notes: notes && step == slide.steps.last, anchors:)
         end.join("\n")
         body.prepend("<!-- #{Manifest::PRIVATE_NOTES_MARKER} -->\n") if notes
         document(deck, "Handout", body)

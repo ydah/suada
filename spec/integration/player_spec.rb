@@ -130,6 +130,18 @@ RSpec.describe "reading a built deck in the browser" do
     expect(shown?("second")).to be(true)
   end
 
+  it "counts steps in the language of a Japanese deck and keeps the links large enough to tap" do
+    path = File.join(@dir, "ja.md")
+    File.write(path, "---\nlang: ja\n---\n# 計画\n\n+++ {carry}\n\n本文\n")
+    Suada::Emitter::Distribution.write(Suada.compile(path), out: File.join(@dir, "dist/ja"), cover: false, reader: true)
+    @page.go_to(URI.join(@page.evaluate("location.href"), "/ja/index.html#slide-1/2").to_s)
+    wait_for { @page.evaluate("document.querySelector('#position').textContent") == "1 / 1 · ステップ 2 / 2" }
+    expect(@page.evaluate("[...document.querySelectorAll('nav a')].map(link => link.getBoundingClientRect().height)")).to all(be >= 24)
+    @page.go_to(URI.join(@page.evaluate("location.href"), "/ja/read.html").to_s)
+    @page.evaluate("const query = document.querySelector('#reader input'); query.value = '本文'; query.dispatchEvent(new Event('input'))")
+    expect(@page.at_css("#reader output").text).to eq("1 ステップ")
+  end
+
   it "hides unused controls only where they cover the slide" do
     opacity = -> { @page.evaluate("Number(getComputedStyle(document.querySelector('nav')).opacity)") }
     resize = ->(width, height) { @page.command("Emulation.setDeviceMetricsOverride", width:, height:, deviceScaleFactor: 1, mobile: false) }
