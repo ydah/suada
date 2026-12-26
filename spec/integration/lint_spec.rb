@@ -102,6 +102,21 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "counts about as many words in Japanese as in the same text in English" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      japanese = "- 今期の売上は1,234,567円で、前年より12.5％増えました\n- 問い合わせの対応時間を平均45分から20分に短縮することを目標にします\n"
+      english = "- Sales this term were 1,234,567 yen, up 12.5% from last year\n- We aim to cut the average response time to inquiries from 45 to 20 minutes\n"
+      counts = [japanese, english].map do |text|
+        File.write(path, "# A\n\n#{text * 4}")
+        Suada::Lint.run(Suada.compile(path), path).filter_map { |finding| finding.message[/\Astep contains (\d+) words/, 1]&.to_i }.first
+      end
+      expect(counts).to all(be > 80)
+      expect(counts.first.fdiv(counts.last)).to be_between(0.8, 1.1)
+    end
+  end
+
   it "measures the contrast of text on a background photo" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 
