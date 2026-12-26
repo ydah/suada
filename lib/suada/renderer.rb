@@ -319,6 +319,17 @@ module Suada
       media.attrs[:caption] ? figure(html, media.attrs[:caption]) : html
     end
 
+    # Steps often show the same code again, and highlighting is the slowest part of a build.
+    def highlight(lexer, source)
+      recent = @highlighted || []
+      found = recent.find { |entry| entry[0] == lexer && entry[1] == source }
+      return found[2] if found
+
+      html = Rouge::Formatters::HTML.new.format(lexer.lex(source))
+      @highlighted = [[lexer, source, html], *recent.first(7)].freeze
+      html
+    end
+
     def render_code(part, css_class, slide, path)
       language = part.lang
       lexer = Rouge::Lexer.find(language) if language && !language.empty?
@@ -326,7 +337,7 @@ module Suada
         raise BuildError.for_frame(slide, path, :parse, part.line, "unknown code language '#{part.lang}'",
                                    "choose a Rouge language or omit the language tag")
       end
-      html = lexer ? Rouge::Formatters::HTML.new.format(lexer.lex(part.source)) : CGI.escapeHTML(part.source)
+      html = lexer ? highlight(lexer, part.source) : CGI.escapeHTML(part.source)
       pre = Nokogiri::HTML5.fragment(%(<pre class="#{css_class}"><code>#{html}</code></pre>)).at_css("pre") || raise
       code = pre.at_css("code") || raise
       code["class"] = "language-#{part.lang} highlight" if lexer
@@ -367,7 +378,7 @@ module Suada
       # Rouge tokens can cross source lines. Close and reopen their style at each newline.
       rows = [+""]
       code.children.each do |node|
-        if !node.text.include?("\n")
+        if (part.attrs[:glyphs] || part.attrs[:compare]) && !node.text.include?("\n")
           rows.last << node.to_html
           next
         end

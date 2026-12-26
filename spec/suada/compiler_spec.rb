@@ -253,6 +253,16 @@ RSpec.describe Suada::Pipeline do
     expect(compile("Note: kept\n---\n\nText\n").slides.map(&:title)).to eq(["Note: kept"])
   end
 
+  it "highlights code that steps repeat once, and never mixes up languages" do
+    code = ->(language, focus) { "# A\n\n```#{language} {focus=#{focus}}\nputs :repeated_across_steps\nif x\n```\n" }
+    expect(Rouge::Lexers::Ruby).to receive(:lex).once.and_call_original
+    slide = compile([code.call("ruby", 1), code.call("ruby", 2), code.call("text", 1)].join("\n+++\n\n")).slides.first
+    steps = slide.steps.map { |step| Nokogiri::HTML5.fragment(step.html).at_css("code") }
+    expect(steps.map(&:text).uniq).to eq(["puts :repeated_across_steps\nif x\n"])
+    expect(steps.map { |node| node.css(".ss").size }).to eq([1, 1, 0])
+    expect(steps.map { |node| node.css(".suada-code-line").index { |line| !line.key?("data-dim") } }).to eq([0, 1, 0])
+  end
+
   it "preserves syntax highlighting inside lists and quotes" do
     deck = compile(<<~MARKDOWN)
       # Nested code
