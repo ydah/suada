@@ -239,6 +239,22 @@ RSpec.describe Suada::Pipeline do
     expect(compile("# Plain\n").css).not_to include(".suada-center")
   end
 
+  it "shares the room of the columns as the slide says" do
+    slide = lambda do |widths, *names, settings: %("layout":"columns")|
+      compile(%(<!-- {#{settings},"widths":#{widths.to_json}} -->\n# T\n\n#{names.map { |name| "::: {slot=#{name}}\n| Class | Method | Type |\n|---|---|---|\n| `Parser` | `parse_file` | public |\n:::\n" }.join("\n")}))
+        .then { |deck| Nokogiri::HTML5.fragment(deck.slides.first.html).at_css("section") }
+    end
+    wide = slide.call("2:1", "left", "right")
+    expect(wide["style"]).to eq("--suada-widths:minmax(0,2fr) minmax(0,1fr)")
+    expect(wide.css("table").map { |table| table.classes.include?("suada-whole-words") }).to eq([true, false])
+    expect(slide.call("1:2:1", "left", "middle", "right")["style"]).to end_with("minmax(0,1fr) minmax(0,2fr) minmax(0,1fr)")
+    expect { slide.call("1:2:1", "left", "right") }.to raise_error(Suada::BuildError, /does not fit 2 columns/)
+    expect { slide.call("2:1", "left", settings: %("key":"a")) }.to raise_error(Suada::BuildError, /needs the columns layout/)
+    ["2", "0:1", "2:1:1:1", "a:b", 2].each { |value| expect { slide.call(value, "left") }.to raise_error(Suada::BuildError, /invalid value for 'widths'/) }
+    write("layouts/columns.html", '<section><h1><slot name="title" accepts="inline" arity="1"></slot></h1><slot name="left" accepts="blocks" arity="0..*"></slot></section>')
+    expect(slide.call("3:1", "left")["style"]).to include("3fr")
+  end
+
   it "keeps three columns on every step of a slide that fills the middle slot" do
     sides = %w[left middle right].map { |name| "::: {slot=#{name}}\n#{name}\n:::\n" }
     three, two = [sides, [sides[0], sides[2]]].map do |parts|

@@ -9,7 +9,7 @@ module Suada
       IMAGE = /(?<open>\[)?!\[(?<alt>[^\]\n]*)\]\((?<src>[^()\s]+)(?<title>\s+"[^"\n]*")?\)(?(<open>)(?<link>\]\([^()\n]*\)))/
       FIGURE = /#{IMAGE}(?:\{[^}\n]*\})?/
       SIZE = /\A(w|width|h|height):(?:(\d+(?:\.\d+)?)(px|%)?|auto)\z/
-      SIDE = /\A(left|right)(?::\S+)?\z/
+      SIDE = /\A(left|right)(?::(\d+)(?:\.\d+)?%|:\S+)?\z/
       COMMENT = /<!--(.*?)-->[ \t]*\n?/m
       DIRECTIVE = /\A\s*(_?)(class|paginate|backgroundImage)\s*:\s*(.*?)\s*\z/
 
@@ -90,8 +90,14 @@ module Suada
         settings[:layout] = "center" if local.fetch("class", state["class"]) == "lead"
         if only
           source = only[:src].to_s
-          if (side = only[:alt].to_s.split.filter_map { |word| word[SIDE, 1] }.first)
+          side, share = only[:alt].to_s.split.filter_map { |word| word.match(SIDE)&.captures }.first
+          if side
             settings[:layout] = "columns"
+            image = share.to_i
+            if image.between?(1, 99) && image != 50
+              widths = [100 - image, image].map { |part| part / image.gcd(100) }
+              settings[:widths] = (side == "left" ? widths.reverse : widths).join(":")
+            end
             text = columns(text, side, source)
           else
             settings[:background] = source

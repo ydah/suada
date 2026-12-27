@@ -52,6 +52,7 @@ Use one standalone HTML comment containing a JSON object to configure a slide. P
 | `draft` | `true` omits the slide from the build. A draft cannot start a section or also have `skip: true`. |
 | `reveal` | `true` shows list items [one at a time](#lists-one-item-at-a-time). |
 | `footer` | `false` hides the footer, logo and page number on this slide, such as a title slide. |
+| `widths` | The shares of the columns in the `columns` layout, such as `2:1`. |
 | `variant` | A name that styles a particular slide variant. Matches `data-variant` on the slide section. |
 
 An ordinary standalone HTML comment is a private speaker note. In the default `legacy` mode, the presenter sees all notes on the slide as plain text. If a note follows a step separator, Suada's presenter shows how to opt in to step notes or keep the current behavior.
@@ -290,6 +291,8 @@ To put content side by side, name the `columns` layout and fill its `left` and `
 ```
 
 For three columns, also fill the `middle` slot. Text keeps its size, so use short lines.
+
+The columns have the same width. To make the left one twice as wide as the right one, write `<!-- {"layout":"columns","widths":"2:1"} -->`. Three columns need three numbers, such as `1:2:1`. In your own `layouts/columns.html`, read the widths from `var(--suada-widths)` in `grid-template-columns`.
 
 Use `::: {slot=name}` and a closing `:::` to assign blocks to a slot. An empty slot group clears carried content if the slot accepts zero items. Groups stay within one step. Only a component can open inside a slot group or another component.
 

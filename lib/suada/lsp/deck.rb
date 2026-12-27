@@ -241,6 +241,7 @@ module Suada
                  when /\b(from|call)=(?:["'][^"']*|[\w-]*)\z/
                    motion_candidates(slide, step, Regexp.last_match(1) == "from")
                  when /"transition"\s*:\s*"[^"]*\z/ then Attributes::TRANSITIONS
+                 when /"widths"\s*:\s*"[^"]*\z/ then %w[2:1 1:2 3:2 2:3 1:2:1]
                  when /"(?:dim|skip|draft|footer|reveal)"\s*:\s*\w*\z/ then %w[true false]
                  else
                    options = case prefix

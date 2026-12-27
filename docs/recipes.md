@@ -83,7 +83,7 @@ The first command converts these parts:
 | `class: lead` | The `center` layout |
 | `![bg](photo.jpg)` and `_backgroundImage` | The `background` setting |
 | `![bg brightness:.5](photo.jpg)`, or any value below 1 | `"dim":true` next to `background` |
-| `![bg left](photo.jpg)` and `![bg right](photo.jpg)` | The `columns` layout |
+| `![bg left](photo.jpg)` and `![bg right:40%](photo.jpg)` | The `columns` layout, with `widths` for a size in percent |
 | `![w:300 Chart](chart.png)` | `![Chart](chart.png){width=300px}` |
 | A list that starts with `*` | `"reveal":true` |
 | Text after the last code block or image | The `below` slot |

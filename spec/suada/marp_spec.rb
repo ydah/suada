@@ -58,7 +58,7 @@ RSpec.describe Suada::Migration::Marp do
     expect(described_class.convert(marp).lines.first(8).join).to eq(%(---\ntheme: light\naspect_ratio: "4:3"\npage_numbers: true\nbreaks: true\n---\n\n<!-- {"layout":"center","footer":false} -->\n))
     title, split, photo, sizes = slides(marp)
     expect(title).to end_with("# Report\n\nSales team\n")
-    expect(split).to eq(%(<!-- {"layout":"columns"} -->\n## Split\n\n::: {slot=left}\nText\n\n<!-- Say hello. -->\n:::\n\n::: {slot=right}\n![](a.svg)\n:::\n))
+    expect(split).to eq(%(<!-- {"layout":"columns","widths":"3:2"} -->\n## Split\n\n::: {slot=left}\nText\n\n<!-- Say hello. -->\n:::\n\n::: {slot=right}\n![](a.svg)\n:::\n))
     expect(photo).to eq(%(<!-- {"background":"a.svg","layout":"untitled"} -->\nWords\n))
     expect(sizes).to include('{"reveal":true}', '![A chart](a.svg "Source"){width=300px}', "[![B](a.svg)](https://example.com){height=50%}",
                              "```md\n---\n![w:300 A](a.svg)\n<!-- _class: lead -->\n```")

@@ -102,12 +102,16 @@ module Suada
         section["style"] = [section["style"], background_style].compact.join(";")
         section["data-dim-background"] = "" if slide.source.settings[:dim]
       end
+      if (widths = slide.source.settings[:widths])
+        columns = widths.split(":").map { |share| "minmax(0,#{share}fr)" }.join(" ")
+        section["style"] = [section["style"], "--suada-widths:#{columns}"].compact.join(";")
+      end
       fill_slots(section, slide, path, images, preview:)
       if slide.layout.file == AssetResolver::NAMED["columns"]
         # Every step gets three columns, so that the text does not move when the middle one appears.
         thirds = slide.source.steps.any? { |step| step.fragments.any? { |part| part.is_a?(Fragment::SlotGroup) && part.slot == "middle" } }
         section.add_class("suada-thirds") if thirds
-        keep_words(section, thirds ? 7.9 : 12.5)
+        size_columns(section, slide, path, thirds ? %w[left middle right] : %w[left right], thirds ? 23.7 : 25.0)
       end
       CodeComparison.apply(section, slide, path)
       slide.step.callouts.each do |call|
@@ -139,8 +143,18 @@ module Suada
     # 1em of the real width for fonts as wide as Verdana, and the gap between the sides is 1.5em. One of three columns has
     # 7.7em. Chinese and Japanese
     # can wrap after any character, but a column narrower than four is hard to read.
-    def keep_words(section, limit)
-      section.css('[class|="slot"] > table').each do |table|
+    def size_columns(section, slide, path, names, room)
+      widths = slide.source.settings[:widths]
+      shares = widths ? widths.split(":").map(&:to_i) : names.map { 1 }
+      if shares.size != names.size
+        raise BuildError.for_frame(slide, path, :parse, slide.source.settings.fetch(:line), "widths '#{widths}' does not fit #{names.size} columns",
+                                   "write one number for each column, such as #{names.size == 3 ? '1:2:1' : '2:1'}")
+      end
+      names.each_with_index { |name, index| keep_words(section, name, room * shares.fetch(index) / shares.sum) }
+    end
+
+    def keep_words(section, name, limit)
+      section.css(".slot-#{name} > table").each do |table|
         columns = table.css("tr").map { |row| row.element_children.map(&:text) }.transpose
         widths = columns.map do |cells|
           words = cells.flat_map { |cell| cell.gsub(Parser::InlineSpans::WIDE, " ").split }
