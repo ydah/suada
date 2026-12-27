@@ -17,12 +17,13 @@ module Suada
       yield "use 2 to #{SERIES + 1} columns: labels, then up to #{SERIES} lines" unless heads.size.between?(1, SERIES)
       yield "include at least two data rows" if rows.size < 2
       yield "fill in each cell" if [heads, *rows].flatten.any?(&:empty?)
-      series = rows.map { |row| row.drop(1).map { |text| number(text) { yield "use decimal values such as 12, 1,200, 0.5 or -3" } } }.transpose
+      texts, before, after = StandardComponents.split_unit(rows.flat_map { |row| row.drop(1) }) { yield "give all numbers the same unit" }
+      series = texts.map { |text| number(text) { yield "use decimal values such as 12, 1,200, 0.5, -3 or 30%" } }.each_slice(heads.size).to_a.transpose
       ticks = scale(series.flatten.min.to_f, series.flatten.max.to_f)
       low, high = ticks.first.to_f, ticks.last.to_f
       heights = series.map { |values| values.map { |value| share(value - low, high - low) } }
       named = heights.map(&:last).sort.each_cons(2).all? { |a, b| b.to_f - a.to_f >= NAME }
-      "#{legend(heads) unless named}#{plot(rows.map { |row| row.fetch(0) }, ticks, heights, named ? heads : [])}"
+      "#{legend(heads) unless named}#{plot(rows.map { |row| row.fetch(0) }, ticks.map { |tick| label(tick, ticks, before, after) }, heights, named ? heads : [])}"
     end
 
     def number(text)
@@ -43,11 +44,11 @@ module Suada
       ((low / step).floor..(high / step).ceil).map { |index| (index * step).round(12).to_f }
     end
 
-    def label(value, ticks)
+    def label(value, ticks, before, after)
       step = ticks.fetch(1) - ticks.fetch(0)
       digits = [-Math.log10(step * 1.001).floor, 0].max
       whole, fraction = format("%.#{digits}f", value.abs).split(".")
-      "#{'−' if value.negative?}#{[whole.to_s.gsub(/(?<=\d)(?=(?:\d{3})+\z)/, ','), fraction].compact.join('.')}"
+      "#{'−' if value.negative?}#{before}#{[whole.to_s.gsub(/(?<=\d)(?=(?:\d{3})+\z)/, ','), fraction].compact.join('.')}#{after}"
     end
 
     def legend(heads)
@@ -56,7 +57,7 @@ module Suada
 
     def plot(labels, ticks, heights, names)
       last = labels.size - 1
-      rows = ticks.each_with_index.map { |tick, index| [label(tick, ticks), share(index, ticks.size - 1)] } #: labels
+      rows = ticks.each_with_index.map { |tick, index| [tick, share(index, ticks.size - 1)] } #: labels
       grid = rows.map { |_, y| "M0 #{(100 - y).round(3)}H100" }.join
       lines = heights.map do |values|
         points = values.each_with_index.map { |y, index| "#{share(index, last)} #{(100 - y).round(3)}" }
@@ -88,6 +89,6 @@ module Suada
 
     def share(part, whole) = (part * 100.0 / whole).round(3).to_f
 
-    def width(text) = text.each_char.sum(0.0) { |char| char.ascii_only? ? 0.58 : 1.0 }
+    def width(text) = text.each_char.sum(0.0) { |char| char.ascii_only? && char != "%" ? 0.58 : 1.0 }
   end
 end

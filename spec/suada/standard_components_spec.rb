@@ -141,7 +141,7 @@ RSpec.describe "standard components" do
   end
 
   it "chooses an axis that encloses negative, distant, equal and nearly equal values" do
-    labels = ->(low, high) { Suada::LineChart.scale(low, high).then { |ticks| ticks.map { |tick| Suada::LineChart.label(tick, ticks) } } }
+    labels = ->(low, high) { Suada::LineChart.scale(low, high).then { |ticks| ticks.map { |tick| Suada::LineChart.label(tick, ticks, "", "") } } }
     expect([labels.call(-1.5, 2.0), labels.call(96.0, 99.0), labels.call(0.0, 0.0), labels.call(0.01, 0.04)])
       .to eq([%w[−2 −1 0 1 2], %w[96 97 98 99], %w[0.0 0.5 1.0], %w[0.00 0.01 0.02 0.03 0.04]])
     expect([labels.call(5.0, 5.0), labels.call(-5.0, -5.0), labels.call(966388181572.0884, 966388181572.0885)].map { |ticks| [ticks.first, ticks.last] })
@@ -164,6 +164,17 @@ RSpec.describe "standard components" do
     expect(render("line", table + "| A | -1,000 |\n| B | 1,000 |").css(".suada-y").map(&:text)).to eq(["−1,000", "−500", "0", "500", "1,000"])
     ["1,5", "12,00", "1,2345", "0,123", ",100", "1,,000"].product(%w[bars line]) do |value, name|
       expect { render(name, table + "| A | #{value} |\n| B | 1 |") }.to raise_error(Suada::BuildError)
+    end
+  end
+
+  it "reads a currency or percent sign that all numbers share and repeats it on the axis" do
+    bars = render("bars", table + "| A | $1,200 |\n| B | $2,400 |").css("tbody td:last-child")
+    expect([bars.map(&:text), bars.first["style"]]).to match([["$1,200", "$2,400"], /--suada-bar:\s*50(?:\.0+)?%/])
+    expect(render("breakdown", table + "| A | 25% |\n| B | 75% |").css("i").map { |part| part["data-share"].to_f }).to eq([25.0, 75.0])
+    axis = ["-¥1,000", "−¥1,000", "¥-1,000"].map { |low| render("line", table + "| A | #{low} |\n| B | ¥1,000 |").css(".suada-y").map(&:text) }
+    expect(axis).to all(eq(["−¥1,000", "−¥500", "¥0", "¥500", "¥1,000"]))
+    [%w[30% 40], %w[$1 €2], %w[% 3%], %w[¥¥1 ¥¥2], %w[3px 4px]].product(%w[bars line]) do |(first, second), name|
+      expect { render(name, table + "| A | #{first} |\n| B | #{second} |") }.to raise_error(Suada::BuildError)
     end
   end
 

@@ -124,7 +124,8 @@ module Suada
       case name
       when "bars", "breakdown"
         cells = table.css("tbody td:not(:first-child)").to_a
-        values = cells.map { |cell| decimal(cell) { yield "use nonnegative decimal values" } }
+        texts, = split_unit(cells.map { |cell| cell.text.strip }) { yield "give all numbers the same unit" }
+        values = texts.map { |text| decimal(text) { yield "use nonnegative decimal values, such as 12, 1,200, 4.5 or 30%" } }
         if name == "bars"
           maximum = values.max || raise
           cells.each_with_index do |cell, index|
@@ -165,8 +166,16 @@ module Suada
     # Spreadsheets write 1,200 for 1200. A comma in any other place, as in 1,5, stays and is refused.
     def self.ungroup(text) = text.match?(/\A[-−]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?\z/) ? text.delete(",") : text
 
-    def self.decimal(cell)
-      text = ungroup(cell.text.strip)
+    # Returns the numbers without the unit that they share, and the unit, as in ¥1,200 or 30%.
+    def self.split_unit(texts)
+      units = texts.map { |text| [text[/\A[-−]?([¥￥$€£])/, 1].to_s, text[/[%％]\z/].to_s] }.uniq
+      yield if units.size > 1
+      before, after = units.fetch(0) #: [String, String]
+      [texts.map { |text| text.sub(before, "").delete_suffix(after) }, before, after]
+    end
+
+    def self.decimal(text)
+      text = ungroup(text)
       yield unless /\A\d+(?:\.\d+)?\z/.match?(text) && text.to_f.finite?
       text.to_f
     end
@@ -175,8 +184,8 @@ module Suada
       # @type var timings: Array[[Float, Float]]
       timings = rows.map do |row|
         cells = row.css("td").to_a
-        start = decimal(cells.fetch(1)) { yield }
-        duration = decimal(cells.fetch(2)) { yield }
+        start = decimal(cells.fetch(1).text.strip) { yield }
+        duration = decimal(cells.fetch(2).text.strip) { yield }
         yield unless duration.positive? && (start + duration).finite?
         [start, duration]
       end

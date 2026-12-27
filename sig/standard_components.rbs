@@ -8,9 +8,9 @@ module Suada
     def self?.render: (Nokogiri::XML::Node) { (String) -> bot } -> String
     def self?.number: (String) { () -> bot } -> Float
     def self?.scale: (Float, Float) -> Array[Float]
-    def self?.label: (Float, Array[Float]) -> String
+    def self?.label: (Float, Array[Float], String, String) -> String
     def self?.legend: (Array[String]) -> String
-    def self?.plot: (Array[String], Array[Float], Array[Array[Float]], Array[String]) -> String
+    def self?.plot: (Array[String], Array[String], Array[Array[Float]], Array[String]) -> String
     def self?.spans: (String, labels) -> String
     def self?.share: (Integer | Float, Integer | Float) -> Float
     def self?.width: (String) -> Float
@@ -20,10 +20,11 @@ module Suada
     NAMES: Array[String]
     SELECTABLE: Array[String]
     def self.render: (Fragment::Component, Mapper::Frame, String, Array[String]) -> String
+    def self.split_unit: (Array[String]) { () -> bot } -> [Array[String], String, String]
     def self.ungroup: (String) -> String
     private
     def self.render_table: (String, String?, String) { (String) -> bot } -> String
-    def self.decimal: (Nokogiri::XML::Node) { () -> bot } -> Float
+    def self.decimal: (String) { () -> bot } -> Float
     def self.waterfall: (Array[Nokogiri::XML::Node]) { () -> bot } -> void
     def self.sequence: (Nokogiri::XML::Node, Array[Nokogiri::XML::Node]) { () -> bot } -> String
     def self.current_item: (Nokogiri::XML::DocumentFragment, String) -> Nokogiri::XML::Node?
