@@ -154,8 +154,11 @@ module Suada
       prefix + table.to_html
     end
 
+    # Spreadsheets write 1,200 for 1200. A comma in any other place, as in 1,5, stays and is refused.
+    def self.ungroup(text) = text.match?(/\A[-−]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?\z/) ? text.delete(",") : text
+
     def self.decimal(cell)
-      text = cell.text.strip
+      text = ungroup(cell.text.strip)
       yield unless /\A\d+(?:\.\d+)?\z/.match?(text) && text.to_f.finite?
       text.to_f
     end

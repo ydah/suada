@@ -295,7 +295,7 @@ The morning barista
 
 ## Bars
 
-Use a two-column table with a header and at least one data row. Give each bar a label and a nonnegative number. Put units in the header. The largest value fills the available width. If all values are zero, only the labels and numbers appear.
+Use a two-column table with a header and at least one data row. Give each bar a label and a nonnegative number, such as `32`, `4.5` or `1,200`. Put units in the header. The largest value fills the available width. If all values are zero, only the labels and numbers appear.
 
 ```markdown
 # First hour
@@ -311,7 +311,7 @@ Use a two-column table with a header and at least one data row. Give each bar a 
 
 ## Line
 
-Show how numbers change over time. Use a table with the labels of the horizontal axis in the first column and one to four lines in the others. Values can be negative or have decimals, such as `-2.5`. Put units in the header. The vertical axis starts at zero unless all values are far from it.
+Show how numbers change over time. Use a table with the labels of the horizontal axis in the first column and one to four lines in the others. Values can be negative, have decimals or group thousands, such as `-2.5` and `1,200`. Put units in the header. The vertical axis starts at zero unless all values are far from it.
 
 ```markdown
 # Cups per month

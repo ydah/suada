@@ -147,6 +147,16 @@ RSpec.describe "standard components" do
       .to eq([%w[0 6], %w[−6 0], %w[0 1,000,000,000,000]])
   end
 
+  it "reads numbers with thousands separators and keeps them as written" do
+    cells = render("bars", table + "| A | 1,200 |\n| B | 2,400.0 |").css("tbody td:last-child")
+    expect([cells.map(&:text), cells.first["style"]]).to match([["1,200", "2,400.0"], /--suada-bar:\s*50(?:\.0+)?%/])
+    expect(render("breakdown", table + "| A | 1,000 |\n| B | 3,000 |").css("i").map { |part| part["data-share"].to_f }).to eq([25.0, 75.0])
+    expect(render("line", table + "| A | -1,000 |\n| B | 1,000 |").css(".suada-y").map(&:text)).to eq(["−1,000", "−500", "0", "500", "1,000"])
+    ["1,5", "12,00", "1,2345", "0,123", ",100", "1,,000"].product(%w[bars line]) do |value, name|
+      expect { render(name, table + "| A | #{value} |\n| B | 1 |") }.to raise_error(Suada::BuildError)
+    end
+  end
+
   it "counts matrix rows from one, excluding the header" do
     body = table + "| A | 1 |\n| B | 2 |"
     expect(render("matrix active=2", body).at_css('tbody tr[aria-current="step"] td').text).to eq("B")

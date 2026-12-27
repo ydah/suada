@@ -16,7 +16,7 @@ module Suada
       yield "use 2 to #{SERIES + 1} columns: labels, then up to #{SERIES} lines" unless heads.size.between?(1, SERIES)
       yield "include at least two data rows" if rows.size < 2
       yield "fill in each cell" if [heads, *rows].flatten.any?(&:empty?)
-      series = rows.map { |row| row.drop(1).map { |text| number(text) { yield "use decimal values such as 12, 0.5 or -3" } } }.transpose
+      series = rows.map { |row| row.drop(1).map { |text| number(text) { yield "use decimal values such as 12, 1,200, 0.5 or -3" } } }.transpose
       ticks = scale(series.flatten.min.to_f, series.flatten.max.to_f)
       low, high = ticks.first.to_f, ticks.last.to_f
       heights = series.map { |values| values.map { |value| share(value - low, high - low) } }
@@ -25,8 +25,9 @@ module Suada
     end
 
     def number(text)
-      yield unless /\A[-−]?\d{1,15}(?:\.\d{1,9})?\z/.match?(text)
-      text.tr("−", "-").to_f
+      plain = StandardComponents.ungroup(text).tr("−", "-")
+      yield unless /\A-?\d{1,15}(?:\.\d{1,9})?\z/.match?(plain)
+      plain.to_f
     end
 
     # Round numbers that enclose the values. The axis starts at zero unless that would flatten the lines.
