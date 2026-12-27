@@ -23,7 +23,6 @@ module Suada
     def initialize(path, track: false, chapter: path, digests: {})
       @path = path
       @chapter = chapter
-      @directory = File.realpath(File.dirname(path))
       @assets = {}
       @track = track
       @stamps = {}
@@ -43,9 +42,11 @@ module Suada
       folder = File.dirname(File.expand_path(@chapter))
       root = File.dirname(File.expand_path(@path))
       local = File.join(Pathname(folder).relative_path_from(root).to_s, local) if inline && folder != root
-      path = File.realpath(File.join(@directory, local))
+      # Finding the real path is slow, and most slides have no image.
+      directory = @directory ||= File.realpath(File.dirname(@path))
+      path = File.realpath(File.join(directory, local))
       actual = [File.extname(local).downcase, File.extname(path).downcase]
-      unless path.start_with?(File.join(@directory, "")) && File.file?(path) && !File.identical?(@path, path) &&
+      unless path.start_with?(File.join(directory, "")) && File.file?(path) && !File.identical?(@path, path) &&
              actual.all? { |extension| extensions.include?(extension) }
         fail_asset!(src, line, slide, "#{kind} must be a supported file inside the deck directory")
       end
