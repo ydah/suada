@@ -273,7 +273,10 @@
 .suada-quote figcaption { margin-top: 1em; font-weight: 550; }
 
 :is(.suada-bars, .suada-matrix) table { width: 100%; font-variant-numeric: tabular-nums; }
-:is(.suada-bars, .suada-waterfall, .suada-breakdown) td:first-child { text-wrap: balance; word-break: auto-phrase; }
+:is(.suada-bars, .suada-waterfall, .suada-breakdown) td:first-child { text-wrap: balance; }
+/* Japanese labels break between phrases. The other cells of a table keep breaking anywhere, or the table could outgrow the slide. */
+:where(.suada-timeline, .suada-pipeline, .suada-steps, .suada-chain, .suada-layers, .suada-checklist, .suada-branch, .suada-sequence) { word-break: auto-phrase; }
+:where(.suada-bars, .suada-waterfall, .suada-breakdown, .suada-matrix) :is(th, td:first-child) { word-break: auto-phrase; }
 /* The least width keeps the bars visible beside long labels in a narrow column. */
 .suada-bars table { display: grid; grid-template-columns: auto minmax(20%, 1fr) auto; column-gap: .55em; }
 .suada-bars :is(thead, tbody, tr, td:last-child) {
