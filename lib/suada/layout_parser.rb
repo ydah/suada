@@ -81,7 +81,7 @@ module Suada
     def expand_partials(doc, file, root, chain, partials)
       doc.css("suada-include").each do |node|
         src = node["src"].to_s
-        requested = File.expand_path(src, File.dirname(file))
+        requested = File.absolute_path(src, File.dirname(file))
         resolved = resolve_partial(requested, root, file, node.line)
         if chain.include?(resolved)
           raise BuildError.new(kind: :layout, file:, line: node.line, message: "circular layout partial '#{src}'",

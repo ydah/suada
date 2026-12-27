@@ -686,6 +686,20 @@ RSpec.describe Suada::Pipeline do
     end
   end
 
+  it "reads files whose names start with a tilde from the deck" do
+    write("suada.yml", "chapters: [~part.md]\n")
+    write("~part.md", "# Part\n\n![Icon](~icon.png)\n\n---\n\n# Code\n\n```ruby {src=~a.rb range=1}\n```\n")
+    write("~icon.png", "icon")
+    write("~a.rb", "tilde = 1\n")
+    write("~a.css", "h1 { color: teal }\n")
+    write("layouts/default.html", File.read(File.join(Suada::AssetResolver::DEFAULTS, "layouts/default.html")).sub("</section>", %(<suada-include src="partials/a.html"></suada-include></section>)))
+    write("layouts/partials/a.html", %(<suada-include src="~foot.html"></suada-include>))
+    write("layouts/partials/~foot.html", "<p>Foot</p>")
+    deck = compile("---\ncss: ~a.css\n---\n# Root\n")
+    expect(deck.slides.map(&:html).join).to include("Foot", "tilde")
+    expect(deck.assets.values).to eq([File.join(@dir, "~icon.png")])
+  end
+
   it "maps only referenced footnotes to each step, including across explicit slot fences" do
     deck = compile(<<~MARKDOWN)
       # First

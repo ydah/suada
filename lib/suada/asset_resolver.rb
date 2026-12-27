@@ -30,7 +30,7 @@ module Suada
     def files(type)
       requested = @deck.settings[type]
       theme = @theme
-      local_path = File.expand_path(requested || type.to_s, @dir)
+      local_path = File.absolute_path(requested || type.to_s, @dir)
       paths = if requested
                 # Explicit absolute paths may also select an asset inside the active theme.
                 if theme && local_path.start_with?(File.join(theme, ""))
@@ -84,7 +84,7 @@ module Suada
     end
 
     def files_at(root, relative, type)
-      path = File.expand_path(relative, root)
+      path = File.absolute_path(relative, root)
       unless path == root || path.start_with?(File.join(root, ""))
         fail_asset(type, "invalid #{type} path '#{relative}'", "choose a path inside the deck or theme")
       end

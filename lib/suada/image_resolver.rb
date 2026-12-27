@@ -55,7 +55,7 @@ module Suada
           fail_asset!(src, line, slide, "captions require UTF-8 WebVTT with a WEBVTT header")
         end
       end
-      asset = File.expand_path(local, File.dirname(@path))
+      asset = File.absolute_path(local, File.dirname(@path))
       stamp = self.class.stamp(asset, path)
       @stamps[asset] = stamp if @track
       digest = @digests[stamp] ||= if actual.include?(".svg")

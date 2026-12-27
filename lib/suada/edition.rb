@@ -129,7 +129,7 @@ module Suada
 
     def read_chapter(name)
       invalid("expected a relative chapter path", "chapters") unless name.is_a?(String) && !name.start_with?("/") && !name.include?("\0")
-      file = File.expand_path(name, @root)
+      file = File.absolute_path(name, @root)
       real = File.exist?(file) ? File.realpath(file) : File.join(File.realpath(File.dirname(file)), File.basename(file))
       unless real.start_with?(File.join(File.realpath(@root), "")) && (@unsaved.key?(file) || File.file?(file))
         invalid("chapter must be a file inside the deck: #{name}", "chapters")

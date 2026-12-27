@@ -60,7 +60,7 @@ module Suada
           raise ArgumentError, "invalid edition replacements" unless replacements.is_a?(Hash)
           replacements.each_value do |name|
             raise ArgumentError, "invalid replacement path" unless name.is_a?(String) && !name.start_with?("/")
-            file = File.expand_path(name, root)
+            file = File.absolute_path(name, root)
             real = File.exist?(file) || File.symlink?(file) ? File.realpath(file) : File.join(File.realpath(File.dirname(file)), File.basename(file))
             unless real.start_with?(boundary) && (!File.exist?(file) || File.file?(file))
               raise ArgumentError, "replacement must be a file inside the deck"
@@ -96,9 +96,9 @@ module Suada
         @rendered&.origins.to_a.filter_map do |origin|
           source = origin["source"]
           next unless source
-          file = File.expand_path(source.fetch("file"), root)
+          file = File.absolute_path(source.fetch("file"), root)
           declaration = origin.fetch("declaredAt")
-          markdown = File.expand_path(declaration.fetch("file"), root)
+          markdown = File.absolute_path(declaration.fetch("file"), root)
           if reverse
             next unless doc.path == file && source.fetch("lines").include?(line)
             row = declaration.fetch("line") - 1

@@ -120,7 +120,7 @@ module Suada
       src = part.attrs.fetch(:src)
       raise ArgumentError, "expected a relative src" if src.match?(%r{\A(?:/|[a-z][a-z0-9+.\-]*:)|[\\\x00]}i)
 
-      path = File.expand_path(src, File.dirname(file))
+      path = File.absolute_path(src, File.dirname(file))
       lines = @sources[path] ||= read(path)
       indexes = selection(lines, part.attrs)
       selected = indexes.map { |number| lines.fetch(number - 1) }
