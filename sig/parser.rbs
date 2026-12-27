@@ -577,7 +577,7 @@ end
 
 module Suada
   module DataTable
-    SEPARATORS: Hash[String?, String]
+    SEPARATORS: Hash[String, String]
     NUMBER: Regexp
 
     def self?.html: (String, String, ?String?) { (Integer?, String, String) -> bot } -> String

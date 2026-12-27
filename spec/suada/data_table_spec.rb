@@ -48,6 +48,7 @@ RSpec.describe "tables from CSV" do
       expect { compile("```csv\n#{text}\n```") }.to raise_error(Suada::BuildError, message) { |error| expect(error.line).to eq(line) }
     end
     ["csv {title=x}\na,b\n1,2", "csv {src=sales.csv lines}"].each { |fence| expect { compile("```#{fence}\n```") }.to raise_error(Suada::BuildError, /unsupported attribute/) }
+    expect { compile("```CSV\na,b\n```") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to start_with("did you mean 'csv'?") }
     File.write(File.join(@dir, "sales.csv"), "")
     expect { compile("```csv {src=sales.csv}\n```") }.to raise_error(Suada::BuildError, /at least one row/) { |error| expect([File.basename(error.file), error.line]).to eq(["sales.csv", 1]) }
     File.binwrite(File.join(@dir, "sales.csv"), "月,数\n1月,3\n".encode("Windows-31J"))
