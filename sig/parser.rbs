@@ -573,3 +573,14 @@ module Suada
     end
   end
 end
+
+module Suada
+  module DataTable
+    SEPARATORS: Hash[String?, String]
+    NUMBER: Regexp
+
+    def self?.html: (String, String) { (Integer, String, String) -> bot } -> String
+    def self?.rows: (String, String) { (Integer, String, String) -> bot } -> Array[[Integer, Array[String]]]
+    def self?.row: (Array[String], String, Array[bool]) -> String
+  end
+end

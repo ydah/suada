@@ -2,6 +2,7 @@
 
 require "uri"
 require_relative "../attributes"
+require_relative "../data_table"
 
 module Suada
   class Parser
@@ -31,6 +32,13 @@ module Suada
         end
         allowed.default_proc = ->(_, key) { :string if /\Amark-[a-z0-9-]+\z/.match?(key) }
         attrs = Attributes.parse(body, allowed:, file: path, line:)
+        if DataTable::SEPARATORS.key?(language) && !fences.include?(language)
+          unless attrs[:src] && (attrs.keys - %i[src range region]).empty?
+            raise BuildError.new(kind: :parse, file: path, line:, message: "#{language} accepts only src, with range or region",
+                                 help: "remove the other attributes, or omit the language to show the text as code")
+          end
+          attrs = { range: "all", **attrs } unless attrs[:region]
+        end
         if attrs.keys.intersect?(%i[src range region dedent cite]) &&
            (!attrs[:src] || attrs.slice(:range, :region).size != 1 || fences.include?(language))
           raise BuildError.new(kind: :parse, code: "SU0220", file: path, line:, message: "invalid source excerpt",

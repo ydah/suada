@@ -21,7 +21,7 @@ module Suada
                     | (Fragment::part, String) -> Fragment::part
     def rebase: (String, String) -> String
     def relative: (String) -> String
-    def excerpt: (Fragment::Code, String) -> Fragment::Code
+    def excerpt: (Fragment::Code, String) -> (Fragment::Code | Fragment::Table)
     def read: (String) -> Array[String]
     def selection: (Array[String], settings) -> Array[Integer]
     def region: (Array[String], String) -> Array[Integer]

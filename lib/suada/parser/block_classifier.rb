@@ -64,7 +64,11 @@ module Suada
             return @plugins.run(:fence, language, input, line)
           end
           return BLOCKS.fetch(:paragraph).new(line, "<p>#{MathML.new(node.string_content, @path, line + 1).render('block')}</p>") if language == "math"
-          if language && !Rouge::Lexer.find(language)
+          if language && DataTable::SEPARATORS.key?(language) && !attrs[:src]
+            html = DataTable.html(node.string_content, language) { |index, message, help| error(line + 1 + index, message, help) }
+            return Fragment::Table.new(line, html)
+          end
+          if language && !DataTable::SEPARATORS.key?(language) && !Rouge::Lexer.find(language)
             if Plugins::OFFICIAL.include?(language)
               error(line, "code language '#{language}' needs its plugin", "add plugins: #{language} to the frontmatter")
             end

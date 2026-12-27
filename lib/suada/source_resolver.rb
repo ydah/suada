@@ -127,6 +127,13 @@ module Suada
       prefix = part.attrs[:dedent] ? common_indent(selected) : ""
       removed = selected.map { |line| line.start_with?(prefix) ? prefix : "" }
       code = selected.map { |line| line.delete_prefix(prefix) }.join
+      language = part.lang
+      if language && DataTable::SEPARATORS.key?(language)
+        html = DataTable.html(code, language) do |index, message, help|
+          raise BuildError.new(kind: :parse, file: path, line: indexes[index] || 1, message:, help:)
+        end
+        return Fragment::Table.new(part.line, html)
+      end
       @references[[relative(file), part.line]] = {
         "source" => { "file" => relative(path), "lines" => indexes.freeze }.freeze,
         "removedPrefixes" => removed.freeze, "k" => part.attrs[:k]

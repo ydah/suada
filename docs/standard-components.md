@@ -309,6 +309,8 @@ Use a table with a header and at least one data row. Give each bar a label and a
 :::
 ```
 
+The table of this and every other component can also come from [CSV or a spreadsheet](sources.md#make-a-table-from-csv).
+
 ## Grouped bars
 
 To compare up to four numbers for each label, add columns to the table of `bars`. Each column gets a color, and the header shows which one.

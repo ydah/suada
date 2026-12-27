@@ -63,6 +63,27 @@ Set `.comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 1em }` in
 
 The signs indicate insertion (+), deletion (−), movement (↕), or replacement (~). Suada matches unchanged lines first, tracks unique moves, and highlights changed graphemes in paired replacements. Ambiguous repeated lines have no move identity. Line numbers, signs, and alignment gaps stay outside the code text. The existing 2,000-grapheme limit applies to each compared block. Use shorter ranges and repeat the pair with a new `focus` for successive steps.
 
+## Make a table from CSV
+
+A fence with the language `csv` becomes a table. Use `tsv` for cells pasted from a spreadsheet, which are separated by tabs. The first line is the header. Columns that contain only numbers align to the right.
+
+````markdown
+# Cups per month
+
+::: {use=line}
+```csv
+Month,Latte,Mocha
+April,"1,200",640
+May,"1,650",610
+June,"2,100",700
+```
+:::
+````
+
+To read a file, leave the fence empty and add `src`, as in `csv {src=sales.csv}`. The path is relative to the Markdown file. Save the file as UTF-8 inside the deck directory. The preview updates when the file changes. To use some of the rows, add `range` or `region` from [Quote a file](#quote-a-file), and include the header.
+
+Cells hold plain text, so Markdown in them stays as written. Put a cell in double quotes if it contains the separator or a line break, and write `""` for a quote inside it. To show CSV as code, omit the language.
+
 ## Generate ordinary Markdown
 
 `suada trace INPUT --key parse -o parse.md` validates the Markdown before replacing the output file. The [example JSON](../lib/suada/examples/expr.json) records the state after every parser action. Token IDs stay stable when a token moves between input and stack. A frame has a unique `id`, ordered `stack` and `input` arrays, and a single-line `action`. Each token can appear once per frame. Use separate IDs for identical text. The converter validates structure and references. The producer remains responsible for the grammar and reductions.

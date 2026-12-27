@@ -1,0 +1,56 @@
+# frozen_string_literal: true
+
+require "cgi/escape"
+require "strscan"
+
+module Suada
+  # Turns CSV, or cells pasted from a spreadsheet, into the table that Markdown would write.
+  module DataTable
+    SEPARATORS = { "csv" => ",", "tsv" => "\t" }.freeze
+    NUMBER = /\A[-−+]?[¥￥$€£]?[-−]?\d[\d,.]*\s?[%％]?\z/
+    module_function
+
+    # Yields the index of the line at fault, a message and a hint.
+    def html(text, language, &)
+      (_, head), *body = rows(text, SEPARATORS.fetch(language), &)
+      yield 0, "#{language} needs a header and at least one row", "write the column names in the first line" unless head && body.any?
+      body.each do |line, cells|
+        next if cells.size == head.size
+
+        yield line, "this row has #{cells.size} #{cells.one? ? 'cell' : 'cells'}, but the header has #{head.size}", "write one cell for each column, and put a cell that contains the separator in double quotes"
+      end
+      cells = body.map(&:last)
+      right = head.each_index.map { |column| cells.all? { |row| NUMBER.match?(row.fetch(column)) } }
+      "<table>\n<thead>\n#{row(head, 'th', right)}</thead>\n<tbody>\n#{cells.map { |items| row(items, 'td', right) }.join}</tbody>\n</table>\n"
+    end
+
+    def rows(text, separator)
+      scanner = StringScanner.new(text)
+      found = [] #: Array[[Integer, Array[String]]]
+      line = 0
+      until scanner.eos?
+        first = line
+        cells = [] #: Array[String]
+        loop do
+          quoted = scanner.scan(/ *"((?:[^"]|"")*)" */)
+          cell = quoted ? scanner[1].to_s.gsub('""', '"') : scanner.scan(/[^#{separator}\n]*/).to_s
+          yield line, "a cell has an unmatched double quote", 'close the quote, and write "" for a quote inside a quoted cell' if !quoted && cell.lstrip.start_with?('"')
+          line += cell.count("\n")
+          cells << cell.strip
+          next if scanner.skip(/#{separator}/)
+          break if scanner.eos? || scanner.skip(/\n/)
+
+          yield line, "text follows a quoted cell", 'write "" for a quote inside a quoted cell'
+        end
+        line += 1
+        found << [first, cells] unless cells.all?(&:empty?)
+      end
+      found
+    end
+
+    def row(cells, tag, right)
+      items = cells.each_with_index.map { |cell, i| "<#{tag}#{' align="right"' if right[i]}>#{CGI.escapeHTML(cell).gsub("\n", '<br>')}</#{tag}>\n" }
+      "<tr>\n#{items.join}</tr>\n"
+    end
+  end
+end

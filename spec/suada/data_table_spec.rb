@@ -1,0 +1,52 @@
+# frozen_string_literal: true
+
+require "suada"
+require "tmpdir"
+
+RSpec.describe "tables from CSV" do
+  around { |example| Dir.mktmpdir { |dir| @dir = dir and example.run } }
+
+  def compile(body, name = "deck.md")
+    path = File.join(@dir, name)
+    File.write(path, "# Sales\n\n#{body}\n")
+    Suada.compile(path)
+  end
+
+  def table(body) = Nokogiri::HTML5.fragment(compile(body).slides.first.steps.last.html).at_css("table")
+
+  def cells(body) = table(body).css("tr").map { |row| row.css("th, td").map(&:text) }
+
+  it "reads quoted cells, line breaks and pasted tabs as plain text" do
+    expect(cells(%(```csv\nName,Note\n"A, B","say ""hi"""\n<b>,*5" pipe*\n,,\n```\n).sub(",,\n", ",\n"))).to eq([%w[Name Note], ["A, B", 'say "hi"'], ["<b>", '*5" pipe*']])
+    pasted = table("```tsv\nItem\tPrice\n\"Latte\nlarge\"\t¥1,450\nTea\t\n```")
+    expect([pasted.css("br").size, pasted.css("td").map(&:text)]).to eq([1, ["Lattelarge", "¥1,450", "Tea", ""]])
+  end
+
+  it "aligns only columns of numbers and works like a Markdown table in components" do
+    expect(table("```csv\nDay,Cups,Note\nMon,\"1,200\",3 left\nTue,-4.5%,2\n```").css("th").map { |cell| cell["align"] }).to eq([nil, "right", nil])
+    drawn = ["```csv\nDrink,Cups\nLatte,32\nTea,12\n```", "| Drink | Cups |\n| --- | --: |\n| Latte | 32 |\n| Tea | 12 |"].map do |source|
+      table("::: {use=bars}\n#{source}\n:::").css("td").map { |cell| [cell.text, cell["align"], cell["style"]] }
+    end
+    expect(drawn.first).to eq(drawn.last)
+  end
+
+  it "reads a file again after it changes and points to the line at fault" do
+    file = File.join(@dir, "sales.csv")
+    File.binwrite(file, "\uFEFFDay,Cups\r\nMon,3\r\nTue,4\r\n")
+    expect(cells("```csv {src=sales.csv range=1-2}\n```")).to eq([%w[Day Cups], %w[Mon 3]])
+    expect(cells("```csv {src=sales.csv}\n```")).to eq([%w[Day Cups], %w[Mon 3], %w[Tue 4]])
+    session = Suada::Pipeline::Session.new(File.join(@dir, "deck.md"))
+    expect(session.compile.slides.first.html).to include("Tue")
+    File.write(file, "Day,Cups\nWed,5\n")
+    expect(session.compile.slides.first.html).to include("Wed")
+    File.write(file, "Day,Cups\nMon,3\nTue\n")
+    expect { compile("```csv {src=sales.csv}\n```") }.to raise_error(Suada::BuildError) { |error| expect([File.basename(error.file), error.line]).to eq(["sales.csv", 3]) }
+  end
+
+  it "explains text that is not a table" do
+    { "a,b\n1,2,3" => [5, /3 cells/], "a,b" => [4, /at least one row/], "a,b\n1,2\n\"x,1" => [6, /unmatched/], "a,b\n\"x\"y,1" => [5, /follows a quoted cell/] }.each do |text, (line, message)|
+      expect { compile("```csv\n#{text}\n```") }.to raise_error(Suada::BuildError, message) { |error| expect(error.line).to eq(line) }
+    end
+    ["csv {title=x}\na,b\n1,2", "csv {src=sales.csv lines}"].each { |fence| expect { compile("```#{fence}\n```") }.to raise_error(Suada::BuildError, /only src/) }
+  end
+end
