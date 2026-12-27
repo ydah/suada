@@ -72,6 +72,24 @@ Use explicit keys to animate text and code between steps. See the [syntax refere
 
 See the [presentation recipes](docs/recipes.md) for a logo, photos, preflight, remote control, offline decks and exports. Browse the [API reference](docs/api.md) for manifests, browser control and plugins.
 
+## Draw a chart
+
+Wrap a table in a component to draw it. This one becomes a line chart, and the second line stands out.
+
+```markdown
+# Cups per month
+
+::: {use=line active=2}
+| Month | Mocha | Latte |
+| ----- | ----- | ----- |
+| April | 64    | 120   |
+| May   | 61    | 165   |
+| June  | 70    | 210   |
+:::
+```
+
+The [standard components](docs/standard-components.md) also include bars, timelines, sequence diagrams, agendas and comparisons. Tables can come from [CSV files or spreadsheet cells](docs/sources.md#make-a-table-from-csv).
+
 ## Check a layout
 
 Run `suada layouts site/eclipse/deck.md --explain eclipse/2` from this repository to see how Suada selects a layout for the second step. Layouts declare which content types fit each slot and how many items the slot accepts. See the [slot contracts](docs/syntax.md#layout-contracts).

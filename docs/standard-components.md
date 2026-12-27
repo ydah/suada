@@ -2,7 +2,7 @@
 
 These components work with the default slide layout. Copy an example into `deck.md` and run `suada preview deck.md`. To match the previews, save the [demo stylesheet](https://ydah.github.io/suada/reference/slides.css) as `css/slides.css` in a new project. A local template in `components/` takes precedence over a built-in component with the same name.
 
-Branch, Shortcuts, Anatomy, Sequence, Waterfall and Breakdown require Suada 1.2 or later. Agenda requires Suada 1.14 or later.
+Branch, Shortcuts, Anatomy, Sequence, Waterfall and Breakdown require Suada 1.2 or later. Agenda requires Suada 1.14 or later. Line requires Suada 1.21 or later. Grouped bars, and `active` for Bars, Line and Breakdown, require Suada 1.22 or later.
 
 ## Compare
 

@@ -47,7 +47,7 @@ One regular and one decaf, both with oat milk.
 
 ## Tables
 
-The trailing colons in the separator row align the numbers to the right.
+The trailing colons in the separator row align the numbers to the right. A table can also [come from CSV](sources.md#make-a-table-from-csv) or [become a chart](standard-components.md#bars).
 
 ```markdown
 # Morning sales
