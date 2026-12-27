@@ -33,7 +33,7 @@ module Suada
 
     # Spreadsheets write semicolons in CSV where the comma is the decimal sign.
     def separator(text, language)
-      head = text[/^.*\S.*$/].to_s.gsub(/"[^"]*"/, "")
+      head = text.lstrip[/\A(?:"[^"]*"|[^\n])*/].to_s.gsub(/"[^"]*"/, "")
       usual = SEPARATORS.fetch(language)
       return usual if language != "csv" || head.include?(usual)
 

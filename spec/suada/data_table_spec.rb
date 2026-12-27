@@ -26,6 +26,7 @@ RSpec.describe "tables from CSV" do
     { ";" => ["1,5", "x"], "\t" => ["1,5", "x;y"] }.each do |mark, row|
       expect(cells("```csv\n\"Cups, net\"#{mark}Note\n#{row.join(mark)}\n```")).to eq([["Cups, net", "Note"], row])
     end
+    expect(cells("```csv\n\n\"Net\nsales\";Note\n1;x,y\n```")).to eq([%w[Netsales Note], ["1", "x,y"]])
     expect(cells("```csv\nA;B,C\n1;2,3\n```")).to eq([["A;B", "C"], ["1;2", "3"]])
     expect(cells("```csv\nName\na;b\n```")).to eq([["Name"], ["a;b"]])
   end
