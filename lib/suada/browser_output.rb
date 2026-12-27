@@ -281,7 +281,11 @@ module Suada
           page.evaluate(<<~JS, level)
             level => document.querySelectorAll('.suada-slide :is(h1,h2,h3,h4,h5,h6)').forEach(heading => {
               if (heading.matches('.slot-title') || heading.querySelector('.slot-title')) {
-                heading.setAttribute('role', 'paragraph');
+                // The bookmark already says this title, so assistive technology would read it twice.
+                const bookmark = heading.closest('.suada-page').querySelector('.suada-pdf-outline > :is(h1,h2):last-child');
+                const text = node => node.textContent.trim().replace(/\\s+/g, ' ');
+                if (bookmark && text(bookmark) === text(heading) && !heading.querySelector('a[href]')) heading.setAttribute('aria-hidden', 'true');
+                else heading.setAttribute('role', 'paragraph');
               } else {
                 heading.setAttribute('aria-level', Math.min(6, level + Number(heading.tagName.slice(1))));
               }

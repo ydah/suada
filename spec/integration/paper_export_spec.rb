@@ -96,6 +96,8 @@ RSpec.describe "document exports" do
     expect(pdf).to include("/Title (Opening)", "/Title (First)", "/Title (Final)")
     text_available = system("pdftotext", "-v", out: File::NULL, err: File::NULL)
     expect(Open3.capture2("pdftotext", path, "-").first).not_to include("Always private") if text_available
+    tagged, status = Open3.capture2e("pdfinfo", "-struct-text", path) if text_available
+    expect(tagged.scan('"First"').size).to eq(1) if status&.success?
     expect(Suada::CLI.start(args + ["--notes"])).to eq(0)
     expect(Open3.capture2("pdftotext", path, "-").first).to include("Always private", "Step two only") if text_available
     expect(File.binread(path).scan(%r{/Type\s*/Page\b}).size).to eq(5)
