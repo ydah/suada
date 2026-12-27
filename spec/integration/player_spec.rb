@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "ferrum"
+require_relative "../support/chrome"
 require "suada"
 require "suada/emitter/static"
 require "timeout"
@@ -54,7 +54,7 @@ RSpec.describe "reading a built deck in the browser" do
       server = WEBrick::HTTPServer.new(Port: 0, BindAddress: "127.0.0.1", DocumentRoot: out,
                                        Logger: WEBrick::Log.new(File::NULL), AccessLog: [])
       thread = Thread.new { server.start }
-      browser = Ferrum::Browser.new(window_size: [900, 600], timeout: 8)
+      browser = Chrome.start(window_size: [900, 600], timeout: 8)
       begin
         @page = browser.create_page
         @page.go_to("http://127.0.0.1:#{server.config.fetch(:Port)}/")

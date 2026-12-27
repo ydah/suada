@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "ferrum"
+require_relative "../support/chrome"
 require "timeout"
 require "tmpdir"
 require "suada"
@@ -77,7 +77,7 @@ RSpec.describe "interactive slide components" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     html = "#{@source}.html"
     Suada::Emitter::Static.single_file(deck, html)
-    page = Ferrum::Browser.new
+    page = Chrome.start
     page.go_to("file://#{html}")
     Timeout.timeout(5) { sleep 0.02 until page.evaluate("!!window.suadaTimeline") }
     page.evaluate(<<~JS)

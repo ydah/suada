@@ -272,9 +272,9 @@ RSpec.describe "Public references" do
 
       next unless ENV["SUADA_BROWSER_TEST"] == "1"
 
-      require "ferrum"
+      require_relative "../support/chrome"
       Suada::Emitter::Static.single_file(deck, "#{dir}/one.html", reader: true)
-      browser = Ferrum::Browser.new
+      browser = Chrome.start
       page = browser.create_page
       page.go_to("file://#{dir}/one.html")
       page.evaluate("document.querySelector('#reader').showPopover()")
@@ -286,12 +286,12 @@ RSpec.describe "Public references" do
 
   it "keeps reader footnotes local, aligns tables, returns focus and searches at 320px" do
     skip "set SUADA_BROWSER_TEST=1" unless ENV["SUADA_BROWSER_TEST"] == "1"
-    require "ferrum"
+    require_relative "../support/chrome"
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
       File.write(path, "<!-- {\"key\":\"a\"} -->\n# Hello\n\n日本語[^1] [step](#a/@two)\n\n[^1]: 詳細\n\n+++ {carry name=two}\n\n`parse.y++`\n\n| A | B |\n| --- | ---: |\n| Longer than its heading | 1 |")
       Suada::Emitter::Static.single_file(Suada.compile(path), "#{dir}/talk.html", reader: true)
-      browser = Ferrum::Browser.new(window_size: [320, 640])
+      browser = Chrome.start(window_size: [320, 640])
       page = browser.create_page
       page.command("Emulation.setDeviceMetricsOverride", width: 320, height: 640, deviceScaleFactor: 1, mobile: true)
       page.go_to("file://#{dir}/talk.html")

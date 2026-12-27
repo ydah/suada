@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "ferrum"
+require_relative "../support/chrome"
 require "timeout"
 require "tmpdir"
 
@@ -63,7 +63,7 @@ RSpec.describe "preview and presentation in Chrome" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
       File.write(path, talk("Last"))
-      chrome = Ferrum::Browser.new(timeout: 8)
+      chrome = Chrome.start(timeout: 8)
       begin
         page = chrome.create_page
         with_server("preview", path) do |url|
@@ -134,7 +134,7 @@ RSpec.describe "preview and presentation in Chrome" do
         +++
         # Closing
       MARKDOWN
-      chrome = Ferrum::Browser.new(timeout: 8)
+      chrome = Chrome.start(timeout: 8)
       begin
         presenter = chrome.create_page
         with_server("present", path) do |url|

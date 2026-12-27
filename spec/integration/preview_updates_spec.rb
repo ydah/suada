@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "ferrum"
+require_relative "../support/chrome"
 require "tmpdir"
 require "shellwords"
 require "timeout"
@@ -18,7 +18,7 @@ RSpec.describe "live preview updates in Chrome" do
       reader, writer = IO.pipe
       child = Process.spawn(RbConfig.ruby, File.expand_path("../../exe/suada", __dir__), "preview", path, "--no-open", out: writer)
       writer.close
-      chrome = Ferrum::Browser.new(timeout: 8)
+      chrome = Chrome.start(timeout: 8)
       page = chrome.create_page
       page.go_to(Timeout.timeout(10) { reader.gets }.to_s.strip)
       toggle = "document.querySelector('#review-toggle')"
@@ -65,7 +65,7 @@ RSpec.describe "live preview updates in Chrome" do
       child = Process.spawn(env, RbConfig.ruby, File.expand_path("../../exe/suada", __dir__), "preview", path, "--no-open", out: writer)
       writer.close
       url = Timeout.timeout(10) { reader.gets }.to_s.strip
-      chrome = Ferrum::Browser.new(timeout: 8)
+      chrome = Chrome.start(timeout: 8)
       page = chrome.create_page
       page.go_to("#{url}#two/2")
       root = "document.querySelector('#stage .suada-host')?.shadowRoot"

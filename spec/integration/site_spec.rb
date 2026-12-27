@@ -135,10 +135,10 @@ RSpec.describe "the documentation site" do
 
   it "fits each slide and its controls at every step, including on narrow screens" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
-    require "ferrum"
+    require_relative "../support/chrome"
     require "timeout"
 
-    browser = Ferrum::Browser.new(timeout: 15)
+    browser = Chrome.start(timeout: 15)
     tab = browser.create_page
     { 320 => 14, 390 => 15, 1366 => 18 }.each do |width, minimum|
       tab.command("Emulation.setDeviceMetricsOverride", width:, height: 900, deviceScaleFactor: 1, mobile: false)

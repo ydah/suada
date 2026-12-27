@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "ferrum"
+require_relative "../support/chrome"
 require "tmpdir"
 require "webrick"
 require "timeout"
@@ -34,7 +34,7 @@ RSpec.describe "step navigation in the browser" do
       thread = Thread.new { @server.start }
       begin
         @url = "http://127.0.0.1:#{@server.config[:Port]}"
-        @chrome = Ferrum::Browser.new(timeout: 6)
+        @chrome = Chrome.start(timeout: 6)
         @page = @chrome.create_page
         example.run
       ensure

@@ -2,7 +2,7 @@
 
 require "suada/server"
 require "suada/emitter/static"
-require "ferrum"
+require_relative "../support/chrome"
 require "timeout"
 
 RSpec.describe "rehearsal and recovery in Chrome" do
@@ -50,7 +50,7 @@ RSpec.describe "rehearsal and recovery in Chrome" do
       http.mount_proc("/") { |request, response| remote.serve(request, response) }
       urls = remote.links("http://127.0.0.1:#{http.config[:Port]}")
       thread = Thread.new { http.start }
-      chrome = Ferrum::Browser.new(timeout: 8)
+      chrome = Chrome.start(timeout: 8)
       host, co, keeper, reader = %i[controller copresenter timekeeper follow].map do |role|
         chrome.create_page.tap { |page| page.go_to(urls.fetch(role)) }
       end
@@ -98,7 +98,7 @@ RSpec.describe "rehearsal and recovery in Chrome" do
       File.write(File.join(dir, "ja.vtt"), "WEBVTT\n\n00:00.000 --> 00:01.000\nこんにちは\n")
       out = File.join(dir, "index.html")
       Suada::Emitter::Static.single_file(Suada.compile(path), out)
-      chrome = Ferrum::Browser.new(timeout: 8)
+      chrome = Chrome.start(timeout: 8)
       page = chrome.create_page
       page.go_to("file://#{out}#demo/@voice")
       eventually { page.evaluate("window.Suada?.state()?.step") == 2 }
@@ -158,7 +158,7 @@ RSpec.describe "rehearsal and recovery in Chrome" do
                 slides: [intro, close]
                 budget: {intro: 1m, close: 2m}
       YAML
-      chrome = Ferrum::Browser.new(timeout: 8)
+      chrome = Chrome.start(timeout: 8)
       page, audience = chrome.create_page, chrome.create_page
       with_server(path, "rehearse", "--recoverable") do |url|
         page.go_to(url)

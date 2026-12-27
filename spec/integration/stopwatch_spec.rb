@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "ferrum"
+require_relative "../support/chrome"
 require "timeout"
 require "tmpdir"
 require "suada"
@@ -38,7 +38,7 @@ RSpec.describe "the slide stopwatch" do
       MARKDOWN
       html = File.join(dir, "talk.html")
       Suada::Emitter::Static.single_file(Suada.compile(source), html)
-      page = Ferrum::Browser.new
+      page = Chrome.start
       page.go_to("file://#{html}")
       Timeout.timeout(5) { sleep 0.02 until page.evaluate("!!window.suadaTimeline") }
       page.evaluate(<<~JS)

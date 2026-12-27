@@ -48,10 +48,10 @@ RSpec.describe "standard components" do
 
   it "replaces the transform connector when the operation is an explicit arrow" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
-    require "ferrum"
+    require_relative "../support/chrome"
 
     deck = compile("# Sync\n::: {use=transform}\nLocal\n\n::: {use=arrow variant=left}\n:::\n\nRemote\n:::\n")
-    browser = Ferrum::Browser.new
+    browser = Chrome.start
     browser.content = "<style>#{deck.css}</style>#{deck.slides.first.html}"
     expect(browser.evaluate(<<~JS)).to eq("none")
       getComputedStyle(document.querySelector('.suada-transform > div > .suada-arrow[data-geometry="left"]').parentElement, '::after').content

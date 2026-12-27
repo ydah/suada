@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "ferrum"
+require_relative "../support/chrome"
 require "suada"
 require "timeout"
 require "tmpdir"
@@ -17,7 +17,7 @@ RSpec.describe "the compiled motion catalog in Chrome" do
       thread = Thread.new { server.start }
       begin
         @url = "http://127.0.0.1:#{server.config.fetch(:Port)}/"
-        browser = Ferrum::Browser.new(window_size: [960, 640])
+        browser = Chrome.start(window_size: [960, 640])
         @page = browser.create_page
         example.run
       ensure

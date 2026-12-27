@@ -3,7 +3,7 @@
 require "tmpdir"
 require "open3"
 require "timeout"
-require "ferrum"
+require_relative "../support/chrome"
 require "suada/cli"
 
 RSpec.describe "static exports" do
@@ -191,7 +191,7 @@ RSpec.describe "static exports" do
     _, err, status = single_file
     expect(status.exitstatus).to eq(0), err
     File.unlink(@path, image, font, audio)
-    browser = Ferrum::Browser.new
+    browser = Chrome.start
     page = browser.create_page
     page.go_to("file://#{@dir}/talk.html")
     Timeout.timeout(8) { sleep 0.02 until page.evaluate("!!window.suadaTimeline") }
