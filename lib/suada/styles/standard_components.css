@@ -479,3 +479,7 @@
   margin-right: .4em;
   background: var(--swatch);
 }
+
+/* Teal sinks into many colors that a slide can have as its background. */
+.suada-slide[data-backdrop] :is(.suada-metric > :first-child, :is(.suada-anatomy, .suada-sequence, .suada-waterfall) tr[aria-current]) { color: var(--accent, inherit); }
+.suada-slide[data-backdrop] .suada-anatomy tr[aria-current] td:first-child { background: var(--accent, var(--suada-foreground)); }

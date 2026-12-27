@@ -162,6 +162,8 @@ RSpec.describe Suada::Lint do
       slides = %w[#b85042 #028090 #00a896 #ff9900].map do |color|
         %(<!-- {"background":"#{color}"} -->\n# Title\n\n[Link](https://example.org) and `code`\n\n```ruby {lines}\n# Note\ndef a = "text" * 2\n```\n)
       end
+      table = "| Part | Meaning |\n|---|---|\n| GET | Method |\n| /orders | Path |"
+      ["{use=metric}\n84%\n\nof orders", "{use=anatomy active=2}\n#{table}"].each { |text| slides << %(<!-- {"background":"#ff9900"} -->\n# Title\n\n::: #{text}\n:::\n) }
       %w[light dark].each do |theme|
         File.write(path, "---\ntheme: #{theme}\n---\n#{slides.join("\n---\n\n")}")
         expect(described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path).map(&:message)).to eq([])

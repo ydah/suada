@@ -298,6 +298,11 @@ RSpec.describe Suada::Pipeline do
     expect(Suada::Emitter::Static.content(step).last).to include("a &amp; &lt;b&gt;.rb")
   end
 
+  it "suggests numbers without quotes for settings between two --- lines" do
+    expect { compile("# A\n\n---\nfont_size: 26\ndim: true\n---\n\n# B\n") }
+      .to raise_error(Suada::BuildError) { |error| expect(error.help).to include('"dim":true,"font_size":26}') }
+  end
+
   it "explains slide settings, plugin languages and line numbers written for other tools" do
     {
       "# A\n\n---\nlayout: center\nskip: true\nclass: x\n---\n\n# B\n" => [4, '<!-- {"layout":"center","skip":true} -->'],

@@ -245,7 +245,7 @@ module Suada
       settings = block.scan(/^([a-z_]+):[ \t]*["']?(.*?)["']?\s*$/).to_h.slice(*PageSettings::KEYS)
       return if settings.empty?
 
-      settings = settings.transform_values { |value| %w[true false].include?(value) ? value == "true" : value }
+      settings = settings.transform_values { |value| value.match?(/\A(?:true|false|[1-9]\d*)\z/) ? JSON.parse(value) : value }
       fail_at(line, "slide settings must be JSON in an HTML comment", "write <!-- #{JSON.generate(settings)} --> in place of these lines and the --- below")
     end
 
