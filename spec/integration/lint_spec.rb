@@ -279,6 +279,17 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "looks for the footnotes that are lost on each slide" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, "# A\n\nText[^1]\n\n[^1]: Shown\n\n[^1]: Second\n\n---\n\n# B\n\nText\n\n[^1]: Alone\n\n---\n\n# C\n\nText[^Note]\n\n[^note]: Shown\n")
+      rows = described_class.source_rows(Suada.compile(path))
+      expect(rows.map { |row| row.values_at("line", "message") }).to eq([
+        [7, "the slide already has a footnote '1', so this one does not appear"], [15, "no text refers to footnote '1', so it does not appear"]
+      ])
+    end
+  end
+
   it "reports a left side that covers the right side" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

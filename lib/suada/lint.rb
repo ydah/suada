@@ -117,7 +117,8 @@ module Suada
       rows = [] #: Array[row]
       code = [] #: Array[Integer]
       shown = [] #: Array[Integer]
-      Commonmarker.parse(lines.join, options: { extension: Parser::EXTENSIONS }).walk do |node|
+      document = Commonmarker.parse(lines.join, options: { extension: Parser::EXTENSIONS })
+      document.walk do |node|
         position = node.source_position
         code.concat((position[:start_line]..position[:end_line]).to_a) if %i[code_block html_block].include?(node.type)
         shown << position[:start_line] if node.type == :text
@@ -138,12 +139,24 @@ module Suada
         end
       end
       text = lines.each_with_index.map { |line, index| code.include?(index + 1) ? "\n" : line }
-      text.each_with_index do |line, index|
-        name = line[/\A {0,3}\[\^([^\]\s]+)\]:/, 1]
-        next if !name || text.join.scan("[^#{name}]").size > 1
+      breaks = document.select { |node| node.type == :thematic_break }.map { |node| node.source_position[:start_line] }
+      # Every slide has its own footnotes.
+      text.each_with_index.slice_before { |_, index| breaks.include?(index + 1) }.each do |slide|
+        labels = slide.map { |line, _| line[/\A {0,3}\[\^([^\]\s]+)\]:/, 1] }
+        names = labels.map { |label| label&.downcase }
+        content = slide.map(&:first).join.downcase
+        labels.each_with_index do |name, index|
+          next unless name
 
-        rows << { "rule" => "lost-text", "message" => "no text refers to footnote '#{name}', so it does not appear", "file" => file, "line" => index + 1,
-                  "help" => "write [^#{name}] where the text refers to it, or remove the footnote" }
+          line = slide.fetch(index).last + 1
+          if content.scan("[^#{name.downcase}]").size == names.count(name.downcase)
+            rows << { "rule" => "lost-text", "message" => "no text refers to footnote '#{name}', so it does not appear", "file" => file, "line" => line,
+                      "help" => "write [^#{name}] where the text refers to it, or remove the footnote" }
+          elsif names.index(name.downcase) != index
+            rows << { "rule" => "lost-text", "message" => "the slide already has a footnote '#{name}', so this one does not appear", "file" => file,
+                      "line" => line, "help" => "give this footnote another name" }
+          end
+        end
       end
       source = text.join
       source.scan(DEFINITION) do |label, words|
