@@ -6,7 +6,7 @@ module Suada
   module StandardComponents
     NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall
                layers checklist code-result quote bars line matrix branch shortcuts anatomy sequence waterfall breakdown agenda].freeze
-    SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy bars sequence waterfall].freeze
+    SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy bars line sequence waterfall].freeze
 
     def self.render(part, frame, path, rendered)
       invalid = lambda do |help|
@@ -103,7 +103,11 @@ module Suada
       rows = table.css("tbody tr").to_a
       columns = table.css("thead th").count
       yield "include at least two columns and one data row" if columns < 2 || rows.empty?
-      return LineChart.render(table) { |help| yield help } + table.to_html if name == "line"
+      if name == "line"
+        chart = LineChart.render(table) { |help| yield help }
+        chart = current_line(table, chart, active) { |help| yield help } if active
+        return chart + table.to_html
+      end
 
       unless name == "matrix"
         expected = %w[sequence waterfall].include?(name) ? 3 : 2
@@ -211,6 +215,16 @@ module Suada
       %(<div class="suada-actors" aria-hidden="true">#{labels.join}</div>)
     end
 
+    def self.current_line(table, chart, active)
+      heads = table.css("thead th").drop(1)
+      yield "select a line from 1 through #{heads.size}" unless /\A[1-9]\d*\z/.match?(active) && active.to_i <= heads.size
+      index = active.to_i - 1
+      root = Nokogiri::HTML5.fragment(chart)
+      # The names are either above the chart or at the ends of the lines.
+      [root.css("g").to_a, root.css(".suada-line-names > span, .suada-end").to_a, heads].each { |items| items.fetch(index)["aria-current"] = "step" }
+      root.to_html
+    end
+
     def self.current_item(list, active)
       items = list.xpath("./*/li").to_a
       if /\A\d+\z/.match?(active)
@@ -222,6 +236,6 @@ module Suada
       end
       matches.first if matches.one?
     end
-    private_class_method :render_table, :decimal, :waterfall, :sequence, :current_item
+    private_class_method :render_table, :decimal, :waterfall, :sequence, :current_line, :current_item
   end
 end

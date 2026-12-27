@@ -314,6 +314,8 @@
 .suada-plot path { fill: none; stroke: var(--series); stroke-width: .12em; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .suada-plot .suada-dots { stroke-width: .38em; }
 .suada-plot .suada-grid { stroke: color-mix(in srgb, currentColor 18%, transparent); stroke-width: .04em; }
+.suada-plot g[aria-current] ~ g, .suada-plot g:has(~ g[aria-current]) { opacity: .3; }
+.suada-line span[aria-current] { font-weight: 700; }
 .suada-plot > span { position: absolute; white-space: nowrap; }
 .suada-y { right: calc(100% + .5em); transform: translateY(50%); }
 .suada-x { top: calc(100% + .4em); transform: translateX(-50%); }

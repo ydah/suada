@@ -194,6 +194,15 @@ RSpec.describe "standard components" do
     expect { render("bars active=2", table + "| A | 1 |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("select a data row from 1 through 1") }
   end
 
+  it "highlights one line and its name, at the end or above the chart" do
+    { "| 1 | 9 |" => ".suada-end", "| 5 | 5 |" => ".suada-line-names > span" }.each do |last, names|
+      chart = render("line active=2", "| M | A | B |\n|---|---|---|\n| x | 1 | 2 |\n| y #{last}")
+      expect(["g", names, "thead th"].map { |selector| chart.css(selector).map { |node| node["aria-current"] } }).to eq([[nil, "step"], [nil, "step"], [nil, nil, "step"]])
+    end
+    expect_invalid("line active=2", table + "| A | 1 |\n| B | 2 |")
+    expect_invalid("line active=A", table + "| A | 1 |\n| B | 2 |")
+  end
+
   it "highlights one bar" do
     rows = render("bars active=2", table + "| A | 1 |\n| B | 2 |").css("tbody tr")
     expect(rows.map { |row| row["aria-current"] }).to eq([nil, "step"])
