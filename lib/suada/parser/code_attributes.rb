@@ -10,6 +10,7 @@ module Suada
       OPTIONS = { title: :string, src: :string, range: :string, region: :key, dedent: :flag, cite: :string, compare: %w[before after],
                   glyphs: :flag, k: :key, from: :key, flow: :flag, wipe: :string,
                   focus: :string, lines: :flag, diff: :flag, out: %w[fade sink none], in: %w[fade rise draw none], delay: 0..5000 }.freeze
+      DATA_OPTIONS = { src: :string, range: :string, region: :key, columns: :string }.freeze
       # Slidev writes {1|2-3} and reveal.js writes [1|2-3].
       LINE_STEPS = /\A[^\s{}\[]*\s*[\[{]((?:all|\*|\d[\d,-]*)(?:\|(?:all|\*|\d[\d,-]*))*)[\]}]/
 
@@ -25,15 +26,11 @@ module Suada
         language, body = match.captures
         return [language, {}] unless body
 
-        allowed = OPTIONS.dup
+        data = DataTable::SEPARATORS.key?(language) && !fences.include?(language)
+        allowed = (data ? DATA_OPTIONS : OPTIONS).dup
         if language && fences.include?(language)
           allowed[:alt] = :string
           allowed.merge!(run: :flag, recorded: :string) if language == "ruby"
-        end
-        data = DataTable::SEPARATORS.key?(language) && !fences.include?(language)
-        if data
-          allowed = allowed.slice(:src, :range, :region)
-          allowed[:columns] = :string
         end
         allowed.default_proc = ->(_, key) { :string if /\Amark-[a-z0-9-]+\z/.match?(key) }
         attrs = Attributes.parse(body, allowed:, file: path, line:)

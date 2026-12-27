@@ -217,6 +217,8 @@ module Suada
         when /\]\(#([^)\s]*)\z/ then return replacements(destinations, $1.to_s, point)
         when /!\[[^\]]*\]\(([^)\s]*)\z/ then return media($1.to_s, point, Fragment::Media::VIDEO + Fragment::Media::AUDIO)
         when /\A\s*<!--\s*\{.*"background"\s*:\s*"([^"]*)\z/ then return media($1.to_s, point)
+        when /\A {0,3}(?:`{3,}|~{3,})\s*([ct]sv)\s*\{[^}]*\bcolumns=(?:"[^"]*|'[^']*|[^\s"'}]*)\z/
+          return replacements(columns($1.to_s, index), prefix[/[^,=]*\z/].to_s.sub(/\A["']/, "").lstrip, point)
         when /\{[^}]*\bsrc=["']?([^"'\s}]*)\z/ then return replacements(files($1.to_s), $1.to_s, point)
         end
         if lines.first == "---" && index.positive? && !lines[1..index].to_a.include?("---")
@@ -247,6 +249,7 @@ module Suada
                    options = case prefix
                              when /\A:::/ then Parser::SlotFence::OPTIONS
                              when /\A\+\+\+/ then Parser::StepSplitter::OPTIONS
+                             when /\A {0,3}(?:`{3,}|~{3,})\s*[ct]sv\b/ then Parser::CodeAttributes::DATA_OPTIONS
                              when /\A {0,3}(?:`{3,}|~{3,})/ then Parser::CodeAttributes::OPTIONS
                              when /\A\s*<!--/ then Parser::PageSettings::KEYS.to_h { |key| [key.to_sym, nil] }
                              when /!\[[^\]]*\]\(([^)]*)\)\{[^}]*\z/
@@ -289,6 +292,18 @@ module Suada
 
           directory + (block_given? ? yield(name) : name) + (folder ? "/" : "")
         end
+      rescue SystemCallError
+        []
+      end
+
+      # The header is the first line of the file, or of the fence if it names no file.
+      def columns(language, index)
+        src = lines.fetch(index)[/\bsrc=["']?([^"'\s}]+)/, 1]
+        return [] if src && (src.start_with?("/") || src.split("/").include?(".."))
+
+        header = src ? File.open(File.join(File.dirname(path), src), "r:BOM|UTF-8", &:gets) : lines[index + 1]
+        rows = Suada::DataTable.rows(header.to_s.scrub.chomp, Suada::DataTable::SEPARATORS.fetch(language)) { return [] }
+        rows.flat_map(&:last).reject { |name| name.empty? || name.match?(/[,"']/) }
       rescue SystemCallError
         []
       end

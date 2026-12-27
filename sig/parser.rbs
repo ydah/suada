@@ -421,6 +421,7 @@ module Suada
 
     module CodeAttributes
       OPTIONS: Hash[Symbol, Attributes::rule]
+      DATA_OPTIONS: Hash[Symbol, Attributes::rule]
       LINE_STEPS: Regexp
 
       def self.parse: (String, String, Integer, ?Array[String]) -> [String?, settings]
