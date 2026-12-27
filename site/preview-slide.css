@@ -282,6 +282,8 @@ section.suada-slide {
 .suada-slide .suada-sequence table { font-size: inherit; }
 .suada-slide .suada-waterfall table { font-size: 64px; }
 .suada-slide .suada-waterfall tr[aria-current]::before { border-radius: .08em; }
+.suada-slide .suada-line { font-size: 56px; }
+.suada-slide .suada-plot { height: 9em; }
 .suada-slide .suada-breakdown { font-size: 62px; }
 .suada-slide .suada-breakdown table { font-size: inherit; }
 .suada-slide .suada-breakdown :is(th, td) { padding: .12em 0; }

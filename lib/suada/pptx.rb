@@ -135,7 +135,7 @@ module Suada
                 // A cell holds only text, so a swatch or the frame of a key would be lost.
                 const drawn = [...table.querySelectorAll("*:not(svg *, math *)")].some(node => generates(node, "::before") || generates(node, "::after") ||
                   !node.matches("thead, tbody, tr, th, td, mark, :not(pre) > code") && boxed(getComputedStyle(node)));
-                table.toggleAttribute("data-suada-table", style.display === "table" && style.borderCollapse === "collapse" && cells.length > 0 && !drawn &&
+                table.toggleAttribute("data-suada-table", style.display === "table" && style.clipPath === "none" && style.borderCollapse === "collapse" && cells.length > 0 && !drawn &&
                   new Set(Array.from(table.rows, row => row.cells.length)).size === 1 && !table.querySelector("table, [data-k]:not(math *)") &&
                   cells.every(cell => cell.colSpan === 1 && cell.rowSpan === 1 && getComputedStyle(cell).display === "table-cell"));
               }

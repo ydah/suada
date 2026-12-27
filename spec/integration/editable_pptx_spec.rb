@@ -267,6 +267,20 @@ RSpec.describe "editable PowerPoint export" do
     end
   end
 
+  it "keeps the labels of a line chart editable and leaves out the table that the slide hides" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      target = File.join(dir, "edit.pptx")
+      File.write(deck, "# A\n\n::: {use=line}\n| Month | Cups |\n|---|---|\n| Jan | 1 |\n| Feb | 3 |\n:::\n")
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
+      slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
+      expect(slide.xpath("//a:t").map(&:text)).to eq(%w[A 0 1 2 3 Jan Feb Cups])
+      expect(%w[//a:tbl //p:cxnSp //p:pic].map { |path| slide.xpath(path).size }).to eq([0, 0, 1])
+    end
+  end
+
   it "draws solid backgrounds and borders below the text" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

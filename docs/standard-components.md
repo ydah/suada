@@ -309,6 +309,25 @@ Use a two-column table with a header and at least one data row. Give each bar a 
 :::
 ```
 
+## Line
+
+Show how numbers change over time. Use a table with the labels of the horizontal axis in the first column and one to four lines in the others. Values can be negative or have decimals, such as `-2.5`. Put units in the header. The vertical axis starts at zero unless all values are far from it.
+
+```markdown
+# Cups per month
+
+::: {use=line}
+| Month | 2025 | 2026 |
+| ----- | ---- | ---- |
+| Jan   | 120  | 180  |
+| Feb   | 135  | 210  |
+| Mar   | 150  | 260  |
+| Apr   | 145  | 340  |
+:::
+```
+
+Each line has its name at its end. If the names would touch, they move above the chart. Screen readers and the reading page get the table.
+
 ## Matrix
 
 Compare options in a table with at least two columns and one data row. Set `active` to highlight a row, counting from 1 after the header.

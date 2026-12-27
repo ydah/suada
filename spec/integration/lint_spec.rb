@@ -140,6 +140,16 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "counts the words that a line chart shows and not those of its hidden table" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      File.write(path, "# Title\n\n::: {use=line}\n| Day | Cups |\n|---|---|\n#{(1..60).map { |day| "| #{day} | #{day} |\n" }.join}:::\n")
+      expect(described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path).map(&:message)).to eq([])
+    end
+  end
+
   it "fits long code on a slide with a smaller font_size" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

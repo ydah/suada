@@ -123,6 +123,30 @@ RSpec.describe "standard components" do
     expect(render("bars", table + "| A | 0 |").at_css("td:last-child")["style"]).to match(/--suada-bar:\s*0(?:\.0+)?%/)
   end
 
+  it "draws the columns of a table as lines on an axis with round numbers" do
+    line = ->(*rows) { render("line", "| Month | A | B |\n|---|---|---|\n#{rows.map { |row| "| #{row.join(' | ')} |\n" }.join}") }
+    chart = line.call(["Jan", 0, 1200], ["Feb", 500, 1500], ["Mar", 1000, 2000])
+    ticks = ->(node) { node.css(".suada-y").map(&:text) }
+    expect(ticks.call(chart)).to eq(%w[0 500 1,000 1,500 2,000])
+    expect(chart.css("g path:first-child").map { |path| path["d"] }).to eq(["M0.0 100.0L50.0 75.0L100.0 50.0", "M0.0 40.0L50.0 25.0L100.0 0.0"])
+    expect([chart.css(".suada-x"), chart.css(".suada-end")].map { |nodes| nodes.map(&:text) }).to eq([%w[Jan Feb Mar], %w[A B]])
+    expect([chart.at_css(".suada-line-names"), chart.at_css(".suada-plot")["aria-hidden"], chart.css("table td").size]).to eq([nil, "true", 9])
+    expect(line.call(["Jan", 1, 9], ["Feb", 5, 5.1]).css(".suada-line-names span").map(&:text)).to eq(%w[A B])
+    expect(line.call(*(1..40).map { |n| ["Day #{n}", n, n] }).css(".suada-x").size).to be_between(4, 8)
+    { ["Jan", 1, 2] => "two data rows", ["Jan", "1,5", 2] => "decimal values", ["Jan", "", 2] => "each cell" }.each do |row, help|
+      rows = help.start_with?("two") ? [row] : [row, ["Feb", 1, 2]]
+      expect { line.call(*rows) }.to raise_error(Suada::BuildError, /line/) { |error| expect(error.help).to include(help) }
+    end
+  end
+
+  it "chooses an axis that encloses negative, distant, equal and nearly equal values" do
+    labels = ->(low, high) { Suada::LineChart.scale(low, high).then { |ticks| ticks.map { |tick| Suada::LineChart.label(tick, ticks) } } }
+    expect([labels.call(-1.5, 2.0), labels.call(96.0, 99.0), labels.call(0.0, 0.0), labels.call(0.01, 0.04)])
+      .to eq([%w[−2 −1 0 1 2], %w[96 97 98 99], %w[0.0 0.5 1.0], %w[0.00 0.01 0.02 0.03 0.04]])
+    expect([labels.call(5.0, 5.0), labels.call(-5.0, -5.0), labels.call(966388181572.0884, 966388181572.0885)].map { |ticks| [ticks.first, ticks.last] })
+      .to eq([%w[0 6], %w[−6 0], %w[0 1,000,000,000,000]])
+  end
+
   it "counts matrix rows from one, excluding the header" do
     body = table + "| A | 1 |\n| B | 2 |"
     expect(render("matrix active=2", body).at_css('tbody tr[aria-current="step"] td').text).to eq("B")

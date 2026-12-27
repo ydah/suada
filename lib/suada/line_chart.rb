@@ -1,0 +1,84 @@
+# frozen_string_literal: true
+
+module Suada
+  # Draws the columns of a table as lines. Positions are percentages, so that the chart fits a slide or a column.
+  module LineChart
+    SERIES = 4
+    LABELS = 28.0
+    # The height of a name next to the plot, in percent.
+    NAME = 14
+
+    module_function
+
+    def render(table)
+      heads = table.css("thead th").drop(1).map { |cell| cell.text.strip }
+      rows = table.css("tbody tr").map { |row| row.css("td").map { |cell| cell.text.strip } }
+      yield "use 2 to #{SERIES + 1} columns: labels, then up to #{SERIES} lines" unless heads.size.between?(1, SERIES)
+      yield "include at least two data rows" if rows.size < 2
+      yield "fill in each cell" if [heads, *rows].flatten.any?(&:empty?)
+      series = rows.map { |row| row.drop(1).map { |text| number(text) { yield "use decimal values such as 12, 0.5 or -3" } } }.transpose
+      ticks = scale(series.flatten.min.to_f, series.flatten.max.to_f)
+      low, high = ticks.first.to_f, ticks.last.to_f
+      heights = series.map { |values| values.map { |value| share(value - low, high - low) } }
+      named = heights.map(&:last).sort.each_cons(2).all? { |a, b| b.to_f - a.to_f >= NAME }
+      "#{legend(heads) unless named}#{plot(rows.map { |row| row.fetch(0) }, ticks, heights, named ? heads : [])}"
+    end
+
+    def number(text)
+      yield unless /\A[-−]?\d{1,15}(?:\.\d{1,9})?\z/.match?(text)
+      text.tr("−", "-").to_f
+    end
+
+    # Round numbers that enclose the values. The axis starts at zero unless that would flatten the lines.
+    def scale(low, high)
+      flat = high - low <= [low.abs, high.abs].max * 1e-9
+      low = [low, 0.0].min if low < high * 0.7 || flat
+      high = [high, 0.0].max if low.negative?
+      high = low + 1 if low == high
+      rough = (high - low) / 4
+      power = 10.0**Math.log10(rough).floor
+      step = ([1, 2, 5, 10].find { |factor| factor * power >= rough * 0.999 } || 10) * power
+      ((low / step).floor..(high / step).ceil).map { |index| (index * step).round(12).to_f }
+    end
+
+    def label(value, ticks)
+      step = ticks.fetch(1) - ticks.fetch(0)
+      digits = [-Math.log10(step * 1.001).floor, 0].max
+      whole, fraction = format("%.#{digits}f", value.abs).split(".")
+      "#{'−' if value.negative?}#{[whole.to_s.gsub(/(?<=\d)(?=(?:\d{3})+\z)/, ','), fraction].compact.join('.')}"
+    end
+
+    def legend(heads)
+      %(<p class="suada-line-names" aria-hidden="true">#{heads.map { |head| "<span>#{CGI.escapeHTML(head)}</span>" }.join}</p>)
+    end
+
+    def plot(labels, ticks, heights, names)
+      last = labels.size - 1
+      rows = ticks.each_with_index.map { |tick, index| [label(tick, ticks), share(index, ticks.size - 1)] } #: labels
+      grid = rows.map { |_, y| "M0 #{(100 - y).round(3)}H100" }.join
+      lines = heights.map do |values|
+        points = values.each_with_index.map { |y, index| "#{share(index, last)} #{(100 - y).round(3)}" }
+        dots = labels.size <= 12 ? points : points.last(1)
+        %(<path d="M#{points.join('L')}"/><path class="suada-dots" d="#{dots.map { |point| "M#{point}h0" }.join}"/>)
+      end
+      every = (labels.size * (labels.map { |text| width(text) }.max.to_f + 1) / LABELS).ceil
+      columns = labels.each_with_index.select { |_, index| (index % every).zero? }.map { |text, index| [text, share(index, last)] } #: labels
+      ends = names.each_with_index.map { |name, index| [name, heights.fetch(index).fetch(-1)] } #: labels
+      style = "--suada-left: #{rows.map { |text, _| width(text) }.max.to_f.round(2)}em; --suada-right: #{names.map { |name| width(name) }.max.to_f.clamp(0, 9).round(2)}em"
+      <<~HTML.delete("\n")
+        <div class="suada-plot" aria-hidden="true" style="#{style}">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="suada-grid" d="#{grid}"/>#{lines.map { |line| "<g>#{line}</g>" }.join}</svg>
+        #{spans('suada-y', rows, 'bottom')}#{spans('suada-x', columns, 'left')}#{spans('suada-end', ends, 'bottom')}
+        </div>
+      HTML
+    end
+
+    def spans(name, items, side)
+      items.map { |text, position| %(<span class="#{name}" style="#{side}: #{position}%">#{CGI.escapeHTML(text)}</span>) }.join
+    end
+
+    def share(part, whole) = (part * 100.0 / whole).round(3).to_f
+
+    def width(text) = text.each_char.sum(0.0) { |char| char.ascii_only? ? 0.58 : 1.0 }
+  end
+end

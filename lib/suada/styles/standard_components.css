@@ -288,6 +288,24 @@
   width: var(--suada-bar);
   background: var(--accent, #119789);
 }
+.suada-line { position: relative; }
+.suada-slide[data-backdrop] .suada-line { padding: .8em; border-radius: .25em; background: var(--suada-plate, #ebeef0); }
+.suada-line :is(g, .suada-line-names > span):nth-of-type(1) { --series: var(--accent, light-dark(#119789, #14a594)); }
+.suada-line :is(g, .suada-line-names > span):nth-of-type(2) { --series: light-dark(#cf5a24, #e0703c); }
+.suada-line :is(g, .suada-line-names > span):nth-of-type(3) { --series: light-dark(#3a7fb8, #4f97d6); }
+.suada-line :is(g, .suada-line-names > span):nth-of-type(4) { --series: light-dark(#a8790a, #c4941a); }
+.suada-line-names { display: flex; flex-wrap: wrap; gap: .2em 1.2em; margin: 0 0 .7em; font-size: .8em; }
+.suada-line-names > span::before { content: ""; display: inline-block; width: 1em; height: .18em; margin-right: .4em; vertical-align: .28em; background: var(--series); }
+.suada-plot { position: relative; height: 13em; margin: .5em calc(var(--suada-right) + .8em) 1.6em calc(var(--suada-left) + .5em); font-size: .8em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+/* The padding keeps the dots at both ends inside the picture that PowerPoint gets. */
+.suada-plot svg { position: absolute; top: -.3em; left: -.3em; box-sizing: content-box; width: 100%; height: 100%; padding: .3em; overflow: visible; }
+.suada-plot path { fill: none; stroke: var(--series); stroke-width: .12em; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.suada-plot .suada-dots { stroke-width: .38em; }
+.suada-plot .suada-grid { stroke: color-mix(in srgb, currentColor 18%, transparent); stroke-width: .04em; }
+.suada-plot > span { position: absolute; white-space: nowrap; }
+.suada-y { right: calc(100% + .5em); transform: translateY(50%); }
+.suada-x { top: calc(100% + .4em); transform: translateX(-50%); }
+.suada-plot > .suada-end { left: calc(100% + .6em); width: var(--suada-right); transform: translateY(50%); white-space: normal; }
 .suada-matrix :is(th, td) { text-align: center; }
 .suada-matrix :is(th, td):first-child { text-align: left; font-weight: 650; }
 .suada-matrix tr[aria-current] {
@@ -349,7 +367,7 @@
   border-radius: .18em;
 }
 
-.suada-anatomy thead, .suada-sequence thead, .suada-sequence td:not(:last-child) {
+.suada-line > table, .suada-anatomy thead, .suada-sequence thead, .suada-sequence td:not(:last-child) {
   position: absolute;
   width: 1px;
   height: 1px;

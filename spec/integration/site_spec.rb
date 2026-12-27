@@ -208,7 +208,7 @@ RSpec.describe "the documentation site" do
               const scale = Math.max(...widths) / Math.max(...values);
               if (!(scale > 0) || widths.some((width, i) => Math.abs(width - values[i] * scale) > 1)) failures.push("incorrect bar scale");
             }
-            for (const el of slide.querySelectorAll("*")) {
+            for (const el of slide.querySelectorAll("*:not(.suada-line > table, .suada-line > table *)")) {
               const r = el.getBoundingClientRect();
               if (r.width && r.height && Math.max(box.left-r.left, box.top-r.top, r.right-box.right, r.bottom-box.bottom) > 1) {
                 failures.push("step " + step + " clips " + el.tagName);

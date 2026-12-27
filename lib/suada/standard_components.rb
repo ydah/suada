@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
+require_relative "line_chart"
+
 module Suada
   module StandardComponents
     NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall
-               layers checklist code-result quote bars matrix branch shortcuts anatomy sequence waterfall breakdown agenda].freeze
+               layers checklist code-result quote bars line matrix branch shortcuts anatomy sequence waterfall breakdown agenda].freeze
     SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy sequence waterfall].freeze
 
     def self.render(part, frame, path, rendered)
@@ -37,7 +39,7 @@ module Suada
         invalid.call("write one code block followed by a short caption") unless kinds == %i[code paragraph]
       when "code-result"
         invalid.call("write two code blocks for the source and its output") unless kinds == %i[code code]
-      when "bars", "matrix", "shortcuts", "anatomy", "sequence", "waterfall", "breakdown"
+      when "bars", "line", "matrix", "shortcuts", "anatomy", "sequence", "waterfall", "breakdown"
         invalid.call("write one Markdown table") unless kinds == [:table]
         body = render_table(part.name, active, body, &invalid)
       when "quote"
@@ -101,6 +103,8 @@ module Suada
       rows = table.css("tbody tr").to_a
       columns = table.css("thead th").count
       yield "include at least two columns and one data row" if columns < 2 || rows.empty?
+      return LineChart.render(table) { |help| yield help } + table.to_html if name == "line"
+
       unless name == "matrix"
         expected = %w[sequence waterfall].include?(name) ? 3 : 2
         yield "use #{expected} columns" unless columns == expected
