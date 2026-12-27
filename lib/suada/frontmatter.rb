@@ -23,7 +23,7 @@ module Suada
     }.freeze
     VALUES = {
       aspect_ratio: "use one of: #{CANVASES.keys.join(', ')}, or set canvas such as canvas: 1600x1000", canvas: "write WIDTHxHEIGHT in pixels, such as 1280x720",
-      dispatch: "use strict or ranked", breaks: "use true or false", page_numbers: "use true or false", footer: "write some text", logo: "write the path of an image, such as images/logo.svg", date: "write a date such as 2026-12-05", lang: "use a language tag such as ja or en-GB",
+      dispatch: "use strict or ranked", breaks: "use true or false", page_numbers: "use true, false or total", footer: "write some text", logo: "write the path of an image, such as images/logo.svg", date: "write a date such as 2026-12-05", lang: "use a language tag such as ja or en-GB",
       syntax_version: "use 1", title: "write some text", author: "write a name", description: "write a sentence about the deck"
     }.freeze
     TEXT = %w[title author description footer].freeze
@@ -149,6 +149,7 @@ module Suada
         fail_at(source, line, "invalid notes mode '#{raw}'", "choose legacy or step")
       when :breaks, :page_numbers
         return raw == "true" if %w[false true].include?(raw)
+        return raw if name == :page_numbers && raw == "total"
       when :title, :author, :description, :footer
         text = raw.split.join(" ")
         return text unless text.empty?

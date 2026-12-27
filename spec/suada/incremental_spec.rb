@@ -52,6 +52,12 @@ RSpec.describe "incremental compilation" do
     expect(result.slides.first.html).to include("<br>")
   end
 
+  it "updates the page total on every slide when one is added" do
+    text = "---\npage_numbers: total\n---\n# One\n\n---\n\n# Two\n"
+    numbers = [text, "#{text}\n---\n\n# Three\n"].map { |deck| compile(deck).slides.map { |slide| slide.html[%r{\d / \d}] } }
+    expect(numbers).to eq([["1 / 2", "2 / 2"], ["1 / 3", "2 / 3", "3 / 3"]])
+  end
+
   it "moves the lines inside footnotes" do
     text = "# One\n\n---\n\n# Two\n\nx[^1]\n\n[^1]: see ![](missing.png)\n"
     session = Suada::Pipeline::Session.new(@path)

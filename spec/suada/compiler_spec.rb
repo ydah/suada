@@ -422,6 +422,7 @@ RSpec.describe Suada::Pipeline do
     end
     expect(footers.call("footer: A & <b>\npage_numbers: true")).to eq([[], [["A & <b>", "2"], ["A & <b>", "2"]]])
     expect(footers.call("page_numbers: true")).to eq([[], [["", "2"], ["", "2"]]])
+    expect(footers.call("page_numbers: total")).to eq([[], [["", "2 / 2"], ["", "2 / 2"]]])
     expect(footers.call("footer: Draft")).to eq([[], [["Draft"], ["Draft"]]])
     expect(footers.call("page_numbers: false")).to eq([[], []])
     expect(compile("---\nfooter: Draft\n---\n# One\n").css).to include(".suada-footer")

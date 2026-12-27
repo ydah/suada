@@ -17,7 +17,7 @@ module Suada
     module_function
 
     def deck_bindings(checked)
-      return unless checked.slides.any?(&:binds_values?)
+      return unless checked.settings[:page_numbers] == "total" || checked.slides.any?(&:binds_values?)
 
       first = checked.slides.first
       items = first&.assigned&.fetch("title", []).to_a
@@ -35,7 +35,7 @@ module Suada
           step.number == 1 ? source.settings.fetch(:transition, settings.fetch(:transition, "cut")) : "morph"
         end
         root = slide_html(frame, index, path, images, preview:)
-        add_footer(root, index, settings, images, frame) unless source.settings[:footer] == false
+        add_footer(root, index, settings, images, frame, bindings) unless source.settings[:footer] == false
         root["data-step"] = step.number.to_s
         root["data-steps"] = frames.size.to_s
         root["data-transition"] = transition
@@ -69,8 +69,8 @@ module Suada
                 title.to_s, steps.fetch(0).layout, steps.freeze)
     end
 
-    def add_footer(root, index, settings, images, frame)
-      page = %(<span class="suada-page-number">#{index + 1}</span>) if settings[:page_numbers]
+    def add_footer(root, index, settings, images, frame, bindings)
+      page = %(<span class="suada-page-number">#{index + 1}#{" / #{bindings&.total}" if settings[:page_numbers] == "total"}</span>) if settings[:page_numbers]
       logo = %(<img class="suada-logo" alt="" src="#{images.resolve(settings[:logo], settings.dig(:lines, :logo), frame)}">) if settings[:logo]
       return unless page || logo || settings[:footer]
 

@@ -238,7 +238,7 @@ RSpec.describe "suada lsp" do
     expect(labels.call(6, "![x](img/")).to eq(["img/a%20b.png"])
     expect(labels.call(6, "![x](../")).to eq([])
     expect(labels.call(6, '<!-- {"dim":true,"background":"')).to eq(["img/", "pic.png"])
-    expect([labels.call(1, "logo: "), labels.call(1, "logo: img/"), labels.call(1, "page_numbers: "), labels.call(6, "logo: ")]).to eq([["img/", "pic.png"], ["img/a%20b.png"], %w[true false], []])
+    expect([labels.call(1, "logo: "), labels.call(1, "logo: img/"), labels.call(1, "page_numbers: "), labels.call(6, "logo: ")]).to eq([["img/", "pic.png"], ["img/a%20b.png"], %w[true false total], []])
     expect(labels.call(6, "```text {src=no")).to include("notes.txt", "pic.png")
     expect(labels.call(1, "tr")).to include("transition", "theme")
     expect(labels.call(1, "transition: ")).to eq(%w[cut fade morph])

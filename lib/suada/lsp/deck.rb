@@ -4,7 +4,7 @@ module Suada
   class LSP
     class Deck < Document
       SETTINGS = { "theme" => AssetResolver::OFFICIAL, "aspect_ratio" => Frontmatter::CANVASES.keys, "transition" => Attributes::TRANSITIONS,
-                   "dispatch" => %w[strict ranked], "notes" => %w[legacy step], "breaks" => %w[true false], "page_numbers" => %w[true false] }.freeze
+                   "dispatch" => %w[strict ranked], "notes" => %w[legacy step], "breaks" => %w[true false], "page_numbers" => %w[true false total] }.freeze
       attr_reader :errors
 
       def initialize(uri, text, version)

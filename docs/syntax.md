@@ -17,7 +17,7 @@ Frontmatter starts and ends with a line containing `---`. The opening delimiter 
 | `description` | A summary for search engines, link previews and PowerPoint properties. | Link previews use the text of the first slide. |
 | `footer` | Text at the bottom left of every slide. Style it with `.suada-footer`. | Empty. |
 | `logo` | The path of an image to show at the bottom left of every slide, before the footer text. To change its size, set `height` on `.suada-logo`. | Empty. |
-| `page_numbers` | `true` shows the page number at the bottom right of every slide. Style it with `.suada-page-number`. | `false`. |
+| `page_numbers` | `true` shows the page number at the bottom right of every slide. `total` adds the number of slides, as in `3 / 20`. Style it with `.suada-page-number`. | `false`. |
 | `layouts` | An HTML file or a directory of HTML files, inside the deck or selected theme. | The `layouts/` directory next to the deck, or the built-in layout when the directory is absent. |
 | `css` | A CSS file or a directory of CSS files, inside the deck or selected theme. | The `css/` directory next to the deck, or the built-in stylesheet when the directory is absent. To add rules to the built-in look, also set `theme: light`. |
 | `theme` | A bundled theme (`light`, `dark`, `talk`) or the suffix of an installed `suada-theme-NAME` gem. | The built-in layout and CSS when the deck supplies none. |
