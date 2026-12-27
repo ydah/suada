@@ -114,6 +114,8 @@ RSpec.describe Suada::Migration::Marp do
       expect(File.read(target)).not_to include("marp")
       expect { expect(Suada::CLI.start(["migrate", source, "--from", "marp", "-o", target])).to eq(2) }.to output(/already exists/).to_stderr
       expect { expect(Suada::CLI.start(["migrate", source, "--from", "marp", "-o", File.join(Dir.tmpdir, "other.md")])).to eq(2) }.to output(/folder of the original/).to_stderr
+      long = File.join(dir, "#{'x' * 300}.md")
+      expect { expect(Suada::CLI.start(["migrate", source, "--from", "marp", "-o", long])).to eq(1) }.to output(/check that you can write/).to_stderr
     end
   end
 end

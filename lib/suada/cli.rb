@@ -51,6 +51,8 @@ module Suada
       separator = args.index("--")
       delegated = [] #: Array[String]
       delegated = args.slice!(separator..).to_a.drop(1) if separator
+      # Ruby takes ~name for a home directory. The shell has already replaced those, so this is a file.
+      args = args.map { |arg| arg.match?(%r{\A~[^/]}) ? "./#{arg}" : arg }
       no_color = args.delete("--no-color")
       color = $stderr.tty? && !ENV.key?("NO_COLOR") && !no_color
       cmd = args.shift

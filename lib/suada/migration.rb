@@ -21,6 +21,8 @@ module Suada
         replace(source, text)
       end
       text
+    rescue SystemCallError => e
+      raise BuildError.new(kind: :asset, message: Hint.system(e), file: out || path, help: "check that you can write to this folder")
     end
 
     def self.update(source, notes)

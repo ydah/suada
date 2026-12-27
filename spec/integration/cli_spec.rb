@@ -17,6 +17,17 @@ RSpec.describe "suada CLI" do
     Open3.capture3(RbConfig.ruby, File.expand_path("../../exe/suada", __dir__), *args, chdir: @dir)
   end
 
+  it "takes an argument that starts with a tilde as a file" do
+    Dir.mktmpdir do |dir|
+      Dir.chdir(dir) do
+        File.write("~talk.md", "# A\n")
+        expect { expect(Suada::CLI.start(["build", "~talk.md", "-o", "~out"])).to eq(0) }.to output(/built 1 slide/).to_stdout
+        expect(File).to exist("./~out/index.html")
+        expect { expect(Suada::CLI.start(["check", "~tlak.md"])).to eq(1) }.to output(/did you mean '~talk.md'/).to_stderr
+      end
+    end
+  end
+
   it "creates a deck and builds a deterministic, notes-free distribution" do
     output, _, status = cli("new", "demo", "--theme", "dark")
     expect([output, status.exitstatus]).to eq(["created demo/\nnext: suada preview demo\n", 0])
