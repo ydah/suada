@@ -130,12 +130,25 @@ module Suada
         bullet << (char ? %(<a:buFont typeface="Arial"/><a:buChar char="#{char}"/>) : %(<a:buAutoNum type="#{marker["scheme"]}" startAt="#{marker["start"]}"/>))
         list = %( marL="#{margin}" indent="-#{margin}")
       end
+      hanging = ((box["hanging"] || 0) * 9525).round
+      list = %( marL="#{hanging}" indent="-#{hanging}") if hanging.positive?
       wrap = ' wrap="none"' unless box.fetch("wrap")
+      # PowerPoint indents the rest of a paragraph, so a wrapped line of code needs one of its own.
+      paragraphs = (hanging.positive? ? lines(box.fetch("runs")) : [box.fetch("runs")]).map do |runs|
+        "<a:p><a:pPr#{list}>#{spacing(box)}#{bullet}</a:pPr>#{text(runs, &link)}</a:p>"
+      end
       <<~XML
         <p:sp><p:nvSpPr><p:cNvPr id="#{id}" name="#{CGI.escapeHTML(box.fetch("name"))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
         <p:spPr>#{frame(box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height"))}<a:noFill/></p:spPr>
-        <p:txBody><a:bodyPr#{wrap} lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/><a:p><a:pPr#{list}>#{spacing(box)}#{bullet}</a:pPr>#{text(box.fetch("runs"), &link)}</a:p></p:txBody></p:sp>
+        <p:txBody><a:bodyPr#{wrap} lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/>#{paragraphs.join}</p:txBody></p:sp>
       XML
+    end
+
+    def self.lines(runs)
+      pieces = runs.flat_map { |run| run.fetch("text").lines.map { |line| run.merge("text" => line) } } #: Array[run]
+      pieces.slice_after { |run| run.fetch("text").end_with?("\n") }.map do |line|
+        line.map { |run| run.merge("text" => run.fetch("text").chomp) } #: Array[run]
+      end
     end
 
     def self.spacing(box)
@@ -157,6 +170,6 @@ module Suada
         run.fetch("text").split("\n", -1).map { |line| line.empty? ? "" : "<a:r>#{rpr}<a:t>#{CGI.escapeHTML(line)}</a:t></a:r>" }.join("<a:br/>")
       end.join
     end
-    private_class_method :shape, :frame, :fill, :capture, :picture, :table, :cell, :text, :spacing
+    private_class_method :shape, :frame, :fill, :capture, :picture, :table, :cell, :text, :lines, :spacing
   end
 end

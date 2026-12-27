@@ -54,7 +54,7 @@ module Suada
                  "bold" => bool, "italic" => bool, "underline" => bool, "strike" => bool, "highlight" => String?, "href" => String? }
     type pixels = Integer | Float
     type marker = { "color" => String, "indent" => pixels, "char" => String?, "scheme" => String?, "start" => Integer? }
-    type box = { "name" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "runs" => Array[run], "wrap" => bool, "leading" => pixels?, "marker" => marker? }
+    type box = { "name" => String, "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "runs" => Array[run], "wrap" => bool, "leading" => pixels?, "marker" => marker?, "hanging" => pixels? }
     type fill = { "x" => pixels, "y" => pixels, "width" => pixels, "height" => pixels, "color" => String }
     type area = { "pageX" => pixels, "pageY" => pixels, "width" => pixels, "height" => pixels }
     type drawing = { "page" => area, "background" => String, "fills" => Array[fill], "tables" => Array[table], "shapes" => Array[box], "pictures" => Array[image] }
@@ -76,6 +76,7 @@ module Suada
     def self.table: (table, Integer) { (String) -> String } -> String
     def self.cell: (cell) { (String) -> String } -> String
     def self.spacing: (box | cell) -> String?
+    def self.lines: (Array[run]) -> Array[Array[run]]
     def self.text: (Array[run]) { (String) -> String } -> String
     def self.picture: (image, Integer, String) { (String) -> String } -> String
     def self.fill: (fill, Integer) -> String

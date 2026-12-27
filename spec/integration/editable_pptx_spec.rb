@@ -83,7 +83,7 @@ RSpec.describe "editable PowerPoint export" do
     Dir.mktmpdir do |dir|
       deck = File.join(dir, "deck.md")
       target = File.join(dir, "edit.pptx")
-      File.write(deck, "# A\n\n```ruby {lines}\ncall(#{(1..30).map { |i| "arg#{i}" }.join(", ")})\nshort\n```\n")
+      File.write(deck, "# A\n\n```ruby {lines}\ncall(#{(1..30).map { |i| "arg#{i}" }.join(", ")})\n\nshort\n```\n")
       expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
       slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
       code, number = [/\Acall/, /\A1\z/].map { |text| slide.xpath("//p:sp").find { |shape| shape.xpath(".//a:t").map(&:text).join.match?(text) } }
@@ -91,6 +91,9 @@ RSpec.describe "editable PowerPoint export" do
       left, width = code.at_xpath(".//a:off")["x"].to_i, code.at_xpath(".//a:ext[@cx]")["cx"].to_i
       expect(left).to be > number.at_xpath(".//a:off")["x"].to_i
       expect((left + width) / 9525).to be_between(1100, 1280)
+      expect(code.xpath(".//a:p").map { |line| line.xpath(".//a:t").text[0, 5] }).to eq(["call(", "", "short"])
+      margins = code.xpath(".//a:pPr").map { |line| [line["marL"].to_i, line["indent"].to_i] }.uniq
+      expect(margins).to contain_exactly([be_between(300_000, 900_000), -margins.dig(0, 0)])
     end
   end
 
