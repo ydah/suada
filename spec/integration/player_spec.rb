@@ -215,9 +215,9 @@ RSpec.describe "reading a built deck in the browser" do
     expect(@page.evaluate("document.querySelector('h1').getBoundingClientRect().left === document.querySelector('h2').getBoundingClientRect().left")).to be(true)
   end
 
-  it "keeps marks, inline code, tasks and line numbers in the reading page" do
+  it "keeps marks, inline code, tasks, line numbers and the colors of code in the reading page" do
     path = File.join(@dir, "marks.md")
-    File.write(path, "# A\n\n[word]{mark=a} `code`\n\n- [x] Done\n- Plain\n\n```ruby {lines}\na = 1\n```\n")
+    File.write(path, "# A\n\n[word]{mark=a} `code`\n\n- [x] Done\n- Plain\n\n```ruby {lines}\na = 1\n```\n\n```ruby {glyphs mark-a=2}\nb = 2 + 3\n```\n")
     file = File.join(@dir, "read.html")
     File.write(file, Suada::Emitter::Static.reader(Suada.compile(path)))
     @page.go_to("file://#{file}")
@@ -225,6 +225,11 @@ RSpec.describe "reading a built deck in the browser" do
     expect(@page.evaluate("getComputedStyle(document.querySelector('.suada-code-line'), '::before').content")).to include("1")
     expect(@page.evaluate("getComputedStyle(document.querySelector('p > code')).backgroundColor")).not_to eq("rgba(0, 0, 0, 0)")
     expect(@page.evaluate("[...document.querySelectorAll('li')].map(item => getComputedStyle(item).listStyleType)")).to eq(%w[none disc])
+    colors = [%w[screen light], %w[screen dark], %w[print dark]].map do |media, scheme|
+      @page.command("Emulation.setEmulatedMedia", media:, features: [{ name: "prefers-color-scheme", value: scheme }])
+      @page.evaluate("['.highlight .mi', '.highlight [data-mark]'].map(name => getComputedStyle(document.querySelector(name)).color)")
+    end
+    expect(colors).to eq([["rgb(107, 81, 19)", "rgb(32, 36, 31)"], ["rgb(233, 201, 137)", "rgb(32, 36, 31)"], ["rgb(107, 81, 19)", "rgb(32, 36, 31)"]])
   end
 
   it "offers the overview in a single-file deck" do
