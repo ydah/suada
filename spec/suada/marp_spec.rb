@@ -77,6 +77,13 @@ RSpec.describe Suada::Migration::Marp do
     expect(["brightness:1.2", "brightness:120%", "brightness", "blur:5px"].map(&settings)).to all(eq('{"background":"a.png"}'))
   end
 
+  it "keeps background colors until another one replaces them" do
+    deck = %(---\nmarp: true\nbackgroundColor: "#1e2761"\n---\n# A\n\n---\n\n<!-- _backgroundColor: '#fff' -->\n# B\n\n---\n\n# C\n\n---\n\n<!-- backgroundColor: navy -->\n# D\n\n---\n\n# E\n)
+    text = described_class.convert(deck)
+    expect(text.scan(/"background":"([^"]*)"/).flatten).to eq(%w[#1e2761 #fff #1e2761])
+    expect(text.scan("backgroundColor")).to eq(["backgroundColor"])
+  end
+
   it "keeps text below the code or the image that it follows" do
     code = "```ruby\n1\n```\n"
     below = "::: {slot=below}\nAfter\n:::\n"

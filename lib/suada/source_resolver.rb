@@ -78,7 +78,7 @@ module Suada
         raise error.with_slide(slide.number, slide.key, step.number)
       end
       settings = slide.settings
-      if folder != @root && (background = settings[:background])
+      if folder != @root && (background = settings[:background]) && !Parser::PageSettings::COLOR.match?(background)
         settings = settings.merge(background: rebase(folder, background))
       end
       return slide if steps == slide.steps && settings == slide.settings

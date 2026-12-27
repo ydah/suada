@@ -96,7 +96,11 @@ module Suada
       section["data-slide-index"] = index.to_s
       section["data-layout"] = slide.layout.name
       section["data-variant"] = slide.source.settings[:variant] if slide.source.settings[:variant]
-      if (background = slide.source.settings[:background])
+      background = slide.source.settings[:background]
+      if background && Parser::PageSettings::COLOR.match?(background)
+        section["style"] = [section["style"], "--suada-background:#{background};background:#{background}"].compact.join(";")
+        section["data-backdrop"] = dark?(background) ? "dark" : "light"
+      elsif background
         url = images.resolve(background, slide.source.settings.fetch(:line), slide)
         background_style = %(background-image:url("#{url}");background-size:cover;background-position:center)
         section["style"] = [section["style"], background_style].compact.join(";")
@@ -143,6 +147,17 @@ module Suada
     # 1em of the real width for fonts as wide as Verdana, and the gap between the sides is 1.5em. One of three columns has
     # 7.7em. Chinese and Japanese
     # can wrap after any character, but a column narrower than four is hard to read.
+    # Below this luminance, white text has a higher contrast ratio than #20241f.
+    def dark?(color)
+      digits = color.delete_prefix("#")
+      digits = digits.gsub(/./) { |digit| digit * 2 } if digits.size == 3
+      red, green, blue = [0, 2, 4].map do |index|
+        value = digits[index, 2].to_s.hex / 255.0
+        value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055)**2.4
+      end
+      (0.2126 * red.to_f) + (0.7152 * green.to_f) + (0.0722 * blue.to_f) < 0.2146
+    end
+
     def size_columns(section, slide, path, names, room)
       widths = slide.source.settings[:widths]
       shares = widths ? widths.split(":").map(&:to_i) : names.map { 1 }

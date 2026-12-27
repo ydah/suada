@@ -11,16 +11,17 @@ module Suada
       SIZE = /\A(w|width|h|height):(?:(\d+(?:\.\d+)?)(px|%)?|auto)\z/
       SIDE = /\A(left|right)(?::(\d+)(?:\.\d+)?%|:\S+)?\z/
       COMMENT = /<!--(.*?)-->[ \t]*\n?/m
-      DIRECTIVE = /\A\s*(_?)(class|paginate|backgroundImage)\s*:\s*(.*?)\s*\z/
+      DIRECTIVE = /\A\s*(_?)(class|paginate|backgroundImage|backgroundColor)\s*:\s*(.*?)\s*\z/
 
       def self.convert(text)
         head, body = split_head(text)
         head = head.reject.with_index { |line, index| line.match?(/\A\w+:\s*\z/) && !head[index + 1].to_s.match?(/\A[ \t-]/) }
         # A name that starts with _ belongs to the first slide.
-        first, head = head.partition { |line| line.match?(/\A_(?:class|paginate|backgroundImage):/) }
+        first, head = head.partition { |line| line.match?(/\A_(?:class|paginate|backgroundImage|backgroundColor):/) }
         body = ["<!--\n", *first, "-->\n", *body] unless first.empty?
         state = {} #: Hash[String, String]
         head.reject! { |line| state["class"] = Regexp.last_match(1).to_s if line =~ /\Aclass:\s*["']?(lead|invert)["']?\s*\z/ }
+        head.reject! { |line| state["backgroundColor"] = Regexp.last_match(1).to_s if line =~ /\AbackgroundColor:\s*["']?(#(?:\h{3}|\h{6}))["']?\s*\z/ }
         head.reject! { |line| state["paginate"] = Regexp.last_match(1).to_s if line =~ /\Apaginate:\s*(\w+)\s*\z/ }
         # One setting hides both the footer and the number, so a deck with a footer keeps the number.
         state["footer"] = "true" if head.any? { |line| line.start_with?("footer:") }
@@ -86,7 +87,8 @@ module Suada
         only = backgrounds.first if backgrounds.one?
         text = parts.map { |part, inside| inside ? part : part.gsub(IMAGE) { image(Regexp.last_match || raise, only) }.gsub(/\n{3,}/, "\n\n") }.join.strip.encode("UTF-8")
         titled = Commonmarker.parse(text, options: { extension: Parser::EXTENSIONS }).any? { |node| node.type == :heading }
-        settings[:background] = local["backgroundImage"] if local["backgroundImage"]
+        background = local["backgroundImage"] || local["backgroundColor"] || state["backgroundColor"]
+        settings[:background] = background if background
         settings[:layout] = "center" if local.fetch("class", state["class"]) == "lead"
         if only
           source = only[:src].to_s
@@ -137,6 +139,10 @@ module Suada
             name, value = match[2].to_s, match[3].to_s.delete(%q("'))
             value = value[/\Aurl\((.*)\)\z/, 1] if name == "backgroundImage"
             next false unless value && (name != "class" || value == "lead") && (name != "backgroundImage" || match[1] == "_")
+            if name == "backgroundColor" && !Parser::PageSettings::COLOR.match?(value)
+              state.delete(name) if match[1] == ""
+              next false
+            end
             next false if name == "paginate" && value == "false" && state["footer"]
 
             local[name] = value

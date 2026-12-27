@@ -604,6 +604,20 @@ RSpec.describe Suada::Pipeline do
     expect { compile("<!-- {\"dim\":true} -->\n# Dim\n") }.to raise_error(Suada::BuildError, /dim needs a background image/)
   end
 
+  it "fills a slide with a color and picks a text color that can be read on it" do
+    slide = ->(settings) { compile("<!-- {#{settings}} -->\n# A\n").then { |deck| [Nokogiri::HTML5.fragment(deck.slides.first.html).at_css("section"), deck.css] } }
+    shade = ->(color) { slide.call(%("background":"#{color}")).first["data-backdrop"] }
+    expect(%w[#000 #1e2761 #767676 #7f7f7f #808080 #fdeccf #FFF].map(&shade)).to eq(%w[dark dark dark dark light light light])
+    section, css = slide.call('"background":"#1e2761"')
+    expect(section["style"]).to include("background:#1e2761")
+    expect([css.include?('[data-backdrop="dark"]'), css.include?('[data-backdrop="light"]')]).to eq([true, false])
+    ["#1e276", "#12345678", "#photo.png"].each { |value| expect { shade.call(value) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include("#1e2761") } }
+    expect { slide.call('"background":"#000","dim":true') }.to raise_error(Suada::BuildError, /dim darkens an image/)
+    write("part/one.md", %(<!-- {"background":"#1e2761"} -->\n# Part\n))
+    write("suada.yml", "chapters: [part/one.md]\n")
+    expect(compile("# First\n").slides.last.html).to include("background:#1e2761")
+  end
+
   it "packages sized images, backgrounds and local media with native playback controls" do
     write("diagram.png", "diagram")
     write("sample.mp4", "video")

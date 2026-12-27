@@ -1,0 +1,12 @@
+.suada-slide[data-backdrop="light"] {
+  --suada-foreground: #20241f;
+  --suada-plate: initial;
+  --suada-plate-border: initial;
+  --suada-mark-a: initial;
+  --suada-mark-b: initial;
+  color-scheme: light;
+}
+.suada-slide[data-backdrop="light"] .highlight :is(.k, .kd, .kn) { color: #7f3c73; }
+.suada-slide[data-backdrop="light"] .highlight :is(.s, .s1, .s2) { color: #0f614c; }
+.suada-slide[data-backdrop="light"] .highlight :is(.mi, .mf) { color: #6b5113; }
+.suada-slide[data-backdrop="light"] .highlight :is(.c, .c1) { color: #4c5850; }

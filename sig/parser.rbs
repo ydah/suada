@@ -516,6 +516,7 @@ module Suada
 
     module PageSettings
       KEYS: Array[String]
+      COLOR: Regexp
       HELP: String
       SWITCH: String
       VALUES: Hash[String, String]

@@ -81,7 +81,7 @@ The first command converts these parts:
 | `paginate`, `size` and the built-in themes | `page_numbers`, `aspect_ratio` and `theme: light` or `theme: dark` |
 | A `footer` that is only an image | `logo` |
 | `class: lead` | The `center` layout |
-| `![bg](photo.jpg)` and `_backgroundImage` | The `background` setting |
+| `![bg](photo.jpg)`, `_backgroundImage` and a `backgroundColor` such as `#1e2761` | The `background` setting |
 | `![bg brightness:.5](photo.jpg)`, or any value below 1 | `"dim":true` next to `background` |
 | `![bg left](photo.jpg)` and `![bg right:40%](photo.jpg)` | The `columns` layout, with `widths` for a size in percent |
 | `![w:300 Chart](chart.png)` | `![Chart](chart.png){width=300px}` |
