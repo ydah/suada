@@ -133,7 +133,7 @@ RSpec.describe "standard components" do
     expect([chart.at_css(".suada-line-names"), chart.at_css(".suada-plot")["aria-hidden"], chart.css("table td").size]).to eq([nil, "true", 9])
     expect(line.call(["Jan", 1, 9], ["Feb", 5, 5.1]).css(".suada-line-names span").map(&:text)).to eq(%w[A B])
     days = line.call(*(1..40).map { |n| ["Day #{n}", n, n] })
-    expect([36, 24, 14].map { |em| days.css(".suada-x[data-at~='#{em}']").size }).to eq([8, 6, 4])
+    expect([36, 24, 14, 7].map { |em| days.css(".suada-x[data-at~='#{em}']").size }).to eq([8, 6, 4, 2])
     { ["Jan", 1, 2] => "two data rows", ["Jan", "1,5", 2] => "decimal values", ["Jan", "", 2] => "each cell" }.each do |row, help|
       rows = help.start_with?("two") ? [row] : [row, ["Feb", 1, 2]]
       expect { line.call(*rows) }.to raise_error(Suada::BuildError, /line/) { |error| expect(error.help).to include(help) }

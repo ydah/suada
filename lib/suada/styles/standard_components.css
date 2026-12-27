@@ -308,7 +308,8 @@
 .suada-x { top: calc(100% + .4em); transform: translateX(-50%); }
 @container (width >= 36em) { .suada-x:not([data-at~="36"]) { display: none; } }
 @container (24em <= width < 36em) { .suada-x:not([data-at~="24"]) { display: none; } }
-@container (width < 24em) { .suada-x:not([data-at~="14"]) { display: none; } }
+@container (14em <= width < 24em) { .suada-x:not([data-at~="14"]) { display: none; } }
+@container (width < 14em) { .suada-x:not([data-at~="7"]) { display: none; } }
 .suada-plot > .suada-end { left: calc(100% + .6em); width: max-content; max-width: 9.5em; transform: translateY(50%); white-space: normal; overflow-wrap: anywhere; }
 .suada-matrix :is(th, td) { text-align: center; }
 .suada-matrix :is(th, td):first-child { text-align: left; font-weight: 650; }

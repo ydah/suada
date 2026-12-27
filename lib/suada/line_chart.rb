@@ -5,7 +5,7 @@ module Suada
   module LineChart
     SERIES = 4
     # The chart chooses the labels to show for each of these widths in em. The style sheet picks one of them.
-    WIDTHS = [36, 24, 14].freeze
+    WIDTHS = [36, 24, 14, 7].freeze
     # The height of a name next to the plot, in percent.
     NAME = 14
 
