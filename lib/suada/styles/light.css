@@ -6,6 +6,8 @@
   --suada-mark-b: initial;
   color-scheme: light;
 }
+:where(.suada-slide[data-backdrop="light"] a) { color: inherit; }
+:where(.suada-slide[data-backdrop="light"] pre:not([data-suada-glyphs])) { background: var(--suada-plate, #ebeef0); border-radius: .25em; box-shadow: 0 0 0 .3em var(--suada-plate, #ebeef0); }
 .suada-slide[data-backdrop="light"] .highlight :is(.k, .kd, .kn) { color: #7f3c73; }
 .suada-slide[data-backdrop="light"] .highlight :is(.s, .s1, .s2) { color: #0f614c; }
 .suada-slide[data-backdrop="light"] .highlight :is(.mi, .mf) { color: #6b5113; }

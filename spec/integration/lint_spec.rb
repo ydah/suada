@@ -140,6 +140,21 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "keeps links and code readable on a slide with a color of medium brightness" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      slides = %w[#b85042 #028090 #00a896 #ff9900].map do |color|
+        %(<!-- {"background":"#{color}"} -->\n# Title\n\n[Link](https://example.org) and `code`\n\n```ruby {lines}\n# Note\ndef a = "text" * 2\n```\n)
+      end
+      %w[light dark].each do |theme|
+        File.write(path, "---\ntheme: #{theme}\n---\n#{slides.join("\n---\n\n")}")
+        expect(described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path).map(&:message)).to eq([])
+      end
+    end
+  end
+
   it "keeps highlighted component text readable and does not misjudge text on filled shapes" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

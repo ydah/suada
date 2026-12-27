@@ -14,3 +14,4 @@
 .suada-slide:is([data-dim-background], [data-backdrop="dark"]) .highlight :is(.s, .s1, .s2) { color: #8ddbc4; }
 .suada-slide:is([data-dim-background], [data-backdrop="dark"]) .highlight :is(.mi, .mf) { color: #e9c989; }
 .suada-slide:is([data-dim-background], [data-backdrop="dark"]) .highlight :is(.c, .c1) { color: #b1bdb5; }
+:where(.suada-slide[data-backdrop="dark"] pre:not([data-suada-glyphs])) { background: var(--suada-plate, #ebeef0); border-radius: .25em; box-shadow: 0 0 0 .3em var(--suada-plate, #ebeef0); }
