@@ -144,11 +144,6 @@ module Suada
       section
     end
 
-    # Text in the columns layout breaks anywhere to fit, which lets a long table cell squeeze its neighbors to a few
-    # letters. A table keeps its words whole if they fit the 12.3em of a side in the talk theme. The estimate is within
-    # 1em of the real width for fonts as wide as Verdana, and the gap between the sides is 1.5em. One of three columns has
-    # 7.7em. Chinese and Japanese
-    # can wrap after any character, but a column narrower than four is hard to read.
     def add_style(section, css)
       section["style"] = [section["style"], css].compact.join(";")
     end
@@ -174,15 +169,20 @@ module Suada
       names.each_with_index { |name, index| keep_words(section, name, room * shares.fetch(index) / shares.sum) }
     end
 
+    # Text in the columns layout breaks anywhere to fit, which lets a long table cell squeeze its neighbors to a few
+    # letters. A table keeps its words whole if they fit the 12.3em of a side in the talk theme. The estimate is within
+    # 1em of the real width for fonts as wide as Verdana, and the gap between the sides is 1.5em. One of three columns has
+    # 7.7em. Chinese and Japanese can wrap after any character, but a column narrower than four is hard to read.
     def keep_words(section, name, limit)
-      section.css(".slot-#{name} > table").each do |table|
+      section.css(".slot-#{name} > table, .slot-#{name} > .suada-matrix > table, .slot-#{name} > .suada-breakdown > table").each do |table|
         columns = table.css("tr").map { |row| row.element_children.map(&:text) }.transpose
         widths = columns.map do |cells|
           words = cells.flat_map { |cell| cell.gsub(Parser::InlineSpans::WIDE, " ").split }
           wide = cells.map { |cell| cell.scan(Parser::InlineSpans::WIDE).size.clamp(0, 4) }
           1.2 + [*wide, *words.map { |word| (word.size * 0.55) + (word.count("A-Zmw@%") * 0.2) }, 0].max
         end
-        table.add_class("suada-whole-words") if widths.sum <= limit
+        swatch = table.parent["data-component"] == "breakdown" ? 1.1 : 0
+        table.add_class("suada-whole-words") if widths.sum + swatch <= limit
       end
     end
 

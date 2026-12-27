@@ -230,6 +230,16 @@ RSpec.describe Suada::Pipeline do
     expect(whole.call(%w[Key Action], %w[Home First], layout: "default")).to be(false)
   end
 
+  it "keeps words whole in the tables of components in a side column" do
+    slide = lambda do |name, *rows|
+      lines = [rows.first, rows.first.map { "---" }, *rows.drop(1)].map { |row| "| #{row.join(" | ")} |\n" }.join
+      Nokogiri::HTML5.fragment(compile(%(<!-- {"layout":"columns"} -->\n# A\n\n::: {slot=left}\n::: {use=#{name}}\n#{lines}:::\n:::\n)).slides.first.html).at_css("table")
+    end
+    expect(slide.call("breakdown", %w[Drink Share], ["Latte with a lot of extra milk", 70])["class"]).to eq("suada-whole-words")
+    expect(slide.call("matrix", %w[Drink Milk Price], ["Green tea from the hills", "No", 3])["class"]).to eq("suada-whole-words")
+    expect(slide.call("breakdown", %w[Address Share], ["https://example.com/a/long/address", 70])["class"]).to be_nil
+  end
+
   it "centers slides that name the center layout" do
     deck = compile(%(<!-- {"layout":"center"} -->\n# Cover\n\nName\n\n---\n\n<!-- {"layout":"center"} -->\n> Quote\n\n---\n\n# Plain\n))
     expect(deck.slides.map(&:layout)).to eq(%w[center center default])

@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "tmpdir"
+require "zip"
+require "suada/cli"
 require "suada/lint"
 
 RSpec.describe Suada::Lint do
@@ -152,7 +154,6 @@ RSpec.describe Suada::Lint do
 
   it "finds no overflow in a line chart with long labels at both ends and shows fewer labels in a column" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
-    require "suada/browser_output"
 
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
