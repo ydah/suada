@@ -239,6 +239,17 @@ RSpec.describe Suada::Pipeline do
     expect(compile("# Plain\n").css).not_to include(".suada-center")
   end
 
+  it "keeps three columns on every step of a slide that fills the middle slot" do
+    sides = %w[left middle right].map { |name| "::: {slot=#{name}}\n#{name}\n:::\n" }
+    three, two = [sides, [sides[0], sides[2]]].map do |parts|
+      compile(%(<!-- {"layout":"columns"} -->\n# T\n\n#{parts.join("\n+++ {carry}\n\n")})).slides.first.steps.map { |step| Nokogiri::HTML5.fragment(step.html).at_css("section") }
+    end
+    expect(three.map { |root| [root.classes.include?("suada-thirds"), root.css("div > div").map { |side| side.text.strip }] })
+      .to eq([[true, %w[left]], [true, %w[left middle]], [true, %w[left middle right]]])
+    expect(two.map { |root| root.classes.include?("suada-thirds") }).to eq([false, false])
+    expect { compile("# T\n\n#{sides[1]}") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include('"layout":"columns"') }
+  end
+
   it "puts content side by side on slides that name the columns layout" do
     right = "::: {slot=right}\n```\n1\n```\n:::\n"
     deck = compile(%(<!-- {"layout":"columns"} -->\n# Two\n\n::: {slot=left}\nText\n:::\n\n#{right}\n---\n\n# Plain\n))

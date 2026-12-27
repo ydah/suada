@@ -289,6 +289,8 @@ To put content side by side, name the `columns` layout and fill its `left` and `
 :::
 ```
 
+For three columns, also fill the `middle` slot. Text keeps its size, so use short lines.
+
 Use `::: {slot=name}` and a closing `:::` to assign blocks to a slot. An empty slot group clears carried content if the slot accepts zero items. Groups stay within one step. Only a component can open inside a slot group or another component.
 
 Separate accepted types with spaces, as in `accepts="table quote"`. The step layout takes precedence over the slide layout. When neither is specified, `strict` requires a single match. `ranked` prefers higher `data-priority` on the layout root, fewer empty slots, then fewer declared slots. On a tie, set a priority or choose a layout explicitly. View the choices for a step with `suada layouts DECK --explain KEY/STEP`. Compare dispatch decisions before and after changing a layout with `suada layouts DECK --snapshot` and `suada layouts DECK --diff`.

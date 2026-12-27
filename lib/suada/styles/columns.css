@@ -8,4 +8,7 @@
 :where(.suada-columns > div > div > :is(img, video)) { min-height: 0; align-self: start; object-fit: contain; }
 :where(.suada-columns > div > div > a) { display: flex; align-items: start; align-self: start; max-width: 100%; min-height: 0; }
 :where(.suada-columns > div > .slot-right) { grid-column: 2; }
+:where(.suada-thirds > div) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:where(.suada-thirds > div > .slot-middle) { grid-column: 2; }
+:where(.suada-thirds > div > .slot-right) { grid-column: 3; }
 :where(.suada-whole-words) { overflow-wrap: normal; }

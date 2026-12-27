@@ -2,6 +2,7 @@
   <h1><slot name="title" accepts="inline" arity="0..1"></slot></h1>
   <div>
     <slot name="left" accepts="blocks code image media" arity="0..*"></slot>
+    <slot name="middle" accepts="blocks code image media" arity="0..*" data-omit-empty></slot>
     <slot name="right" accepts="blocks code image media" arity="0..*"></slot>
   </div>
 <slot name="footnotes" accepts="list" arity="0..1"

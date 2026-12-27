@@ -34,7 +34,7 @@ module Suada
         if part.is_a?(Fragment::SlotGroup)
           unless layout.slots.key?(part.slot)
             help = Hint.near(part.slot, layout.slots.keys, "use one of these slots: #{layout.slots.keys.join(', ')}")
-            help = 'add <!-- {"layout":"columns"} --> to the slide' if %w[left right].include?(part.slot) && layout.slots.keys.none?(/left|right/)
+            help = 'add <!-- {"layout":"columns"} --> to the slide' if %w[left middle right].include?(part.slot) && layout.slots.keys.none?(/left|right/)
             raise BuildError.for_frame(slide, path, :layout, part.line, "unknown slot '#{part.slot}' in layout '#{layout.name}'", help)
           end
           (assigned[part.slot] ||= []).concat(part.children)

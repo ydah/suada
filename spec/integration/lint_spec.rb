@@ -211,6 +211,11 @@ RSpec.describe Suada::Lint do
       MARKDOWN
       reports = described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path)
       expect(reports.map { |report| [report.slide_key, report.message] }).to match([["compare", /\Athe left side covers the right side by \d{3}px\z/]])
+
+      three = { left: "a", middle: "$$\n#{[*'a'..'v'].join('+')}\n$$", right: "b" }.map { |name, body| "::: {slot=#{name}}\n#{body}\n:::\n" }
+      File.write(path, %(---\ntheme: light\n---\n<!-- {"layout":"columns"} -->\n# Three\n\n#{three.join("\n")}))
+      reports = described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path)
+      expect(reports.map(&:message)).to match([/\Athe middle side covers the right side by \d{3}px\z/])
     end
   end
 
