@@ -150,6 +150,28 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "finds no overflow in a line chart with long labels at both ends and shows fewer labels in a column" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    require "suada/browser_output"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      chart = lambda do |labels|
+        "::: {use=line}\n| Q | A | B |\n|---|---|---|\n#{labels.each_with_index.map { |text, i| "| #{text} | #{i} | #{i + 0.1} |\n" }.join}:::\n"
+      end
+      months = chart.call((1..12).map { |month| "#{month}月" })
+      File.write(path, "# Long\n\n#{chart.call(['September in the year 2025', 'October', 'November in the year 2026'])}\n---\n\n# Wide\n\n#{months}\n---\n\n" \
+                       "<!-- {\"layout\":\"columns\"} -->\n# Column\n\n::: {slot=left}\n#{months}:::\n\n::: {slot=right}\nText\n:::\n")
+      expect(described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path).map(&:message)).to eq([])
+      target = File.join(dir, "edit.pptx")
+      expect(Suada::CLI.start(%W[export pptx --editable #{path} -o #{target}])).to eq(0)
+      shown = [2, 3].map do |slide|
+        Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide#{slide}.xml")) }.xpath("//a:t").count { |node| node.text.end_with?("月") }
+      end
+      expect(shown).to eq([12, 4])
+    end
+  end
+
   it "fits long code on a slide with a smaller font_size" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

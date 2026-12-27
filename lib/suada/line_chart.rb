@@ -4,7 +4,8 @@ module Suada
   # Draws the columns of a table as lines. Positions are percentages, so that the chart fits a slide or a column.
   module LineChart
     SERIES = 4
-    LABELS = 28.0
+    # The chart chooses the labels to show for each of these widths in em. The style sheet picks one of them.
+    WIDTHS = [36, 24, 14].freeze
     # The height of a name next to the plot, in percent.
     NAME = 14
 
@@ -62,20 +63,27 @@ module Suada
         dots = labels.size <= 12 ? points : points.last(1)
         %(<path d="M#{points.join('L')}"/><path class="suada-dots" d="#{dots.map { |point| "M#{point}h0" }.join}"/>)
       end
-      every = (labels.size * (labels.map { |text| width(text) }.max.to_f + 1) / LABELS).ceil
-      columns = labels.each_with_index.select { |_, index| (index % every).zero? }.map { |text, index| [text, share(index, last)] } #: labels
+      columns = labels.each_with_index.map { |text, index| [text, share(index, last)] } #: labels
+      room = last * (labels.map { |text| width(text) }.max.to_f + 0.8)
+      marks = columns.each_with_index.map do |(text, x), index|
+        at = WIDTHS.select { |em| (index % (room / em).ceil).zero? }
+        %(<span class="suada-x" data-at="#{at.join(' ')}" style="left: #{x}%">#{CGI.escapeHTML(text)}</span>) if at.any?
+      end
       ends = names.each_with_index.map { |name, index| [name, heights.fetch(index).fetch(-1)] } #: labels
-      style = "--suada-left: #{rows.map { |text, _| width(text) }.max.to_f.round(2)}em; --suada-right: #{names.map { |name| width(name) }.max.to_f.clamp(0, 9).round(2)}em"
+      # Labels are centered on their points, so the first and the last one need room beside the chart.
+      before = [*rows.map { |text, _| width(text) }, [(width(labels.fetch(0)) / 2) - 0.5, 9.0].min].max.to_f
+      after = [*names.map { |name| width(name) }, *columns.map { |text, x| (width(text) / 2) - 0.8 - ((100 - x) * 0.01 * WIDTHS.min.to_f) }].max.to_f.clamp(0.0, 9.0)
+      style = "--suada-left: #{before.round(2)}em; --suada-right: #{after.round(2)}em"
       <<~HTML.delete("\n")
         <div class="suada-plot" aria-hidden="true" style="#{style}">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="suada-grid" d="#{grid}"/>#{lines.map { |line| "<g>#{line}</g>" }.join}</svg>
-        #{spans('suada-y', rows, 'bottom')}#{spans('suada-x', columns, 'left')}#{spans('suada-end', ends, 'bottom')}
+        #{spans('suada-y', rows)}#{marks.join}#{spans('suada-end', ends)}
         </div>
       HTML
     end
 
-    def spans(name, items, side)
-      items.map { |text, position| %(<span class="#{name}" style="#{side}: #{position}%">#{CGI.escapeHTML(text)}</span>) }.join
+    def spans(name, items)
+      items.map { |text, y| %(<span class="#{name}" style="bottom: #{y}%">#{CGI.escapeHTML(text)}</span>) }.join
     end
 
     def share(part, whole) = (part * 100.0 / whole).round(3).to_f

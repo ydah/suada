@@ -296,7 +296,7 @@
 .suada-line :is(g, .suada-line-names > span):nth-of-type(4) { --series: light-dark(#a8790a, #c4941a); }
 .suada-line-names { display: flex; flex-wrap: wrap; gap: .2em 1.2em; margin: 0 0 .7em; font-size: .8em; }
 .suada-line-names > span::before { content: ""; display: inline-block; width: 1em; height: .18em; margin-right: .4em; vertical-align: .28em; background: var(--series); }
-.suada-plot { position: relative; height: 13em; margin: .5em calc(var(--suada-right) + .8em) 1.6em calc(var(--suada-left) + .5em); font-size: .8em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.suada-plot { container-type: inline-size; position: relative; height: 13em; margin: .5em calc(var(--suada-right) + .8em) 2.2em calc(var(--suada-left) + .5em); font-size: .8em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 /* The padding keeps the dots at both ends inside the picture that PowerPoint gets. */
 .suada-plot svg { position: absolute; top: -.3em; left: -.3em; box-sizing: content-box; width: 100%; height: 100%; padding: .3em; overflow: visible; }
 .suada-plot path { fill: none; stroke: var(--series); stroke-width: .12em; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
@@ -305,6 +305,9 @@
 .suada-plot > span { position: absolute; white-space: nowrap; }
 .suada-y { right: calc(100% + .5em); transform: translateY(50%); }
 .suada-x { top: calc(100% + .4em); transform: translateX(-50%); }
+@container (width >= 36em) { .suada-x:not([data-at~="36"]) { display: none; } }
+@container (24em <= width < 36em) { .suada-x:not([data-at~="24"]) { display: none; } }
+@container (width < 24em) { .suada-x:not([data-at~="14"]) { display: none; } }
 .suada-plot > .suada-end { left: calc(100% + .6em); width: var(--suada-right); transform: translateY(50%); white-space: normal; }
 .suada-matrix :is(th, td) { text-align: center; }
 .suada-matrix :is(th, td):first-child { text-align: left; font-weight: 650; }

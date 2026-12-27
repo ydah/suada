@@ -1,7 +1,7 @@
 module Suada
   module LineChart
     SERIES: Integer
-    LABELS: Float
+    WIDTHS: Array[Integer]
     NAME: Integer
     type labels = Array[[String, Float]]
 
@@ -11,7 +11,7 @@ module Suada
     def self?.label: (Float, Array[Float]) -> String
     def self?.legend: (Array[String]) -> String
     def self?.plot: (Array[String], Array[Float], Array[Array[Float]], Array[String]) -> String
-    def self?.spans: (String, labels, String) -> String
+    def self?.spans: (String, labels) -> String
     def self?.share: (Integer | Float, Integer | Float) -> Float
     def self?.width: (String) -> Float
   end
