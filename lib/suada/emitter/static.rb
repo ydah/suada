@@ -36,6 +36,7 @@ module Suada
 
       # The controls and headings that readers of a Japanese deck see.
       JAPANESE = {
+        "Browsers do not show the slides of a page that is opened as a file. Open the page through a web server, or make one file that opens directly with: suada build --single-file talk.html" => "このページをファイルとして直接開くと、ブラウザーはスライドを表示しません。Web サーバーを通して開くか、直接開ける 1 つのファイルを次のコマンドで作ってください: suada build --single-file talk.html",
         "Slide" => "スライド", "Step" => "ステップ", "Slide navigation" => "スライドの操作", "All slides" => "スライド一覧",
         "Fullscreen" => "全画面表示", "Previous slide" => "前のスライド", "Next slide" => "次のスライド", "Close" => "閉じる",
         "Read" => "読む", "Text outline" => "全文", "Search" => "検索", "Handout" => "配布資料", "Speaker notes" => "発表者ノート",
@@ -168,7 +169,7 @@ module Suada
           script = %(<script type="application/json" id="suada-steps">#{JSON.generate(deck.step_names)}</script>) + script
         end
         html = index(deck).sub('<link rel="suada-steps" href="steps.json">', "").gsub(/<link rel="(?:module)?preload"[^>]*>/, "").sub(%(<a href="outline.html">#{name}</a>), outline_button)
-                          .sub(%r{<script type="module">.*?</script>}m) { outline + script }
+                          .sub(%r{<script>.*</script>}m) { outline + script }
         save(path, html)
       rescue SystemCallError => e
         raise BuildError.new(kind: :asset, message: Hint.system(e), file: path, help: "check the input assets and output path")

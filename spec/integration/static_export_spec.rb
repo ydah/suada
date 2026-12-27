@@ -166,6 +166,25 @@ RSpec.describe "static exports" do
     expect(doc.text).not_to include("confidential")
   end
 
+  it "explains why a directory build that is opened as a file shows no slide" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    browser = Chrome.start
+    page = browser.create_page
+    messages = %w[en ja].map do |lang|
+      File.write(File.join(@dir, "#{lang}.md"), "---\nlang: #{lang}\n---\n# Title\n")
+      Suada.build(File.join(@dir, "#{lang}.md"), out: File.join(@dir, lang))
+      page.go_to("file://#{@dir}/#{lang}/index.html")
+      page.at_css("#error:not([hidden])").text
+    end
+    expect(messages).to match([/through a web server.*--single-file/, /Web サーバー.*--single-file/])
+    _, err, status = single_file
+    expect(status.exitstatus).to eq(0), err
+    page.go_to("file://#{@dir}/talk.html")
+    expect(page.at_css("#error:not([hidden])")).to be_nil
+  ensure
+    browser&.quit
+  end
+
   it "opens over file:// and can advance with its source directory removed" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     %w[layouts fonts css].each { |name| Dir.mkdir(File.join(@dir, name)) }

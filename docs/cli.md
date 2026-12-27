@@ -152,7 +152,7 @@ suada rehearse --edition stage --route short --from parse --limit 5m
 
 `suada build [DECK] [-o DIR | --single-file FILE] [--watch] [--reader] [--base-url URL] [--manifest-version 2|3]`
 
-Write a static viewer, slides, assets, manifest and outline to `dist/` by default. Each successful build prints the slide count and destination. Serve directory builds over HTTP.
+Write a static viewer, slides, assets, manifest and outline to `dist/` by default. Each successful build prints the slide count and destination. Serve directory builds over HTTP. To make a file that opens with a double-click, use `--single-file`.
 
 Readers can swipe between steps on a touch screen or use these keys. The viewer loads the next slide and its images in advance. Controls that cover the slide disappear after a short time. Move the pointer, tap the screen or press Tab to show them.
 
