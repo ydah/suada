@@ -302,7 +302,8 @@ module Suada
         return [] if src && (src.start_with?("/") || src.split("/").include?(".."))
 
         header = src ? File.open(File.join(File.dirname(path), src), "r:BOM|UTF-8", &:gets) : lines[index + 1]
-        rows = Suada::DataTable.rows(header.to_s.scrub.chomp, Suada::DataTable::SEPARATORS.fetch(language)) { return [] }
+        text = header.to_s.scrub.chomp
+        rows = Suada::DataTable.rows(text, Suada::DataTable.separator(text, language)) { return [] }
         rows.flat_map(&:last).reject { |name| name.empty? || name.match?(/[,"']/) }
       rescue SystemCallError
         []

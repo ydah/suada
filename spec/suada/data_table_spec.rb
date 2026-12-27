@@ -22,6 +22,14 @@ RSpec.describe "tables from CSV" do
     expect([pasted.css("br").size, pasted.css("td").map(&:text)]).to eq([1, ["Lattelarge", "¥1,450", "Tea", ""]])
   end
 
+  it "reads semicolons and tabs when the header has no commas" do
+    { ";" => ["1,5", "x"], "\t" => ["1,5", "x;y"] }.each do |mark, row|
+      expect(cells("```csv\n\"Cups, net\"#{mark}Note\n#{row.join(mark)}\n```")).to eq([["Cups, net", "Note"], row])
+    end
+    expect(cells("```csv\nA;B,C\n1;2,3\n```")).to eq([["A;B", "C"], ["1;2", "3"]])
+    expect(cells("```csv\nName\na;b\n```")).to eq([["Name"], ["a;b"]])
+  end
+
   it "aligns only columns of numbers and works like a Markdown table in components" do
     expect(table("```csv\nDay,Cups,Note\nMon,\"1,200\",3 left\nTue,-4.5%,2\n```").css("th").map { |cell| cell["align"] }).to eq([nil, "right", nil])
     drawn = ["```csv\nDrink,Cups\nLatte,32\nTea,12\n```", "| Drink | Cups |\n| --- | --: |\n| Latte | 32 |\n| Tea | 12 |"].map do |source|

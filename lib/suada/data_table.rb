@@ -12,7 +12,7 @@ module Suada
 
     # Yields the index of the line at fault, or nil for the fence itself, a message and a hint.
     def html(text, language, columns = nil, &)
-      (_, head), *body = rows(text, SEPARATORS.fetch(language), &)
+      (_, head), *body = rows(text, separator(text, language), &)
       yield 0, "#{language} needs a header and at least one row", "write the column names in the first line" unless head && body.any?
       body.each do |line, cells|
         next if cells.size == head.size
@@ -29,6 +29,15 @@ module Suada
       end
       right = head.each_index.map { |column| cells.all? { |row| NUMBER.match?(row.fetch(column)) } }
       "<table>\n<thead>\n#{row(head, 'th', right)}</thead>\n<tbody>\n#{cells.map { |items| row(items, 'td', right) }.join}</tbody>\n</table>\n"
+    end
+
+    # Spreadsheets write semicolons in CSV where the comma is the decimal sign.
+    def separator(text, language)
+      head = text[/^.*\S.*$/].to_s.gsub(/"[^"]*"/, "")
+      usual = SEPARATORS.fetch(language)
+      return usual if language != "csv" || head.include?(usual)
+
+      [";", "\t"].find { |mark| head.include?(mark) } || usual
     end
 
     def rows(text, separator)

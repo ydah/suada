@@ -247,6 +247,8 @@ RSpec.describe "suada lsp" do
     expect(names.map { |item| item["label"] }).to eq(%w[月 Latte])
     expect(names.last["textEdit"]["range"]).to eq("start" => { "line" => 6, "character" => 33 }, "end" => { "line" => 6, "character" => 35 })
     expect([labels.call(6, "```csv {src=../sales.csv columns="), labels.call(6, "```csv {src=none.csv columns="), labels.call(6, "```csv {src=sales.csv columns=")]).to eq([[], [], %w[月 Latte]])
+    File.write(File.join(@dir, "sales.csv"), "Month;Latte\n1;2\n")
+    expect(labels.call(6, "```csv {src=sales.csv columns=")).to eq(%w[Month Latte])
     expect(labels.call(1, "tr")).to include("transition", "theme")
     expect(labels.call(1, "transition: ")).to eq(%w[cut fade morph])
     Dir.mkdir(File.join(@dir, "components"))

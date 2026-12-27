@@ -65,7 +65,7 @@ The signs indicate insertion (+), deletion (−), movement (↕), or replacement
 
 ## Make a table from CSV
 
-A fence with the language `csv` becomes a table. Use `tsv` for cells pasted from a spreadsheet, which are separated by tabs. The first line is the header. Columns that contain only numbers align to the right.
+A fence with the language `csv` becomes a table. Use `tsv` for cells pasted from a spreadsheet, which are separated by tabs. If the header of a `csv` table has no commas, semicolons or tabs can separate the cells. The first line is the header. Columns that contain only numbers align to the right.
 
 ````markdown
 # Cups per month
