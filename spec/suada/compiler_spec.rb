@@ -30,6 +30,10 @@ RSpec.describe Suada::Pipeline do
     write("layouts/#{name}.html", %(<section class="custom">\n#{html.join("\n")}\n</section>))
   end
 
+  it "reports an image path with a null byte" do
+    expect { compile("# A\n\n![x](a\0.png)\n") }.to raise_error(Suada::BuildError, /local relative image path/) { |error| expect(error.line).to eq(3) }
+  end
+
   it "stops at the first error and reports the slide of a reserved marker like the diagnostics pass" do
     path = write("deck.md", "# One\n\n---\n\n# Two \u{F0003}\n\n---\n\n# Two\n")
     expect { Suada::Pipeline.compile(path) }.to raise_error(Suada::BuildError, /reserved motion marker/) do |error|

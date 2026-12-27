@@ -37,7 +37,7 @@ module Suada
           step.with(line: step.line + delta, callouts:, fragments: step.fragments.map { |fragment| part(fragment, delta) })
         end
         footnotes = {} #: Footnotes::definitions
-        source.footnotes.each { |id, definition| footnotes[id] = [definition[0] + delta, definition[1]] }
+        source.footnotes.each { |id, definition| footnotes[id] = [definition[0] + delta, html(definition[1], delta)] }
         source.with(line: source.line + delta, steps:, settings:, footnotes: footnotes.freeze,
                     speaker_notes: source.speaker_notes.map { |note| note.with(line: note.line + delta) }.freeze)
       end

@@ -52,6 +52,18 @@ RSpec.describe "incremental compilation" do
     expect(result.slides.first.html).to include("<br>")
   end
 
+  it "moves the lines inside footnotes" do
+    text = "# One\n\n---\n\n# Two\n\nx[^1]\n\n[^1]: see ![](missing.png)\n"
+    session = Suada::Pipeline::Session.new(@path)
+    lines = [text, text.sub("# One", "# One\n\nmore")].map do |deck|
+      write("deck.md", deck)
+      session.compile
+    rescue Suada::BuildError => e
+      e.line
+    end
+    expect(lines).to eq([9, 11])
+  end
+
   it "numbers a slide that moved while an earlier slide took its title" do
     compile("# One\n\n---\n\n# Two\n")
     expect(compile("# Two\n\nMore\n\n---\n\n# Two\n").slides.map(&:key)).to eq(%w[two two-2])

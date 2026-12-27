@@ -65,7 +65,7 @@ module Suada
       AUDIO = %w[.mp3 .m4a .ogg .wav].freeze
 
       def self.element(src)
-        extension = File.extname(src).downcase
+        extension = File.extname(src.delete("\0")).downcase
         return "video" if VIDEO.include?(extension)
         return "audio" if AUDIO.include?(extension)
       end
