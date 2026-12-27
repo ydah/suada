@@ -74,6 +74,7 @@ RSpec.describe Suada::Migration::Marp do
   it "darkens a photo that Marp shows with less brightness" do
     settings = ->(filter) { described_class.convert("![bg #{filter}](a.png)\n# A\n")[/<!-- (.*) -->/, 1] }
     expect(["brightness:.5", "brightness:0.4 blur", "brightness:50%"].map(&settings)).to all(eq('{"background":"a.png","dim":true}'))
+    expect(described_class.convert("![bg brightness:.5](#abc)\n# A\n")).to include('{"background":"#abc"}')
     expect(["brightness:1.2", "brightness:120%", "brightness", "blur:5px"].map(&settings)).to all(eq('{"background":"a.png"}'))
   end
 
@@ -82,6 +83,22 @@ RSpec.describe Suada::Migration::Marp do
     text = described_class.convert(deck)
     expect(text.scan(/"background":"([^"]*)"/).flatten).to eq(%w[#1e2761 #fff #1e2761])
     expect(text.scan("backgroundColor")).to eq(["backgroundColor"])
+  end
+
+  it "keeps the inverted colors of a deck and of single slides" do
+    settings = ->(head, *bodies) { described_class.convert("---\nmarp: true\n#{head}---\n#{bodies.join("\n\n---\n\n")}\n").then { |text| [text[/^theme: .*/], text.scan(/<!-- (\{.*\}) -->/).flatten] } }
+    expect(settings.call("class: invert\n", "# A")).to eq(["theme: dark", []])
+    expect(settings.call("theme: gaia\nclass: lead invert\n", "# A", "<!-- class: lead -->\n# B"))
+      .to eq(["theme: dark", ['{"layout":"center"}', '{"layout":"center","background":"#faf9f5"}']])
+    expect(settings.call("theme: gaia\n", "<!-- _class: invert -->\n# A", "<!-- _class: invert lead -->\n![bg](a.png)\n# B", "# C"))
+      .to eq(["theme: light", ['{"background":"#171a20"}', '{"layout":"center","background":"a.png","dim":true}']])
+  end
+
+  it "turns a scoped text size into font_size and keeps the other rules" do
+    size = ->(css) { described_class.convert("<style scoped>\n#{css}\n</style>\n# A\n").split("---\n", 3).last }
+    expect(size.call("section { font-size: 24px; }")).to eq("\n<!-- {\"font_size\":24} -->\n# A\n")
+    expect(size.call("section {\n  font-size: 20px\n}\ntable { width: 100%; }")).to include('"font_size":20', "table { width", "</style>")
+    ["section { font-size: 4px; }", "section { font-size: 80%; }", "section h1 { font-size: 24px; }"].each { |css| expect(size.call(css)).to include(css) }
   end
 
   it "keeps text below the code or the image that it follows" do
