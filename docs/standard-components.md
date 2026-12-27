@@ -295,7 +295,7 @@ The morning barista
 
 ## Bars
 
-Use a two-column table with a header and at least one data row. Give each bar a label and a nonnegative number, such as `32`, `4.5` or `1,200`. Put units in the header. The largest value fills the available width. If all values are zero, only the labels and numbers appear.
+Use a table with a header and at least one data row. Give each bar a label and a nonnegative number, such as `32`, `4.5` or `1,200`. Put units in the header. The largest value fills the available width. If all values are zero, only the labels and numbers appear.
 
 ```markdown
 # First hour
@@ -306,6 +306,21 @@ Use a two-column table with a header and at least one data row. Give each bar a 
 | Latte | 32   |
 | Mocha | 24   |
 | Tea   | 12   |
+:::
+```
+
+## Grouped bars
+
+To compare up to four numbers for each label, add columns to the table of `bars`. Each column gets a color, and the header shows which one.
+
+```markdown
+# Two mornings
+
+::: {use=bars}
+| Drink | Monday | Friday |
+| ----- | ------ | ------ |
+| Latte | 24     | 32     |
+| Mocha | 26     | 21     |
 :::
 ```
 

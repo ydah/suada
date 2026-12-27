@@ -107,7 +107,11 @@ module Suada
 
       unless name == "matrix"
         expected = %w[sequence waterfall].include?(name) ? 3 : 2
-        yield "use #{expected} columns" unless columns == expected
+        if name == "bars"
+          yield "use 2 to #{LineChart::SERIES + 1} columns: labels, then up to #{LineChart::SERIES} numbers" if columns > LineChart::SERIES + 1
+        elsif columns != expected
+          yield "use #{expected} columns"
+        end
         yield "fill in each cell" if table.css("tbody td").any? { |cell| cell.text.strip.empty? }
       end
       if active
@@ -119,13 +123,17 @@ module Suada
       prefix = ""
       case name
       when "bars", "breakdown"
-        cells = table.css("tbody td:last-child").to_a
+        cells = table.css("tbody td:not(:first-child)").to_a
         values = cells.map { |cell| decimal(cell) { yield "use nonnegative decimal values" } }
         if name == "bars"
           maximum = values.max || raise
           cells.each_with_index do |cell, index|
             width = maximum.zero? ? 0 : (values.fetch(index) / maximum * 100).round(4)
             cell["style"] = "--suada-bar: #{width}%"
+          end
+          if columns > 2
+            table["class"] = "suada-groups"
+            table["style"] = "--suada-series: #{columns - 1}"
           end
         else
           total = values.sum

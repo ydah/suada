@@ -289,12 +289,21 @@
   width: var(--suada-bar);
   background: var(--accent, #119789);
 }
+.suada-bars .suada-groups thead tr { display: flex; flex-wrap: wrap; justify-content: end; gap: 0 1.2em; }
+.suada-bars .suada-groups th { white-space: nowrap; }
+.suada-groups th:first-child { margin-right: auto; }
+.suada-groups th + th::before { content: ""; display: inline-block; width: .7em; height: .7em; margin-right: .4em; background: var(--series); }
+.suada-bars .suada-groups tbody tr { padding: .28em 0; }
+.suada-bars .suada-groups td { grid-column: 2 / -1; padding: 0; line-height: 1.15; }
+.suada-bars .suada-groups td:first-child { grid-area: 1 / 1 / span var(--suada-series); }
+.suada-bars .suada-groups td:not(:first-child) { display: grid; grid-template-columns: subgrid; align-items: center; text-align: right; white-space: nowrap; }
+.suada-bars .suada-groups td:not(:first-child)::before { content: ""; height: .62em; width: var(--suada-bar); background: var(--series); }
 .suada-line { position: relative; }
-.suada-slide[data-backdrop] .suada-line { padding: .8em; border-radius: .25em; background: var(--suada-plate, #ebeef0); }
-.suada-line :is(g, .suada-line-names > span):nth-of-type(1) { --series: var(--accent, light-dark(#119789, #14a594)); }
-.suada-line :is(g, .suada-line-names > span):nth-of-type(2) { --series: light-dark(#cf5a24, #e0703c); }
-.suada-line :is(g, .suada-line-names > span):nth-of-type(3) { --series: light-dark(#3a7fb8, #4f97d6); }
-.suada-line :is(g, .suada-line-names > span):nth-of-type(4) { --series: light-dark(#a8790a, #c4941a); }
+.suada-slide[data-backdrop] :is(.suada-line, .suada-bars:has(.suada-groups)) { padding: .8em; border-radius: .25em; background: var(--suada-plate, #ebeef0); }
+.suada-line :is(g, .suada-line-names > span):nth-of-type(1), .suada-groups :is(th, td):nth-child(2) { --series: var(--accent, light-dark(#119789, #14a594)); }
+.suada-line :is(g, .suada-line-names > span):nth-of-type(2), .suada-groups :is(th, td):nth-child(3) { --series: light-dark(#cf5a24, #e0703c); }
+.suada-line :is(g, .suada-line-names > span):nth-of-type(3), .suada-groups :is(th, td):nth-child(4) { --series: light-dark(#3a7fb8, #4f97d6); }
+.suada-line :is(g, .suada-line-names > span):nth-of-type(4), .suada-groups :is(th, td):nth-child(5) { --series: light-dark(#a8790a, #c4941a); }
 .suada-line-names { display: flex; flex-wrap: wrap; gap: .2em 1.2em; margin: 0 0 .7em; font-size: .8em; }
 .suada-line-names > span::before { content: ""; display: inline-block; width: 1em; height: .18em; margin-right: .4em; vertical-align: .28em; background: var(--series); }
 .suada-plot { container-type: inline-size; position: relative; height: 13em; margin: .5em calc(var(--suada-right) + .8em) 2.2em calc(var(--suada-left) + .5em); font-size: .8em; line-height: 1.2; font-variant-numeric: tabular-nums; }

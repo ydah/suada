@@ -130,7 +130,7 @@ RSpec.describe "the documentation site" do
         Nokogiri::HTML5.fragment(slide.fetch("html")).at_css("[data-component]")["data-component"]
       end
     end
-    expect(components).to match_array(Suada::Components::STYLES.values.flatten)
+    expect(components.uniq).to match_array(Suada::Components::STYLES.values.flatten)
   end
 
   it "fits each slide and its controls at every step, including on narrow screens" do

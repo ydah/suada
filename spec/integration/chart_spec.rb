@@ -25,6 +25,12 @@ RSpec.describe "charts beside other content" do
         | #{label} | 1,234,567 |
         :::
 
+        ::: {use=bars}
+        | Shop | 2025 | 2026 |
+        | --- | --- | --- |
+        | Kyoto | 10 | 20 |
+        :::
+
         ::: {use=line}
         | Month | 2025 | 2026 |
         | --- | --- | --- |
@@ -46,7 +52,7 @@ RSpec.describe "charts beside other content" do
       page = browser.create_page
       page.go_to("file://#{dir}/one.html")
       Timeout.timeout(5) { sleep 0.02 until page.evaluate("!!document.querySelector('.suada-host')?.shadowRoot.querySelector('.suada-waterfall')") }
-      bars, lines = page.evaluate(<<~JS)
+      bars, lines, groups = page.evaluate(<<~JS)
         (() => {
           const find = selector => document.querySelector('.suada-host').shadowRoot.querySelector(selector);
           const lines = selector => {
@@ -56,11 +62,17 @@ RSpec.describe "charts beside other content" do
           };
           return [
             ['.suada-bars td:last-child', '.suada-waterfall tbody tr'].map(selector => parseFloat(getComputedStyle(find(selector), '::before').width)),
-            ['.suada-bars td:last-child', '.suada-end'].map(lines)
+            ['.suada-bars td:last-child', '.suada-end'].map(lines),
+            ['th:nth-child(2)', 'th:nth-child(3)', 'td:nth-child(2)', 'td:nth-child(3)'].map(cell => {
+              const element = find(`.suada-groups ${cell}`);
+              return [getComputedStyle(element, '::before').backgroundColor, Math.round(element.getBoundingClientRect().top)];
+            })
           ];
         })()
       JS
       expect([bars, lines]).to match([[be > 80, be > 80], [1, 1]])
+      colors, tops = groups.transpose
+      expect([colors.first(2), colors.uniq.size, tops[0] == tops[1], tops[2] < tops[3]]).to eq([colors.last(2), 2, true, true])
     ensure
       browser&.quit
     end

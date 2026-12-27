@@ -148,6 +148,15 @@ RSpec.describe "standard components" do
       .to eq([%w[0 6], %w[−6 0], %w[0 1,000,000,000,000]])
   end
 
+  it "draws a bar for each number of a row and scales all of them to the largest one" do
+    bars = render("bars", "| Shop | 2025 | 2026 |\n|---|---|---|\n| A | 5 | 10 |\n| B | 0 | 20 |").at_css("table")
+    expect([bars["class"], bars["style"]]).to eq(["suada-groups", "--suada-series: 2"])
+    expect(bars.css("tbody tr").map { |row| row.css("td").map { |cell| cell["style"].to_s[/[\d.]+(?=%)/]&.to_f } }).to eq([[nil, 25.0, 50.0], [nil, 0.0, 100.0]])
+    expect(render("bars", table + "| A | 1 |").at_css("table")["class"]).to be_nil
+    wide = "| #{%w[Shop A B C D E].join(' | ')} |\n|#{'---|' * 6}\n| X#{' | 1' * 5} |"
+    expect { render("bars", wide) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include("use 2 to 5 columns") }
+  end
+
   it "reads numbers with thousands separators and keeps them as written" do
     cells = render("bars", table + "| A | 1,200 |\n| B | 2,400.0 |").css("tbody td:last-child")
     expect([cells.map(&:text), cells.first["style"]]).to match([["1,200", "2,400.0"], /--suada-bar:\s*50(?:\.0+)?%/])
@@ -165,7 +174,7 @@ RSpec.describe "standard components" do
   end
 
   it "rejects malformed chart data and missing matrix rows" do
-    [table, table + "| | 4 |", table + "| A | -2 |", table + "| A | 3px |", "| A | B | C |\n|---|---|---|\n| a | 1 | 2 |"].each do |body|
+    [table, table + "| | 4 |", table + "| A | -2 |", table + "| A | 3px |", "| A | B | C |\n|---|---|---|\n| a | 1 | |"].each do |body|
       expect { render("bars", body) }.to raise_error(Suada::BuildError, /bars/) do |err|
         expect(err.kind).to eq(:accepts)
       end
