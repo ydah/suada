@@ -97,8 +97,11 @@ RSpec.describe "step navigation in the browser" do
     @page.keyboard.type(:left)
     wait_for { current_title == "Local content" }
     wait_for { @page.evaluate("root.querySelector('audio')?.currentTime > 0") }
+    way_back = "getComputedStyle(root.querySelector('[data-footnote-backref]')).opacity"
+    expect(@page.evaluate(way_back)).to eq("0")
     @page.evaluate("root.querySelector('[data-footnote-ref]').click()")
     expect(@page.evaluate("root.activeElement.textContent")).to include("440 Hz")
+    expect(@page.evaluate(way_back)).to eq("1")
     expect(@page.evaluate("location.hash")).to eq("#local-content")
     @page.evaluate("root.querySelector('[data-footnote-backref]').click()")
     expect(@page.evaluate("root.activeElement.hasAttribute('data-footnote-ref')")).to be(true)

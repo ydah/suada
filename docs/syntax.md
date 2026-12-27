@@ -255,7 +255,7 @@ A display formula can also be a code fence with the language `math`. Use a fence
 
 During a morph, formulas in corresponding positions share motion keys for their letters, numbers, and operators. For example, change `$$(a+b)^2$$` to `$$a^2+2ab+b^2$$` after a `+++` separator. The original letters move to the bases of the two powers as the middle product appears.
 
-Write a footnote reference as `Claim[^source]` and its definition as `[^source]: Citation text.` on the same slide. Definitions can follow a slot group or a later step. Each step shows the definitions it references, with links in both directions. Use `<slot name="footnotes" accepts="list" arity="0..1"></slot>` in a custom layout. The built-in layout includes optional image, media and footnotes slots.
+Write a footnote reference as `Claim[^source]` and its definition as `[^source]: Citation text.` on the same slide. Definitions can follow a slot group or a later step. Each step shows the definitions it references, with links in both directions. The link back appears when a reader follows the reference or points at the footnote. Use `<slot name="footnotes" accepts="list" arity="0..1"></slot>` in a custom layout. The built-in layout includes optional image, media and footnotes slots.
 
 The built-in layout needs a heading. For a slide that shows only a picture, code or a short text, name the `untitled` layout. It centers the content and accepts any number of code blocks. Suada uses it only on slides that name it, and a file `layouts/untitled.html` in the deck replaces it.
 

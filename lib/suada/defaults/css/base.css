@@ -58,6 +58,8 @@
 :where([class|="slot"] > dl > dd + dt) { margin-block-start: .5em; }
 :where([class="slot-footnotes"]) { font-size: .75em; }
 :where([class="slot-footnotes"] p) { margin: 0; }
+/* The way back matters only to a reader who followed the reference. */
+:where([class="slot-footnotes"] li:not(:hover, :focus-within) [data-footnote-backref]) { opacity: 0; }
 .suada-slide table { border-collapse: collapse; }
 :where([class|="slot"] > table th:not([align])) { text-align: start; }
 .suada-slide th, .suada-slide td { border-bottom: 1px solid; padding: .25em .6em; }
