@@ -354,7 +354,7 @@ A code fence can declare a Rouge language followed by an attribute group. Fences
 | `wipe=a` | Draws the highlight for tone `a`. For multiple tones, quote a space-separated list. Each tone needs a corresponding `mark-TONE` attribute. |
 | `title="app.rb"` | Shows a file name or another short label above the code. Restyle it through the `suada-code-title` class. |
 | `lines` | Displays source line numbers. |
-| `focus=2-3` | Emphasizes the given line or inclusive range. Separate multiple ranges with commas, as in `focus=1,3-4`. Separate steps with <code>&#124;</code> to [walk through the code](#code-one-part-at-a-time). |
+| `focus=2-3` | Emphasizes the given line or inclusive range. Separate multiple ranges with commas, as in `focus=1,3-4`. Separate steps with `\|` to [walk through the code](#code-one-part-at-a-time). |
 | `diff` | Marks lines beginning with `+` or `-` as additions or deletions. |
 
 A callout is one Markdown paragraph inside `::: {call=target}` and a closing `:::`. Targets must have explicit keys in the current step. Quote a space-separated list to target multiple elements. Use `tone=b` to choose a tone and `below` to place the callout below its targets.
