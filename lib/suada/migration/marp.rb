@@ -7,7 +7,7 @@ module Suada
     # Rewrites what has an equivalent and leaves the rest, which check and lint then report.
     module Marp
       IMAGE = /(?<open>\[)?!\[(?<alt>[^\]\n]*)\]\((?<src>[^()\s]+)(?<title>\s+"[^"\n]*")?\)(?(<open>)(?<link>\]\([^()\n]*\)))/
-      FIGURE = /\A#{IMAGE}(?:\{[^}\n]*\})?\z/
+      FIGURE = /#{IMAGE}(?:\{[^}\n]*\})?/
       SIZE = /\A(w|width|h|height):(?:(\d+(?:\.\d+)?)(px|%)?|auto)\z/
       SIDE = /\A(left|right)(?::\S+)?\z/
       COMMENT = /<!--(.*?)-->[ \t]*\n?/m
@@ -84,7 +84,8 @@ module Suada
         backgrounds = prose.gsub(IMAGE).map { Regexp.last_match || raise }.select { |match| background?(match) }
         # A slide has one background, so several of them stay for the writer to choose from.
         only = backgrounds.first if backgrounds.one?
-        text = parts.map { |part, inside| inside ? part : part.gsub(IMAGE) { image(Regexp.last_match || raise, only) }.gsub(/\n{3,}/, "\n\n") }.join.strip
+        text = parts.map { |part, inside| inside ? part : part.gsub(IMAGE) { image(Regexp.last_match || raise, only) }.gsub(/\n{3,}/, "\n\n") }.join.strip.encode("UTF-8")
+        titled = Commonmarker.parse(text, options: { extension: Parser::EXTENSIONS }).any? { |node| node.type == :heading }
         settings[:background] = local["backgroundImage"] if local["backgroundImage"]
         settings[:layout] = "center" if local.fetch("class", state["class"]) == "lead"
         if only
@@ -98,7 +99,7 @@ module Suada
             settings[:dim] = true if only[:alt].to_s.match?(/(?:\A|\s)brightness:(?:0?\.\d+|\d{1,2}%|0)(?:\s|\z)/)
           end
         end
-        settings[:layout] ||= "untitled" unless prose.match?(/^ {0,3}(?:\#{1,6}\s|=+\s*$)/)
+        settings[:layout] ||= "untitled" unless titled
         settings[:reveal] = true if stars
         text = below(text) unless settings[:layout] == "columns"
         [settings, "#{text}\n", !["", "false"].include?(local.fetch("paginate", state["paginate"]).to_s)]
@@ -110,7 +111,7 @@ module Suada
         lines = text.lines
         nodes = Commonmarker.parse(text, options: { extension: Parser::EXTENSIONS }).to_a
         last = nodes.rindex do |node|
-          node.type == :code_block || (node.type == :paragraph && lines[(node.source_position[:start_line] - 1)...node.source_position[:end_line]].to_a.join.strip.match?(FIGURE))
+          node.type == :code_block || (node.type == :paragraph && lines[(node.source_position[:start_line] - 1)...node.source_position[:end_line]].to_a.join.gsub(FIGURE, "").strip.empty?)
         end
         after = nodes.drop(last ? last + 1 : nodes.size).reject { |node| node.type == :footnote_definition }
         return text if after.all? { |node| node.type == :html_block } || after.any? { |node| node.type == :heading }

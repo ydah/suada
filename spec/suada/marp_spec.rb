@@ -87,6 +87,14 @@ RSpec.describe Suada::Migration::Marp do
      "![bg right](a.png)\n\n# A\n\n#{code}\nAfter\n"].each { |text| expect(slides(text).join).not_to include("slot=below") }
   end
 
+  it "converts blank slides, underlined headings and images side by side" do
+    ["---\nmarp: true\n---\n# A\n\n---", "---\nmarp: true\n---\n# A\n\n---\n", "---\nmarp: true\n---\n---\n# A\n"].each do |text|
+      expect(described_class.convert(text)).to include("# A\n"), text
+    end
+    expect(described_class.convert("Title\n---\n\nText\n")).to eq("---\nbreaks: true\n---\n\nTitle\n---\n\nText\n")
+    expect(slides("# A\n\n![](a.png)\n\n![](b.png) ![](c.png)\n")).to eq(["# A\n\n![](a.png)\n\n![](b.png) ![](c.png)\n"])
+  end
+
   it "keeps what has no equivalent and applies a class to the following slides" do
     first, second, third = slides("---\nfooter: Team\npaginate: true\n---\n<!-- _color: red\n_paginate: false -->\n# A\n\n![bg](a.png) ![bg](b.png)\n\n---\n\n<!-- class: lead -->\n# B\n\n---\n\n# C\n")
     expect(first).to include("_color: red", "_paginate: false", "![bg](a.png) ![bg](b.png)")
