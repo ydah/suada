@@ -203,6 +203,11 @@ RSpec.describe "standard components" do
     expect_invalid("line active=A", table + "| A | 1 |\n| B | 2 |")
   end
 
+  it "highlights one item of a breakdown in the strip and in the legend" do
+    parts = render("breakdown active=2", table + "| A | 1 |\n| B | 3 |")
+    expect(["i", "tbody tr"].map { |selector| parts.css(selector).map { |node| node["aria-current"] } }).to eq([[nil, "step"], [nil, "step"]])
+  end
+
   it "highlights one bar" do
     rows = render("bars active=2", table + "| A | 1 |\n| B | 2 |").css("tbody tr")
     expect(rows.map { |row| row["aria-current"] }).to eq([nil, "step"])
@@ -288,7 +293,7 @@ RSpec.describe "standard components" do
     expect_invalid("waterfall active=A", triples + "| A | 1 | 2 |")
     expect_invalid("breakdown", table, triples + "| A | 1 | 2 |", table + "| | 1 |", table + "| A | 0 |",
                    table + "| A | -1 |\n| B | 2 |", table + "| A | 2px |")
-    expect_invalid("breakdown active=1", pair)
+    expect_invalid("breakdown active=2", pair)
   end
 
   it "supports an optional QR image alongside a reference list" do
@@ -321,7 +326,7 @@ RSpec.describe "standard components" do
       "checklist" => "- [x] Done\n- Missing marker",
       "checklist active=1" => "- [ ] Open",
       "quote" => "no quotation",
-      "breakdown active=1" => table + "| A | 1 |",
+      "metric active=1" => "42",
       "matrix" => "| Name |\n| --- |\n| A |",
       "matrix active=2" => table + "| A | 1 |",
       "metric" => "",

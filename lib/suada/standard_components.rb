@@ -6,7 +6,7 @@ module Suada
   module StandardComponents
     NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall
                layers checklist code-result quote bars line matrix branch shortcuts anatomy sequence waterfall breakdown agenda].freeze
-    SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy bars line sequence waterfall].freeze
+    SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy bars line breakdown sequence waterfall].freeze
 
     def self.render(part, frame, path, rendered)
       invalid = lambda do |help|
@@ -143,9 +143,9 @@ module Suada
         else
           total = values.sum
           yield "use a positive, finite total" unless total.positive? && total.finite?
-          segments = values.map do |value|
+          segments = values.zip(rows).map do |value, row|
             share = (value / total * 100).round(4)
-            %(<i data-share="#{share}" style="--suada-share: #{share}%"></i>)
+            %(<i#{' aria-current="step"' if row&.key?("aria-current")} data-share="#{share}" style="--suada-share: #{share}%"></i>)
           end
           prefix = %(<div class="suada-strip" aria-hidden="true">#{segments.join}</div>)
         end

@@ -463,7 +463,7 @@ List each task with its start time and duration in the same unit. Use numbers wi
 
 ## Breakdown
 
-Show how each item contributes to a total. Use a two-column table of labels and nonnegative numbers, including decimals. At least one value must be positive. Each segment shows its share of the total. The legend keeps the original values.
+Show how each item contributes to a total. Use a two-column table of labels and nonnegative numbers, including decimals. At least one value must be positive. Each segment shows its share of the total. The legend keeps the original values. Set `active` to highlight an item, counting from 1 after the header, as in `{use=breakdown active=2}`.
 
 ```markdown
 # First 100 cups

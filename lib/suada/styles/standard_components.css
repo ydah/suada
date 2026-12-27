@@ -499,6 +499,8 @@
 
 .suada-strip { display: flex; height: 1.4em; margin-bottom: .45em; }
 .suada-strip i { width: var(--suada-share); background: var(--swatch); }
+.suada-strip:has([aria-current]) i:not([aria-current]) { opacity: .35; }
+.suada-breakdown tr[aria-current] { font-weight: 700; }
 .suada-breakdown :is(i, tr):nth-child(6n+1) { --swatch: var(--accent, #119789); }
 .suada-breakdown :is(i, tr):nth-child(6n+2) { --swatch: #e57846; }
 .suada-breakdown :is(i, tr):nth-child(6n+3) { --swatch: #589ece; }
