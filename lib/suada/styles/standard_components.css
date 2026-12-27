@@ -273,6 +273,7 @@
 .suada-quote figcaption { margin-top: 1em; font-weight: 550; }
 
 :is(.suada-bars, .suada-matrix) table { width: 100%; font-variant-numeric: tabular-nums; }
+:is(.suada-bars, .suada-waterfall, .suada-breakdown) td:first-child { text-wrap: balance; word-break: auto-phrase; }
 /* The least width keeps the bars visible beside long labels in a narrow column. */
 .suada-bars table { display: grid; grid-template-columns: auto minmax(20%, 1fr) auto; column-gap: .55em; }
 .suada-bars :is(thead, tbody, tr, td:last-child) {
@@ -289,11 +290,12 @@
   width: var(--suada-bar);
   background: var(--accent, #119789);
 }
+.suada-bars .suada-groups { font-size: .8em; }
 .suada-bars .suada-groups thead tr { display: flex; flex-wrap: wrap; justify-content: end; gap: 0 1.2em; }
 .suada-bars .suada-groups th { white-space: nowrap; }
 .suada-groups th:first-child { margin-right: auto; }
 .suada-groups th + th::before { content: ""; display: inline-block; width: .7em; height: .7em; margin-right: .4em; background: var(--series); }
-.suada-bars .suada-groups tbody tr { padding: .28em 0; }
+.suada-bars .suada-groups tbody tr { padding: .22em 0; }
 .suada-bars .suada-groups td { grid-column: 2 / -1; padding: 0; line-height: 1.15; }
 .suada-bars .suada-groups td:first-child { grid-area: 1 / 1 / span var(--suada-series); }
 .suada-bars .suada-groups td:not(:first-child) { display: grid; grid-template-columns: subgrid; align-items: center; text-align: right; white-space: nowrap; }

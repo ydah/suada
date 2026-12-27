@@ -5,6 +5,15 @@ require "tmpdir"
 require "suada/cli"
 
 RSpec.describe "charts beside other content" do
+  it "fits three groups of four bars on a slide" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      File.write("#{dir}/deck.md", "# Shops\n\n::: {use=bars}\n```csv\nMonth,A,B,C,D\n#{%w[Jan Feb Mar].map { |month| "#{month},1,2,3,4\n" }.join}```\n:::\n")
+      expect(Suada::CLI.start(%W[lint #{dir}/deck.md])).to eq(0)
+    end
+  end
+
   it "keeps bars visible and numbers and names on one line when a column has long labels" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     require_relative "../support/chrome"
