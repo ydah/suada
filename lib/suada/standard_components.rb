@@ -6,7 +6,7 @@ module Suada
   module StandardComponents
     NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall
                layers checklist code-result quote bars line matrix branch shortcuts anatomy sequence waterfall breakdown agenda].freeze
-    SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy sequence waterfall].freeze
+    SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy bars sequence waterfall].freeze
 
     def self.render(part, frame, path, rendered)
       invalid = lambda do |help|

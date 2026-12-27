@@ -309,6 +309,8 @@ Use a table with a header and at least one data row. Give each bar a label and a
 :::
 ```
 
+Set `active` to highlight a bar, counting from 1 after the header, as in `{use=bars active=2}`. The other bars fade. Move the highlight between steps to explain one bar at a time.
+
 The table of this and every other component can also come from [CSV or a spreadsheet](sources.md#make-a-table-from-csv).
 
 ## Grouped bars

@@ -191,6 +191,12 @@ RSpec.describe "standard components" do
       end
     end
     expect { render("matrix", table) }.to raise_error(Suada::BuildError, /matrix/)
+    expect { render("bars active=2", table + "| A | 1 |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("select a data row from 1 through 1") }
+  end
+
+  it "highlights one bar" do
+    rows = render("bars active=2", table + "| A | 1 |\n| B | 2 |").css("tbody tr")
+    expect(rows.map { |row| row["aria-current"] }).to eq([nil, "step"])
   end
 
   def expect_invalid(name, *bodies)
@@ -306,7 +312,7 @@ RSpec.describe "standard components" do
       "checklist" => "- [x] Done\n- Missing marker",
       "checklist active=1" => "- [ ] Open",
       "quote" => "no quotation",
-      "bars active=1" => table + "| A | 1 |",
+      "breakdown active=1" => table + "| A | 1 |",
       "matrix" => "| Name |\n| --- |\n| A |",
       "matrix active=2" => table + "| A | 1 |",
       "metric" => "",

@@ -298,8 +298,10 @@
 .suada-bars .suada-groups td:first-child { grid-area: 1 / 1 / span var(--suada-series); }
 .suada-bars .suada-groups td:not(:first-child) { display: grid; grid-template-columns: subgrid; align-items: center; text-align: right; white-space: nowrap; }
 .suada-bars .suada-groups td:not(:first-child)::before { content: ""; height: .62em; width: var(--suada-bar); background: var(--series); }
+.suada-bars tr[aria-current] { font-weight: 700; }
+.suada-bars tbody:has([aria-current]) tr:not([aria-current]) td::before { opacity: .35; }
 .suada-line { position: relative; }
-.suada-slide[data-backdrop] :is(.suada-line, .suada-bars:has(.suada-groups)) { padding: .8em; border-radius: .25em; background: var(--suada-plate, #ebeef0); }
+.suada-slide[data-backdrop] :is(.suada-line, .suada-bars:has(.suada-groups, [aria-current])) { padding: .8em; border-radius: .25em; background: var(--suada-plate, #ebeef0); }
 .suada-line :is(g, .suada-line-names > span):nth-of-type(1), .suada-groups :is(th, td):nth-child(2) { --series: var(--accent, light-dark(#119789, #14a594)); }
 .suada-line :is(g, .suada-line-names > span):nth-of-type(2), .suada-groups :is(th, td):nth-child(3) { --series: light-dark(#cf5a24, #e0703c); }
 .suada-line :is(g, .suada-line-names > span):nth-of-type(3), .suada-groups :is(th, td):nth-child(4) { --series: light-dark(#3a7fb8, #4f97d6); }
