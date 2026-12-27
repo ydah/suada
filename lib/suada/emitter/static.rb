@@ -264,7 +264,7 @@ module Suada
           #{MARKER}<html lang="#{lang}"><head><meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1"><title>#{name} · #{title}</title>
           <style>:root{color-scheme:light dark}@media print{:root{color-scheme:light}}body{max-width:48rem;margin:auto;padding:1rem;font:1.1rem/1.5 system-ui}section>img{width:min(24rem,100%);height:auto}pre{white-space:pre-wrap}h2,h3{break-after:avoid}section{break-inside:avoid}
-          table{border-collapse:collapse}th,td{padding:.25em .6em;border-bottom:1px solid #ccc}th:not([align]){text-align:start}
+          table{margin:0 0 1em;border-collapse:collapse}th,td{padding:.25em .6em;border-bottom:1px solid #ccc}th:not([align]){text-align:start}
           blockquote,.markdown-alert{margin:1em 0;padding-inline-start:1em;border-inline-start:.2em solid #ccc}dt,.markdown-alert-title,[aria-current]{font-weight:bold}
           #{EMPHASIS}</style>
           </head><body><main><h1>#{name} · #{title}</h1>#{body}</main></body></html>
@@ -304,7 +304,7 @@ module Suada
           <style>
             #reader{box-sizing:border-box;width:min(100%,48rem);max-height:95dvh;overflow-wrap:anywhere;color-scheme:light dark;color:CanvasText;background:Canvas;padding:1rem;font:1.1rem/1.6 system-ui}main>#reader{padding:0}
             #reader pre,#reader table{display:block;overflow:auto;white-space:pre;max-width:100%}
-            #reader table{white-space:nowrap;border-collapse:collapse}#reader :is(th,td){padding:.25em .6em;border-bottom:1px solid #ccc}#reader th:not([align]){text-align:start}
+            #reader table{margin:0 0 1em;white-space:nowrap;border-collapse:collapse}#reader :is(th,td){padding:.25em .6em;border-bottom:1px solid #ccc}#reader th:not([align]){text-align:start}
             #reader :is(blockquote,.markdown-alert){margin:1em 0;padding-inline-start:1em;border-inline-start:.2em solid #ccc}#reader :is(dt,.markdown-alert-title,[aria-current]){font-weight:bold}
             #reader :is(img,video){max-width:100%;height:auto}#reader img{background:white}#reader img:not([style*="width"][style*="height"]){object-fit:contain}#reader .suada-figure{max-width:100%;margin-inline:0}#reader figcaption{font-size:.9em}#reader small{display:block}#reader h2 a{color:inherit;text-decoration-thickness:1px}
             #reader input{max-width:100%;font:inherit}#reader button{color:inherit}
