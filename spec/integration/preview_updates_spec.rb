@@ -24,7 +24,7 @@ RSpec.describe "live preview updates in Chrome" do
       toggle = "document.querySelector('#review-toggle')"
       wait_for { page.evaluate("!#{toggle}.hidden && #{toggle}.textContent") == "1 to improve" }
       page.at_css("#review-toggle").click
-      expect(page.evaluate("document.querySelector('#review').innerText")).to match(/overflows by \d+px\nkeep content within the canvas \(line 1\)/)
+      expect(page.evaluate("document.querySelector('#review').innerText")).to match(/overflows by \d+px\nshorten the content, divide the slide or set a smaller font_size for it \(line 1\)/)
       page.keyboard.type(:right)
       wait_for { page.evaluate("document.querySelector('#review').textContent.includes('_class')") }
       page.keyboard.type(:right)

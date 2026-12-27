@@ -140,6 +140,20 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "fits long code on a slide with a smaller font_size" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      code = (1..17).map { |n| "value_#{n} = #{n}\n" }.join
+      rules = %w[light talk].product(["{}", '{"font_size":22}']).map do |theme, settings|
+        File.write(path, "---\ntheme: #{theme}\n---\n<!-- #{settings} -->\n# Title\n\n```ruby\n#{code}```\n")
+        described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path).map(&:code).include?("SU0801")
+      end
+      expect(rules).to eq([true, false, true, false])
+    end
+  end
+
   it "keeps links and code readable on a slide with a color of medium brightness" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

@@ -98,24 +98,26 @@ module Suada
       section["data-variant"] = slide.source.settings[:variant] if slide.source.settings[:variant]
       background = slide.source.settings[:background]
       if background && Parser::PageSettings::COLOR.match?(background)
-        section["style"] = [section["style"], "--suada-background:#{background};background:#{background}"].compact.join(";")
+        add_style(section, "--suada-background:#{background};background:#{background}")
         section["data-backdrop"] = dark?(background) ? "dark" : "light"
       elsif background
         url = images.resolve(background, slide.source.settings.fetch(:line), slide)
-        background_style = %(background-image:url("#{url}");background-size:cover;background-position:center)
-        section["style"] = [section["style"], background_style].compact.join(";")
+        add_style(section, %(background-image:url("#{url}");background-size:cover;background-position:center))
         section["data-dim-background"] = "" if slide.source.settings[:dim]
       end
       if (widths = slide.source.settings[:widths])
         columns = widths.split(":").map { |share| "minmax(0,#{share}fr)" }.join(" ")
-        section["style"] = [section["style"], "--suada-widths:#{columns}"].compact.join(";")
+        add_style(section, "--suada-widths:#{columns}")
       end
+      font_size = slide.source.settings[:font_size]
+      add_style(section, "font-size:#{font_size}px") if font_size
       fill_slots(section, slide, path, images, preview:)
       if slide.layout.file == AssetResolver::NAMED["columns"]
         # Every step gets three columns, so that the text does not move when the middle one appears.
         thirds = slide.source.steps.any? { |step| step.fragments.any? { |part| part.is_a?(Fragment::SlotGroup) && part.slot == "middle" } }
         section.add_class("suada-thirds") if thirds
-        size_columns(section, slide, path, thirds ? %w[left middle right] : %w[left right], thirds ? 23.7 : 25.0)
+        room = (thirds ? 23.7 : 25.0) * 32 / (font_size || 32)
+        size_columns(section, slide, path, thirds ? %w[left middle right] : %w[left right], room.to_f)
       end
       CodeComparison.apply(section, slide, path)
       slide.step.callouts.each do |call|
@@ -147,6 +149,10 @@ module Suada
     # 1em of the real width for fonts as wide as Verdana, and the gap between the sides is 1.5em. One of three columns has
     # 7.7em. Chinese and Japanese
     # can wrap after any character, but a column narrower than four is hard to read.
+    def add_style(section, css)
+      section["style"] = [section["style"], css].compact.join(";")
+    end
+
     # Below this luminance, white text has a higher contrast ratio than #20241f.
     def dark?(color)
       digits = color.delete_prefix("#")

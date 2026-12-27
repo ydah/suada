@@ -7,7 +7,7 @@ require_relative "../planned_time"
 module Suada
   class Parser
     module PageSettings
-      KEYS = %w[key first_step layout section time skip draft transition variant background dim footer reveal widths].freeze
+      KEYS = %w[key first_step layout section time skip draft transition variant background dim footer reveal widths font_size].freeze
       COLOR = /\A#(?:\h{3}|\h{6})\z/
       HELP = "write one JSON object in a standalone HTML comment"
       SWITCH = "write true or false without quotes"
@@ -15,6 +15,7 @@ module Suada
         "first_step" => "use lowercase letters, digits and hyphens, starting with a letter", "key" => "use lowercase letters, digits and hyphens, such as my-slide",
         "variant" => "use lowercase letters, digits and hyphens", "section" => "write some text in quotes", "layout" => "write the name of a layout in quotes, such as \"center\"",
         "background" => "write the path of an image or a color such as #1e2761 in quotes", "dim" => SWITCH, "skip" => SWITCH, "draft" => SWITCH, "footer" => SWITCH, "reveal" => SWITCH,
+        "font_size" => "write a number of pixels from 12 to 200 without quotes, such as 26",
         "widths" => "write the share of each column, such as \"2:1\"",
         "time" => "write minutes such as 5, or a duration in quotes such as \"1m30s\""
       }.freeze
@@ -31,6 +32,7 @@ module Suada
                   when "section", "layout" then value.is_a?(String) && !value.strip.empty?
                   when "background" then value.is_a?(String) && !value.strip.empty? && (!value.start_with?("#") || COLOR.match?(value))
                   when "dim", "skip", "draft", "footer", "reveal" then [true, false].include?(value)
+                  when "font_size" then value.is_a?(Integer) && value.between?(12, 200)
                   when "widths" then value.is_a?(String) && /\A[1-9]\d?(?::[1-9]\d?){1,2}\z/.match?(value)
                   when "time" then !PlannedTime.parse(value).nil?
                   else raise ArgumentError, "unhandled setting #{name}"

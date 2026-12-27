@@ -52,6 +52,7 @@ Use one standalone HTML comment containing a JSON object to configure a slide. P
 | `draft` | `true` omits the slide from the build. A draft cannot start a section or also have `skip: true`. |
 | `reveal` | `true` shows list items [one at a time](#lists-one-item-at-a-time). |
 | `footer` | `false` hides the footer, logo and page number on this slide, such as a title slide. |
+| `font_size` | The size of the text on the slide in pixels, such as `26`. Tables and code shrink with it. The heading keeps its size. The default is 32, or 44 with the `talk` theme. |
 | `widths` | The shares of the columns in the `columns` layout, such as `2:1`. |
 | `variant` | A name that styles a particular slide variant. Matches `data-variant` on the slide section. |
 

@@ -6,7 +6,7 @@ require_relative "browser_output"
 module Suada
   module Lint
     RULES = {
-      "overflow" => ["SU0801", "error", "keep content within the canvas"],
+      "overflow" => ["SU0801", "error", "shorten the content, divide the slide or set a smaller font_size for it"],
       "min-font-size" => ["SU0802", "warning", "increase text to at least 24px at 1280px canvas width"],
       "contrast" => ["SU0803", "warning", "increase text contrast to at least 4.5:1"],
       "missing-alt" => ["SU0804", "warning", "add a description to the image's Markdown alt text"],

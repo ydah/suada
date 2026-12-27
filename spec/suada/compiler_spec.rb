@@ -255,6 +255,16 @@ RSpec.describe Suada::Pipeline do
     expect(slide.call("3:1", "left")["style"]).to include("3fr")
   end
 
+  it "sets the size of the text on one slide and gives its columns the room that they gain" do
+    table = "::: {slot=left}\n| Class | Method | Type |\n|---|---|---|\n| `Parser` | `parse_file` | public |\n:::\n"
+    small, normal = [',"font_size":22', ""].map do |size|
+      Nokogiri::HTML5.fragment(compile(%(<!-- {"layout":"columns"#{size}} -->\n# T\n\n#{table})).slides.first.html).at_css("section")
+    end
+    expect([small["style"], normal["style"]]).to eq(["font-size:22px", nil])
+    expect([small, normal].map { |section| section.at_css("table").classes.include?("suada-whole-words") }).to eq([true, false])
+    ['"26"', 8, 26.5, 201, true].each { |value| expect { compile("<!-- {\"font_size\":#{value}} -->\n# T\n") }.to raise_error(Suada::BuildError, /invalid value for 'font_size'/) }
+  end
+
   it "keeps three columns on every step of a slide that fills the middle slot" do
     sides = %w[left middle right].map { |name| "::: {slot=#{name}}\n#{name}\n:::\n" }
     three, two = [sides, [sides[0], sides[2]]].map do |parts|
