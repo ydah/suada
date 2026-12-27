@@ -80,7 +80,7 @@ June,"2,100",700
 :::
 ````
 
-To read a file, leave the fence empty and add `src`, as in `csv {src=sales.csv}`. The path is relative to the Markdown file. Save the file as UTF-8 inside the deck directory. The preview updates when the file changes. To use some of the rows, add `range` or `region` from [Quote a file](#quote-a-file), and include the header.
+To read a file, leave the fence empty and add `src`, as in `csv {src=sales.csv}`. The path is relative to the Markdown file. Save the file as UTF-8 inside the deck directory. The preview updates when the file changes. To use some of the rows, add `range` or `region` from [Quote a file](#quote-a-file), and include the header. To use some of the columns, list their names in the order to show them, as in `csv {src=sales.csv columns="Month,Latte"}`.
 
 Cells hold plain text, so Markdown in them stays as written. Put a cell in double quotes if it contains the separator or a line break, and write `""` for a quote inside it. To show CSV as code, omit the language.
 

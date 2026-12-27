@@ -47,6 +47,21 @@ RSpec.describe "tables from CSV" do
     { "a,b\n1,2,3" => [5, /3 cells/], "a,b" => [4, /at least one row/], "a,b\n1,2\n\"x,1" => [6, /unmatched/], "a,b\n\"x\"y,1" => [5, /follows a quoted cell/] }.each do |text, (line, message)|
       expect { compile("```csv\n#{text}\n```") }.to raise_error(Suada::BuildError, message) { |error| expect(error.line).to eq(line) }
     end
-    ["csv {title=x}\na,b\n1,2", "csv {src=sales.csv lines}"].each { |fence| expect { compile("```#{fence}\n```") }.to raise_error(Suada::BuildError, /only src/) }
+    ["csv {title=x}\na,b\n1,2", "csv {src=sales.csv lines}"].each { |fence| expect { compile("```#{fence}\n```") }.to raise_error(Suada::BuildError, /unsupported attribute/) }
+    File.write(File.join(@dir, "sales.csv"), "")
+    expect { compile("```csv {src=sales.csv}\n```") }.to raise_error(Suada::BuildError, /at least one row/) { |error| expect([File.basename(error.file), error.line]).to eq(["sales.csv", 1]) }
+    File.binwrite(File.join(@dir, "sales.csv"), "月,数\n1月,3\n".encode("Windows-31J"))
+    expect { compile("```csv {src=sales.csv}\n```") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include("CSV UTF-8") }
+  end
+
+  it "picks columns by name in the given order" do
+    data = %(Month,Shop,"Sales, net",Note\nMay,A,12,x\n)
+    File.write(File.join(@dir, "wide.csv"), data)
+    ["\n#{data}```", " src=wide.csv}\n```"].zip([%(columns='"Sales, net",Month'}), %(columns='"Sales, net",Month')]).each do |rest, columns|
+      expect(cells("```csv {#{columns}#{rest}")).to eq([["Sales, net", "Month"], %w[12 May]])
+    end
+    ["columns=Mont}\n#{data}```", "columns=Mont src=wide.csv}\n```"].each do |rest|
+      expect { compile("```csv {#{rest}") }.to raise_error(Suada::BuildError, "unknown column 'Mont'") { |error| expect([File.basename(error.file), error.line, error.help]).to match(["deck.md", 3, /did you mean 'Month'/]) }
+    end
   end
 end

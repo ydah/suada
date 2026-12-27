@@ -10,8 +10,8 @@ module Suada
     NUMBER = /\A[-−+]?[¥￥$€£]?[-−]?\d[\d,.]*\s?[%％]?\z/
     module_function
 
-    # Yields the index of the line at fault, a message and a hint.
-    def html(text, language, &)
+    # Yields the index of the line at fault, or nil for the fence itself, a message and a hint.
+    def html(text, language, columns = nil, &)
       (_, head), *body = rows(text, SEPARATORS.fetch(language), &)
       yield 0, "#{language} needs a header and at least one row", "write the column names in the first line" unless head && body.any?
       body.each do |line, cells|
@@ -20,6 +20,13 @@ module Suada
         yield line, "this row has #{cells.size} #{cells.one? ? 'cell' : 'cells'}, but the header has #{head.size}", "write one cell for each column, and put a cell that contains the separator in double quotes"
       end
       cells = body.map(&:last)
+      if columns
+        chosen = rows(columns, ",") { |_, message, help| yield nil, message, help }.flat_map(&:last).map do |name|
+          head.index(name) || yield(nil, "unknown column '#{name}'", Hint.near(name, head, "choose from: #{head.join(', ')}"))
+        end
+        yield nil, "columns is empty", "choose from: #{head.join(', ')}" if chosen.empty?
+        head, *cells = [head, *cells].map { |items| items.values_at(*chosen) }
+      end
       right = head.each_index.map { |column| cells.all? { |row| NUMBER.match?(row.fetch(column)) } }
       "<table>\n<thead>\n#{row(head, 'th', right)}</thead>\n<tbody>\n#{cells.map { |items| row(items, 'td', right) }.join}</tbody>\n</table>\n"
     end

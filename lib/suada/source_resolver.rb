@@ -6,6 +6,7 @@ require "uri"
 module Suada
   class SourceResolver
     MARKER = %r{\A\s*(?:\#|//|--|;|/\*|<!--)\s*suada:(start|end) ([a-z][a-z0-9-]*)\s*(?:\*/|-->)?\s*\z}
+    NOT_UTF8 = "expected UTF-8 text"
     SOURCE_OPTIONS = %i[src range region dedent].freeze
 
     def initialize(root, files = {}, unsaved = {}, cache = {})
@@ -129,8 +130,8 @@ module Suada
       code = selected.map { |line| line.delete_prefix(prefix) }.join
       language = part.lang
       if language && DataTable::SEPARATORS.key?(language)
-        html = DataTable.html(code, language) do |index, message, help|
-          raise BuildError.new(kind: :parse, file: path, line: indexes[index] || 1, message:, help:)
+        html = DataTable.html(code, language, part.attrs[:columns]) do |index, message, help|
+          raise BuildError.new(kind: :parse, file: index ? path : file, line: index ? indexes.fetch(index, 1) : part.line, message:, help:)
         end
         return Fragment::Table.new(part.line, html)
       end
@@ -146,6 +147,7 @@ module Suada
       end
       reason, help = error.message, "select a valid range or region in a local UTF-8 file inside the deck directory"
       reason, help = Hint.system(error), "write the path from the folder of this Markdown file" if error.is_a?(SystemCallError)
+      help = "save the file as UTF-8, which Excel lists as CSV UTF-8" if reason == NOT_UTF8 && part.lang == "csv"
       raise BuildError.new(kind: :parse, code: "SU0220", file:, line: part.line, related:, message: "#{src}: #{reason}", help:)
     end
 
@@ -155,7 +157,7 @@ module Suada
         raise ArgumentError, "expected a regular file inside the deck directory"
       end
       text = @unsaved.fetch(path) { @unsaved.fetch(real) { File.binread(real) } }.dup.force_encoding(Encoding::UTF_8)
-      raise ArgumentError, "expected UTF-8 text" unless text.valid_encoding? && !text.include?("\0")
+      raise ArgumentError, NOT_UTF8 unless text.valid_encoding? && !text.include?("\0")
       Source.from_text(path, text).lines
     end
 

@@ -65,7 +65,7 @@ module Suada
           end
           return BLOCKS.fetch(:paragraph).new(line, "<p>#{MathML.new(node.string_content, @path, line + 1).render('block')}</p>") if language == "math"
           if language && DataTable::SEPARATORS.key?(language) && !attrs[:src]
-            html = DataTable.html(node.string_content, language) { |index, message, help| error(line + 1 + index, message, help) }
+            html = DataTable.html(node.string_content, language, attrs[:columns]) { |index, message, help| error(index ? line + 1 + index : line, message, help) }
             return Fragment::Table.new(line, html)
           end
           if language && !DataTable::SEPARATORS.key?(language) && !Rouge::Lexer.find(language)

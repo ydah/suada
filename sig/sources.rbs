@@ -3,6 +3,7 @@ module Suada
     type origin = Hash[String, untyped]
     type cache = Hash[Integer, Parser::Slide]
     MARKER: Regexp
+    NOT_UTF8: String
     SOURCE_OPTIONS: Array[Symbol]
     @root: String
     @files: Hash[String, String]
