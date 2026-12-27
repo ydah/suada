@@ -5,7 +5,7 @@ require "tmpdir"
 require "suada/cli"
 
 RSpec.describe "charts beside other content" do
-  it "keeps bars visible and numbers on one line when a column has long labels" do
+  it "keeps bars visible and numbers and names on one line when a column has long labels" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     require_relative "../support/chrome"
 
@@ -23,6 +23,13 @@ RSpec.describe "charts beside other content" do
         | Item | Count |
         | --- | --- |
         | #{label} | 1,234,567 |
+        :::
+
+        ::: {use=line}
+        | Month | 2025 | 2026 |
+        | --- | --- | --- |
+        | Jan | 120 | 180 |
+        | Feb | 145 | 340 |
         :::
         :::
 
@@ -42,15 +49,18 @@ RSpec.describe "charts beside other content" do
       bars, lines = page.evaluate(<<~JS)
         (() => {
           const find = selector => document.querySelector('.suada-host').shadowRoot.querySelector(selector);
-          const number = document.createRange();
-          number.selectNodeContents(find('.suada-bars td:last-child'));
+          const lines = selector => {
+            const text = document.createRange();
+            text.selectNodeContents(find(selector));
+            return text.getClientRects().length;
+          };
           return [
             ['.suada-bars td:last-child', '.suada-waterfall tbody tr'].map(selector => parseFloat(getComputedStyle(find(selector), '::before').width)),
-            number.getClientRects().length
+            ['.suada-bars td:last-child', '.suada-end'].map(lines)
           ];
         })()
       JS
-      expect([bars, lines]).to match([[be > 80, be > 80], 1])
+      expect([bars, lines]).to match([[be > 80, be > 80], [1, 1]])
     ensure
       browser&.quit
     end
