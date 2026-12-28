@@ -100,6 +100,12 @@ RSpec.describe Suada::Pipeline do
     expect(deck.slides.first.title).to eq("A title")
   end
 
+  it "lets an address in a table break at its slashes and leaves other links alone" do
+    links = Nokogiri::HTML5.fragment(compile("# A\n\nhttps://a.jp/b/c\n\n| A | B |\n|---|---|\n| https://a.jp/b/c?d=1&e=/ | [a/b](https://a.jp/b) |\n").slides.first.html).css("a")
+    expect(links.map(&:inner_html)).to eq(["https://a.jp/b/c", "https://a.jp/<wbr>b/<wbr>c<wbr>?d=1<wbr>&amp;e=/", "a/b"])
+    expect(links[1].text).to eq(links[1]["href"])
+  end
+
   it "shows several code blocks in the default layout, and replaces them together in a step" do
     steps = compile("# A\n\n```ruby\n1\n```\n\n```ruby\n2\n```\n\n+++ {carry}\n\n```ruby\n3\n```\n").slides.first.steps
     expect(steps.map { |step| Nokogiri::HTML5.fragment(step.html).css("pre").map { |node| node.text.strip } }).to eq([%w[1 2], %w[3]])

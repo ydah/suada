@@ -141,6 +141,12 @@ module Suada
         link["target"] = "_blank"
         link["rel"] ||= "noopener"
       end
+      # A long address in a table would push the other columns together, so it can break at its slashes.
+      section.css("td a[href]").each do |link|
+        next unless link.children.one? && link.children.first&.text? && link.text.match?(%r{\Ahttps?://\S+\z}i)
+
+        link.inner_html = CGI.escapeHTML(link.text).gsub(%r{(?<=[^:/])/(?=[^/])}, "/<wbr>").gsub(/\?|&amp;/) { |mark| "<wbr>#{mark}" }
+      end
       section
     end
 
