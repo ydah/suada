@@ -1,0 +1,284 @@
+# frozen_string_literal: true
+
+require "strscan"
+
+module Suada
+  module Migration
+    module Slidev
+      # The Markdown of one slide without HTML tags, as the text of each step.
+      class Content
+        TAG = %r{<(?<close>/)?(?<name>[A-Za-z][\w.-]*(?::[\w-]+)*)(?=[\s/>])(?<attributes>(?:"[^"]*"|'[^']*'|[^'">])*?)(?<void>/)?>}
+        FENCE = /^[ \t]*(?<ticks>`{3,})[^\n]*\n(?:.*?\n)??[ \t]*\k<ticks>`*[ \t]*$/m
+        TOKEN = /#{FENCE}|<!--.*?-->|<(?<raw>style|script)\b.*?<\/\k<raw>\s*>|^<<<[ \t]+[^\n]+|^\$\$[ \t]*\{[^}\n]*\}|(?<code>(?<!`)`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)\k<code>(?!`)|#{TAG}/m
+        NOTE = /<!--((?:(?!-->).)*)-->\s*((?:<(style|script)\b.*?<\/\3\s*>\s*)*)\z/m
+        PLAIN = %w[div span p section article header footer main center small font u button figure figcaption transform autofittext v-drag v-click v-after v-clicks].freeze
+        WRAPPED = { "b" => "**", "strong" => "**", "i" => "*", "em" => "*", "code" => "`", "mark" => "==" }.freeze
+        KEPT = %w[kbd sub sup].freeze
+        BLOCK = %w[div p section article header footer main center figure ul ol v-click v-after v-clicks].freeze
+        # A tag inside a list item, quote or table row must not end it.
+        INSIDE = /^[ \t]*(?:[-*+>|]|\d+\.)[^\n]*\z/
+        # The default widths of a slide in Suada and in Slidev.
+        SCALE = 1280.0 / 980
+        Part = Data.define(:text, :from, :until, :list)
+        Open = Struct.new(:name, :start, :from, :indent, :clicks, :href)
+
+        attr_reader :note
+
+        def initialize(body, dir, base)
+          @dir = dir
+          @base = base
+          note = NOTE.match(body)
+          body = "#{note.pre_match}#{note[2]}" if note
+          text = note ? note[1].to_s.gsub(/\[click(?::\w+)?\][ \t]*/, "").strip : ""
+          @note = text.empty? ? "" : "<!--\n#{text}\n-->"
+          @parts = [] #: Array[Part]
+          @open = [] #: Array[Open]
+          @text = +""
+          @count = 0
+          @from = 0
+          @indent = 0
+          @moves = 0
+          read(body)
+        end
+
+        # All clicks belong to one list, or to lists without another list around them.
+        def reveal?
+          clicks, still = @parts.partition { |part| part.from.positive? }
+          !clicks.empty? && clicks.all?(&:list) && nodes(still.map(&:text).join).none? { |node| node.type == :list }
+        end
+
+        def steps
+          @steps ||= begin
+            last = reveal? ? [@count] : (0..@count).to_a
+            texts = last.map { |step| tidy(@parts.select { |part| part.from <= step && (part.until.nil? || step < part.until) }.map(&:text).join) }
+            texts = texts.chunk_while { |a, b| a == b }.map(&:first)
+            texts.shift while texts.size > 1 && texts.first.to_s.empty?
+            texts
+          end
+        end
+
+        # Slidev serves public/ at the root of the site.
+        def resolve(path)
+          return path if path.match?(%r{\A(?:[a-z][a-z\d+.-]*:|//|#)}i)
+          return path.delete_prefix("@/") if path.start_with?("@/")
+          return Pathname(File.join(@base, path)).cleanpath.to_s.delete_prefix("/") unless path.start_with?("/")
+
+          name = path.delete_prefix("/")
+          File.file?(File.join(@dir, name)) && !File.file?(File.join(@dir, "public", name)) ? name : "public/#{name}"
+        end
+
+        private
+
+        def nodes(text) = Commonmarker.parse(text.encode("UTF-8"), options: { extension: Parser::EXTENSIONS }).to_a
+
+        def tidy(text) = text.gsub(/#{FENCE}|[ \t]+$|\n{3,}/m) { |found| found.include?("```") ? found : found[/\n+/] ? "\n\n" : "" }.strip.encode("UTF-8")
+
+        def read(body)
+          scanner = StringScanner.new(body, fixed_anchor: true)
+          until scanner.eos?
+            start = scanner.pos
+            unless scanner.scan_until(TOKEN)
+              prose(scanner.rest)
+              break
+            end
+            token = scanner.matched.to_s
+            prose(body.byteslice(start...(scanner.pos - token.bytesize)).to_s)
+            if token.start_with?("<!--") || scanner[:raw] then next
+            elsif scanner[:ticks] then fence(token)
+            elsif token.start_with?("<<<") then import(token)
+            elsif token.start_with?("$$") then @text << "$$"
+            elsif scanner[:code] then @text << token
+            else tag(scanner, token)
+            end
+          end
+          flush
+        end
+
+        def prose(text)
+          text = text.gsub(/(?<=\n)[ \t]+/) { |space| space[@indent..].to_s }
+          text = text.sub(/\A[ \t]+/) { |space| space[@indent..].to_s } if @text.empty? || @text.end_with?("\n")
+          text = text.gsub(/(!\[[^\]\n]*\]\()([^()\s]+)/) { "#{Regexp.last_match(1)}#{resolve(Regexp.last_match(2).to_s)}" }
+          @text << text.gsub(/(?<=[\])*`])\{[.#:][^}\n]*\}|^\{[.#:][^}\n]*\}$/, "")
+        end
+
+        def flush(list: false)
+          @parts << Part.new(@text, @from, nil, list) unless @text.empty?
+          @text = +""
+        end
+
+        def tag(scanner, token)
+          name = scanner[:name].to_s.downcase
+          return close(name, token) if scanner[:close]
+
+          attributes = scanner[:attributes].to_s.scan(/([:@\w.-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/).to_h { |key, *values| [key.to_s.downcase, values.compact.first.to_s] }
+          attributes["src"] ||= attributes[":src"].to_s[/\A'([^']*)'\z/, 1].to_s
+          block = @text.empty? || @text.match?(/\n[ \t]*\z/)
+          clicks = block && (name == "v-clicks" || attributes.key?("v-clicks"))
+          after = name == "v-after" || attributes.key?("v-after")
+          click = block && !clicks && (after || name == "v-click" || attributes.key?("v-click"))
+          from = @from if click || clicks
+          flush if from
+          @from = after ? @count : (@count += 1) if click
+          if void(name, attributes, token, scanner, !scanner[:void].nil?)
+            finish(from) if from
+            return
+          end
+
+          entry = Open.new(name, @text.size, from, @indent, clicks, attributes["href"])
+          # The first line inside a tag tells how far its content is indented.
+          @indent = scanner[1].to_s.size if scanner.check(/[ \t]*\n(?:[ \t]*\n)*([ \t]*)(?=\S)/)
+          @open << entry
+        end
+
+        # Handles tags that have no content, and returns nil for all others.
+        def void(name, attributes, token, scanner, single)
+          closing = %r{\s*</#{Regexp.escape(name)}\s*>}i
+          empty = single || scanner.check(closing)
+          if name == "br"
+            line = @text.match?(/(?:\A|\n)[ \t>]*\z/)
+            @text << "<br>" unless line || scanner.check(/[ \t]*\n[ \t]*\n|\s*\z/)
+          elsif %w[img video source].include?(name) && !attributes["src"].to_s.empty?
+            media(name, attributes)
+            scanner.scan_until(%r{</video\s*>}i) if name == "video" && !single
+          elsif name == "video" && scanner.check(/\s*<source\b/) then return true
+          elsif name == "youtube" && attributes["id"] then @text << "[YouTube](https://www.youtube.com/watch?v=#{attributes['id']})"
+          elsif name == "poweredbyslidev" then nil
+          elsif name == "tweet" && attributes["id"] then @text << "[Tweet](https://x.com/i/status/#{attributes['id']})"
+          elsif empty && name.match?(/[-:]/) && !name.start_with?("v-")
+            # The space next to an icon would keep ** from starting or ending bold text.
+            scanner.scan(closing) unless single
+            scanner.scan(/[ \t]+/) if @text.match?(/(?:\A|[\s*_~(\[])\z/)
+            @text.sub!(/[ \t]+\z/, "") if scanner.check(/[*_~)\]]/)
+            return true
+          elsif PLAIN.include?(name) || WRAPPED.key?(name) || KEPT.include?(name) || name.match?(/\A(?:h[1-6]|li|ul|ol|a)\z/)
+            return single ? true : nil
+          else
+            @text << token
+            return true
+          end
+          scanner.scan(closing) unless single
+          true
+        end
+
+        def media(name, attributes)
+          size = %w[width height].filter_map do |side|
+            number, unit = attributes[side].to_s.match(/\A(\d+(?:\.\d+)?)(px|%)?\z/)&.captures
+            "#{side}=#{unit == '%' ? "#{number}%" : "#{(number.to_f * SCALE).round}px"}" if number
+          end
+          label = attributes["alt"].to_s.delete("[]\n")
+          label = "Video" if name != "img" && label.empty?
+          @text << "![#{label}](#{resolve(attributes['src'].to_s)})#{"{#{size.join(' ')}}" if name == 'img' && !size.empty?}"
+        end
+
+        def close(name, token)
+          return if name == "video"
+
+          index = @open.rindex { |entry| entry.name == name }
+          return (@text << token unless PLAIN.include?(name) || name == "a") unless index
+
+          entry = @open.delete_at(index)
+          @indent = entry.indent
+          if entry.from
+            if entry.clicks then items
+            elsif !PLAIN.include?(name) then @text = wrap(name, @text, entry.href)
+            end
+            return finish(entry.from) unless name == "li"
+
+            # An empty line between the items would spread out the list.
+            @text = @text.delete_prefix("\n").chomp
+            flush
+            @from = entry.from
+          elsif entry.start <= @text.size
+            content = @text.slice!(entry.start..).to_s
+            @text << wrap(name, content, entry.href)
+          end
+        end
+
+        def finish(from)
+          @text << "\n\n" unless @text.empty?
+          flush
+          @from = from
+        end
+
+        def wrap(name, content, href)
+          line = content.split.join(" ")
+          if PLAIN.include?(name) || %w[ul ol].include?(name)
+            content = content.gsub(/\n[ \t]*\n(?=[ \t]*- )/, "\n") if %w[ul ol].include?(name)
+            return content if line.empty? || !BLOCK.include?(name) || INSIDE.match?(@text)
+
+            return "\n\n#{content}\n\n"
+          end
+          return "" if line.empty?
+          return "[#{line}](#{href})" if name == "a" && href
+          return "<#{name}>#{line}</#{name}>" if KEPT.include?(name)
+          return "#{WRAPPED[name]}#{line}#{WRAPPED[name]}" if WRAPPED.key?(name)
+          return "\n\n#{'#' * name[1].to_i} #{line}\n\n" if name.start_with?("h")
+          return content unless name == "li"
+
+          depth = @open.count { |entry| %w[ul ol].include?(entry.name) }
+          "#{"\n" unless @text.end_with?("\n")}#{'  ' * [depth - 1, 0].max}- #{content.strip}\n"
+        end
+
+        def items
+          text = @text
+          @text = +""
+          lines = text.lines
+          found = nodes(text)
+          list = !found.empty? && found.all? { |node| node.type == :list }
+          starts = found.flat_map { |node| node.type == :list ? node.to_a : [node] }.map { |node| node.source_position[:start_line] - 1 }
+          [*starts, lines.size].each_cons(2) do |first, last|
+            @from = (@count += 1)
+            @text << lines[first.to_i...last].to_a.join
+            flush(list:)
+          end
+        end
+
+        def fence(token)
+          token = token.gsub(/^[ \t]+/) { |space| space[@indent..].to_s }
+          info = token.lines.first.to_s
+          return move(token) if info.include?("magic-move")
+
+          @text << (["\n", nil].include?(@text[-1]) ? "" : "\n") << "#{options(info)}\n#{token.lines.drop(1).join}"
+        end
+
+        def options(info)
+          open, language, rest = info.match(/\A([ \t]*`{3,})[ \t]*([\w+#.-]*)(.*)/)&.captures
+          attributes = [] #: Array[String]
+          title = rest.to_s[/\[([^\]]+)\]/, 1]
+          attributes << %(title="#{title.delete('"')}") if title
+          attributes.concat(focus(rest.to_s))
+          attributes << "lines" if rest.to_s.match?(/\blines:\s*true/)
+          attributes.clear if %w[mermaid plantuml].include?(language)
+          "#{open}#{language}#{" {#{attributes.join(' ')}}" unless attributes.empty?}"
+        end
+
+        def focus(text)
+          ranges = text[/\{((?:\d[\d,\s-]*|\*|all|none|hide)(?:\|(?:\d[\d,\s-]*|\*|all|none|hide))*)\}/, 1].to_s.split("|").map { |range| range.delete(" ") }
+          ranges = (ranges - ["hide"]).map { |range| range.match?(/[1-9]/) ? range : "all" }
+          ranges.any? { |range| range != "all" } ? ["focus=#{ranges.join('|')}"] : []
+        end
+
+        # Each code block of a magic move replaces the one before it, and Suada animates code with the same key.
+        def move(token)
+          flush
+          key = (@moves += 1) == 1 ? "code" : "code-#{@moves}"
+          blocks = token.lines[1..-2].to_a.join.scan(/^[ \t]*(`{3,})([^\n]*)\n(.*?)^[ \t]*\1[ \t]*$/m)
+          blocks.each_with_index do |(ticks, info, code), index|
+            from = index.zero? ? @from : (@count += 1)
+            line = options("#{ticks}#{info}").sub(/\s*\{(.*)\}\z/, "")
+            title = info.to_s[/\[([^\]]+)\]/, 1]
+            text = "\n#{line} {k=#{key}#{%( title="#{title.delete('"')}") if title}}\n#{code}#{ticks}\n"
+            @parts << Part.new(text, from, index == blocks.size - 1 ? nil : @count + 1, false)
+          end
+        end
+
+        def import(token)
+          path, rest = token.delete_prefix("<<<").strip.split(/\s+/, 2)
+          file, region = path.to_s.split("#", 2)
+          attributes = ["src=#{resolve(file.to_s)}", region ? "region=#{region}" : "range=all", *focus(rest.to_s)]
+          @text << "```#{File.extname(file.to_s).delete_prefix('.')} {#{attributes.join(' ')}}\n```"
+        end
+      end
+    end
+  end
+end

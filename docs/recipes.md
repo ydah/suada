@@ -93,6 +93,38 @@ The first command converts these parts:
 
 Other filters on a background, such as `blur` and `opacity`, are left out. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as `style`, raw HTML and images from the Web. `suada lint` shows comments such as `_color` that have no effect. Look at each slide as well: text between two code blocks or images moves above them, and so does the text of a slide whose heading comes after the image. Marp themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
 
+## Move a deck from Slidev
+
+Write the new deck next to `slides.md`, so that it finds the images.
+
+```sh
+suada migrate slides.md --from slidev -o deck.md
+suada check deck.md
+suada lint deck.md
+```
+
+The first command converts these parts:
+
+| Slidev | Suada |
+| --- | --- |
+| `title`, `author`, `colorSchema: dark`, `aspectRatio` and `transition: fade` | The same settings of the deck, with `theme: dark` or `theme: light` |
+| `cover`, `center`, `section`, `statement`, `fact`, `quote` and `end` layouts | The `center` layout |
+| `two-cols` and `::right::`, `image-left` and `image-right` | The `columns` layout |
+| `layout: image` and `background` | The `background` setting, with `"dim":true` on a cover |
+| `hide: true` and `routeAlias` | `"draft":true` and `key` |
+| `src: ./pages/intro.md#2-4` | The slides of that file |
+| `<v-clicks>` around a list | `"reveal":true` |
+| `<v-click>` and `v-click` on a block | One step for each click |
+| `{2-3\|5\|all}`, `[app.ts]` and `{lines:true}` after the language of a code block | `focus`, `title` and `lines` |
+| `<<< @/snippets/app.ts` | A code block with `src` |
+| `md magic-move` | One step for each code block, with a key that animates the change |
+| `/photo.png` | `public/photo.png` |
+| `<img>`, `<a>`, `<b>`, `<h1>`, `<li>` and similar tags | Markdown |
+| `<Youtube>` and `<Tweet>` | A link |
+| The comment at the end of a slide | The speaker note |
+
+Other comments, `<div>` and `<span>` tags, icons, `class` and `<style>` are left out, and so are the settings that have no equivalent. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as your own Vue components, `<Toc />`, tables in HTML and images from the Web. For a table of contents, use the [agenda](standard-components.md#agenda). Look at each slide as well: images can have another size, and text between two code blocks moves above them. Slidev themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
+
 ## Upgrade an older deck
 
 Run `suada migrate deck.md --dry-run` to see how numeric mark ranges change when counted as graphemes. Run `suada migrate deck.md` to apply the result. Include `--notes step` to switch notes explicitly. A second migration preserves ranges already marked with `syntax_version: 1`.

@@ -1,0 +1,165 @@
+# frozen_string_literal: true
+
+require "suada/cli"
+require "suada/migration"
+
+RSpec.describe Suada::Migration::Slidev do
+  around { |example| Dir.mktmpdir { |dir| (@dir = dir) && example.run } }
+
+  def write(name, text)
+    path = File.join(@dir, name)
+    FileUtils.mkdir_p(File.dirname(path))
+    File.write(path, text)
+    path
+  end
+
+  def convert(text) = described_class.convert(Suada::Source.read(write("talk.md", text)))
+
+  # The converted slides after the first one, which Slidev shows as a cover.
+  def slides(text) = convert("# Cover\n\n---\n\n#{text}").split("\n---\n\n").drop(2).map(&:strip)
+
+  it "converts a deck that then compiles" do
+    write("public/a.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>')
+    write("snippets/a.rb", "puts 1\nputs 2\n")
+    write("pages/more.md", "# Imported\n\n![A](./b.svg)\n\n---\n\n# Second\n")
+    write("pages/b.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>')
+    text = convert(<<~'MARKDOWN')
+      ---
+      theme: seriph
+      title: "Milk: a guide"
+      background: /a.svg
+      colorSchema: dark
+      aspectRatio: 4/3
+      transition: fade-out
+      highlighter: shiki
+      ---
+
+      # Milk
+
+      <div class="abs-br m-6 flex gap-2">
+        <a href="https://example.com" target="_blank"><carbon:logo-github /></a>
+      </div>
+
+      <!-- Say hello. -->
+
+      ---
+      layout: two-cols
+      routeAlias: temperature
+      ---
+
+      # Temperature
+
+      Left <!-- hidden -->
+
+      ::right::
+
+      <img src="/a.svg" width="98" alt="Steam">
+
+      ---
+      src: ./pages/more.md
+      ---
+
+      ---
+
+      # Code
+
+      <<< @/snippets/a.rb {1|2}
+
+      ---
+      hide: true
+      ---
+
+      # Later
+    MARKDOWN
+    expect(text.lines.first(10).join).to eq(<<~MARKDOWN)
+      ---
+      title: "Milk: a guide"
+      theme: dark
+      aspect_ratio: "4:3"
+      transition: fade
+      ---
+
+      <!-- {"layout":"center","background":"public/a.svg","dim":true} -->
+      # Milk
+
+    MARKDOWN
+    deck = Suada.compile(write("deck.md", text))
+    expect(deck.slides.map(&:title)).to eq(["Milk", "Temperature", "Imported", "Second", "Code"])
+    expect(deck.slides.map(&:notes)).to eq(["Say hello.", "", "", "", ""])
+    expect(deck.slides[1].key).to eq("temperature")
+    expect(text).to include("::: {slot=left}\nLeft\n:::\n\n::: {slot=right}\n![Steam](public/a.svg){width=128px}\n:::", "![A](pages/b.svg)")
+    expect(deck.slides[4].steps.size).to eq(2)
+  end
+
+  it "separates slides where Slidev does" do
+    text = "# A\n\n```md\n---\nlayout: x\n---\n```\n\n---\nlayout: center\n---\n\n# B\n\n<!--\n---\n-->\n\n---\n# C\n\n---\n\n# D"
+    expect(described_class.split(text).map { |meta, body| [meta, body[/# \w/]] }).to eq([[{}, "# A"], [{ "layout" => "center" }, "# B"], [{}, "# C"], [{}, "# D"]])
+  end
+
+  it "shows the parts of v-click in steps" do
+    steps = slides("# Plan\n\n<v-click>\n\nFirst\n\n</v-click>\n\n<div v-click class=\"mt-4\">\n  Second\n</div>\n\n<p v-after>Third</p>").first
+    expect(steps).to eq("# Plan\n\n+++\n\n# Plan\n\nFirst\n\n+++\n\n# Plan\n\nFirst\n\nSecond\n\nThird")
+    expect(slides("# Plan\n\n<v-clicks>\n\n- a\n  - b\n- c\n\n</v-clicks>")).to eq(["<!-- {\"reveal\":true} -->\n# Plan\n\n- a\n  - b\n- c"])
+    expect(slides("# Plan\n\n- x\n\n<v-clicks>\n\nOne\n\nTwo\n\n</v-clicks>").first.scan("+++").size).to eq(2)
+    expect(slides("# Plan\n\n<ul>\n  <li v-click>a</li>\n  <li v-click>b</li>\n</ul>\n<img v-click src=\"/a.png\">").first.split("\n\n+++\n\n")).to eq(
+      ["# Plan", "# Plan\n\n- a", "# Plan\n\n- a\n- b", "# Plan\n\n- a\n- b\n\n![](public/a.png)"]
+    )
+    expect(slides("# Plan\n\nSome <span v-click>words</span>")).to eq(["# Plan\n\nSome words"])
+  end
+
+  it "keeps text in one place while code appears around it" do
+    steps = slides("# A\n\n```rb\n1\n```\n\nText\n\n<v-click>\n\n```rb\n2\n```\n\n</v-click>").first
+    expect(steps).not_to include("slot=below")
+    expect(slides("# A\n\n```rb\n1\n```\n\nText").first).to end_with("::: {slot=below}\nText\n:::")
+  end
+
+  it "turns a magic move into steps with the same key" do
+    text = slides("# Move\n\n````md magic-move {lines: true}\n```js {1|2} [a.js]\none\n```\n\n```js\ntwo\n```\n````").first
+    expect(text).to eq("# Move\n\n```js {k=code title=\"a.js\"}\none\n```\n\n+++\n\n# Move\n\n```js {k=code}\ntwo\n```")
+  end
+
+  it "converts the options of code blocks" do
+    {
+      "ts {2|3-4,6|all}" => "ts {focus=2|3-4,6|all}", "ts {*|1} {lines:true, startLine:5}" => "ts {focus=all|1 lines}", "ts {0|1}" => "ts {focus=all|1}",
+      "ts [a.ts] {all}" => 'ts {title="a.ts"}', "ts twoslash" => "ts", "ts {monaco-run}" => "ts", "mermaid {scale: 0.8}" => "mermaid"
+    }.each { |before, after| expect(slides("# A\n\n```#{before}\nx\n```").first).to include("```#{after}\nx\n```"), before }
+  end
+
+  it "replaces HTML that Markdown can express and leaves the rest for check" do
+    {
+      "<h2>A</h2>\n<p>Text <b>bold</b><br>next</p>" => "## A\n\nText **bold**<br>next", "<ul>\n  <li>a</li>\n  <li><a href=\"https://example.com\">b</a></li>\n</ul>" => "- a\n- [b](https://example.com)",
+      "**<mdi-check /> Done**" => "**Done**", "Text\n\n<br>\n\nMore<br/>\nEnd<br/>" => "Text\n\nMore<br>\nEnd", "A <kbd class=\"x\">B</kbd> [c](https://example.com){.d}" => "A <kbd>B</kbd> [c](https://example.com)",
+      '<Youtube id="x" />' => "[YouTube](https://www.youtube.com/watch?v=x)", '<video src="/a.mp4" controls></video>' => "![Video](public/a.mp4)", "<img :src=\"'/a.png'\" />" => "![](public/a.png)",
+      "`<div>` and `$x` <https://example.com>" => "`<div>` and `$x` <https://example.com>", "<style>\n.a { color: red }\n</style>\nText" => "Text", "$$ {1|2}\nx\n$$" => "$$\nx\n$$",
+      "- a\n\n<div>\n\n    - b\n      - c\n\n</div>" => "- a\n\n- b\n  - c", "<Counter :count=\"1\" />" => "<Counter :count=\"1\" />"
+    }.each { |before, after| expect(slides("## T\n\n#{before}").first).to eq("## T\n\n#{after}"), before }
+  end
+
+  it "converts the layouts" do
+    {
+      "layout: image-right\nimage: /a.png" => "<!-- {\"layout\":\"columns\"} -->\n# A\n\n::: {slot=left}\nText\n:::\n\n::: {slot=right}\n![](public/a.png)\n:::",
+      "layout: image\nimage: https://example.com/a.png" => "<!-- {\"background\":\"https://example.com/a.png\"} -->\n# A\n\nText", "layout: section\nbackground: '#123456'" => "<!-- {\"layout\":\"center\",\"background\":\"#123456\"} -->\n# A\n\nText",
+      "layout: default\nbackground: linear-gradient(red, blue)" => "# A\n\nText", "layout: iframe\nurl: https://example.com" => "# A\n\nText\n\n[https://example.com](https://example.com)"
+    }.each { |meta, after| expect(convert("# Cover\n\n---\n#{meta}\n---\n\n# A\n\nText").split("\n---\n\n").last.strip).to eq(after), meta }
+    expect(convert("---\ndefaults:\n  layout: center\n---\n\n# A\n\n---\n\n# B").scan('"layout":"center"').size).to eq(2)
+    expect(slides("Text only").first).to start_with('<!-- {"layout":"untitled"} -->')
+    columns = convert("# Cover\n\n---\nlayout: two-cols-header\n---\n\n# A\n\n::left::\n\nL\n\n::right::\n\n<Chart />")
+    expect(columns).to end_with("# A\n\n::: {slot=left}\nL\n:::\n\n::: {slot=right}\n<Chart />\n\n:::\n")
+    expect(Suada.diagnostics(write("deck.md", columns)).map(&:message)).to eq(["raw HTML is not allowed"])
+  end
+
+  it "imports only the slides that src names and explains a missing file" do
+    write("pages/a.md", "# One\n\n---\n\n# Two\n\n---\n\n# Three\n\n---\nsrc: a.md\n---\n")
+    expect(convert("---\nsrc: ./pages/a.md#1,3\n---\n").scan(/^# .*/)).to eq(["# One", "# Three"])
+    ["./pages/b.md", "../talk.md", "./pages/a.md"].each do |src|
+      expect { convert("---\nsrc: #{src}\n---\n") }.to raise_error(Suada::BuildError, /cannot import slides/), src
+    end
+  end
+
+  it "runs from the command line" do
+    path = write("talk.md", "# A")
+    out = File.join(@dir, "deck.md")
+    expect { expect(Suada::CLI.start(["migrate", path, "--from", "slidev", "-o", out])).to eq(0) }.to output(/migrated/).to_stdout
+    expect(File.read(out)).to eq("---\ntheme: light\n---\n\n<!-- {\"layout\":\"center\"} -->\n# A\n")
+  end
+end

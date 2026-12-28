@@ -4,12 +4,17 @@ require "tempfile"
 require "strscan"
 require_relative "parser/code_attributes"
 require_relative "migration/marp"
+require_relative "migration/slidev"
 
 module Suada
   module Migration
     def self.run(path, dry_run: false, notes: nil, from: nil, out: nil)
       source = Source.read(path)
-      text = from ? Marp.convert(source.text) : update(source, notes)
+      text = case from
+             when "marp" then Marp.convert(source.text)
+             when "slidev" then Slidev.convert(source)
+             else update(source, notes)
+             end
       return text if dry_run
 
       if out

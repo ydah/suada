@@ -23,12 +23,99 @@ module Suada
       private def self.split_slides: (Array[String]) -> Array[[Array[String], Array[bool], bool]]
       private def self.slide: (Array[String], Array[bool], bool, Hash[String, String]) -> [settings, String, bool]
       private def self.font_size: (String, settings) -> String
-      private def self.below: (String) -> String
+      def self.below: (String) -> String
       private def self.directives: (String, Hash[String, String], Hash[String, String]) -> String
       private def self.photo?: (String) -> bool
       private def self.background?: (MatchData) -> bool
       private def self.image: (MatchData, MatchData?) -> String
-      private def self.columns: (String, String, String) -> String
+      def self.columns: (String, String, String) -> String
+      def self.group: (String, String) -> String
+    end
+
+    module Slidev
+      type meta = Hash[String, untyped]
+
+      CENTERED: Regexp
+      RATIOS: Array[String]
+      SLOT: Regexp
+      HEADING: Regexp
+
+      def self.convert: (Source) -> String
+      def self.split: (String) -> Array[[meta, String]]
+      private def self.mapping: (String) -> meta?
+      private def self.import: (Array[[meta, String]], String, String, String, ?Array[String]) -> Array[[meta, String, String]]
+      private def self.settings: (meta) -> Array[String]
+      private def self.slide: (meta, Content) -> String
+      private def self.slots: (String) -> String
+
+      class Content
+        TAG: Regexp
+        FENCE: Regexp
+        TOKEN: Regexp
+        NOTE: Regexp
+        PLAIN: Array[String]
+        WRAPPED: Hash[String, String]
+        KEPT: Array[String]
+        BLOCK: Array[String]
+        INSIDE: Regexp
+        SCALE: Float
+
+        class Part < Data
+          attr_reader text: String
+          attr_reader from: Integer
+          attr_reader until: Integer?
+          attr_reader list: bool
+          def self.new: (String, Integer, Integer?, bool) -> instance
+        end
+
+        class Open < Struct[untyped]
+          attr_reader name: String
+          attr_reader start: Integer
+          attr_reader from: Integer?
+          attr_reader indent: Integer
+          attr_reader clicks: bool
+          attr_reader href: String?
+          def self.new: (String, Integer, Integer?, Integer, bool, String?) -> instance
+        end
+
+        @dir: String
+        @base: String
+        @parts: Array[Part]
+        @open: Array[Open]
+        @text: String
+        @count: Integer
+        @from: Integer
+        @indent: Integer
+        @moves: Integer
+        @steps: Array[String]?
+
+        attr_reader note: String
+
+        def initialize: (String, String, String) -> void
+        def reveal?: () -> bool
+        def steps: () -> Array[String]
+        def resolve: (String) -> String
+
+        private
+
+        def nodes: (String) -> Array[Commonmarker::Node]
+        def tidy: (String) -> String
+        def read: (String) -> void
+        def prose: (String) -> void
+        def flush: (?list: bool) -> void
+        def tag: (StringScanner, String) -> void
+        def void: (String, Hash[String, String], String, StringScanner, bool) -> bool?
+        def media: (String, Hash[String, String]) -> void
+        def close: (String, String) -> void
+        def finish: (Integer) -> void
+        def wrap: (String, String, String?) -> String
+        def items: () -> void
+        def fence: (String) -> void
+        def options: (String) -> String
+        def focus: (String) -> Array[String]
+        def move: (String) -> void
+        def import: (String) -> void
+      end
     end
   end
 end

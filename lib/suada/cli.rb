@@ -27,7 +27,7 @@ module Suada
       "present" => "[DECK] [--port N] [--no-open] [--remote] [--team] [--follow-edition NAME] [--route NAME] [--recoverable] [--resume ID] [--record-run] [--limit TIME]", "export" => "bundle|pdf|png|webp|pptx|handout|video [DECK] -o PATH [--steps last|all|keyframes] [--slides LIST] [--scale N] [--notes] [--editable] [--mixed] [--report FILE] [--fps N] [--hold 1.5s] [--run ID] [--audio FILE] [--captions FILE] [--chapters] [--formats LIST] [--licenses FILE]",
       "lint" => "[DECK]", "preflight" => "[DECK] [--screen WIDTHxHEIGHT] [--offline] [--report FILE] [--reserve-bottom PX]", "publish" => "[DECK] [--dir DIR] -- COMMAND [ARG...]",
       "lsp" => "", "mcp" => "[--root DIRECTORY]", "doctor" => "", "explain" => "CODE", "model" => "[DECK]",
-      "migrate" => "[DECK] [--from marp] [--dry-run | -o FILE] [--notes legacy|step]", "version" => "", "help" => "[COMMAND]"
+      "migrate" => "[DECK] [--from marp|slidev] [--dry-run | -o FILE] [--notes legacy|step]", "version" => "", "help" => "[COMMAND]"
     }.freeze
     SUMMARIES = {
       "new" => "create a deck", "preview" => "show the deck and reload it when you save", "check" => "find errors in the source",
@@ -232,7 +232,7 @@ module Suada
         p.on("--dir DIR") { |v| opts[:dir] = v } if cmd == "publish"
         p.on("--screen SIZE") { |v| opts[:screen] = v } if cmd == "preflight"
         if cmd == "migrate"
-          p.on("--from TOOL", %w[marp]) { |v| opts[:from] = v }
+          p.on("--from TOOL", %w[marp slidev]) { |v| opts[:from] = v }
           p.on("--dry-run") { opts[:dry_run] = true }
           p.on("--notes MODE", %w[legacy step]) { |mode| opts[:notes_mode] = mode }
         end

@@ -152,7 +152,6 @@ module Suada
         range = (after.first.source_position[:start_line] - 1)...after.last.source_position[:end_line]
         [lines[0...range.begin], "::: {slot=below}\n", lines[range].to_a.join.chomp, "\n:::\n", lines[range.end..]].join.strip
       end
-      private_class_method :below
 
       def self.directives(text, local, state)
         text.gsub(/<!--\s*fit\s*-->[ \t]*/, "").gsub(COMMENT) do |comment|
@@ -206,9 +205,11 @@ module Suada
         heading, rest = text.match?(/\A\#{1,6}\s/) ? text.split("\n", 2) : [nil, text]
         slots = { "left" => rest.to_s.strip, "right" => "![](#{source})" }
         slots = { "left" => slots["right"], "right" => slots["left"] } if side == "left"
-        [heading, *slots.reject { |_, content| content.to_s.empty? }.map { |name, content| "::: {slot=#{name}}\n#{content}\n:::" }].compact.join("\n\n")
+        [heading, *slots.reject { |_, content| content.to_s.empty? }.map { |name, content| group(name, content) }].compact.join("\n\n")
       end
-      private_class_method :columns
+
+      # Raw HTML ends at an empty line, so that check reports the tag and not the group.
+      def self.group(name, content) = "::: {slot=#{name}}\n#{content}\n#{"\n" if content.to_s.match?(/(?<!--)>\z/)}:::"
     end
   end
 end
