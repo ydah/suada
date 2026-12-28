@@ -367,13 +367,13 @@ RSpec.describe "standard components" do
     end
 
     it "explains rows that it cannot draw" do
-      { [%w[A A]] => /two different boxes/, [%w[A B], %w[A B]] => /each arrow once/, [["A", ""]] => /both ends/,
+      { [%w[A B], %w[A A]] => /two different boxes in row 2/, [%w[A B], %w[B C], %w[A B]] => /remove row 3, .* in row 1/, [%w[A B], ["A", ""]] => /both ends .* row 2/,
         (1..31).each_cons(2).to_a => /at most 30/ }.each do |rows, help|
         expect { chart(rows) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(help) }
       end
-      expect { chart([%w[A B]], "active=C") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(/active/) }
+      expect { chart([%w[A B]], "active=C") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(/active .* 1 through 2 .* A, B/) }
       expect { chart([%w[A B]], "variant=up") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(/variant=down/) }
-      expect { chart([%w[A B]], "style=bold") }.to raise_error(Suada::BuildError, /variant and style/)
+      expect { chart([%w[A B]], "style=bold") }.to raise_error(Suada::BuildError, /flowchart accepts variant/) { |error| expect(error.help).to eq("remove style from 'flowchart'") }
     end
   end
 

@@ -26,7 +26,13 @@ module Suada
       rows = table.css("tbody tr").map { |row| row.css("td").to_a }
       yield "use two or three columns: from, to and an optional label" unless table.css("thead th").count.between?(2, 3)
       ends = rows.map { |cells| cells.take(2).map { |cell| name(cell) } }
-      yield "name both ends of each arrow" if rows.empty? || ends.flatten.any?(&:empty?)
+      yield "write one row for each arrow" if rows.empty?
+      gap = ends.index { |pair| pair.any?(&:empty?) }
+      yield "name both ends of the arrow in row #{gap + 1}" if gap
+      same = ends.index { |from, to| from == to }
+      yield "connect two different boxes in row #{same + 1}" if same
+      again = ends.each_index.find { |index| ends.index(ends.fetch(index)) != index }
+      yield "remove row #{again + 1}, which repeats the arrow in row #{ends.index(ends.fetch(again)).to_i + 1}" if again
       yield "use variant=#{VARIANTS.join(' or variant=')}" if variant && !VARIANTS.include?(variant)
 
       cells = ends.flatten.zip(rows.flat_map { |row| row.take(2) }).uniq(&:first) #: Array[[String, Nokogiri::XML::Node]]
@@ -34,10 +40,8 @@ module Suada
       yield "use at most #{BOXES} boxes" if names.size > BOXES
       numbers = cells.map(&:first).each_with_index.to_h
       arrows = rows.zip(ends).map { |row, (from, to)| Arrow.new(numbers.fetch(from), numbers.fetch(to), row[2]) }
-      yield "connect two different boxes in each row" if arrows.any? { |arrow| arrow.from == arrow.to }
-      yield "write each arrow once" if arrows.uniq { |arrow| [arrow.from, arrow.to] }.size < arrows.size
       current = numbers.find { |label, index| active == (index + 1).to_s || label.tr("\n", " ").casecmp?(active) }&.last if active
-      yield "set active to a label or to the number of a box from 1 through #{names.size}" if active && !current
+      yield "set active to a number from 1 through #{names.size} or to a label: #{numbers.keys.map { |label| label.tr("\n", " ") }.join(', ')}" if active && !current
 
       ranks, chains = lanes(names.size, arrows)
       ranks = sort(ranks, chains)
