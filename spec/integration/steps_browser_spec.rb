@@ -221,7 +221,7 @@ RSpec.describe "step navigation in the browser" do
     File.write(manifest_path, JSON.generate(manifest))
     File.write(File.join(@dir, "intro.html"), <<~HTML)
       <section class="suada-slide" data-step="1"><span data-k="origin" style="margin-left:120px">one</span></section>
-      <section class="suada-slide" data-step="2" data-transition="morph"><span data-k="other" data-in="rise">two</span></section>
+      <section class="suada-slide" data-step="2" data-transition="morph" style="--suada-enter-duration:2000ms"><span data-k="other" data-in="rise">two</span></section>
       <section class="suada-slide" data-step="3" data-transition="morph" style="--suada-morph-duration:2000ms">
         <span data-k="result" data-from="origin" data-from-step="1" style="margin-left:20px">three</span>
       </section>
