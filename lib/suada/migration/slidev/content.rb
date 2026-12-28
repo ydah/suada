@@ -147,6 +147,9 @@ module Suada
           elsif name == "youtube" && attributes["id"] then @text << "[YouTube](https://www.youtube.com/watch?v=#{attributes['id']})"
           elsif name == "poweredbyslidev" then nil
           elsif name == "tweet" && attributes["id"] then @text << "[Tweet](https://x.com/i/status/#{attributes['id']})"
+          elsif name == "table" && (rows = table(scanner))
+            @text << "\n\n#{rows}\n\n"
+            return true
           elsif empty && ICON.match?(token)
             # The space next to an icon would keep ** from starting or ending bold text.
             scanner.scan(closing) unless single
@@ -161,6 +164,24 @@ module Suada
           end
           scanner.scan(closing) unless single
           true
+        end
+
+        # Moves past a table that Markdown can show, and returns its rows. Returns nil for all others.
+        def table(scanner)
+          html = scanner.check_until(%r{</table\s*>}i).to_s
+          return if INSIDE.match?(@text) || html.empty? || html.match?(/<table\b|\b(?:col|row)span\b|\bv-|\{\{|```/i)
+
+          head, *body = html.scan(%r{<tr\b[^>]*>(.*?)</tr\s*>}mi).map { |(row)| row.to_s.scan(%r{<(t[hd])\b[^>]*>(.*?)</\1\s*>}mi) }
+          return unless head && head.any? && head.all? { |kind, _| kind.to_s.casecmp?("th") } && body.all? { |row| row.size <= head.size }
+
+          rows = [head, *body].map do |row|
+            row.map { |_, cell| Content.new(cell.to_s, @dir, @base).steps.last.to_s.gsub(/\s*\n[ \t]*\n\s*/, "<br>").gsub(/(?<!\\)\|/, "\\|") }
+          end
+          return if rows.flatten.any? { |cell| cell.match?(/^[ \t]*(?:[-*+#>]|\d+\.)[ \t]|<br>(?:[-*+#>]|\d+\.)[ \t]/) }
+
+          scanner.pos += html.bytesize
+          lines = rows.map { |row| "| #{row.map { |cell| cell.split.join(' ') }.join(' | ')} |" }
+          lines.insert(1, "|#{' --- |' * head.size}").join("\n")
         end
 
         def media(name, attributes)

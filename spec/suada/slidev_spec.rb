@@ -96,6 +96,18 @@ RSpec.describe Suada::Migration::Slidev do
     expect(described_class.split(text).map { |meta, body| [meta, body[/# \w/]] }).to eq([[{}, "# A"], [{ "layout" => "center" }, "# B"], [{}, "# C"], [{}, "# D"]])
   end
 
+  it "converts an HTML table that Markdown can show" do
+    head = "<table class=\"mt-4\">\n<thead>\n<tr><th>Drink</th><th>Price</th></tr>\n</thead>\n"
+    rows = "<tr>\n  <td><strong>Latte</strong> &amp; <a href=\"/tea\">tea</a></td>\n  <td class=\"x\"><div>4 | 5</div><div>EUR</div></td>\n</tr>"
+    expect(slides("## Menu\n\n#{head}<tbody>#{rows}<tr><td>Water</td></tr></tbody></table>\n\nAfter").first).to eq(
+      "## Menu\n\n| Drink | Price |\n| --- | --- |\n| **Latte** &amp; [tea](/tea) | 4 \\| 5<br>EUR |\n| Water |\n\nAfter"
+    )
+    ['<tr><td colspan="2">A</td></tr>', "<tr v-click><td>A</td></tr>", "<tr><td><ul><li>A</li></ul></td></tr>", "<tr><td>1</td><td>2</td><td>3</td></tr>"].each do |row|
+      expect(slides("## Menu\n\n#{head}#{row}</table>").first).to include("<table"), row
+    end
+    expect(slides("## Menu\n\n<table><tr><td>A</td></tr></table>").first).to include("<table")
+  end
+
   it "shows the parts of v-click in steps" do
     steps = slides("# Plan\n\n<v-click>\n\nFirst\n\n</v-click>\n\n<div v-click class=\"mt-4\">\n  Second\n</div>\n\n<p v-after>Third</p>").first
     expect(steps).to eq("# Plan\n\n+++\n\n# Plan\n\nFirst\n\n+++\n\n# Plan\n\nFirst\n\nSecond\n\nThird")

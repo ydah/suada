@@ -138,6 +138,7 @@ module Suada
         def flush: (?list: bool) -> void
         def tag: (StringScanner, String) -> void
         def void: (String, Hash[String, String], String, StringScanner, bool) -> bool?
+        def table: (StringScanner) -> String?
         def media: (String, Hash[String, String]) -> void
         def close: (String, String) -> void
         def finish: (Integer) -> void
