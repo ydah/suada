@@ -22,7 +22,7 @@ jobs:
         with:
           ruby-version: '4.0'
       - run: bundle install
-      - run: bundle exec rake
+      - run: bundle exec rake parallel_spec rubocop steep
         env:
           SUADA_BROWSER_TEST: '1'
           FERRUM_PROCESS_TIMEOUT: '60'
