@@ -25,13 +25,15 @@ module Suada
     def render(table, variant, active)
       rows = table.css("tbody tr").map { |row| row.css("td").to_a }
       yield "use two or three columns: from, to and an optional label" unless table.css("thead th").count.between?(2, 3)
-      yield "name both ends of each arrow" if rows.empty? || rows.any? { |cells| cells.take(2).any? { |cell| name(cell).empty? } }
+      ends = rows.map { |cells| cells.take(2).map { |cell| name(cell) } }
+      yield "name both ends of each arrow" if rows.empty? || ends.flatten.any?(&:empty?)
       yield "use variant=#{VARIANTS.join(' or variant=')}" if variant && !VARIANTS.include?(variant)
 
-      names = rows.flat_map { |cells| cells.take(2) }.uniq { |cell| name(cell) }
+      cells = ends.flatten.zip(rows.flat_map { |row| row.take(2) }).uniq(&:first) #: Array[[String, Nokogiri::XML::Node]]
+      names = cells.map(&:last)
       yield "use at most #{BOXES} boxes" if names.size > BOXES
-      numbers = names.each_with_index.to_h { |cell, index| [name(cell), index] }
-      arrows = rows.map { |cells| Arrow.new(numbers.fetch(name(cells.fetch(0))), numbers.fetch(name(cells.fetch(1))), cells[2]) }
+      numbers = cells.map(&:first).each_with_index.to_h
+      arrows = rows.zip(ends).map { |row, (from, to)| Arrow.new(numbers.fetch(from), numbers.fetch(to), row[2]) }
       yield "connect two different boxes in each row" if arrows.any? { |arrow| arrow.from == arrow.to }
       yield "write each arrow once" if arrows.uniq { |arrow| [arrow.from, arrow.to] }.size < arrows.size
       current = numbers.find { |label, index| active == (index + 1).to_s || label.tr("\n", " ").casecmp?(active) }&.last if active
@@ -100,7 +102,10 @@ module Suada
     def sort(ranks, chains)
       pairs = links(chains)
       best = ranks
+      fewest = crossings(ranks, pairs)
       8.times do |turn|
+        break if fewest.zero?
+
         order = turn.even? ? (1...ranks.size).to_a : (0...(ranks.size - 1)).to_a.reverse
         ranks = ranks.dup
         order.each do |rank|
@@ -110,7 +115,8 @@ module Suada
             [near.empty? ? index.to_f : near.sum.fdiv(near.size), index]
           end.map(&:first)
         end
-        best = ranks if crossings(ranks, pairs) < crossings(best, pairs)
+        count = crossings(ranks, pairs)
+        best, fewest = ranks, count if count < fewest
       end
       best
     end
@@ -121,7 +127,8 @@ module Suada
 
     def crossings(ranks, pairs)
       ranks.each_cons(2).sum do |above, below|
-        ends = pairs.map { |from, to| [above.to_a.index(from), below.to_a.index(to)] }.select(&:all?) #: Array[[Integer, Integer]]
+        left, right = [above, below].map { |rank| rank.to_a.each_with_index.to_h }
+        ends = pairs.filter_map { |from, to| [left[from], right[to]] if left&.key?(from) && right&.key?(to) } #: Array[[Integer, Integer]]
         ends.sum { |one| ends.count { |two| one.fetch(0) < two.fetch(0) && one.fetch(1) > two.fetch(1) } }
       end
     end
@@ -129,7 +136,7 @@ module Suada
     # The largest text at which all boxes fit. From left to right looks best on a wide slide.
     def choose(names, arrows, lanes, ranks, variant)
       word = names.map { |name| name.scan(/[[:ascii:]&&[^\s-]]+/).map { |part| LineChart.width(part.to_s) }.max.to_f }.max.to_f + PADDING
-      plans = SIZES.flat_map { |size| (variant ? [variant] : VARIANTS).map { |name| plan(names, arrows, lanes, ranks, name == "down", size, word.clamp(BOX, LONGEST)) } }
+      plans = SIZES.lazy.flat_map { |size| (variant ? [variant] : VARIANTS).map { |name| plan(names, arrows, lanes, ranks, name == "down", size, word.clamp(BOX, LONGEST)) } }
       plans.find { |item| item.box >= [word, 4].max && item.total <= HEIGHT / item.size } || plans.max_by { |item| [item.box * item.size, 5].min - (item.total * item.size / HEIGHT) } || raise
     end
 

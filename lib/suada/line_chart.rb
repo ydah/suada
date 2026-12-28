@@ -89,6 +89,9 @@ module Suada
 
     def share(part, whole) = (part * 100.0 / whole).round(3).to_f
 
-    def width(text) = text.each_char.sum(0.0) { |char| char.ascii_only? && char != "%" ? 0.58 : 1.0 }
+    def width(text)
+      narrow = text.count("\u0000-\u007F") - text.count("%")
+      (narrow * 0.58) + (text.length - narrow)
+    end
   end
 end
