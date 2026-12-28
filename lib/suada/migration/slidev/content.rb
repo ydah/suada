@@ -12,9 +12,11 @@ module Suada
         TOKEN = /#{FENCE}|<!--.*?-->|<(?<raw>style|script)\b.*?<\/\k<raw>\s*>|^<<<[ \t]+[^\n]+|^\$\$[ \t]*\{[^}\n]*\}|(?<code>(?<!`)`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)\k<code>(?!`)|#{TAG}/m
         NOTE = /<!--((?:(?!-->).)*)-->\s*((?:<(style|script)\b.*?<\/\3\s*>\s*)*)\z/m
         PLAIN = %w[div span p section article header footer main center small font u button figure figcaption transform autofittext v-drag v-click v-after v-clicks].freeze
-        WRAPPED = { "b" => "**", "strong" => "**", "i" => "*", "em" => "*", "code" => "`", "mark" => "==" }.freeze
+        WRAPPED = { "b" => "**", "strong" => "**", "i" => "*", "em" => "*", "code" => "`", "mark" => "==", "s" => "~~", "del" => "~~", "strike" => "~~" }.freeze
         KEPT = %w[kbd sub sup].freeze
         BLOCK = %w[div p section article header footer main center figure ul ol v-click v-after v-clicks].freeze
+        # Icons can also have names such as MdiGithub.
+        ICON = /\A<(?:(?!v-)\w+[-:]|(?:Bi|Bx|Carbon|Devicon|Fa\d?|Ion|Logos|Lucide|Mdi|Noto|Octicon|Ph|Ri|SimpleIcons|SkillIcons|Tabler|Twemoji|Uim|VscodeIcons)[A-Z])/
         # A tag inside a list item, quote or table row must not end it.
         INSIDE = /^[ \t]*(?:[-*+>|]|\d+\.)[^\n]*\z/
         # The default widths of a slide in Suada and in Slidev.
@@ -144,11 +146,11 @@ module Suada
           elsif name == "youtube" && attributes["id"] then @text << "[YouTube](https://www.youtube.com/watch?v=#{attributes['id']})"
           elsif name == "poweredbyslidev" then nil
           elsif name == "tweet" && attributes["id"] then @text << "[Tweet](https://x.com/i/status/#{attributes['id']})"
-          elsif empty && name.match?(/[-:]/) && !name.start_with?("v-")
+          elsif empty && ICON.match?(token)
             # The space next to an icon would keep ** from starting or ending bold text.
             scanner.scan(closing) unless single
-            scanner.scan(/[ \t]+/) if @text.match?(/(?:\A|[\s*_~(\[])\z/)
-            @text.sub!(/[ \t]+\z/, "") if scanner.check(/[*_~)\]]/)
+            space = scanner.scan(/[ \t]+/) if @text.match?(/(?:\A|[\s*_~(\[])\z/)
+            @text.sub!(/([*_~(\[][^\n]*\S)[ \t]+\z/, '\1') if !space && scanner.check(/[*_~)\]]/)
             return true
           elsif PLAIN.include?(name) || WRAPPED.key?(name) || KEPT.include?(name) || name.match?(/\A(?:h[1-6]|li|ul|ol|a)\z/)
             return single ? true : nil

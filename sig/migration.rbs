@@ -57,6 +57,7 @@ module Suada
         WRAPPED: Hash[String, String]
         KEPT: Array[String]
         BLOCK: Array[String]
+        ICON: Regexp
         INSIDE: Regexp
         SCALE: Float
 

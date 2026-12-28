@@ -150,7 +150,7 @@ module Suada
         return text if after.all? { |node| node.type == :html_block } || after.any? { |node| node.type == :heading }
 
         range = (after.first.source_position[:start_line] - 1)...after.last.source_position[:end_line]
-        [lines[0...range.begin], "::: {slot=below}\n", lines[range].to_a.join.chomp, "\n:::\n", lines[range.end..]].join.strip
+        [lines[0...range.begin], group("below", lines[range].to_a.join.chomp), "\n", lines[range.end..]].join.strip
       end
 
       def self.directives(text, local, state)
