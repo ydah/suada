@@ -54,6 +54,8 @@ RSpec.describe "step navigation in the browser" do
     @page.at_css("#audience").click
     audience = nil
     wait_for { audience = @chrome.default_context.pages.find { |page| page.url.end_with?("/present.html#{hash}") } }
+    # Chrome delays each mouse event by five seconds and holds back a dialog's close event in a hidden tab.
+    @page.command("Page.bringToFront")
     audience
   end
 
@@ -390,7 +392,6 @@ RSpec.describe "step navigation in the browser" do
     wait_for { audience.evaluate(zoomed) }
     @page.at_css("#clear-ink").click
     expect(@page.evaluate(zoomed)).to be(true)
-    @page.command("Page.bringToFront")
     @page.execute("document.querySelector('#stage').style.width = '85%'")
     wait_for { both.none? { |page| page.evaluate(zoomed) } }
     @page.keyboard.type("z")
@@ -563,7 +564,6 @@ RSpec.describe "step navigation in the browser" do
   it "asks before Escape ends the presentation" do
     @page.go_to("#{@url}/presenter.html")
     audience = open_audience("#intro")
-    @page.command("Page.bringToFront") # Chrome holds back a dialog's close event in a hidden tab.
     ended = "document.body.textContent.includes('Presentation ended.')"
     2.times do
       @page.keyboard.type(:escape)

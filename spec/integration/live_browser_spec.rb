@@ -94,6 +94,7 @@ RSpec.describe "preview and presentation in Chrome" do
             audience = chrome.default_context.pages.find { |p| p.evaluate("location.pathname") == "/present.html" }
             audience && audience.evaluate("location.hash") == "#first"
           end
+          page.command("Page.bringToFront") # Chrome delays each mouse event by five seconds in a hidden tab.
           page.at_css('[data-to="next"]').click
           eventually { audience.evaluate("location.hash") == "#last" }
           audience.keyboard.type(:left)

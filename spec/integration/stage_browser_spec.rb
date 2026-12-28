@@ -211,6 +211,7 @@ RSpec.describe "rehearsal and recovery in Chrome" do
         page.evaluate("document.querySelector('#adopt').click()")
         eventually { page.evaluate("document.querySelector('#next .suada-host').dataset.slideKey") == "close" }
         expect(audience.evaluate("location.hash")).to eq("#intro/@question")
+        page.command("Page.bringToFront") # Chrome delays each mouse event by five seconds in a hidden tab.
         page.at_css('[data-to="next"]').click
         eventually { audience.evaluate("location.hash") == "#close" }
       end
