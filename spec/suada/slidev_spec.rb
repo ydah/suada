@@ -118,6 +118,20 @@ RSpec.describe Suada::Migration::Slidev do
     expect(text).to eq("# Move\n\n```js {k=code title=\"a.js\"}\none\n```\n\n+++\n\n# Move\n\n```js {k=code}\ntwo\n```")
   end
 
+  it "turns simple Mermaid flowcharts into the component and keeps the others" do
+    rows = ->(code) { slides("## T\n\n```mermaid\n#{code}\n```").first[/^\| ---.*?\n(.*)\n:::/m, 1] }
+    expect(slides("## T\n\n```mermaid {scale: 0.5}\ngraph TD\nA --> B\n```").first).to eq("## T\n\n::: {use=flowchart variant=down}\n| From | To | Label |\n| --- | --- | --- |\n| A | B |  |\n:::")
+    {
+      "graph LR;\nA[Text] --> B{Is it?}; B -->|One| C((Go))\nB -- two words --> D([End])" => "| Text | Is it? |  |\n| Is it? | Go | One |\n| Is it? | End | two words |",
+      "flowchart\n%% note\nA[\"a | b<br/>c\"]:::x -.-> B & C\nclassDef x fill:#fff\nstyle B fill:#fff" => "| a \\| b<br>c | B |  |\n| a \\| b<br>c | C |  |",
+      "graph TB\nA ==> B <--> C" => "| A | B |  |\n| B | C |  |\n| C | B |  |"
+    }.each { |code, table| expect(rows.call(code)).to eq(table), code }
+    ["sequenceDiagram\nA->>B: x", "graph LR\nsubgraph S\nA --> B\nend", "graph LR\nA --- B", "graph LR\nA[x] --> B[x]", "graph LR\nA --> A", "graph LR\nA --> B\nC",
+     "graph LR\nA --> B[<b>x</b>]", "graph RL\nA --> B"].each { |code| expect(slides("## T\n\n```mermaid\n#{code}\n```").first).to eq("## T\n\n```mermaid\n#{code}\n```"), code }
+    steps = slides("## T\n\n<v-clicks>\n\n- a\n\n```mermaid\ngraph LR\nA --> B\n```\n\nText\n\n</v-clicks>").first.split("\n\n+++\n\n")
+    expect(steps.map { |step| step.scan(/^:::/).size }).to eq([0, 0, 2, 2])
+  end
+
   it "converts the options of code blocks" do
     {
       "ts {2|3-4,6|all}" => "ts {focus=2|3-4,6|all}", "ts {*|1} {lines:true, startLine:5}" => "ts {focus=all|1 lines}", "ts {0|1}" => "ts {focus=all|1}",

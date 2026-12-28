@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "strscan"
+require_relative "mermaid"
 
 module Suada
   module Migration
@@ -228,6 +229,10 @@ module Suada
           found = nodes(text)
           list = !found.empty? && found.all? { |node| node.type == :list }
           starts = found.flat_map { |node| node.type == :list ? node.to_a : [node] }.map { |node| node.source_position[:start_line] - 1 }
+          # The lines of a flowchart appear together.
+          inside = false
+          within = lines.map { |line| line.start_with?(":::") ? (inside = !inside) && false : inside }
+          starts = starts.reject { |start| within[start] || lines[start] == ":::\n" || lines[start] == ":::" }
           [*starts, lines.size].each_cons(2) do |first, last|
             @from = (@count += 1)
             @text << lines[first.to_i...last].to_a.join
@@ -240,7 +245,11 @@ module Suada
           info = token.lines.first.to_s
           return move(token) if info.include?("magic-move")
 
-          @text << (["\n", nil].include?(@text[-1]) ? "" : "\n") << "#{options(info)}\n#{token.lines.drop(1).join}"
+          @text << "\n" unless ["\n", nil].include?(@text[-1])
+          chart = Mermaid.convert(token.lines[1..-2].to_a.join) if info.match?(/\A`+[ \t]*mermaid\b/)
+          return @text << chart if chart
+
+          @text << "#{options(info)}\n#{token.lines.drop(1).join}"
         end
 
         def options(info)

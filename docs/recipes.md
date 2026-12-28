@@ -118,12 +118,13 @@ The first command converts these parts:
 | `{2-3\|5\|all}`, `[app.ts]` and `{lines:true}` after the language of a code block | `focus`, `title` and `lines` |
 | `<<< @/snippets/app.ts` | A code block with `src` |
 | `md magic-move` | One step for each code block, with a key that animates the change |
+| A Mermaid `graph` or `flowchart` with boxes, arrows and labels | A [flowchart](standard-components.md#flowchart) |
 | `/photo.png` | `public/photo.png` |
 | `<img>`, `<a>`, `<b>`, `<h1>`, `<li>` and similar tags | Markdown |
 | `<Youtube>` and `<Tweet>` | A link |
 | The comment at the end of a slide | The speaker note |
 
-Other comments, `<div>` and `<span>` tags, icons, `class` and `<style>` are left out, and so are the settings that have no equivalent. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as your own Vue components, `<Toc />`, tables in HTML and images from the Web. Add `--download` to the first command to save those images next to the deck. For a table of contents, use the [agenda](standard-components.md#agenda). Look at each slide as well: images can have another size, and text between two code blocks moves above them. Slidev themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
+Other comments, `<div>` and `<span>` tags, icons, `class` and `<style>` are left out, and so are the settings that have no equivalent. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as your own Vue components, `<Toc />`, other Mermaid diagrams, tables in HTML and images from the Web. Add `--download` to the first command to save those images next to the deck. For a table of contents, use the [agenda](standard-components.md#agenda). Look at each slide as well: images can have another size, and text between two code blocks moves above them. Slidev themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
 
 ## Upgrade an older deck
 

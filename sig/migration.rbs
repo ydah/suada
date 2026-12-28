@@ -62,6 +62,19 @@ module Suada
       private def self.slide: (meta, Content) -> String
       private def self.slots: (String) -> String
 
+      module Mermaid
+        HEAD: Regexp
+        STYLE: Regexp
+        NODE: Regexp
+        LINK: Regexp
+        LABEL: Regexp
+
+        def self.convert: (String) -> String?
+        private def self.statement: (String, Hash[String, String], Array[[String, String, String]]) -> bool?
+        private def self.group: (StringScanner, Hash[String, String]) -> Array[String]?
+        private def self.text: (String?) -> String
+      end
+
       class Content
         TAG: Regexp
         FENCE: Regexp
