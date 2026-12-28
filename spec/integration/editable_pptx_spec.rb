@@ -42,6 +42,8 @@ RSpec.describe "editable PowerPoint export" do
       expect(markers).to include("Listsand more" => nil, "Internal" => nil, "1" => nil, "one bold" => "•", "nested" => "◦", "nine" => %w[arabicPeriod 9], "ten" => %w[arabicPeriod 10])
       colors = slide.xpath("//p:sp[.//a:buClr]").flat_map { |shape| shape.xpath(".//a:buClr/a:srgbClr/@val | .//a:r[1]/a:rPr/a:solidFill/a:srgbClr/@val").map(&:value) }
       expect(colors.uniq.size).to eq(1)
+      edges = %w[Lists nine].map { |text| slide.at_xpath("//p:sp[.//a:t='#{text}']//a:off")["x"].to_i }
+      expect(edges.last).to be >= edges.first
       wrapped = slide.xpath("//p:sp[p:txBody/a:bodyPr[not(@wrap)]]").map { |shape| shape.xpath(".//a:t").text.strip }
       expect(wrapped).to match([start_with("long words")])
       heading = slide.at_xpath("//a:p[a:r/a:t='Lists']")
