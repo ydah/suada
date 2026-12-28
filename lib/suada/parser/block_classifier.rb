@@ -70,7 +70,7 @@ module Suada
           end
           if language && !DataTable::SEPARATORS.key?(language) && !Rouge::Lexer.find(language)
             if Plugins::OFFICIAL.include?(language)
-              error(line, "code language '#{language}' needs its plugin", "add plugins: #{language} to the frontmatter")
+              error(line, "code language '#{language}' needs its plugin", "add plugins: #{language} to the frontmatter#{', or draw the chart with use=flowchart or use=sequence' if language == 'mermaid'}")
             end
             names = [*DataTable::SEPARATORS.keys, "math", *Rouge::Lexer.all.flat_map { |lexer| [lexer.tag, *lexer.aliases] }]
             error(line, "unknown code language '#{language}'", Hint.near(language, names, "use a Rouge language name or omit it"))
