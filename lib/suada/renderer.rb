@@ -4,6 +4,7 @@ require "cgi/escape"
 require_relative "image_resolver"
 require_relative "motion/glyphs"
 require_relative "code_comparison"
+require_relative "language"
 
 module Suada
   module Renderer
@@ -379,7 +380,7 @@ module Suada
 
     def render_code(part, css_class, slide, path)
       language = part.lang
-      lexer = Rouge::Lexer.find(language) if language && !language.empty?
+      lexer = Language.find(language) if language && !language.empty?
       if part.lang && !lexer
         raise BuildError.for_frame(slide, path, :parse, part.line, "unknown code language '#{part.lang}'",
                                    "choose a Rouge language or omit the language tag")

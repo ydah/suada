@@ -1,4 +1,10 @@
 module Suada
+  module Language
+    ALIASES: Hash[String, String]
+    def self.find: (String) -> singleton(Rouge::Lexer)?
+    def self.names: () -> Array[String]
+  end
+
   class Error < StandardError
   end
 

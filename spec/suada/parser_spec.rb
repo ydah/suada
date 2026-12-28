@@ -80,6 +80,14 @@ RSpec.describe Suada::Parser do
     expect(html).not_to include("style=")
   end
 
+  it "finds the language of code by a common name or a file extension" do
+    expect(%w[ruby kt ps1 svg mysql python3 asm vba typ rubby].to_h { |name| [name, Suada::Language.find(name)&.tag] }).to eq(
+      "ruby" => "ruby", "kt" => "kotlin", "ps1" => "powershell", "svg" => "xml", "mysql" => "sql", "python3" => "python",
+      "asm" => "nasm", "vba" => "vb", "typ" => "plaintext", "rubby" => nil
+    )
+    expect(Suada::Language::ALIASES.values.uniq.reject { |name| Rouge::Lexer.find(name) }).to be_empty
+  end
+
   it "numbers later slides that repeat an inferred key and leaves every other key alone" do
     deck = parse("# Ruby の話\n\n---\n\n# Ruby とは\n\n---\n\n# Ruby 2\n\n---\n\n<!-- {\"key\":\"last\"} -->\n# End\n\n---\n\n# Last")
     expect(deck.slides.map(&:key)).to eq(%w[ruby ruby-3 ruby-2 last last-2])

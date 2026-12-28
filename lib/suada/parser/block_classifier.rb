@@ -2,6 +2,7 @@
 
 require "commonmarker"
 require_relative "../fragment"
+require_relative "../language"
 require_relative "page_settings"
 require_relative "inline_spans"
 require_relative "code_attributes"
@@ -68,11 +69,11 @@ module Suada
             html = DataTable.html(node.string_content, language, attrs[:columns]) { |index, message, help| error(index ? line + 1 + index : line, message, help) }
             return Fragment::Table.new(line, html)
           end
-          if language && !DataTable::SEPARATORS.key?(language) && !Rouge::Lexer.find(language)
+          if language && !DataTable::SEPARATORS.key?(language) && !Language.find(language)
             if Plugins::OFFICIAL.include?(language)
               error(line, "code language '#{language}' needs its plugin", "add plugins: #{language} to the frontmatter#{', or draw the chart with use=flowchart or use=sequence' if language == 'mermaid'}")
             end
-            names = [*DataTable::SEPARATORS.keys, "math", *Rouge::Lexer.all.flat_map { |lexer| [lexer.tag, *lexer.aliases] }]
+            names = [*DataTable::SEPARATORS.keys, "math", *Language.names]
             error(line, "unknown code language '#{language}'", Hint.near(language, names, "use a Rouge language name or omit it"))
           end
           Fragment::Code.new(line, language, node.string_content, attrs)
@@ -102,7 +103,7 @@ module Suada
       def highlight(html)
         html.gsub(NESTED_CODE) do |block|
           language, code = Regexp.last_match&.captures || raise
-          lexer = Rouge::Lexer.find(CGI.unescapeHTML(language.to_s))
+          lexer = Language.find(CGI.unescapeHTML(language.to_s))
           next block unless lexer
 
           tokens = Rouge::Formatters::HTML.new.format(lexer.lex(CGI.unescapeHTML(code.to_s)))

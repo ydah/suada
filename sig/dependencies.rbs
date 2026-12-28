@@ -137,6 +137,7 @@ module Rouge
     def self.tag: () -> String
     def self.aliases: () -> Array[String]
     def self.find: (String) -> singleton(Lexer)?
+    def self.guesses: (filename: String) -> Array[singleton(Lexer)]
     def self.lex: (String) -> Enumerator[[Token, String], void]
   end
 

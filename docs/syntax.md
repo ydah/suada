@@ -349,7 +349,7 @@ Use `[text]{k=name}` to identify an inline span across steps. An explicit key mu
 | `mark=a` | Highlights a span with tone `a`. |
 | `wipe` | Draws the highlight across the span. Requires `mark`. |
 
-A code fence can declare a Rouge language followed by an attribute group. The languages `csv` and `tsv` [make a table](sources.md#make-a-table-from-csv), and `math` makes a formula. Fences also accept `k`, `in`, and `delay`. Attributes have no effect on a fence inside a list or block quote.
+A code fence can declare a language followed by an attribute group. The language is a Rouge name such as `ruby`, a file extension such as `kt`, or another common name such as `mysql`. The languages `csv` and `tsv` [make a table](sources.md#make-a-table-from-csv), and `math` makes a formula. Fences also accept `k`, `in`, and `delay`. Attributes have no effect on a fence inside a list or block quote.
 
 | Code fence attribute | Effect |
 | --- | --- |
