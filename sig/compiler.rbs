@@ -242,7 +242,7 @@ module Suada
     def self?.render_media: (Fragment::Media, Mapper::Frame, ImageResolver, ?preview: bool) -> String
     def self?.figure: (String, String, ?String?) -> String
     def self?.render_image: (Fragment::Image, Mapper::Frame, ImageResolver, ?preview: bool) -> String
-    def self?.code_lines: (Nokogiri::XML::Node, Mapper::Frame, String, Fragment::Code) -> void
+    def self?.code_lines: (Array[[String?, String]], Mapper::Frame, String, Fragment::Code) -> String
     self.@highlighted: Array[[singleton(Rouge::Lexer), String, String]]?
     def self?.highlight: (singleton(Rouge::Lexer), String) -> String
     def self?.render_code: (Fragment::Code, String, Mapper::Frame, String) -> String

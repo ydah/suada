@@ -385,7 +385,9 @@ module Suada
                                    "choose a Rouge language or omit the language tag")
       end
       html = lexer ? highlight(lexer, part.source) : CGI.escapeHTML(part.source)
-      pre = Nokogiri::HTML5.fragment(%(<pre class="#{css_class}"><code>#{html}</code></pre>)).at_css("pre") || raise
+      moving = part.attrs[:glyphs] || part.attrs[:compare]
+      # Parsing is the slowest part of a code block, so only blocks with moving glyphs go through it here.
+      pre = Nokogiri::HTML5.fragment(%(<pre class="#{css_class}"><code>#{html if moving}</code></pre>)).at_css("pre") || raise
       code = pre.at_css("code") || raise
       code["class"] = "language-#{part.lang} highlight" if lexer
       part.attrs.slice(:k, :from, :in, :out, :delay).each { |name, value| pre["data-#{name}"] = value.to_s }
@@ -401,15 +403,26 @@ module Suada
         pre["data-suada-flow"] = "" if part.attrs[:flow]
       end
       pre["data-compare"] = part.attrs[:compare] if part.attrs[:compare]
-      Motion::Glyphs.render(code, slide, path, part) if part.attrs[:glyphs] || part.attrs[:compare]
-      code_lines(code, slide, path, part) if part.attrs.keys.intersect?(%i[focus lines diff compare])
+      Motion::Glyphs.render(code, slide, path, part) if moving
+      if part.attrs.keys.intersect?(%i[focus lines diff compare])
+        # @type var pieces: Array[[String?, String]]
+        pieces = if moving
+                   code.children.map { |node| node.text.include?("\n") ? [node["class"], CGI.escapeHTML(node.text)] : [nil, node.to_html] }
+                 else
+                   html.scan(%r{<span class="([^"]*)">([^<]*)</span>|([^<]+)}).map { |style, inside, plain| [style, (inside || plain).to_s] }
+                 end
+        html = code_lines(pieces, slide, path, part)
+      elsif moving
+        html = code.children.to_s
+      end
+      code.children.each(&:remove)
       title = %(<div class="suada-code-title">#{CGI.escapeHTML(part.attrs[:title])}</div>) if part.attrs[:title]
       url = CGI.escapeHTML(part.attrs[:cite].to_s)
       citation = %(<a class="suada-citation" href="#{url}">#{url}</a>) unless url.empty?
-      "#{title}#{pre.to_html}#{citation}"
+      "#{title}#{pre.to_html.delete_suffix('</code></pre>')}#{html}</code></pre>#{citation}"
     end
 
-    def code_lines(code, slide, path, part)
+    def code_lines(pieces, slide, path, part)
       lines = part.source.lines
       focused = part.attrs[:focus]&.split(",", -1)&.flat_map do |range|
         next (1..lines.size).to_a if range == "all"
@@ -426,18 +439,13 @@ module Suada
 
       # Rouge tokens can cross source lines. Close and reopen their style at each newline.
       rows = [+""]
-      code.children.each do |node|
-        if (part.attrs[:glyphs] || part.attrs[:compare]) && !node.text.include?("\n")
-          rows.last << node.to_html
-          next
-        end
-        style = node["class"]
-        node.text.split("\n", -1).each_with_index do |piece, index|
+      pieces.each do |style, html|
+        html.split("\n", -1).each_with_index do |piece, index|
           rows << +"" if index.positive?
-          rows.last << Motion::Glyphs.token_span(style, CGI.escapeHTML(piece)) unless piece.empty?
+          rows.last << Motion::Glyphs.token_span(style, piece) unless piece.empty?
         end
       end
-      code.inner_html = lines.map.with_index do |line, index|
+      lines.map.with_index do |line, index|
         number = index + 1
         attrs = +%(class="suada-code-line")
         attrs << %( data-line-number="#{number}") if part.attrs[:lines]
