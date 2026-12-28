@@ -50,6 +50,13 @@ RSpec.describe "MathML" do
     expect(render('[0, 1)')).to include("<mo>[</mo>").and include("<mo>)</mo>")
   end
 
+  it "applies a letter style to commands and keeps the slant of bold symbols" do
+    text = ->(source) { Nokogiri::HTML5.fragment(render(source)).text }
+    expect(text.call('\\boldsymbol{\\theta}_1 \\bm{Ax = 12\\nabla}')).to eq("𝜽1𝑨𝒙=𝟏𝟐𝜵")
+    expect(text.call('\\mathbf{\\theta x}\\mathbf y\\mathbf{\\&}\\mathrm{\\mu m}\\text{50\\%}')).to eq("θ𝐱𝐲&μm50%")
+    expect(render('\\mathrm{\\mu m}').scan('mathvariant="normal"').size).to eq(2)
+  end
+
   it "explains unknown commands, misplaced alignment and unfinished environments" do
     { '\\sigm' => "did you mean 'sigma'", 'a \\\\ b' => '\\begin{aligned}', '\\begin{pmatrx} a \\end{pmatrx}' => "did you mean 'pmatrix'",
       '\\begin{cases} a' => "delimiters", '\\left( a' => "delimiters", '\\text x' => '\\text{…}' }.each do |source, help|

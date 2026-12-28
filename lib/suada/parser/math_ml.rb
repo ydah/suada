@@ -46,6 +46,10 @@ module Suada
       EARLIER = { 0x1D53A => "ℂ", 0x1D53F => "ℍ", 0x1D545 => "ℕ", 0x1D547 => "ℙ", 0x1D548 => "ℚ", 0x1D549 => "ℝ", 0x1D551 => "ℤ",
                   0x1D49D => "ℬ", 0x1D4A0 => "ℰ", 0x1D4A1 => "ℱ", 0x1D4A3 => "ℋ", 0x1D4A4 => "ℐ", 0x1D4A7 => "ℒ", 0x1D4A8 => "ℳ",
                   0x1D4AD => "ℛ", 0x1D4BA => "ℯ", 0x1D4BC => "ℊ", 0x1D4C4 => "ℴ" }.freeze
+      # Bold letters that keep their slant, with the Greek ones that \mathbf leaves alone.
+      BOLD = { 0x41..0x5A => 0x1D468, 0x61..0x7A => 0x1D482, 0x30..0x39 => 0x1D7CE, 0x391..0x3A9 => 0x1D71C, 0x3B1..0x3C9 => 0x1D736 }.flat_map do |range, start|
+        range.map { |code| [[code].pack("U"), [start + code - range.begin].pack("U")] }
+      end.to_h.merge("∇" => "𝜵", "∂" => "𝝏", "ϵ" => "𝝐", "ϑ" => "𝝑", "ϕ" => "𝝓").freeze
       # Each environment has an opening fence, a closing fence and a column alignment that repeats.
       ENVIRONMENTS = {
         "aligned" => ["", "", "rl"], "align" => ["", "", "rl"], "align*" => ["", "", "rl"], "split" => ["", "", "rl"],
@@ -55,15 +59,18 @@ module Suada
       }.freeze
       ALIGN = { "l" => "left", "r" => "right", "c" => "center" }.freeze
       SIZES = { "big" => 1.2, "Big" => 1.8, "bigg" => 2.4, "Bigg" => 3 }.freeze
-      OTHERS = %w[frac dfrac tfrac binom sqrt text mathrm operatorname overline underline underbrace overbrace underset overset pmod bmod left right middle begin end].freeze
+      OTHERS = %w[frac dfrac tfrac binom sqrt text mathrm boldsymbol bm operatorname overline underline underbrace overbrace underset overset pmod bmod left right middle begin end].freeze
       COMMANDS = [SYMBOLS, LIMITS, ACCENTS, SPACES, ALPHABETS].flat_map(&:keys).concat(FUNCTIONS, OTHERS).grep(/\A[a-zA-Z]+\z/).freeze
+      PLAIN = /\s*\{[^{}\\]+\}/
+      # The text of a letter or a number.
+      TOKEN = /(?<=<mi>|<mn>)[^<&]+/
       ROW_END = /[}\])&]|\\\\|\\(?:end|right)(?![a-zA-Z])/
       NAMED = /\A<mo(?: movablelimits="true")? lspace/
       SIGN = %r{\A<mo>[+−±∓]</mo>\z}
       # An escaped < or > also ends in a semicolon.
       BEFORE_SIGN = %r{[=≤≥≠≈≡∼∝∈→⇒⟹⇔⟺,;:+−±×⋅∗/]</mo>\z}
       ORDINARY = "∞∅∇∂∠△⊤⊥%$&#_"
-      private_constant :COMMANDS, :ROW_END, :NAMED, :SIGN, :BEFORE_SIGN, :ORDINARY
+      private_constant :COMMANDS, :PLAIN, :TOKEN, :ROW_END, :NAMED, :SIGN, :BEFORE_SIGN, :ORDINARY
 
       def initialize(source, file, line)
         @scanner = StringScanner.new(source)
@@ -151,7 +158,10 @@ module Suada
         elsif (value = SPACES[name]) then return %(<mspace width="#{value}em"></mspace>)
         elsif (value = ACCENTS[name])
           return %(<mover accent="true">#{argument(depth)}<mo stretchy="#{WIDE.include?(name)}">#{value}</mo></mover>)
-        elsif (value = ALPHABETS[name]) then return "<mi>#{letters(raw_argument(name), value)}</mi>"
+        elsif (value = ALPHABETS[name])
+          return "<mi>#{letters(raw_argument(name), value)}</mi>" if @scanner.check(PLAIN)
+
+          return argument(depth).gsub(TOKEN) { letters($&.to_s, value) }
         end
 
         case name
@@ -160,7 +170,11 @@ module Suada
         when "binom" then %(<mrow><mo>(</mo><mfrac linethickness="0">#{argument(depth)}#{argument(depth)}</mfrac><mo>)</mo></mrow>)
         when "sqrt" then root(depth)
         when "text" then "<mtext>#{CGI.escapeHTML(raw_argument(name)).tr(' ', "\u00A0")}</mtext>"
-        when "mathrm" then %(<mi mathvariant="normal">#{CGI.escapeHTML(raw_argument(name))}</mi>)
+        when "mathrm"
+          return argument(depth).gsub("<mi>", '<mi mathvariant="normal">') unless @scanner.check(PLAIN)
+
+          %(<mi mathvariant="normal">#{CGI.escapeHTML(raw_argument(name))}</mi>)
+        when "boldsymbol", "bm" then argument(depth).gsub(TOKEN) { BOLD.fetch($&.to_s) { |text| text.gsub(/\d/, BOLD) } }
         when "operatorname" then operator(raw_argument(name))
         when "bmod" then "<mo>mod</mo>"
         when "pmod" then %(<mspace width="1em"></mspace><mrow><mo>(</mo>#{operator('mod')}#{argument(depth)}<mo>)</mo></mrow>)
@@ -187,7 +201,7 @@ module Suada
       def argument(depth) = atom(depth + 1, single: true)
 
       def raw_argument(name)
-        value = @scanner[1] if @scanner.scan(/\s*\{([^{}]+)\}/)
+        value = @scanner[1].to_s.gsub(/\\([%$&#_ ])/, '\1') if @scanner.scan(/\s*\{([^{}]+)\}/)
         value || fail_at("\\#{name} needs text in braces", "write \\#{name}{…} without nested braces")
       end
 

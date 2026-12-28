@@ -237,7 +237,7 @@ Enclose inline math in `$…$` and display math in `$$…$$`. Suada renders nati
 | Fractions and roots | `\frac`, `\dfrac`, `\tfrac`, `\binom`, `\sqrt{x}`, `\sqrt[3]{x}` |
 | Sums, integrals and limits | `\sum`, `\prod`, `\int`, `\oint`, `\bigcup`, `\lim`, `\max`, `\min`, `\argmax` and similar |
 | Functions | `\sin`, `\cos`, `\log`, `\ln`, `\exp`, `\det` and similar, or `\operatorname{name}` |
-| Text and letter styles | `\text`, `\mathrm`, `\mathbf`, `\mathbb`, `\mathcal` |
+| Text and letter styles | `\text`, `\mathrm`, `\mathbf`, `\boldsymbol`, `\bm`, `\mathbb`, `\mathcal` |
 | Accents and braces | `\hat`, `\bar`, `\vec`, `\tilde`, `\dot`, `\overline`, `\underline`, `\widehat`, `\underbrace`, `\overbrace`, `\underset`, `\overset` |
 | Delimiters | `\left`, `\middle` and `\right` grow with the content. `\big`, `\Big`, `\bigg` and `\Bigg` set a size. |
 | Environments | `aligned`, `align`, `gathered`, `cases`, `matrix`, `pmatrix`, `bmatrix`, `vmatrix`, `array` |

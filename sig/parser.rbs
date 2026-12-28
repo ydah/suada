@@ -445,6 +445,9 @@ module Suada
       SIZES: Hash[String, Numeric]
       OTHERS: Array[String]
       COMMANDS: Array[String]
+      BOLD: Hash[String, String]
+      PLAIN: Regexp
+      TOKEN: Regexp
       ROW_END: Regexp
       NAMED: Regexp
       SIGN: Regexp
