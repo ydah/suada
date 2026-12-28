@@ -60,9 +60,10 @@ module Suada
     def self?.sort: (ranks, Array[Array[Integer]]) -> ranks
     def self?.neighbors: (Array[[Integer, Integer]], Integer) -> Array[Integer]
     def self?.crossings: (ranks, Array[[Integer, Integer]]) -> Integer
-    def self?.length: (Arrow) -> Float
-    def self?.choose: (Array[String], Array[Arrow], Hash[Integer, Float], ranks, String?) -> Plan
-    def self?.plan: (Array[String], Array[Arrow], Hash[Integer, Float], ranks, bool, Integer | Float, Float) -> Plan
+    def self?.length: (Arrow, Integer | Float) -> Float
+    def self?.small: (Integer | Float) -> Float
+    def self?.choose: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, String?) -> Plan
+    def self?.plan: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, bool, Integer | Float, Float) -> Plan
     def self?.place: (ranks, Array[Array[Integer]], Integer, Plan) -> Hash[Integer, Float]
     def self?.settle: (Array[Integer], Array[Float], ^(Integer) -> Float, Float, Float) -> Array[[Integer, Float]]
     def self?.draw: (Array[Nokogiri::XML::Node], Array[Arrow], Array[Array[Integer]], ranks, Hash[Integer, Float], Plan, Integer?) -> String

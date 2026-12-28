@@ -457,7 +457,7 @@
   word-break: auto-phrase;
 }
 .suada-box[aria-current] { border-color: var(--accent, #119789); box-shadow: inset 0 0 0 .06em var(--accent, #119789); font-weight: 700; }
-.suada-label { width: max-content; max-width: 11em; padding: 0 .3em; background: var(--suada-behind, var(--suada-background, #faf9f5)); font-size: .8em; transform: translate(-50%, -50%); }
+.suada-label { width: max-content; max-width: 11em; padding: 0 .3em; background: var(--suada-behind, var(--suada-background, #faf9f5)); font-size: var(--suada-small); transform: translate(-50%, -50%); }
 .suada-label[data-side="before"] { transform: translate(-50%, -105%); }
 .suada-label[data-side="after"] { transform: translate(-50%, 5%); }
 .suada-slide[data-backdrop] .suada-flowchart { --suada-behind: var(--suada-plate, #ebeef0); }

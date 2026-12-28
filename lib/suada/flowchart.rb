@@ -39,7 +39,7 @@ module Suada
 
       ranks, chains = lanes(names.size, arrows)
       ranks = sort(ranks, chains)
-      lanes = arrows.zip(chains).to_h { |arrow, chain| [chain.to_a.fetch(chain.to_a.first == arrow.from ? 1 : -2), length(arrow)] }.reject { |box, _| box < names.size }
+      lanes = arrows.zip(chains).to_h { |arrow, chain| [chain.to_a.fetch(chain.to_a.first == arrow.from ? 1 : -2), arrow] }.reject { |box, _| box < names.size }
       plan = choose(numbers.keys, arrows, lanes, ranks, variant)
       draw(names, arrows, chains, ranks, place(ranks, chains, names.size, plan), plan, current)
     end
@@ -48,10 +48,13 @@ module Suada
     def name(cell) = cell.xpath(".//text() | .//br").map { |node| node.name == "br" ? "\n" : node.text }.join.strip.gsub(/\s*\n\s*/, "\n")
 
     # The width of a label with the space around it, or zero.
-    def length(arrow)
+    def length(arrow, size)
       width = LineChart.width(arrow.label&.text.to_s.strip)
-      width.zero? ? 0.0 : (width * 0.8) + 0.8
+      width.zero? ? 0.0 : (width * small(size)) + 0.8
     end
+
+    # Labels are smaller than the text in the boxes, but they do not shrink with it.
+    def small(size) = [0.8 / size, 1.0].min.to_f
 
     # Puts each box behind the boxes that lead to it, and gives an arrow a lane in each rank that it passes.
     def lanes(count, arrows)
@@ -132,12 +135,12 @@ module Suada
 
     def plan(names, arrows, lanes, ranks, down, size, most)
       room = WIDTH / size
-      label = arrows.map { |arrow| length(arrow) }.max.to_f
+      label = arrows.map { |arrow| length(arrow, size) }.max.to_f
       gap = if label.zero? then down ? 1.6 : 2.2
             else down ? 2.4 : [label + 1.8, 10.0].min
             end
       lanes = ranks.flatten.reject { |box| box < names.size }.to_h do |lane|
-        [lane, down ? [lanes.fetch(lane, 0.0), LANE].max.to_f : (label.zero? ? LANE : 1.2)]
+        [lane, down ? [lanes[lane]&.then { |arrow| length(arrow, size) }.to_f, LANE].max.to_f : (label.zero? ? LANE : 1.2)]
       end
       counts = ranks.map { |rank| rank.count { |box| box < names.size } }
       taken = ranks.map { |rank| rank.sum(0.0) { |box| lanes.fetch(box, 0.0) } }
@@ -145,7 +148,7 @@ module Suada
       space = SPACE
       box = down ? fit.call(space) : ((room - (gap * (ranks.size - 1))) / ranks.size).clamp(1.0, most)
       # Labels stand half as far apart as the boxes that they lead to.
-      if down && arrows.group_by(&:from).any? { |_, list| list.count { |arrow| length(arrow).positive? } > 1 }
+      if down && arrows.group_by(&:from).any? { |_, list| list.count { |arrow| length(arrow, size).positive? } > 1 }
         space = ((label * 2) - box).clamp(SPACE, 6.0)
         box = fit.call(space)
       end
@@ -172,11 +175,11 @@ module Suada
       # Each turn lines the boxes up with those on one side. The straightest result wins.
       best = centers
       bend = ->(spots) { pairs.sum { |from, to| (spots.fetch(from) - spots.fetch(to))**2 }.round(6) }
-      nexts, befores = pairs.group_by(&:first), pairs.group_by(&:last)
+      targets, sources = pairs.group_by(&:first), pairs.group_by(&:last)
       6.times do |turn|
         (turn.odd? ? ranks : ranks.reverse).each do |rank|
           wishes = rank.map do |box|
-            near = turn.odd? ? befores[box].to_a.map(&:first) : nexts[box].to_a.map(&:last)
+            near = turn.odd? ? sources[box].to_a.map(&:first) : targets[box].to_a.map(&:last)
             near.empty? ? centers.fetch(box) : near.sum { |item| centers.fetch(item) } / near.size
           end
           settle(rank, wishes, size, all, plan.space).each { |box, center| centers[box] = center }
@@ -236,7 +239,7 @@ module Suada
         end
         [%(<path d="#{line}"/>), %(<svg class="suada-tip" data-back="#{back}" viewBox="0 0 10 10" style="left: #{tip[0]}%; top: #{tip[1]}%"><path d="M0 0L10 5L0 10Z"/></svg>#{text})]
       end
-      style = "--suada-size: #{plan.size}em; --suada-width: #{plan.width.round(2)}em; --suada-height: #{plan.total.round(2)}em; " \
+      style = "--suada-size: #{plan.size}em; --suada-small: #{small(plan.size).round(2)}em; --suada-width: #{plan.width.round(2)}em; --suada-height: #{plan.total.round(2)}em; " \
               "--suada-box: #{(plan.box * 100 / plan.width).round(2)}%; --suada-row: #{(plan.height * 100 / plan.total).round(2)}%"
       <<~HTML.delete("\n")
         <div class="suada-flow" aria-hidden="true" data-direction="#{plan.down ? 'down' : 'right'}" style="#{style}">
