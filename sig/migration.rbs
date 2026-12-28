@@ -68,11 +68,16 @@ module Suada
         NODE: Regexp
         LINK: Regexp
         LABEL: Regexp
+        PERSON: Regexp
+        MESSAGE: Regexp
+        NOTE: Regexp
 
         def self.convert: (String) -> String?
+        private def self.sequence: (Array[String]) -> String?
         private def self.statement: (String, Hash[String, String], Array[[String, String, String]]) -> bool?
         private def self.group: (StringScanner, Hash[String, String]) -> Array[String]?
         private def self.text: (String?) -> String
+        private def self.unquote: (String?) -> String?
       end
 
       class Content

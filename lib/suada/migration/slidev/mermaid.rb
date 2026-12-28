@@ -6,7 +6,7 @@ require_relative "../../flowchart"
 module Suada
   module Migration
     module Slidev
-      # Turns a Mermaid flowchart into the table of a flowchart component.
+      # Turns a Mermaid flowchart or sequence diagram into the table of a component.
       module Mermaid
         HEAD = /\A\s*(?:graph|flowchart)(?:[ \t]+(TD|TB|LR))?[ \t]*(?:;|\n)/
         STYLE = /\A(?:style|classDef|class|linkStyle|click)\s/
@@ -14,9 +14,15 @@ module Suada
         LINK = /(<)?(?:--+|==+|-\.+-?)(?:>\s*\|([^|]*)\||>|(?!>)\s*([^\s>|-][^>|]*?)\s*(?:--+|==+|\.+-)>)\s*/m
         LABEL = /"[^"]*"|\[[^\[\]]*\]|\([^()]*\)|\{[^{}]*\}|\|[^|]*\|/m
 
+        PERSON = /\A(?:participant|actor)\s+(.+?)(?:\s+as\s+(.+))?\z/
+        MESSAGE = /\A([^:<>]+?)\s*--?(?:>>?|[x)])\s*[+-]?\s*([^:<>]+?)\s*:\s*(.+)\z/
+        NOTE = /\Anote\s+(?:over|left\s+of|right\s+of)\s+[^:]+:\s*(.+)\z/i
+
         # Returns nil for a chart that the component cannot show in the same way.
         def self.convert(code)
           code = code.gsub(/%%[^\n]*/, "")
+          return sequence(code.lines.map(&:strip).reject(&:empty?).drop(1)) if code.match?(/\A\s*sequenceDiagram[ \t]*\n/)
+
           head = HEAD.match(code) || return
           names = {} #: Hash[String, String]
           arrows = [] #: Array[[String, String, String]]
@@ -34,12 +40,36 @@ module Suada
           "::: {use=flowchart#{' variant=down' if head[1]&.start_with?('T')}}\n| From | To | Label |\n| --- | --- | --- |\n#{rows.join}:::"
         end
 
+        # The component has no place for notes, so they stand below it.
+        def self.sequence(lines)
+          names = {} #: Hash[String, String]
+          rows = [] #: Array[Array[String]]
+          notes = [] #: Array[String]
+          known = lines.all? do |line|
+            case line
+            when PERSON then names[$1.to_s] = text($2 || $1).gsub("<br>", " ")
+            when NOTE then notes << text($1)
+            when MESSAGE then rows << [$1.to_s, $2.to_s, text($3)]
+            when /\A(?:autonumber|(?:de)?activate\s.+)\z/ then true
+            end
+          end
+          order = rows.flat_map { |row| row.take(2) }.uniq
+          return if !known || rows.empty? || rows.any? { |from, to, _| from == to } || (names.keys - order).any?
+
+          rows = rows.map { |from, to, message| [names.fetch(from.to_s, from), names.fetch(to.to_s, to), message] }
+          return if rows.flat_map { |row| row.take(2) }.uniq.size < order.size || [*rows.flatten, *notes].any? { |text| text.to_s.gsub("<br>", "").match?(/<\w/) }
+
+          notes = notes.map { |note| "- #{note}" } if notes.size > 1
+          "::: {use=sequence}\n| From | To | Message |\n| --- | --- | --- |\n#{rows.map { |row| "| #{row.join(' | ')} |\n" }.join}:::#{"\n\n#{notes.join("\n")}" if notes.any?}"
+        end
+        private_class_method :sequence
+
         def self.statement(line, names, arrows)
           scanner = StringScanner.new(line)
           before = group(scanner, names) || return
           until scanner.eos?
             scanner.scan(LINK) || return
-            both, label = scanner[1], text(scanner[2] || scanner[3])
+            both, label = scanner[1], text(unquote(scanner[2] || scanner[3]))
             after = group(scanner, names) || return
             before.product(after) do |from, to|
               arrows << [from.to_s, to.to_s, label]
@@ -57,7 +87,7 @@ module Suada
             scanner.scan(NODE) || return
             id = scanner[1].to_s
             label = (2..10).filter_map { |index| scanner[index] }.first
-            names[id] = text(label) if label
+            names[id] = text(unquote(label)) if label
             names[id] ||= id
             found << id
             break unless scanner.scan(/&\s*/)
@@ -67,9 +97,13 @@ module Suada
         private_class_method :group
 
         def self.text(label)
-          label.to_s.strip.delete_prefix('"').delete_suffix('"').gsub(/\s+/, " ").gsub(%r{\s*(?:<br\s*/?>|\\n)\s*}i, "<br>").gsub("|", "\\|")
+          label.to_s.strip.gsub(/\s+/, " ").gsub(%r{\s*(?:<br\s*/?>|\\n)\s*}i, "<br>").gsub("|", "\\|")
         end
         private_class_method :text
+
+        # Quotes around a whole label of a flowchart are not part of its text.
+        def self.unquote(label) = label.to_s[/\A\s*"(.*)"\s*\z/m, 1] || label
+        private_class_method :unquote
       end
     end
   end

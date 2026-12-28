@@ -126,10 +126,24 @@ RSpec.describe Suada::Migration::Slidev do
       "flowchart\n%% note\nA[\"a | b<br/>c\"]:::x -.-> B & C\nclassDef x fill:#fff\nstyle B fill:#fff" => "| a \\| b<br>c | B |  |\n| a \\| b<br>c | C |  |",
       "graph TB\nA ==> B <--> C" => "| A | B |  |\n| B | C |  |\n| C | B |  |"
     }.each { |code, table| expect(rows.call(code)).to eq(table), code }
-    ["sequenceDiagram\nA->>B: x", "graph LR\nsubgraph S\nA --> B\nend", "graph LR\nA --- B", "graph LR\nA[x] --> B[x]", "graph LR\nA --> A", "graph LR\nA --> B\nC",
+    ["graph LR\nsubgraph S\nA --> B\nend", "graph LR\nA --- B", "graph LR\nA[x] --> B[x]", "graph LR\nA --> A", "graph LR\nA --> B\nC",
      "graph LR\nA --> B[<b>x</b>]", "graph RL\nA --> B"].each { |code| expect(slides("## T\n\n```mermaid\n#{code}\n```").first).to eq("## T\n\n```mermaid\n#{code}\n```"), code }
     steps = slides("## T\n\n<v-clicks>\n\n- a\n\n```mermaid\ngraph LR\nA --> B\n```\n\nText\n\n</v-clicks>").first.split("\n\n+++\n\n")
     expect(steps.map { |step| step.scan(/^:::/).size }).to eq([0, 0, 2, 2])
+  end
+
+  it "turns simple Mermaid sequence diagrams into the component and keeps the others" do
+    head = "::: {use=sequence}\n| From | To | Message |\n| --- | --- | --- |\n"
+    {
+      "Alice->John: Hello, how are you?\n  Note over Alice,John: A typical interaction" => "| Alice | John | Hello, how are you? |\n:::\n\nA typical interaction",
+      "autonumber\nactor U as User\nparticipant A as API<br/>(v2)\nU->>+A: Get: a | b\nNote right of A: Slow\nA-->>-U: OK\nNote over U: Done" =>
+        "| User | API (v2) | Get: a \\| b |\n| API (v2) | User | OK |\n:::\n\n- Slow\n- Done",
+      "participant B as Two\nA->>B: x" => "| A | Two | x |\n:::",
+      "web-app-)db: Save: \"a\"\nactivate db\ndb--xweb-app: Failed" => "| web-app | db | Save: \"a\" |\n| db | web-app | Failed |\n:::"
+    }.each { |code, table| expect(slides("## T\n\n```mermaid\nsequenceDiagram\n#{code}\n```").first).to eq("## T\n\n#{head}#{table}"), code }
+    ["A->>A: x", "loop Daily\nA->>B: x\nend", "participant C\nA->>B: x", "A->>B: <b>x</b>", "A<<->>B: x", "A->>B:"].each do |code|
+      expect(slides("## T\n\n```mermaid\nsequenceDiagram\n#{code}\n```").first).to eq("## T\n\n```mermaid\nsequenceDiagram\n#{code}\n```"), code
+    end
   end
 
   it "converts the options of code blocks" do

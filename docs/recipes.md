@@ -119,6 +119,7 @@ The first command converts these parts:
 | `<<< @/snippets/app.ts` | A code block with `src` |
 | `md magic-move` | One step for each code block, with a key that animates the change |
 | A Mermaid `graph` or `flowchart` with boxes, arrows and labels | A [flowchart](standard-components.md#flowchart) |
+| A Mermaid `sequenceDiagram` with messages and notes | A [sequence](standard-components.md#sequence), with the notes below it |
 | `/photo.png` | `public/photo.png` |
 | `<img>`, `<a>`, `<b>`, `<h1>`, `<li>` and similar tags | Markdown |
 | `<Youtube>` and `<Tweet>` | A link |
