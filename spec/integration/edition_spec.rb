@@ -206,6 +206,24 @@ RSpec.describe "Edition boundaries" do
     expect(Suada.compile(@path, edition: "web").slides.first).to have_attributes(title: "Explained", notes: "")
   end
 
+  it "accepts only the replaced slide in a replacement file and reports errors there" do
+    File.write(@config, File.read(@config).sub("purpose: public", "purpose: public\n    replace: {b: answer.md}"))
+    answer = File.join(@dir, "answer.md")
+    ["<!-- {\"key\":\"a\"} -->\n# Other", "<!-- {\"key\":\"b\"} -->\n# B\n\n---\n\n# Extra"].each do |markdown|
+      File.write(answer, markdown)
+      expect { Suada.compile(@path, edition: "web") }.to raise_error(Suada::BuildError, "replacement must contain only slide 'b'")
+    end
+    File.write(answer, "<!-- {\"key\":\"b\",\"layout\":\"gone\"} -->\n# B")
+    expect(Suada.diagnostics(@path, edition: "web").first.file).to eq(answer)
+  end
+
+  it "plans no time for a deck or section that lost slides" do
+    File.write(@path, "---\ntime: 3m\n---\n#{File.read(@path)}")
+    settings = Suada.compile(@path, edition: "stage").settings
+    expect(settings).not_to have_key(:time)
+    expect(settings[:sections].map { |section| section["plannedMs"] }).to eq([0, 60_000])
+  end
+
   it "recognises the language from the chapters, also while one is edited" do
     File.write(@config, "chapters: [chapter.md]")
     chapter = File.join(@dir, "chapter.md")
@@ -237,6 +255,142 @@ RSpec.describe "Edition boundaries" do
     expect { Suada::Publisher.run(Suada.compile(@path, edition: "stage"), dir, command) }.to raise_error(Suada::UsageError)
     File.write("#{dir}/outline.html", "X")
     expect { Suada::Publisher.run(deck, dir, command) }.to raise_error(Suada::BuildError, /outline/)
+  end
+end
+
+RSpec.describe "Edition settings" do
+  around do |example|
+    Dir.mktmpdir do |root|
+      @dir = File.join(root, "talk")
+      @path = File.join(@dir, "deck.md")
+      @config = File.join(@dir, "suada.yml")
+      FileUtils.mkdir(@dir)
+      slides = %w[a b c d].map { |key| "<!-- {\"key\":\"#{key}\",\"transition\":\"fade\"} -->\n# #{key}\n\n<!-- Note #{key} -->\n" }
+      File.write(@path, slides.join("\n---\n\n"))
+      example.run
+    end
+  end
+
+  def expect_error(yaml, message, line, edition: nil)
+    File.write(@config, yaml)
+    expect(Suada.diagnostics(@path, edition:).map { |error| [error.message, error.file, error.line] }).to eq([[message, @config, line]]), yaml
+  end
+
+  it "reads chapters only from Markdown files inside the deck directory" do
+    File.write(File.join(@dir, "../secret.md"), "# Secret")
+    File.symlink("../secret.md", File.join(@dir, "link.md"))
+    File.write(File.join(@dir, "settings.md"), "---\ntitle: Other\n---\n# Chapter")
+    %w[../secret.md link.md gone.md .].each { |name| expect_error("chapters: [#{name}]", "chapter must be a file inside the deck: #{name}", 1) }
+    expect_error("lint: {}\nchapters: [#{File.join(@dir, 'settings.md')}]", "expected a relative chapter path", 2)
+    expect_error("chapters: [1]", "expected a relative chapter path", 1)
+    expect_error("chapters: [settings.md]", "remove frontmatter from settings.md", 1)
+    expect_error("chapters: settings.md", "chapters must be a list", 1)
+  end
+
+  it "explains a malformed suada.yml" do
+    expect_error("- a", "suada.yml must be a mapping", 1)
+    expect_error("lint: {}\nroutes: {}", "unknown setting 'routes'", 2)
+    expect_error("lint: {}\nlint: {}", "duplicate setting 'lint'", 2)
+    expect_error("lint: {}\n---\nlint: {}", "expected a single YAML document", 1)
+    expect_error("? [a]\n: 1", "expected a string key", 1)
+    expect_error("editions: [web]", "editions must be a mapping", 1)
+    expect_error("lint: {}\neditions:\n  web:\n    include: [a]", "purpose must be stage or public", 3, edition: "web")
+    File.write(@config, "lint: {}\nchapters: [a\n")
+    expect(Suada.diagnostics(@path).first).to have_attributes(message: start_with("invalid YAML"), file: @config, line: 2)
+  end
+
+  it "rejects public editions with stage routes and settings of the wrong type" do
+    {
+      "note: 1" => "unknown setting 'note'", "css: 1" => "css must be a path", "css: ''" => "css must be a path",
+      "routes: {main: {slides: [a, c]}}" => "only stage editions can specify routes",
+      "replace: [a]" => "replace must map included keys to Markdown files", "replace: {b: b.md}" => "replace must map included keys to Markdown files",
+      "keyframes: [a]" => "keyframes must be a mapping", "keyframes: {b: [1]}" => "invalid keyframes for 'b'", "keyframes: {a: 1}" => "invalid keyframes for 'a'",
+      "keyframes: {a: [0]}" => "invalid keyframes for 'a'", "keyframes: {a: [2]}" => "invalid keyframes for 'a'", "keyframes: {a: ['1']}" => "invalid keyframes for 'a'"
+    }.each do |setting, message|
+      expect_error("editions:\n  web:\n    purpose: public\n    include: [a, c]\n    #{setting}", message, 5, edition: "web")
+    end
+    File.write(@config, "editions:\n  web:\n    purpose: public\n    include: [a, c]\n    keyframes: {a: [1]}")
+    expect(Suada.diagnostics(@path, edition: "web")).to be_empty
+  end
+
+  it "checks the slides, conclusion and time budget of every stage route" do
+    yaml = ->(*routes) { "editions:\n  stage:\n    purpose: stage\n    include: [a, b, c, d]\n    routes:\n#{routes.map { |route| "      #{route}\n" }.join}" }
+    main = "main: {slides: [a, b, d]}"
+    expect_error(yaml.call("short: {slides: [a, d]}"), "routes must define main", 5, edition: "stage")
+    expect_error(yaml.call("main: [a]"), "main must define slides", 6, edition: "stage")
+    expect_error(yaml.call("main: {slides: [a, x]}"), "unknown, implicit or draft slide 'x'", 6, edition: "stage")
+    budget = "budget needs a positive duration for every slide on 'short'"
+    {
+      "Short: {slides: [a, d]}" => "invalid route 'Short'", "short: [a, d]" => "invalid route 'short'", "short: {slides: [a, d], time: 1}" => "unknown setting 'time'",
+      "short: {slides: [a, c, d]}" => "unknown, implicit or draft slide 'c'", "short: {slides: [a, b]}" => "route 'short' must keep the conclusion",
+      "short: {slides: [a, d], budget: 5m}" => budget, "short: {slides: [a, d], budget: {a: 1m}}" => budget, "short: {slides: [a, d], budget: {a: 1m, d: 0}}" => budget
+    }.each { |route, message| expect_error(yaml.call(main, route), message, 7, edition: "stage") }
+    File.write(@config, yaml.call(main, "short: {slides: [a, d], budget: {a: 1m, d: 30s}}"))
+    expect(Suada.diagnostics(@path, edition: "stage")).to be_empty
+  end
+
+  it "cuts only to slides whose previous slide was left out and keeps the speaker notes of a stage edition" do
+    { "a, b, c, d" => %w[fade fade fade fade], "b, c, d" => %w[cut fade fade], "a, c" => %w[fade cut] }.each do |keys, transitions|
+      File.write(@config, "editions:\n  stage:\n    purpose: stage\n    include: [#{keys}]")
+      deck = Suada.compile(@path, edition: "stage")
+      expect(Suada::Manifest.for(deck)[:slides].map { |slide| slide[:transition] }).to eq(transitions)
+      expect(deck.slides.map(&:notes)).to eq(keys.split(", ").map { |key| "Note #{key}" })
+    end
+  end
+end
+
+RSpec.describe "Publishing" do
+  around do |example|
+    Dir.mktmpdir do |dir|
+      @out = File.join(dir, "dist")
+      @path = File.join(dir, "deck.md")
+      File.write(@path, "# A\n")
+      Suada::Emitter::Distribution.write(Suada.compile(@path), out: @out, cover: false)
+      example.run
+    end
+  end
+
+  def publish(*command) = Suada::Publisher.run(Suada.compile(@path), @out, command)
+
+  it "never starts the command when the directory has a private file, a link or a document with notes" do
+    marker = Suada::Manifest::PRIVATE_NOTES_MARKER
+    {
+      "notes.json" => ->(file) { File.write(file, "{}") }, "present.html" => ->(file) { File.write(file, "") },
+      "link.html" => ->(file) { File.symlink(@path, file) }, "pipe" => ->(file) { File.mkfifo(file) },
+      "handout.pdf" => ->(file) { File.write(file, marker) }, "large.pdf" => ->(file) { File.write(file, "#{' ' * 65_530}#{marker}") }
+    }.each do |name, write|
+      file = File.join(@out, name)
+      write.call(file)
+      expect { publish(RbConfig.ruby, "-e", "exit 7") }.to raise_error(Suada::BuildError) { |error| expect(error.file).to eq(file) }
+      File.unlink(file)
+    end
+    expect(publish(RbConfig.ruby, "-e", "exit 7")).to eq(7)
+  end
+
+  it "finds each paragraph of a note and documents with older notes, but ignores short notes" do
+    File.write(@path, "# A\n\n<!--\nFirst paragraph\n\n\nTwelve chars\n\nLast paragraph\n-->\n")
+    leak = File.join(@out, "leak.txt")
+    { "First paragraph" => 4, "Twelve chars" => 7, "Last\n paragraph" => 9 }.each do |text, line|
+      File.write(leak, "Copied: #{text}.")
+      expect { publish(RbConfig.ruby, "-e", "exit 7") }.to raise_error(Suada::BuildError, /deck\.md:#{line}\z/) { |error| expect(error.file).to eq(leak) }
+    end
+    File.write(leak, Suada::Manifest::PRIVATE_NOTES_MARKER)
+    expect { publish(RbConfig.ruby, "-e", "exit 7") }.to raise_error(Suada::BuildError, "cannot publish this file")
+    File.write(@path, "# A\n\n<!-- Eleven char -->\n")
+    File.write(leak, "Eleven char")
+    expect(publish(RbConfig.ruby, "-e", "exit 7")).to eq(7)
+  end
+
+  it "requires a Suada build and a command, and reports the signal that stopped the command" do
+    expect { publish }.to raise_error(Suada::UsageError, /requires -- COMMAND/)
+    expect(publish(RbConfig.ruby, "-e", "Process.kill(:KILL, $$); sleep")).to eq(137)
+    manifest = File.join(@out, "manifest.json")
+    ["[]", '{"generator":"other"}'].each do |json|
+      File.write(manifest, json)
+      expect { publish(RbConfig.ruby, "-e", "") }.to raise_error(Suada::BuildError) { |error| expect(error.file).to eq(manifest) }
+    end
+    File.unlink(manifest)
+    expect { publish(RbConfig.ruby, "-e", "") }.to raise_error(Suada::BuildError) { |error| expect(error.file).to eq(manifest) }
   end
 end
 
