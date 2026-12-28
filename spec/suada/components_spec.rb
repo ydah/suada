@@ -113,8 +113,12 @@ RSpec.describe "typed components" do
       File.unlink(@card)
       File.write(@card, '<template data-component="other"><aside></aside></template>')
       expect { compile(markdown) }.to raise_error(Suada::BuildError, /template/)
-      File.write(@card, '<template data-component="card"><img src=x onerror="alert(1)"></template>')
-      expect { compile(markdown) }.to raise_error(Suada::BuildError, /component/)
+      File.write(@card, %(<template data-component="card"></template>\n) * 2)
+      expect { compile(markdown) }.to raise_error(Suada::BuildError, /expected a template for component 'card'/)
+      ['<img src=x onerror="alert(1)">', "<script>alert(1)</script>", '<p onclick="alert(1)">x</p>'].each do |unsafe|
+        File.write(@card, %(<template data-component="card">\n#{unsafe}</template>))
+        expect { compile(markdown) }.to raise_error(Suada::BuildError, /unsupported element or attribute/) { |error| expect([error.file, error.line]).to eq([@card, 2]) }
+      end
     end
   end
 

@@ -95,7 +95,7 @@ RSpec.describe Suada::Pipeline do
     expect(root.at_css("slot")).to be_nil
     expect(root.at_css(".slot-title em").text).to eq("title")
     expect(root.at_css(".highlight span")).not_to be_nil
-    expect(root.at_css('a[href^="https"]')["rel"]).to eq("noopener")
+    expect(root.at_css('a[href^="https"]').to_h).to include("rel" => "noopener", "target" => "_blank")
     expect(root.at_css('a[href$=".html"]')["target"]).to be_nil
     expect(deck.slides.first.title).to eq("A title")
   end
@@ -635,10 +635,34 @@ RSpec.describe Suada::Pipeline do
     expect { compile("<!-- {\"dim\":true} -->\n# Dim\n") }.to raise_error(Suada::BuildError, /dim needs a background image/)
   end
 
+  it "ranks matching layouts by priority and then by empty slots, and explains a tie" do
+    layout("roomy", %w[title inline 1], %w[body blocks 0..*])
+    layout("tight", %w[title inline 1])
+    chosen = -> { compile("---\ndispatch: ranked\n---\n# A\n").slides.first.layout }
+    expect { compile("# A\n") }.to raise_error(Suada::BuildError, /multiple layouts match/) { |error| expect([error.code, error.help]).to match(["SU0402", /\Achoose a layout/]) }
+    expect { compile("---\ndispatch: ranked\n---\ntext\n") }.to raise_error(Suada::BuildError, /no layout matches/) { |error| expect([error.code, error.help]).to match(["SU0403", /\Achoose a layout/]) }
+    expect(chosen.call).to eq("tight")
+    write("layouts/roomy.html", '<section data-priority="1"><slot name="title" accepts="inline" arity="1"></slot><slot name="body" accepts="blocks" arity="0..*"></slot></section>')
+    expect(chosen.call).to eq("roomy")
+    layout("copy", %w[title inline 1])
+    File.unlink(File.join(@dir, "layouts/roomy.html"))
+    expect { chosen.call }.to raise_error(Suada::BuildError, /multiple layouts match: copy, tight/) { |error| expect(error.help).to start_with("give one matching layout a higher data-priority") }
+  end
+
+  it "asks for a slot group when several slots can take an image" do
+    layout("pair", %w[title inline 1], %w[left image 0..1], %w[right image 0..1])
+    write("a.png", "image")
+    expect { compile("# A\n\n![A](a.png)\n") }.to raise_error(Suada::BuildError, /multiple image slots/) { |error|
+      expect([error.line, error.help]).to eq([3, "use an explicit slot group to choose one of: left, right"])
+    }
+    expect(compile("# A\n\n::: {slot=right}\n![A](a.png)\n:::\n").slides.first.html).to include('class="slot-right"')
+  end
+
   it "fills a slide with a color and picks a text color that can be read on it" do
     slide = ->(settings) { compile("<!-- {#{settings}} -->\n# A\n").then { |deck| [Nokogiri::HTML5.fragment(deck.slides.first.html).at_css("section"), deck.css] } }
     shade = ->(color) { slide.call(%("background":"#{color}")).first["data-backdrop"] }
     expect(%w[#000 #1e2761 #767676 #7f7f7f #808080 #fdeccf #FFF].map(&shade)).to eq(%w[dark dark dark dark light light light])
+    expect(%w[#f00 #0f0 #00f].map(&shade)).to eq(%w[dark light dark])
     section, css = slide.call('"background":"#1e2761"')
     expect(section["style"]).to include("background:#1e2761")
     expect([css.include?('[data-backdrop="dark"]'), css.include?('[data-backdrop="light"]')]).to eq([true, false])
