@@ -130,6 +130,7 @@ RSpec.describe "standard components" do
     expect(ticks.call(chart)).to eq(%w[0 500 1,000 1,500 2,000])
     expect(chart.css("g path:first-child").map { |path| path["d"] }).to eq(["M0.0 100.0L50.0 75.0L100.0 50.0", "M0.0 40.0L50.0 25.0L100.0 0.0"])
     expect([chart.css(".suada-x"), chart.css(".suada-end")].map { |nodes| nodes.map(&:text) }).to eq([%w[Jan Feb Mar], %w[A B]])
+    expect(chart.at_css(".suada-dots")["d"].scan(/h([\d.]+)/).flatten.map(&:to_f)).to all(be_positive)
     expect([chart.at_css(".suada-line-names"), chart.at_css(".suada-plot")["aria-hidden"], chart.css("table td").size]).to eq([nil, "true", 9])
     expect(line.call(["Jan", 1, 9], ["Feb", 5, 5.1]).css(".suada-line-names span").map(&:text)).to eq(%w[A B])
     days = line.call(*(1..40).map { |n| ["Day #{n}", n, n] })

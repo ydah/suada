@@ -62,7 +62,8 @@ module Suada
       lines = heights.map do |values|
         points = values.each_with_index.map { |y, index| "#{share(index, last)} #{(100 - y).round(3)}" }
         dots = labels.size <= 12 ? points : points.last(1)
-        %(<path d="M#{points.join('L')}"/><path class="suada-dots" d="#{dots.map { |point| "M#{point}h0" }.join}"/>)
+        # Safari stretches the round ends of a point without any length.
+        %(<path d="M#{points.join('L')}"/><path class="suada-dots" d="#{dots.map { |point| "M#{point}h.01" }.join}"/>)
       end
       columns = labels.each_with_index.map { |text, index| [text, share(index, last)] } #: labels
       room = last * (labels.map { |text| width(text) }.max.to_f + 0.8)
