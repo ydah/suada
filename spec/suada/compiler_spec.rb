@@ -635,6 +635,12 @@ RSpec.describe Suada::Pipeline do
     expect { compile("<!-- {\"dim\":true} -->\n# Dim\n") }.to raise_error(Suada::BuildError, /dim needs a background image/)
   end
 
+  it "keeps emoji in the descriptions of images" do
+    write("a.png", "image")
+    html = compile("# A\n\nPress ![party :tada:](a.png) now.\n\n![:+1: chart](a.png)\n").slides.first.html
+    expect(Nokogiri::HTML5.fragment(html).css("img").map { |image| image["alt"] }).to eq(["party 🎉", "👍 chart"])
+  end
+
   it "ranks matching layouts by priority and then by empty slots, and explains a tie" do
     layout("roomy", %w[title inline 1], %w[body blocks 0..*])
     layout("tight", %w[title inline 1])

@@ -120,7 +120,7 @@ module Suada
           elsif child.type == :image
             line = @offset + child.source_position[:start_line]
             error(line, "video and audio must occupy their own paragraph", "place the file in a separate paragraph") if Fragment::Media.element(child.url)
-            alt = child.walk.filter_map { |part| part.string_content if %i[text code].include?(part.type) }.join
+            alt = child.walk.filter_map { |part| part.type == :shortcode ? part.to_html : (part.string_content if %i[text code].include?(part.type)) }.join
             @images << Fragment::Image.new(line, alt, child.url, {})
           elsif !%i[code html_inline escaped].include?(child.type)
             mark(child)

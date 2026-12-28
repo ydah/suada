@@ -168,6 +168,7 @@ module Suada
           case part.type
           when :math then part.literal
           when :text, :code then part.string_content
+          when :shortcode then part.to_html
           when :html_inline then " " if part.literal.match?(/\A<br/i)
           end
         end.join
