@@ -194,6 +194,22 @@ RSpec.describe "editable PowerPoint export" do
     end
   end
 
+  it "adds no space where the text of a table cell wraps" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      cells = (8..20).map { |size| "#{'茶' * size}**太字の部分**が続く" } + (1..12).map { |size| "#{'x' * size} **bold part** and `code` ends" }
+      cells << "https://example.com/a/long/address/that/breaks/at/its/slashes"
+      tables = cells.each_slice(5).map { |part| "<!-- {\"layout\":\"columns\"} -->\n# A\n\n::: {slot=left}\n| a |\n| - |\n#{part.map { |cell| "| #{cell} |\n" }.join}:::\n\n::: {slot=right}\nB\n:::\n" }
+      File.write("#{dir}/deck.md", tables.join("\n---\n\n"))
+      expect(Suada::CLI.start(%W[export pptx --editable #{dir}/deck.md -o #{dir}/edit.pptx])).to eq(0)
+      texts = Zip::File.open("#{dir}/edit.pptx") do |zip|
+        tables.each_index.flat_map { |i| Nokogiri::XML(zip.read("ppt/slides/slide#{i + 1}.xml"), &:strict).xpath("//a:tc").map { |cell| cell.xpath(".//a:t").text }.drop(1) }
+      end
+      expect(texts).to eq(cells.map { |cell| cell.delete("*`") })
+    end
+  end
+
   it "writes only the visible text of components, each where it belongs" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 
