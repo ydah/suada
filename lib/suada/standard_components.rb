@@ -1,12 +1,13 @@
 # frozen_string_literal: true
 
+require_relative "flowchart"
 require_relative "line_chart"
 
 module Suada
   module StandardComponents
     NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall
-               layers checklist code-result quote bars line matrix branch shortcuts anatomy sequence waterfall breakdown agenda].freeze
-    SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy bars line breakdown sequence waterfall].freeze
+               layers checklist code-result quote bars line matrix branch shortcuts anatomy sequence waterfall breakdown agenda flowchart].freeze
+    SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy bars line breakdown sequence waterfall flowchart].freeze
 
     def self.render(part, frame, path, rendered)
       invalid = lambda do |help|
@@ -42,6 +43,13 @@ module Suada
       when "bars", "line", "matrix", "shortcuts", "anatomy", "sequence", "waterfall", "breakdown"
         invalid.call("write one Markdown table") unless kinds == [:table]
         body = render_table(part.name, active, body, &invalid)
+      when "flowchart"
+        invalid.call("write one Markdown table") unless kinds == [:table]
+        table = Nokogiri::HTML5.fragment(body).at_css("table") || raise
+        chart = Flowchart.render(table, part.variant, active, &invalid)
+        # The boxes have the motion keys, and the table is there for screen readers.
+        table.css("[data-k]").each { |node| node.remove_attribute("data-k") }
+        body = chart + table.to_html
       when "quote"
         unless kinds == [:blockquote] || kinds == %i[blockquote paragraph]
           invalid.call("write one block quote followed by an optional attribution paragraph")

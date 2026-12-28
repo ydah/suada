@@ -173,6 +173,18 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "accepts a flowchart in either direction and counts its words once" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      rows = "| From | To | Label |\n|---|---|---|\n| Order received | Payment | |\n| Payment | Brew the coffee | accepted |\n| Payment | Order received | declined |\n" \
+             "| Brew the coffee | Counter | here |\n| Brew the coffee | Rider | to go |\n| Order received | Rider | express |\n"
+      File.write(path, ["", " variant=down"].map { |variant| "# Title\n\n::: {use=flowchart active=Payment#{variant}}\n#{rows}:::\n" }.join("\n---\n\n"))
+      expect(described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path).map(&:message)).to eq([])
+    end
+  end
+
   it "fits long code on a slide with a smaller font_size" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

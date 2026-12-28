@@ -16,6 +16,58 @@ module Suada
     def self?.width: (String) -> Float
   end
 
+  module Flowchart
+    BOXES: Integer
+    WIDTH: Float
+    HEIGHT: Float
+    SIZES: Array[Integer | Float]
+    VARIANTS: Array[String]
+    BOX: Float
+    LONGEST: Float
+    PADDING: Float
+    SPACE: Float
+    LANE: Float
+    TIP: Float
+
+    class Arrow < Data
+      attr_reader from: Integer
+      attr_reader to: Integer
+      attr_reader label: Nokogiri::XML::Node?
+      def self.new: (Integer, Integer, Nokogiri::XML::Node?) -> instance
+    end
+
+    class Plan < Data
+      attr_reader down: bool
+      attr_reader size: Integer | Float
+      attr_reader box: Float
+      attr_reader height: Float
+      attr_reader gap: Float
+      attr_reader space: Float
+      attr_reader lanes: Hash[Integer, Float]
+      attr_reader width: Float
+      attr_reader total: Float
+      def self.new: (down: bool, size: Integer | Float, box: Float, height: Float, gap: Float, space: Float, lanes: Hash[Integer, Float], width: Float, total: Float) -> instance
+    end
+
+    # The numbers of the boxes and lanes in each rank.
+    type ranks = Array[Array[Integer]]
+
+    def self?.render: (Nokogiri::XML::Node, String?, String?) { (String) -> bot } -> String
+    def self?.name: (Nokogiri::XML::Node) -> String
+    def self?.lanes: (Integer, Array[Arrow]) -> [ranks, Array[Array[Integer]]]
+    def self?.backward: (Integer, Array[Arrow]) -> Array[Arrow]
+    def self?.links: (Array[Array[Integer]]) -> Array[[Integer, Integer]]
+    def self?.sort: (ranks, Array[Array[Integer]]) -> ranks
+    def self?.neighbors: (Array[[Integer, Integer]], Integer) -> Array[Integer]
+    def self?.crossings: (ranks, Array[[Integer, Integer]]) -> Integer
+    def self?.length: (Arrow) -> Float
+    def self?.choose: (Array[String], Array[Arrow], Hash[Integer, Float], ranks, String?) -> Plan
+    def self?.plan: (Array[String], Array[Arrow], Hash[Integer, Float], ranks, bool, Integer | Float, Float) -> Plan
+    def self?.place: (ranks, Array[Array[Integer]], Integer, Plan) -> Hash[Integer, Float]
+    def self?.settle: (Array[Integer], Array[Float], ^(Integer) -> Float, Float, Float) -> Array[[Integer, Float]]
+    def self?.draw: (Array[Nokogiri::XML::Node], Array[Arrow], Array[Array[Integer]], ranks, Hash[Integer, Float], Plan, Integer?) -> String
+  end
+
   module StandardComponents
     NAMES: Array[String]
     SELECTABLE: Array[String]

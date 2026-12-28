@@ -308,7 +308,7 @@ The [steps fixture layout](../spec/fixtures/decks/steps/layouts/basic.html) uses
 
 Use `::: {use=NAME}` to insert a [standard component](standard-components.md). In `pipeline`, `steps`, `chain`, `layers` and `branch`, set `active` to highlight an item by label, motion key or position. In `matrix`, `anatomy`, `sequence` and `waterfall`, `active` selects a data row by position. Positions start at 1. See [data structures](structures.md) for node and step selection.
 
-Use `variant` and `style` to choose the geometry and appearance of [arrows and shapes](diagrams.md). A local template with the same name takes precedence and accepts only `use` and `k`.
+Use `variant` and `style` to choose the geometry and appearance of [arrows and shapes](diagrams.md), and `variant` to choose the direction of a [flowchart](standard-components.md#flowchart). A local template with the same name takes precedence and accepts only `use` and `k`.
 
 A custom component lives in `components/NAME.html` beside the deck. Its template declares the same slot contracts as a layout. For example, save this template as `components/card.html`.
 

@@ -53,7 +53,8 @@ module Suada
           next unless part.is_a?(Fragment::Component)
 
           builtin = builtin?(part.name)
-          if (part.variant || part.style) && !(builtin && Diagram::NAMES.include?(part.name))
+          allowed = builtin && (Diagram::NAMES.include?(part.name) || (part.name == "flowchart" && !part.style))
+          if (part.variant || part.style) && !allowed
             raise BuildError.for_frame(frame, @deck, :parse, part.line, "only arrows and shapes accept variant and style",
                                        "remove variant and style from '#{part.name}'")
           end

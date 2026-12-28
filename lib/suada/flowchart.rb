@@ -1,0 +1,249 @@
+# frozen_string_literal: true
+
+module Suada
+  # Draws the rows of a table as boxes with arrows between them. Lengths along the chart are percentages, so that it fits a slide or a column.
+  module Flowchart
+    BOXES = 30
+    # The room on a slide, in em of its text.
+    WIDTH = 37.0
+    HEIGHT = 14.0
+    SIZES = [1, 0.9, 0.8, 0.7, 0.6].freeze
+    VARIANTS = %w[right down].freeze
+    # The width of a box in a wide chart, the width that a long word can ask for, the space inside a box, and the space between two boxes.
+    BOX = 12.0
+    LONGEST = 20.0
+    PADDING = 1.4
+    SPACE = 0.8
+    # A long arrow passes the boxes between its ends in a lane of this width. Its label stands in the lane next to the box that it leaves.
+    LANE = 0.7
+    TIP = 0.3
+    Arrow = Data.define(:from, :to, :label)
+    Plan = Data.define(:down, :size, :box, :height, :gap, :space, :lanes, :width, :total)
+
+    module_function
+
+    def render(table, variant, active)
+      rows = table.css("tbody tr").map { |row| row.css("td").to_a }
+      yield "use two or three columns: from, to and an optional label" unless table.css("thead th").count.between?(2, 3)
+      yield "name both ends of each arrow" if rows.empty? || rows.any? { |cells| cells.take(2).any? { |cell| name(cell).empty? } }
+      yield "use variant=#{VARIANTS.join(' or variant=')}" if variant && !VARIANTS.include?(variant)
+
+      names = rows.flat_map { |cells| cells.take(2) }.uniq { |cell| name(cell) }
+      yield "use at most #{BOXES} boxes" if names.size > BOXES
+      numbers = names.each_with_index.to_h { |cell, index| [name(cell), index] }
+      arrows = rows.map { |cells| Arrow.new(numbers.fetch(name(cells.fetch(0))), numbers.fetch(name(cells.fetch(1))), cells[2]) }
+      yield "connect two different boxes in each row" if arrows.any? { |arrow| arrow.from == arrow.to }
+      yield "write each arrow once" if arrows.uniq { |arrow| [arrow.from, arrow.to] }.size < arrows.size
+      current = numbers.find { |label, index| active == (index + 1).to_s || label.tr("\n", " ").casecmp?(active) }&.last if active
+      yield "set active to a label or to the number of a box from 1 through #{names.size}" if active && !current
+
+      ranks, chains = lanes(names.size, arrows)
+      ranks = sort(ranks, chains)
+      lanes = arrows.zip(chains).to_h { |arrow, chain| [chain.to_a.fetch(chain.to_a.first == arrow.from ? 1 : -2), length(arrow)] }.reject { |box, _| box < names.size }
+      plan = choose(numbers.keys, arrows, lanes, ranks, variant)
+      draw(names, arrows, chains, ranks, place(ranks, chains, names.size, plan), plan, current)
+    end
+
+    # The text of a cell, with its line breaks.
+    def name(cell) = cell.xpath(".//text() | .//br").map { |node| node.name == "br" ? "\n" : node.text }.join.strip.gsub(/\s*\n\s*/, "\n")
+
+    # The width of a label with the space around it, or zero.
+    def length(arrow)
+      width = LineChart.width(arrow.label&.text.to_s.strip)
+      width.zero? ? 0.0 : (width * 0.8) + 0.8
+    end
+
+    # Puts each box behind the boxes that lead to it, and gives an arrow a lane in each rank that it passes.
+    def lanes(count, arrows)
+      back = backward(count, arrows)
+      links = arrows.map { |arrow| back.include?(arrow) ? [arrow.to, arrow.from] : [arrow.from, arrow.to] } #: Array[[Integer, Integer]]
+      ranks = Array.new(count, 0)
+      count.times { links.each { |from, to| ranks[to] = [ranks.fetch(to), ranks.fetch(from) + 1].max } }
+      # A box that nothing leads to stands next to the first box that it leads to.
+      (0...count).each do |box|
+        nexts = links.select { |from, _| from == box }.map { |_, to| ranks.fetch(to) }
+        ranks[box] = nexts.min.to_i - 1 if nexts.any? && links.none? { |_, to| to == box }
+      end
+      layers = Array.new(ranks.max.to_i + 1) { |rank| (0...count).select { |box| ranks.fetch(box) == rank } }
+      lane = count - 1
+      chains = links.map do |from, to|
+        middle = ((ranks.fetch(from) + 1)...ranks.fetch(to)).map { |rank| layers.fetch(rank).push(lane += 1).fetch(-1) }
+        [from, *middle, to]
+      end
+      [layers, chains]
+    end
+
+    # The arrows that close a loop.
+    def backward(count, arrows)
+      state = {} #: Hash[Integer, Symbol]
+      found = [] #: Array[Arrow]
+      visit = lambda do |box|
+        state[box] = :open
+        arrows.each do |arrow|
+          next unless arrow.from == box
+
+          if state[arrow.to] == :open then found << arrow
+          elsif !state[arrow.to] then visit.call(arrow.to)
+          end
+        end
+        state[box] = :done
+      end
+      starts = (0...count).sort_by { |box| arrows.any? { |arrow| arrow.to == box } ? 1 : 0 }
+      starts.each { |box| visit.call(box) unless state[box] }
+      found
+    end
+
+    # Moves boxes next to the boxes that they are connected to, and keeps the order with the fewest crossings.
+    def sort(ranks, chains)
+      pairs = links(chains)
+      best = ranks
+      8.times do |turn|
+        order = turn.even? ? (1...ranks.size).to_a : (0...(ranks.size - 1)).to_a.reverse
+        ranks = ranks.dup
+        order.each do |rank|
+          other = ranks.fetch(turn.even? ? rank - 1 : rank + 1)
+          ranks[rank] = ranks.fetch(rank).each_with_index.sort_by do |box, index|
+            near = neighbors(pairs, box).filter_map { |item| other.index(item) }
+            [near.empty? ? index.to_f : near.sum.fdiv(near.size), index]
+          end.map(&:first)
+        end
+        best = ranks if crossings(ranks, pairs) < crossings(best, pairs)
+      end
+      best
+    end
+
+    def links(chains) = chains.flat_map { |chain| chain.zip(chain.drop(1)).filter_map { |from, to| [from, to] if to } }
+
+    def neighbors(pairs, box) = pairs.filter_map { |from, to| from == box ? to : (from if to == box) }
+
+    def crossings(ranks, pairs)
+      ranks.each_cons(2).sum do |above, below|
+        ends = pairs.map { |from, to| [above.to_a.index(from), below.to_a.index(to)] }.select(&:all?) #: Array[[Integer, Integer]]
+        ends.sum { |one| ends.count { |two| one.fetch(0) < two.fetch(0) && one.fetch(1) > two.fetch(1) } }
+      end
+    end
+
+    # The largest text at which all boxes fit. From left to right looks best on a wide slide.
+    def choose(names, arrows, lanes, ranks, variant)
+      word = names.map { |name| name.scan(/[[:ascii:]&&[^\s-]]+/).map { |part| LineChart.width(part.to_s) }.max.to_f }.max.to_f + PADDING
+      plans = SIZES.flat_map { |size| (variant ? [variant] : VARIANTS).map { |name| plan(names, arrows, lanes, ranks, name == "down", size, word.clamp(BOX, LONGEST)) } }
+      plans.find { |item| item.box >= [word, 4].max && item.total <= HEIGHT / item.size } || plans.max_by { |item| [item.box * item.size, 5].min - (item.total * item.size / HEIGHT) } || raise
+    end
+
+    def plan(names, arrows, lanes, ranks, down, size, most)
+      room = WIDTH / size
+      label = arrows.map { |arrow| length(arrow) }.max.to_f
+      gap = if label.zero? then down ? 1.6 : 2.2
+            else down ? 2.4 : [label + 1.8, 10.0].min
+            end
+      lanes = ranks.flatten.reject { |box| box < names.size }.to_h do |lane|
+        [lane, down ? [lanes.fetch(lane, 0.0), LANE].max.to_f : (label.zero? ? LANE : 1.2)]
+      end
+      counts = ranks.map { |rank| rank.count { |box| box < names.size } }
+      taken = ranks.map { |rank| rank.sum(0.0) { |box| lanes.fetch(box, 0.0) } }
+      fit = ->(space) { ranks.each_index.map { |index| (room - taken.fetch(index) - ((ranks.fetch(index).size - 1) * space)) / [counts.fetch(index), 1].max }.min.to_f.clamp(1.0, most) } #: ^(Float) -> Float
+      space = SPACE
+      box = down ? fit.call(space) : ((room - (gap * (ranks.size - 1))) / ranks.size).clamp(1.0, most)
+      # Labels stand half as far apart as the boxes that they lead to.
+      if down && arrows.group_by(&:from).any? { |_, list| list.count { |arrow| length(arrow).positive? } > 1 }
+        space = ((label * 2) - box).clamp(SPACE, 6.0)
+        box = fit.call(space)
+      end
+      lines = names.map { |name| name.split("\n").sum { |line| (LineChart.width(line) / [box - PADDING, 1].max).ceil } }.max.to_i
+      height = (lines * 1.25) + 0.9
+      across = ranks.each_index.map { |index| (counts.fetch(index) * (down ? box : height)) + taken.fetch(index) + ((ranks.fetch(index).size - 1) * space) }.max.to_f
+      along = (ranks.size * (down ? height : box)) + (gap * (ranks.size - 1))
+      Plan.new(down:, size:, box:, height:, gap:, space:, lanes:, width: down ? across : along, total: down ? along : across)
+    end
+
+    # Returns the center of each box and lane across the direction of the arrows. Connected boxes line up where there is room.
+    def place(ranks, chains, count, plan)
+      pairs = links(chains)
+      size = ->(box) { box < count ? (plan.down ? plan.box : plan.height) : plan.lanes.fetch(box) } #: ^(Integer) -> Float
+      all = plan.down ? plan.width : plan.total
+      centers = {} #: Hash[Integer, Float]
+      ranks.each do |rank|
+        start = (all - rank.sum(0.0) { |box| size.call(box) } - ((rank.size - 1) * plan.space)).to_f / 2
+        rank.each do |box|
+          centers[box] = start + (size.call(box) / 2)
+          start += size.call(box) + plan.space
+        end
+      end
+      # Each turn lines the boxes up with those on one side. The straightest result wins.
+      best = centers
+      bend = ->(spots) { pairs.sum { |from, to| (spots.fetch(from) - spots.fetch(to))**2 }.round(6) }
+      nexts, befores = pairs.group_by(&:first), pairs.group_by(&:last)
+      6.times do |turn|
+        (turn.odd? ? ranks : ranks.reverse).each do |rank|
+          wishes = rank.map do |box|
+            near = turn.odd? ? befores[box].to_a.map(&:first) : nexts[box].to_a.map(&:last)
+            near.empty? ? centers.fetch(box) : near.sum { |item| centers.fetch(item) } / near.size
+          end
+          settle(rank, wishes, size, all, plan.space).each { |box, center| centers[box] = center }
+        end
+        best = centers.dup if turn.zero? || bend.call(centers) <= bend.call(best)
+      end
+      best
+    end
+
+    # Keeps the order and the space between the boxes, and spreads what is left of the wishes on both sides.
+    def settle(rank, wishes, size, all, space)
+      # The distance of each center from the first one when all boxes stand as close as they can.
+      packed = [0.0]
+      links([rank]).each { |a, b| packed << (packed.fetch(-1) + ((size.call(a) + size.call(b)) / 2) + space) }
+      free = wishes.zip(packed).map { |wish, offset| wish - offset.to_f }
+      low = free.each_index.map { |index| free.take(index + 1).max.to_f }
+      high = free.each_index.map { |index| free.drop(index).min.to_f }
+      first = size.call(rank.fetch(0)) / 2
+      last = all - (size.call(rank.fetch(-1)) / 2) - packed.fetch(-1)
+      rank.each_with_index.map { |box, index| [box, ((low.fetch(index) + high.fetch(index)) / 2).clamp(first, [first, last].max) + packed.fetch(index)] }
+    end
+
+    def draw(names, arrows, chains, ranks, centers, plan, current)
+      long, wide = plan.down ? [plan.total, plan.width] : [plan.width, plan.total]
+      depth = plan.down ? plan.height : plan.box
+      starts = ranks.each_with_index.flat_map { |rank, index| rank.map { |box| [box, index * (depth + plan.gap)] } }.to_h
+      # A point along and across the direction of the arrows, as percentages from the left and the top.
+      point = lambda do |along, across|
+        spot = [(along * 100 / long).round(2), (across * 100 / wide).round(2)]
+        plan.down ? spot.reverse : spot
+      end
+      boxes = names.each_with_index.map do |cell, box|
+        left, top = point.call(starts.fetch(box), centers.fetch(box) - ((plan.down ? plan.box : plan.height) / 2))
+        %(<div class="suada-box" style="left: #{left}%; top: #{top}%"#{' aria-current="step"' if box == current}><span>#{cell.children.to_s.strip}</span></div>)
+      end
+      marks = arrows.zip(chains).map do |arrow, chain|
+        chain ||= [] #: Array[Integer]
+        back = chain.first != arrow.from
+        twin = arrows.any? { |other| other.from == arrow.to && other.to == arrow.from }
+        line = links([chain]).map do |from, to|
+          a, b = starts.fetch(from) + depth, starts.fetch(to)
+          # The line ends inside the arrowhead, which is narrower than the line at its tip.
+          a += TIP if (back || twin) && from == chain.first
+          b -= TIP if (!back || twin) && to == chain.last
+          middle = (a + b) / 2
+          start, first, second, finish = [[a, from], [middle, from], [middle, to], [b, to]].map { |along, box| point.call(along, centers.fetch(box)).join(" ") }
+          "#{from == chain.first ? 'M' : 'L'}#{start}C#{first} #{second} #{finish}"
+        end.join
+        tip = back ? point.call(starts.fetch(arrow.to) + depth, centers.fetch(arrow.to)) : point.call(starts.fetch(arrow.to), centers.fetch(arrow.to))
+        name = arrow.label&.children.to_s.strip
+        unless name.empty?
+          near = chain.fetch(back ? -2 : 1)
+          spot = if chain.size > 2 then point.call(starts.fetch(near) + (depth / 2), centers.fetch(near))
+                 else point.call(starts.fetch(chain.fetch(0)) + depth + (plan.gap / 2), (centers.fetch(arrow.from) + centers.fetch(arrow.to)) / 2)
+                 end
+          text = %(<span class="suada-label"#{%( data-side="#{back ? 'after' : 'before'}") if twin && chain.size == 2} style="left: #{spot[0]}%; top: #{spot[1]}%">#{name}</span>)
+        end
+        [%(<path d="#{line}"/>), %(<svg class="suada-tip" data-back="#{back}" viewBox="0 0 10 10" style="left: #{tip[0]}%; top: #{tip[1]}%"><path d="M0 0L10 5L0 10Z"/></svg>#{text})]
+      end
+      style = "--suada-size: #{plan.size}em; --suada-width: #{plan.width.round(2)}em; --suada-height: #{plan.total.round(2)}em; " \
+              "--suada-box: #{(plan.box * 100 / plan.width).round(2)}%; --suada-row: #{(plan.height * 100 / plan.total).round(2)}%"
+      <<~HTML.delete("\n")
+        <div class="suada-flow" aria-hidden="true" data-direction="#{plan.down ? 'down' : 'right'}" style="#{style}">
+        <svg class="suada-arrows" viewBox="0 0 100 100" preserveAspectRatio="none">#{marks.map(&:first).join}</svg>
+        #{marks.map(&:last).join}#{boxes.join}
+        </div>
+      HTML
+    end
+  end
+end

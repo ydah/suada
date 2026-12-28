@@ -389,6 +389,38 @@ For here?
 :::
 ```
 
+## Flowchart
+
+Connect boxes with arrows. Write one row for each arrow, with the box that it leaves, the box that it points to and an optional label. Rows with the same text meet in the same box, so arrows can split, join and lead back. Suada places up to 30 boxes for you, from left to right if they fit and from top to bottom otherwise. Set `variant=right` or `variant=down` to choose, for example in a column.
+
+Set `active` to the label of a box or to its number in the order of the table. Advance to follow the order.
+
+```markdown
+# When an order arrives
+
+::: {use=flowchart active=Pay}
+| From    | To      | Label    |
+| ------- | ------- | -------- |
+| Order   | Pay     |          |
+| Pay     | Brew    | accepted |
+| Pay     | Order   | declined |
+| Brew    | Counter | here     |
+| Brew    | Rider   | to go    |
+:::
+
++++ {carry}
+
+::: {use=flowchart active=Brew}
+| From    | To      | Label    |
+| ------- | ------- | -------- |
+| Order   | Pay     |          |
+| Pay     | Brew    | accepted |
+| Pay     | Order   | declined |
+| Brew    | Counter | here     |
+| Brew    | Rider   | to go    |
+:::
+```
+
 ## Shortcuts
 
 Use a two-column table with one shortcut per row. Wrap each key in backticks in the first column. For a combination, write `` `Ctrl` + `K` ``. Describe the action in the second column.

@@ -315,6 +315,68 @@ RSpec.describe "standard components" do
     expect(deck.assets).to have_key(root.at_css('img[alt="Open the docs"]')["src"])
   end
 
+  describe "flowchart" do
+    def chart(arrows, options = "")
+      render("flowchart #{options}".strip, "| From | To | Label |\n|---|---|---|\n#{arrows.map { |row| "| #{[*row, nil].take(3).join(' | ')} |\n" }.join}")
+    end
+
+    def spots(part)
+      part.css(".suada-box").to_h { |box| [box.text, box["style"].scan(/[\d.]+/).map(&:to_f)] }
+    end
+
+    it "places each box behind the ones that lead to it and draws one arrow for each row" do
+      part = chart([%w[A B], ["B", "**C**", "`yes`"], %w[B D], %w[A D]])
+      left = spots(part).transform_values(&:first)
+      expect(left["A"]).to be < left["B"]
+      expect(left["B"]).to be < left["C"]
+      expect(left["C"]).to eq(left["D"])
+      expect([part.css(".suada-arrows path").size, part.css(".suada-tip").size]).to eq([4, 4])
+      expect(part.at_css(".suada-label").inner_html).to eq("<code>yes</code>")
+      expect([part.at_css(".suada-flow")["aria-hidden"], part.css("table tbody tr").size]).to eq(["true", 4])
+    end
+
+    it "points an arrow that closes a loop backwards" do
+      part = chart([%w[A B go], %w[B C], %w[C A again], %w[B A back]])
+      expect(part.css(".suada-tip").map { |tip| tip["data-back"] }).to eq(%w[false false true true])
+      expect(part.css(".suada-label[data-side]").map(&:text)).to eq(%w[go back])
+    end
+
+    it "keeps boxes apart and inside the chart for any connections" do
+      random = Random.new(1)
+      40.times do
+        names = ("A".."Z").first(random.rand(2..26))
+        arrows = Array.new(random.rand(1..40)) { names.sample(2, random:) }.uniq
+        part = chart(arrows, ["", "variant=down", "variant=right"].sample(random:))
+        width, height = part.at_css(".suada-flow")["style"].scan(/(?:box|row): ([\d.]+)%/).flatten.map(&:to_f)
+        boxes = spots(part).values
+        expect(boxes).to all(satisfy { |x, y| x.between?(-0.1, 100.1 - width) && y.between?(-0.1, 100.1 - height) })
+        expect(boxes.combination(2)).to(be_none { |(a, b), (c, d)| (a - c).abs < width - 0.1 && (b - d).abs < height - 0.1 })
+      end
+    end
+
+    it "runs down when the boxes do not fit beside each other, and as variant says" do
+      direction = ->(part) { part.at_css(".suada-flow")["data-direction"] }
+      chain = ("A".."J").map { |name| "Stage #{name}" }.each_cons(2).to_a
+      expect([direction.call(chart(chain.take(3))), direction.call(chart(chain)), direction.call(chart(chain.take(3), "variant=down"))]).to eq(%w[right down down])
+    end
+
+    it "highlights a box by its label or number and keeps motion keys only in the boxes" do
+      rows = [["[Order]{k=order}", "Pay"], ["Pay", "Ship"]]
+      expect(%w[pay 2].map { |active| chart(rows, "active=#{active}").at_css("[aria-current]").text }).to eq(%w[Pay Pay])
+      expect(chart(rows).css('[data-k="order"]').size).to eq(1)
+    end
+
+    it "explains rows that it cannot draw" do
+      { [%w[A A]] => /two different boxes/, [%w[A B], %w[A B]] => /each arrow once/, [["A", ""]] => /both ends/,
+        (1..31).each_cons(2).to_a => /at most 30/ }.each do |rows, help|
+        expect { chart(rows) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(help) }
+      end
+      expect { chart([%w[A B]], "active=C") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(/active/) }
+      expect { chart([%w[A B]], "variant=up") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(/variant=down/) }
+      expect { chart([%w[A B]], "style=bold") }.to raise_error(Suada::BuildError, /variant and style/)
+    end
+  end
+
   it "reports invalid shapes and missing or ambiguous active items at the opening fence" do
     {
       "compare" => "## Only one\n\ntext",

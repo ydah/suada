@@ -1,6 +1,6 @@
 # Arrows and shapes
 
-Use a diagram on its own or put it inside another component. Both components accept an optional short paragraph as a label. Leave the group empty to draw just the symbol.
+To connect several boxes with arrows, use a [flowchart](standard-components.md#flowchart). Use a diagram on its own or put it inside another component. Both components accept an optional short paragraph as a label. Leave the group empty to draw just the symbol.
 
 ## Arrow
 
