@@ -147,7 +147,9 @@ module Suada
           node.type == :code_block || (node.type == :paragraph && lines[(node.source_position[:start_line] - 1)...node.source_position[:end_line]].to_a.join.gsub(FIGURE, "").strip.empty?)
         end
         after = nodes.drop(last ? last + 1 : nodes.size).reject { |node| node.type == :footnote_definition }
-        return text if after.all? { |node| node.type == :html_block } || after.any? { |node| node.type == :heading }
+        # The first of the largest headings is the title of the slide.
+        title = nodes.select { |node| node.type == :heading }.min_by(&:header_level)
+        return text if after.all? { |node| node.type == :html_block } || after.any?(title)
 
         range = (after.first.source_position[:start_line] - 1)...after.last.source_position[:end_line]
         [lines[0...range.begin], group("below", lines[range].to_a.join.chomp), "\n", lines[range.end..]].join.strip

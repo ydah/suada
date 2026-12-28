@@ -109,6 +109,8 @@ RSpec.describe Suada::Migration::Marp do
     expect(slides("# A\n\n#{code}\nAfter[^1]\n\n[^1]: Source\n").first).to end_with("After[^1]\n:::\n\n[^1]: Source\n")
     ["# A\n\n#{code}\n<!-- Note -->\n", "# A\n\n- one\n\n  ```\n  1\n  ```\n\n  more\n", "![w:200](a.png)\n\n# A\n\nAfter\n",
      "![bg right](a.png)\n\n# A\n\n#{code}\nAfter\n"].each { |text| expect(slides(text).join).not_to include("slot=below") }
+    expect(slides("# A\n\n#{code}\n## B\n\nText\n").first).to end_with("::: {slot=below}\n## B\n\nText\n:::\n")
+    expect(slides("## A\n\n#{code}\n# B\n\nText\n").first).not_to include("slot=below")
   end
 
   it "converts blank slides, underlined headings and images side by side" do
