@@ -39,6 +39,7 @@ RSpec.describe "Motion annotations" do
     call = result.callouts.first
     expect([call.line, call.targets, call.tone, call.below]).to eq([3, %w[expr answer], "b", true])
     expect(call.inline_html).to eq("Explain <em>this</em>.")
+    expect(step("# Demo\n\n::: {call=expr}\nExplain.\n:::\n").callouts.first.below).to be(false)
   end
 
   [

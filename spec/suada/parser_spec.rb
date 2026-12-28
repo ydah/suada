@@ -56,6 +56,8 @@ RSpec.describe Suada::Parser do
     }.each do |settings, help|
       expect { parse("<!-- #{settings} -->\n# T\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq(help) }
     end
+    expect { parse("---\ntransition: slide\n---\n# T\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("use one of: cut, fade, morph") }
+    expect(parse("# T\n\n---\n\nnext: steps\n---\n").slides.last.fragments.first.text).to eq("next: steps")
     expect(Suada::Parser::PageSettings::KEYS - Suada::Parser::PageSettings::VALUES.keys).to eq(["transition"])
   end
 
@@ -157,6 +159,11 @@ RSpec.describe Suada::Parser do
   {
     "frontmatter with a typo" => ["---\nunknown: setting\n---\n# Hi", 2],
     "a repeated YAML setting" => ["---\nlang: en\nlang: ja\n---\n# Hi", 3],
+    "unclosed frontmatter" => ["---\ntitle: A\n# Hi", 1],
+    "a frontmatter list" => ["---\n- a\n---\n# Hi", 2],
+    "a frontmatter list as a name" => ["---\n? [a]\n: 1\n---\n# Hi", 2],
+    "a reserved character in the frontmatter" => ["---\nlang: en\ntitle: \u{F0001}\n---\n# Hi", 3],
+    "a deck without slides" => ["---\nlang: en\n---\n", 4],
     "nested frontmatter" => ["---\ncss: [base.css]\n---\n# Hi", 2],
     "invalid encoding" => ["# A\n\xFF".b, 2],
     "a video inside text" => ["# A\n\nvideo: ![demo](a.mp4)", 3],
@@ -166,12 +173,24 @@ RSpec.describe Suada::Parser do
     "an unknown language" => ["# A\n\n```xyz-linguistic\nq\n```", 3],
     "an unsupported fence" => ["# A\n\n::: {reveal}", 3],
     "nested slot fences" => ["::: {slot=a}\n::: {slot=b}\n", 2],
+    "a closing fence alone" => ["# A\n\n:::", 3],
+    "an empty first step" => ["+++\n# A", 1],
+    "an empty step" => ["# A\n\n+++\n\n+++\n# B", 3],
+    "a repeated step name" => ["# A\n\n+++ {name=a}\n# B\n\n+++ {name=a}\n# C", 6],
     "a setting within a slot" => ["::: {slot=a}\n<!-- {} -->\n:::", 2],
     "a second page setting" => ["<!-- {} -->\n<!-- {} -->\n# A", 2],
     "a broken page setting" => ["<!-- {bad -->\n# A", 1],
+    "an unknown page setting" => ['<!-- {"colour":"red"} -->', 1],
+    "a number as a key" => ['<!-- {"key":1} -->', 1],
+    "a number as a step name" => ['<!-- {"first_step":1} -->', 1],
+    "a list as a layout" => ['<!-- {"layout":["center"]} -->', 1],
+    "a number as a background" => ['<!-- {"background":1} -->', 1],
+    "a font that is too small" => ['<!-- {"font_size":11} -->', 1],
+    "a font that is too large" => ['<!-- {"font_size":201} -->', 1],
     "time without a section" => ['<!-- {"time":"1m"} -->', 1],
     "a section without the time that the others have" => ["<!-- {\"section\":\"a\",\"time\":1} -->\n# A\n\n---\n\n<!-- {\"section\":\"b\"} -->\n# B", 6],
-    "draft with skip" => ['<!-- {"draft":true,"skip":true} -->', 1],
+    "draft with skip" => ["<!-- {\"draft\":true,\"skip\":true} -->\n\n---\n\n# A", 1],
+    "draft with a section" => ["<!-- {\"draft\":true,\"section\":\"a\"} -->\n\n---\n\n# A", 1],
     "all drafts" => ['<!-- {"draft":true} -->', 1],
     "duplicate keys" => ["<!-- {\"key\":\"same\"} -->\n# A\n\n---\n\n<!-- {\"key\":\"same\"} -->\n# B", 6]
   }.each do |description, (input, line)|
@@ -185,6 +204,29 @@ RSpec.describe Suada::Parser do
       .to raise_error(Suada::BuildError, /first slide/)
     expect { parse("---\ntime: 2\n---\n<!-- {\"section\":\"one\",\"time\":1} -->\n# One") }
       .to raise_error(Suada::BuildError, /total/)
+    [%w[2m 61s 1m1s], %w[1m 2m 2m], %w[1m1s 30s 30s]].each do |deck, section, total|
+      expect { parse("---\ntime: #{deck}\n---\n<!-- {\"section\":\"one\",\"time\":\"#{section}\"} -->\n# One") }
+        .to raise_error(Suada::BuildError, "section total #{total} does not match deck time #{deck}") { |error| expect(error.line).to eq(2) }
+    end
+  end
+
+  it "reads planned times as minutes or as hours, minutes and seconds" do
+    { "90" => 5_400_000, "2h" => 7_200_000, "1h1m1s" => 3_661_000, "45s" => 45_000 }.each do |text, milliseconds|
+      expect(parse("---\ntime: #{text}\n---\n# A").settings.fetch(:time)).to eq(milliseconds), text
+    end
+    ['""', "1d", "1m1h", "-5"].each { |text| expect { parse("---\ntime: #{text}\n---\n# A") }.to raise_error(Suada::BuildError, /invalid time/), text }
+  end
+
+  it "accepts empty frontmatter and the values at the limits of a setting" do
+    expect(parse("---\n---\n# A").slides.first.line).to eq(3)
+    expect(parse("---\ndispatch: ranked\nsyntax_version: 1\nnotes: step\n---\n# A").settings).to include(dispatch: "ranked", syntax_version: 1, notes: "step")
+    [12, 200].each { |size| expect(parse("<!-- {\"font_size\":#{size}} -->\n# A").slides.first.settings).to include(font_size: size) }
+  end
+
+  it "names the kind of a group that is not closed" do
+    { "slot=a" => "slot", "use=box" => "component", "call=a" => "callout" }.each do |attributes, kind|
+      expect { parse("# A\n\n::: {#{attributes}}\nText") }.to raise_error(Suada::BuildError, "unclosed #{kind} group") { |error| expect(error.line).to eq(3) }
+    end
   end
 
   it "accepts sections without times and keeps the time of the deck" do
