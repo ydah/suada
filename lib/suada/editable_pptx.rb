@@ -25,9 +25,9 @@ module Suada
            "[data-suada-measured] ::marker { color: transparent !important } [data-suada-measured] :is(mark, :not(pre) > code) { background: none !important } " \
            "[data-suada-measured] :is(.suada-mark, [data-suada-table], [data-suada-table] *, [data-suada-picture]) { visibility: hidden !important }"
 
-    def self.measure(browser, index, step, scale, decorated, &link)
+    def self.measure(browser, index, step, scale, decorated, still, &link)
       keys = step.plan.persist + step.plan.enter.map { |entry| entry.fetch(:key) }
-      drawing = browser.evaluate(MEASURE, index, step.slots.keys, keys) #: drawing
+      drawing = browser.evaluate(MEASURE, index, step.slots.keys, keys, still) #: drawing
       rest = [drawing.fetch("page")].select { decorated }
       paint = decorated ? %(<a:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>) : %(<a:solidFill><a:srgbClr val="#{drawing.fetch("background")}"/></a:solidFill>)
       bg = "<p:bg><p:bgPr>#{paint}<a:effectLst/></p:bgPr></p:bg>"
@@ -121,26 +121,38 @@ module Suada
       XML
     end
 
+    # Quick Look puts the marker in the wrong place when a paragraph has its own indent, so the indent belongs to the level.
+    def self.indents(box)
+      %(marL="#{(box.fetch("margin") * 9525).round}" indent="-#{(box.fetch("marker").fetch("indent") * 9525).round}")
+    end
+
+    def self.item(box, level, &link)
+      marker = box.fetch("marker")
+      char = marker["char"]
+      bullet = %(<a:buClr><a:srgbClr val="#{marker.fetch("color")}"/></a:buClr>)
+      bullet << (char ? %(<a:buFont typeface="Arial"/><a:buChar char="#{char}"/>) : %(<a:buAutoNum type="#{marker["scheme"]}" startAt="#{marker["start"]}"/>))
+      indent = " #{indents(box)}" unless indents(box) == indents(level)
+      points = (box.fetch("space") * 75).round
+      space = %(<a:spcBef><a:spcPts val="#{points}"/></a:spcBef>) if points.positive?
+      "<a:p><a:pPr lvl=\"#{box.fetch("level")}\"#{indent}>#{spacing(box)}#{space}#{bullet}</a:pPr>#{text(box.fetch("runs"), &link)}</a:p>"
+    end
+
     def self.shape(box, id, &link)
-      marker = box["marker"]
-      if marker
-        margin = (marker.fetch("indent") * 9525).round
-        char = marker["char"]
-        bullet = %(<a:buClr><a:srgbClr val="#{marker.fetch("color")}"/></a:buClr>)
-        bullet << (char ? %(<a:buFont typeface="Arial"/><a:buChar char="#{char}"/>) : %(<a:buAutoNum type="#{marker["scheme"]}" startAt="#{marker["start"]}"/>))
-        list = %( marL="#{margin}" indent="-#{margin}")
-      end
       hanging = ((box["hanging"] || 0) * 9525).round
       list = %( marL="#{hanging}" indent="-#{hanging}") if hanging.positive?
       wrap = ' wrap="none"' unless box.fetch("wrap")
       # PowerPoint indents the rest of a paragraph, so a wrapped line of code needs one of its own.
       paragraphs = (hanging.positive? ? lines(box.fetch("runs")) : [box.fetch("runs")]).map do |runs|
-        "<a:p><a:pPr#{list}>#{spacing(box)}#{bullet}</a:pPr>#{text(runs, &link)}</a:p>"
+        "<a:p><a:pPr#{list}>#{spacing(box)}</a:pPr>#{text(runs, &link)}</a:p>"
       end
+      items = box["paragraphs"] || [] #: Array[paragraph]
+      levels = items.group_by { |entry| entry.fetch("level") }.sort.to_h.transform_values(&:first)
+      style = levels.map { |level, entry| "<a:lvl#{level + 1}pPr #{indents(entry)}/>" }.join
+      paragraphs = items.map { |entry| item(entry, levels.fetch(entry.fetch("level")), &link) } unless items.empty?
       <<~XML
         <p:sp><p:nvSpPr><p:cNvPr id="#{id}" name="#{CGI.escapeHTML(box.fetch("name"))}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>
         <p:spPr>#{frame(box.fetch("x"), box.fetch("y"), box.fetch("width"), box.fetch("height"))}<a:noFill/></p:spPr>
-        <p:txBody><a:bodyPr#{wrap} lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle/>#{paragraphs.join}</p:txBody></p:sp>
+        <p:txBody><a:bodyPr#{wrap} lIns="0" rIns="0" tIns="0" bIns="0"/><a:lstStyle>#{style}</a:lstStyle>#{paragraphs.join}</p:txBody></p:sp>
       XML
     end
 
@@ -170,6 +182,6 @@ module Suada
         run.fetch("text").split("\n", -1).map { |line| line.empty? ? "" : "<a:r>#{rpr}<a:t>#{CGI.escapeHTML(line)}</a:t></a:r>" }.join("<a:br/>")
       end.join
     end
-    private_class_method :shape, :frame, :fill, :capture, :picture, :table, :cell, :text, :lines, :spacing
+    private_class_method :shape, :item, :indents, :frame, :fill, :capture, :picture, :table, :cell, :text, :lines, :spacing
   end
 end

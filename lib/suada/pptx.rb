@@ -122,8 +122,16 @@ module Suada
       model = Model.from_rendered(deck).slides.to_h { |slide| [slide.key, slide] }
       BrowserOutput.with_page(deck, path, steps) do |browser, w, h|
         previous_text = false
-        previous_index = previous_number = -1
-        BrowserOutput.selected_steps(deck, steps).each_with_index do |(slide, step), index|
+        shown = BrowserOutput.selected_steps(deck, steps).to_a
+        morphs = shown.each_with_index.map do |(slide, step), index|
+          next false if index.zero?
+
+          previous, previous_step = shown.fetch(index - 1)
+          number = steps == "last" ? 1 : step.number
+          adjacent = slide.index == previous.index ? step.number == previous_step.number + 1 : slide.index == previous.index + 1
+          adjacent && model.fetch(slide.key).steps.fetch(number - 1).transition == "morph"
+        end
+        shown.each_with_index do |(slide, step), index|
           losses, decorated = browser.evaluate(<<~JS, index) #: [Array[String], bool]
             index => {
               const slide = document.querySelectorAll(".suada-page > .suada-slide")[index];
@@ -162,14 +170,11 @@ module Suada
             previous_text = false
             next
           end
-          model_slide = model.fetch(slide.key)
-          source = model_slide.steps.fetch(step.number - 1)
-          background, shapes, images = EditablePptx.measure(browser, index, source, [scale, 2].max || 2, decorated) { |href| hyperlink(href, links, destinations, EditablePptx::LINK_COLOR) }
-          incoming = steps == "last" ? model_slide.steps.fetch(0) : source
-          adjacent = slide.index == previous_index ? step.number == previous_number + 1 : slide.index == previous_index + 1
-          transition = previous_text && adjacent && incoming.transition == "morph" ? EditablePptx::MORPH : ""
+          source = model.fetch(slide.key).steps.fetch(step.number - 1)
+          still = !morphs[index] && !morphs[index + 1]
+          background, shapes, images = EditablePptx.measure(browser, index, source, [scale, 2].max || 2, decorated, still) { |href| hyperlink(href, links, destinations, EditablePptx::LINK_COLOR) }
+          transition = previous_text && morphs[index] ? EditablePptx::MORPH : ""
           previous_text = true
-          previous_index, previous_number = slide.index, step.number
           yield slide, step, page("sld", shapes, transition.to_s, "", background), images, links
         end
       end

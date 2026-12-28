@@ -35,15 +35,16 @@ RSpec.describe "editable PowerPoint export" do
       target = File.join(dir, "edit.pptx")
       expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
       slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
-      markers = slide.xpath("//p:sp").to_h do |shape|
-        bullet = shape.at_xpath(".//a:buChar | .//a:buAutoNum")
-        [shape.xpath(".//a:t").map(&:text).join, bullet && (bullet["char"] || [bullet["type"], bullet["startAt"]])]
+      markers = slide.xpath("//a:p").to_h do |line|
+        bullet = line.at_xpath(".//a:buChar | .//a:buAutoNum")
+        [line.xpath(".//a:t").map(&:text).join, bullet && (bullet["char"] || [bullet["type"], bullet["startAt"]])]
       end
-      expect(markers).to include("Listsand more" => nil, "Internal" => nil, "1" => nil, "one bold" => "•", "nested" => "◦", "nine" => %w[arabicPeriod 9], "ten" => %w[arabicPeriod 10])
+      expect(markers).to include("Listsand more" => nil, "Internal" => nil, "1" => nil, "one bold" => "•", "nested" => "◦", "nine" => %w[arabicPeriod 9], "ten" => %w[arabicPeriod 9])
       colors = slide.xpath("//p:sp[.//a:buClr]").flat_map { |shape| shape.xpath(".//a:buClr/a:srgbClr/@val | .//a:r[1]/a:rPr/a:solidFill/a:srgbClr/@val").map(&:value) }
       expect(colors.uniq.size).to eq(1)
-      edges = %w[Lists nine].map { |text| slide.at_xpath("//p:sp[.//a:t='#{text}']//a:off")["x"].to_i }
-      expect(edges.last).to be >= edges.first
+      heading, list = %w[Lists nine].map { |text| slide.at_xpath("//p:sp[.//a:t='#{text}']") }
+      level = list.at_xpath(".//a:lvl1pPr")
+      expect(list.at_xpath(".//a:off")["x"].to_i + level["marL"].to_i + level["indent"].to_i).to be >= heading.at_xpath(".//a:off")["x"].to_i
       wrapped = slide.xpath("//p:sp[p:txBody/a:bodyPr[not(@wrap)]]").map { |shape| shape.xpath(".//a:t").text.strip }
       expect(wrapped).to match([start_with("long words")])
       heading = slide.at_xpath("//a:p[a:r/a:t='Lists']")
@@ -193,6 +194,21 @@ RSpec.describe "editable PowerPoint export" do
       expect(rows.last.first.at_xpath(".//a:hlinkClick")).not_to be_nil
       expect(slide.xpath("//p:sp").map { |shape| shape.xpath(".//a:t").text }).to eq(%w[A After])
       expect(JSON.parse(File.read(report)).dig("pages", 0, "losses")).to eq([])
+    end
+  end
+
+  it "keeps a list in one text box unless a Morph transition moves its items" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      list = "- one\n- two\n  1. deep\n  2. deeper\n- #{'long ' * 40}\n- last\n"
+      File.write("#{dir}/deck.md", "# A\n\n#{list}\nAfter\n\n- other\n\n---\n\n# B\n\n- one\n- two\n\n---\n\n<!-- {\"transition\":\"morph\"} -->\n# C\n\n- one\n- two\n")
+      expect(Suada::CLI.start(%W[export pptx --editable #{dir}/deck.md -o #{dir}/edit.pptx])).to eq(0)
+      slides = Zip::File.open("#{dir}/edit.pptx") { |zip| (1..3).map { |i| Nokogiri::XML(zip.read("ppt/slides/slide#{i}.xml"), &:strict) } }
+      boxes = slides.map { |slide| slide.xpath("//p:sp").map { |box| box.xpath(".//a:p").map { |line| line.text.strip } } }
+      expect(boxes.first).to eq([["A"], ["one", "two", "deep", "deeper", ("long " * 40).strip, "last"], ["After"], ["other"]])
+      expect(boxes.drop(1)).to eq([[["B"], ["one"], ["two"]], [["C"], ["one"], ["two"]]])
+      expect(slides.first.xpath("//p:sp[2]//a:pPr").map { |line| line["lvl"] }).to eq(%w[0 0 1 1 0 0])
     end
   end
 
