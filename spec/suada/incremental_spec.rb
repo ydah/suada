@@ -42,6 +42,15 @@ RSpec.describe "incremental compilation" do
     expect(compile(text)).to eq(original)
   end
 
+  it "reuses the slides whose lists and code appear in steps" do
+    text = "# One\n\nA\n\n---\n\n<!-- {\"reveal\":true} -->\n# List\n\n- a\n- b\n\n---\n\n# Code\n\n```ruby {focus=1|2}\n1\n2\n```\n"
+    original = compile(text)
+    expect(original.slides.map { |slide| slide.steps.size }).to eq([1, 2, 2])
+    compile(text.sub("A\n", "B\n")).slides.drop(1).zip(original.slides.drop(1)).each { |slide, before| expect(slide).to equal(before) }
+    moved = compile(text.sub("A\n", "A\n\nB\n"))
+    expect(moved.slides.last.steps.map(&:html).zip(original.slides.last.steps.map(&:html))).to all(satisfy { |now, before| now.equal?(before) })
+  end
+
   it "tracks line shifts, insertions, draft status, removal and global settings" do
     text = "# One\n\nA\n\n---\n\n# Two\n\n[example]{k=here}\n\n<!-- note -->\n"
     compile(text)

@@ -137,7 +137,7 @@ module Suada
                 slide = SourceLines.slide(slide, offset - saved.offset)
               end
             else
-              slide = parse_slide(range, offset, number, protected_markdown(nodes || raise, first))
+              slide = reveal(parse_slide(range, offset, number, protected_markdown(nodes || raise, first)))
             end
             cache[number] = CachedSlide.new(offset, text, slide) if cache && text
             result << expand_structures(slide)
@@ -186,15 +186,21 @@ module Suada
       fail_at(first + from - 1, "code block is not closed before the '#{rows.fetch(separator).strip}' on line #{first + from + separator}", "add a line with #{fence} after the code")
     end
 
+    # Runs before the slide is cached, because a slide is rendered again when its object is new.
+    def reveal(slide)
+      slide.settings[:draft] ? slide : Reveal.expand(slide, @source.path)
+    rescue BuildError => error
+      raise error.with_slide(slide.number, slide.key)
+    end
+
     def expand_structures(slide)
       return slide if slide.settings[:draft]
 
-      revealed = Reveal.expand(slide, @source.path)
-      steps = Structures.expand(revealed, @source.path) { |part| @components.builtin?(part.name) }
+      steps = Structures.expand(slide, @source.path) { |part| @components.builtin?(part.name) }
       return slide if steps.equal?(slide.steps)
 
       @moved.delete(slide.number)
-      revealed.with(steps:)
+      slide.with(steps:)
     rescue BuildError => error
       raise error.with_slide(slide.number, slide.key)
     end
