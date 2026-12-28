@@ -3,12 +3,13 @@
 require "tempfile"
 require "strscan"
 require_relative "parser/code_attributes"
+require_relative "migration/images"
 require_relative "migration/marp"
 require_relative "migration/slidev"
 
 module Suada
   module Migration
-    def self.run(path, dry_run: false, notes: nil, from: nil, out: nil)
+    def self.run(path, dry_run: false, notes: nil, from: nil, out: nil, download: false)
       source = Source.read(path)
       text = case from
              when "marp" then Marp.convert(source.text)
@@ -20,7 +21,12 @@ module Suada
       if out
         raise UsageError, "#{out} already exists" if File.exist?(out)
         raise UsageError, "write the new deck to the folder of the original, where its images are" unless File.dirname(File.expand_path(out)) == source.dir
-
+      end
+      if download
+        text, saved, failed = Images.download(text, source.dir)
+        yield saved, failed if block_given?
+      end
+      if out
         File.write(out, text)
       elsif text != source.text
         replace(source, text)

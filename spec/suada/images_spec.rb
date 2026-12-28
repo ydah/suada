@@ -1,0 +1,59 @@
+# frozen_string_literal: true
+
+require "suada/cli"
+require "suada/migration"
+require "webrick"
+
+RSpec.describe Suada::Migration::Images do
+  around { |example| Dir.mktmpdir { |dir| (@dir = dir) && example.run } }
+
+  before do
+    @requests = []
+    @server = WEBrick::HTTPServer.new(Port: 0, BindAddress: "127.0.0.1", AccessLog: [], Logger: WEBrick::Log.new(File::NULL))
+    @server.mount_proc("/") do |request, response|
+      @requests << request.path
+      type, body = { "/a (1).png" => ["image/png", "png"], "/photo" => ["image/jpeg", "jpg"], "/raw.svg" => ["text/plain", "<svg/>"], "/page.png" => ["text/html", "no"] }[request.path]
+      if request.path.start_with?("/move") then response.set_redirect(WEBrick::HTTPStatus::Found, request.path == "/move" ? "/photo" : "/move-again")
+      elsif type then response.content_type, response.body = type, body
+      else response.status = 404
+      end
+    end
+    @thread = Thread.new { @server.start }
+    @url = "http://127.0.0.1:#{@server.config[:Port]}"
+  end
+
+  after do
+    @server.shutdown
+    @thread.join
+  end
+
+  it "saves each image once, with the type that the server names" do
+    text = "<!-- {\"background\":\"#{@url}/photo?w=1\",\"dim\":true} -->\n# A\n\n![x](#{@url}/a%20(1).png) ![y](#{@url}/a%20(1).png){width=9px} ![z](#{@url}/move \"T\") ![s](#{@url}/raw.svg)\n"
+    result, saved, failed = described_class.download(text, @dir)
+    expect(failed).to eq({})
+    expect(saved.map { |path| path.sub(/-\h{8}\./, ".") }).to eq(%w[images/photo.jpg images/a-20-1.png images/move.jpg images/raw.svg])
+    expect(result).to eq("<!-- {\"background\":\"#{saved[0]}\",\"dim\":true} -->\n# A\n\n![x](#{saved[1]}) ![y](#{saved[1]}){width=9px} ![z](#{saved[2]} \"T\") ![s](#{saved[3]})\n")
+    expect(File.binread(File.join(@dir, saved[1]))).to eq("png")
+    count = @requests.size
+    expect(described_class.download(text, @dir).first).to eq(result)
+    expect(@requests.size).to eq(count)
+  end
+
+  it "keeps the addresses in code and those that give no image" do
+    text = "`![a](#{@url}/photo)`\n\n```md\n![a](#{@url}/photo)\n```\n\n![b](#{@url}/none.png) ![c](#{@url}/page.png) ![d](#{@url}/move-again) ![e](http://127.0.0.1:1/a.png)\n"
+    result, saved, failed = described_class.download(text, @dir)
+    expect([result, saved]).to eq([text, []])
+    expect(failed.values).to match([/404/, %r{not a PNG.*text/html}, /too often/, /refused/i])
+    expect(Dir.children(@dir)).to eq([])
+  end
+
+  it "downloads the images of a converted deck from the command line" do
+    path = File.join(@dir, "slides.md")
+    File.write(path, "# A\n\n<img src=\"#{@url}/photo\">\n\n---\n\n# B\n\n![](#{@url}/none.png)\n")
+    out = File.join(@dir, "deck.md")
+    expect { expect(Suada::CLI.start(["migrate", path, "--from", "slidev", "-o", out, "--download"])).to eq(0) }
+      .to output(%r{^1 image from the Web in images/$}).to_stdout.and output(/could not download .*none\.png: the server answered 404/).to_stderr
+    expect(File.read(out)).to match(%r{!\[\]\(images/photo-\h{8}\.jpg\)})
+    expect { expect(Suada::CLI.start(["migrate", path, "--dry-run", "--download"])).to eq(2) }.to output(/choose --dry-run or --download/).to_stderr
+  end
+end

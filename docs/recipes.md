@@ -91,7 +91,7 @@ The first command converts these parts:
 | Text after the last code block or image | The `below` slot |
 | `<!-- fit -->` in a heading | The heading without it |
 
-Other filters on a background, such as `blur` and `opacity`, are left out. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as `style`, raw HTML and images from the Web. `suada lint` shows comments such as `_color` that have no effect. Look at each slide as well: text between two code blocks or images moves above them, and so does the text of a slide whose heading comes after the image. Marp themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
+Other filters on a background, such as `blur` and `opacity`, are left out. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as `style`, raw HTML and images from the Web. Add `--download` to the first command to save those images next to the deck. `suada lint` shows comments such as `_color` that have no effect. Look at each slide as well: text between two code blocks or images moves above them, and so does the text of a slide whose heading comes after the image. Marp themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
 
 ## Move a deck from Slidev
 
@@ -123,7 +123,7 @@ The first command converts these parts:
 | `<Youtube>` and `<Tweet>` | A link |
 | The comment at the end of a slide | The speaker note |
 
-Other comments, `<div>` and `<span>` tags, icons, `class` and `<style>` are left out, and so are the settings that have no equivalent. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as your own Vue components, `<Toc />`, tables in HTML and images from the Web. For a table of contents, use the [agenda](standard-components.md#agenda). Look at each slide as well: images can have another size, and text between two code blocks moves above them. Slidev themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
+Other comments, `<div>` and `<span>` tags, icons, `class` and `<style>` are left out, and so are the settings that have no equivalent. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as your own Vue components, `<Toc />`, tables in HTML and images from the Web. Add `--download` to the first command to save those images next to the deck. For a table of contents, use the [agenda](standard-components.md#agenda). Look at each slide as well: images can have another size, and text between two code blocks moves above them. Slidev themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
 
 ## Upgrade an older deck
 

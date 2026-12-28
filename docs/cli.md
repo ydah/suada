@@ -246,11 +246,13 @@ Enable a plugin in the deck and run Chrome checks for normal display, reduced mo
 
 ## suada migrate
 
-`suada migrate [DECK] [--from marp|slidev] [--dry-run | -o FILE] [--notes legacy|step]`
+`suada migrate [DECK] [--from marp|slidev] [--dry-run | -o FILE] [--download] [--notes legacy|step]`
 
 Set `syntax_version: 1` and convert legacy glyph marker columns to grapheme positions. By default this rewrites the specified file in place and prints a confirmation. `--dry-run` prints the full proposed Markdown without writing. The notes mode stays unchanged unless you specify one. `-o FILE` writes a new file in the same folder and leaves the original as it is.
 
 `--from marp` converts a [Marp deck](recipes.md#move-a-deck-from-marp) and `--from slidev` a [Slidev deck](recipes.md#move-a-deck-from-slidev) instead.
+
+`--download` saves the images and backgrounds that the deck shows from the Web in `images/` and changes their addresses in the deck. A second run uses the files that are already there. An image that cannot be downloaded keeps its address and gives a warning. Check that you may use the images before you share the deck.
 
 ## suada doctor
 

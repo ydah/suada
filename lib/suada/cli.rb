@@ -27,7 +27,7 @@ module Suada
       "present" => "[DECK] [--port N] [--no-open] [--remote] [--team] [--follow-edition NAME] [--route NAME] [--recoverable] [--resume ID] [--record-run] [--limit TIME]", "export" => "bundle|pdf|png|webp|pptx|handout|video [DECK] -o PATH [--steps last|all|keyframes] [--slides LIST] [--scale N] [--notes] [--editable] [--mixed] [--report FILE] [--fps N] [--hold 1.5s] [--run ID] [--audio FILE] [--captions FILE] [--chapters] [--formats LIST] [--licenses FILE]",
       "lint" => "[DECK]", "preflight" => "[DECK] [--screen WIDTHxHEIGHT] [--offline] [--report FILE] [--reserve-bottom PX]", "publish" => "[DECK] [--dir DIR] -- COMMAND [ARG...]",
       "lsp" => "", "mcp" => "[--root DIRECTORY]", "doctor" => "", "explain" => "CODE", "model" => "[DECK]",
-      "migrate" => "[DECK] [--from marp|slidev] [--dry-run | -o FILE] [--notes legacy|step]", "version" => "", "help" => "[COMMAND]"
+      "migrate" => "[DECK] [--from marp|slidev] [--dry-run | -o FILE] [--download] [--notes legacy|step]", "version" => "", "help" => "[COMMAND]"
     }.freeze
     SUMMARIES = {
       "new" => "create a deck", "preview" => "show the deck and reload it when you save", "check" => "find errors in the source",
@@ -234,6 +234,7 @@ module Suada
         if cmd == "migrate"
           p.on("--from TOOL", %w[marp slidev]) { |v| opts[:from] = v }
           p.on("--dry-run") { opts[:dry_run] = true }
+          p.on("--download") { opts[:download] = true }
           p.on("--notes MODE", %w[legacy step]) { |mode| opts[:notes_mode] = mode }
         end
         if %w[preview present rehearse].include?(cmd)
@@ -294,7 +295,12 @@ module Suada
         puts Suada.model(path, edition: opts[:edition]).to_json
       when "migrate"
         require_relative "migration"
-        text = Migration.run(path, dry_run: !!opts[:dry_run], notes: opts[:notes_mode], from: opts[:from], out: opts[:out])
+        raise UsageError, "choose --dry-run or --download" if opts[:dry_run] && opts[:download]
+
+        text = Migration.run(path, dry_run: !!opts[:dry_run], notes: opts[:notes_mode], from: opts[:from], out: opts[:out], download: !!opts[:download]) do |saved, failed|
+          failed.each { |url, reason| warn "warning: could not download #{url}: #{reason}" }
+          puts "#{saved.size} #{saved.size == 1 ? 'image' : 'images'} from the Web in images/"
+        end
         if opts[:dry_run]
           print(text)
         else
