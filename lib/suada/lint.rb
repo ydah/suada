@@ -16,6 +16,7 @@ module Suada
       "heavy-motion" => ["SU0808", "warning", "split up the animated text"],
       "heavy-image" => ["SU0821", "warning", "resize it to about twice its size on the slide, or save it as JPEG or WebP"],
       "lost-text" => ["SU0822", "warning", "write \\| for a bar inside a table cell, or add a column to the heading row"],
+      "moved-text" => ["SU0823", "warning", "put the text into ::: {slot=below} to show it below"],
       "reserved-area" => ["SU0814", "warning", "move the content above the reserved screen area"],
       "broken-link" => ["SU0815", "warning", "link to a slide key in this deck"],
       "numbered-link" => ["SU0820", "warning", "give the slide a key of its own"],
@@ -107,7 +108,7 @@ module Suada
         rows << { "rule" => error.code == "SU0820" ? "numbered-link" : "broken-link", "message" => error.message, "help" => error.help, "file" => error.file || deck.path,
                   "line" => error.line, "key" => slide.key, "slide" => slide.number, "step" => error.step_number || 1 }
       end
-      rows.concat(heavy_images(deck), [deck.path, *deck.files.values].uniq.flat_map { |file| lost_text(file) })
+      rows.concat(moved_text(deck), heavy_images(deck), [deck.path, *deck.files.values].uniq.flat_map { |file| lost_text(file) })
     end
 
     # Markdown drops the cells beyond the last column, and the footnotes and link definitions that no text refers to.
@@ -181,6 +182,27 @@ module Suada
       end
     end
     private_class_method :lost_text, :inline?
+
+    # The layouts with a slot for text below the code and the images show all other text above them.
+    def self.moved_text(deck)
+      layouts = deck.layouts.select { |layout| layout.slots.key?("below") }.map(&:name)
+      origins = deck.origins.group_by { |row| row["position"].values_at("key", "step") }
+      deck.slides.flat_map do |slide|
+        rows = slide.steps.filter_map do |step|
+          next unless layouts.include?(step.layout)
+
+          lines = origins.fetch([slide.key, step.number], []).group_by { |row| row["position"]["slot"] }.transform_values { |blocks| blocks.map { |row| row["declaredAt"]["line"] } }
+          slot, first = lines.slice("code", "image", "media").transform_values(&:min).min_by(&:last)
+          line = lines.fetch("body", []).find { |number| first && number > first }
+          next unless line
+
+          { "rule" => "moved-text", "message" => "this text comes after the #{slot} in the Markdown, but the slide shows it above", "line" => line,
+            "key" => slide.key, "slide" => slide.number, "step" => step.number } #: row
+        end
+        rows.first(1)
+      end
+    end
+    private_class_method :moved_text
 
     # Each image counts once, on the first step that shows it.
     def self.heavy_images(deck)

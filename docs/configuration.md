@@ -92,6 +92,7 @@ suada export handout deck.md --edition web --steps keyframes -o selected.pdf
 | `unused-layout` | `warning` | No step in the selected deck uses a layout from the deck's own directory. |
 | `heavy-motion` | `warning` | A step contains more than 500 motion glyphs. |
 | `lost-text` | `warning` | Some text does not appear on the slide: a table cell beyond the last column, a footnote that no text on its slide refers to, a second footnote with the same name, a line such as `[Note]: Free` that Markdown reads as a link definition, or the caption of an image in the middle of text. |
+| `moved-text` | `warning` | Text after a code block or an image appears above it on the slide. Put the text into [`::: {slot=below}`](syntax.md#layout-contracts) to show it below. |
 | `heavy-image` | `warning` | An image file is larger than 2 MB. The first step that shows the image reports it. |
 | `reserved-area` | `warning` | Content overlaps a reserved screen area. |
 | `broken-link` | `warning` | A link such as `[Details](#details)` names a slide that is not in the deck. |

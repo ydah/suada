@@ -345,12 +345,29 @@ RSpec.describe Suada::Lint do
       MARKDOWN
       File.write(File.join(dir, "a.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"></svg>')
       rows = described_class.source_rows(Suada.compile(path))
-      expect(rows.map { |row| row.values_at("rule", "line", "message") }).to eq([
+      expect(rows.select { |row| row["rule"] == "lost-text" }.map { |row| row.values_at("rule", "line", "message") }).to eq([
         ["lost-text", 5, "the table does not show 'b` | either'"], ["lost-text", 11, "the table does not show '2'"],
         ["lost-text", 41, "an image inside text does not show its caption 'Lost'"], ["lost-text", 43, "an image inside text does not show its caption 'Item'"],
         ["lost-text", 16, "no text refers to footnote 'gone', so it does not appear"],
         ["lost-text", 23, "Markdown reads '[注]: 予算は税抜きです' as a link definition, so it does not appear"],
         ["lost-text", 25, "Markdown reads '[Price]: Free' as a link definition, so it does not appear"]
+      ])
+    end
+  end
+
+  it "reports text that the slide shows above the code or image before it" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      code = "```ruby\n1\n```"
+      slides = ["# Code\n\nBefore\n\n#{code}\n\nAfter\n\nLast", "# Below\n\nBefore\n\n#{code}\n\n::: {slot=below}\nAfter\n:::",
+                "# Steps\n\n![A](a.svg)\n\n+++\n\n# Steps\n\n![A](a.svg)\n\nAfter\n\n+++\n\n# Steps\n\n![A](a.svg)\n\nAfter",
+                "<!-- {\"layout\":\"columns\"} -->\n# Columns\n\n::: {slot=left}\n#{code}\n:::\n\n::: {slot=right}\nAfter\n:::"]
+      File.write(path, slides.join("\n\n---\n\n"))
+      File.write(File.join(dir, "a.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"></svg>')
+      rows = described_class.source_rows(Suada.compile(path))
+      expect(rows.map { |row| row.values_at("rule", "key", "step", "line", "message") }).to eq([
+        ["moved-text", "code", 1, 9, "this text comes after the code in the Markdown, but the slide shows it above"],
+        ["moved-text", "steps", 2, 39, "this text comes after the image in the Markdown, but the slide shows it above"]
       ])
     end
   end
