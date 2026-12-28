@@ -57,6 +57,19 @@ RSpec.describe "MathML" do
     expect(render('\\mathrm{\\mu m}').scan('mathvariant="normal"').size).to eq(2)
   end
 
+  it "colors one term or the rest of a group" do
+    colored = ->(source) { Nokogiri::HTML5.fragment(render(source)).css('mrow[style^="color:"]').map { |node| [node["style"], node.text] } }
+    expect(colored.call('a \\textcolor{red}{x^2} b')).to eq([["color:red", "x2"]])
+    expect(colored.call('\\frac{\\color{#c00} a + b}{c} d')).to eq([["color:#c00", "a+b"]])
+    expect(colored.call('(\\color{red} a \\color{black})')).to eq([["color:red", "a"], ["color:black", ""]])
+    expect { render('\\color{redd} x') }.to raise_error(Suada::BuildError, /unsupported math color 'redd'/) { |error| expect(error.help).to include("'red'") }
+  end
+
+  it "accepts a script without a base" do
+    expect(render("^2 a")).to include("<msup><mrow></mrow><mn>2</mn></msup><mi>a</mi>")
+    expect(render("\\LaTeX")).to include("<mtext>LaTeX</mtext>")
+  end
+
   it "explains unknown commands, misplaced alignment and unfinished environments" do
     { '\\sigm' => "did you mean 'sigma'", 'a \\\\ b' => '\\begin{aligned}', '\\begin{pmatrx} a \\end{pmatrx}' => "did you mean 'pmatrix'",
       '\\begin{cases} a' => "delimiters", '\\left( a' => "delimiters", '\\text x' => '\\text{…}' }.each do |source, help|

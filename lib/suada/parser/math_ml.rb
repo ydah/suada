@@ -59,8 +59,10 @@ module Suada
       }.freeze
       ALIGN = { "l" => "left", "r" => "right", "c" => "center" }.freeze
       SIZES = { "big" => 1.2, "Big" => 1.8, "bigg" => 2.4, "Bigg" => 3 }.freeze
-      OTHERS = %w[frac dfrac tfrac binom sqrt text mathrm boldsymbol bm operatorname overline underline underbrace overbrace underset overset pmod bmod left right middle begin end].freeze
+      OTHERS = %w[frac dfrac tfrac binom sqrt text mathrm boldsymbol bm color textcolor TeX LaTeX KaTeX operatorname overline underline underbrace overbrace underset overset pmod bmod left right middle begin end].freeze
       COMMANDS = [SYMBOLS, LIMITS, ACCENTS, SPACES, ALPHABETS].flat_map(&:keys).concat(FUNCTIONS, OTHERS).grep(/\A[a-zA-Z]+\z/).freeze
+      # The names that both LaTeX and CSS know.
+      COLORS = %w[black blue brown cyan gray green lime magenta olive orange pink purple red teal violet white yellow].freeze
       PLAIN = /\s*\{[^{}\\]+\}/
       # The text of a letter or a number.
       TOKEN = /(?<=<mi>|<mn>)[^<&]+/
@@ -96,7 +98,8 @@ module Suada
         loop do
           @scanner.skip(/\s+/)
           break if @scanner.eos? || @scanner.check(ROW_END)
-          base = atom(depth)
+          # As in TeX, a script needs no base.
+          base = @scanner.check(/[_^]/) ? "<mrow></mrow>" : atom(depth)
           # As in TeX, a function name keeps a thin space from a preceding term and a sign after an operator stays with its operand.
           result << '<mspace width="0.17em"></mspace>' if base.match?(NAMED) && !result.empty? && !result.end_with?("</mo>")
           base = base.sub("<mo>", '<mo form="prefix">') if base.match?(SIGN) && result.match?(BEFORE_SIGN)
@@ -175,6 +178,9 @@ module Suada
 
           %(<mi mathvariant="normal">#{CGI.escapeHTML(raw_argument(name))}</mi>)
         when "boldsymbol", "bm" then argument(depth).gsub(TOKEN) { BOLD.fetch($&.to_s) { |text| text.gsub(/\d/, BOLD) } }
+        when "color" then colored { row(depth + 1, blank: true) }
+        when "textcolor" then colored { argument(depth) }
+        when "TeX", "LaTeX", "KaTeX" then "<mtext>#{name}</mtext>"
         when "operatorname" then operator(raw_argument(name))
         when "bmod" then "<mo>mod</mo>"
         when "pmod" then %(<mspace width="1em"></mspace><mrow><mo>(</mo>#{operator('mod')}#{argument(depth)}<mo>)</mo></mrow>)
@@ -199,6 +205,14 @@ module Suada
       end
 
       def argument(depth) = atom(depth + 1, single: true)
+
+      def colored
+        color = raw_argument("color").strip
+        unless COLORS.include?(color) || color.match?(PageSettings::COLOR)
+          fail_at("unsupported math color '#{color}'", Hint.near(color, COLORS, "use a hex color such as #c00 or one of: #{COLORS.join(', ')}"))
+        end
+        %(<mrow style="color:#{color}">#{yield}</mrow>)
+      end
 
       def raw_argument(name)
         value = @scanner[1].to_s.gsub(/\\([%$&#_ ])/, '\1') if @scanner.scan(/\s*\{([^{}]+)\}/)
