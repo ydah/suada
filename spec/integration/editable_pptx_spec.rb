@@ -210,6 +210,21 @@ RSpec.describe "editable PowerPoint export" do
     end
   end
 
+  it "keeps a paragraph in one text box when bold text or code starts a new line" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      texts = (28..33).map { |size| "#{'茶' * size}**太字**と`code`が続く" } + (1..6).map { |size| "#{'word ' * 13}#{'x' * size} **bold part** and `code` ends" }
+      slides = texts.map.with_index { |text, i| "# A\n\n#{['', '- ', '## '][i % 3]}#{text}\n" }
+      File.write("#{dir}/deck.md", "#{slides.join("\n---\n\n")}\n---\n\n# A\n\none<br>**two**\n")
+      expect(Suada::CLI.start(%W[export pptx --editable #{dir}/deck.md -o #{dir}/edit.pptx])).to eq(0)
+      boxes = Zip::File.open("#{dir}/edit.pptx") do |zip|
+        (1..(slides.size + 1)).map { |i| Nokogiri::XML(zip.read("ppt/slides/slide#{i}.xml"), &:strict).xpath("//p:sp").map { |box| box.xpath(".//a:t").map(&:text).join } }
+      end
+      expect(boxes).to eq([*texts.map { |text| ["A", text.delete("*`")] }, %w[A onetwo]])
+    end
+  end
+
   it "writes only the visible text of components, each where it belongs" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 
