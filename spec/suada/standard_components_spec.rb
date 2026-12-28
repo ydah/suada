@@ -260,6 +260,14 @@ RSpec.describe "standard components" do
     expect(rows.last["style"]).to include("--suada-start: 1", "--suada-span: 3")
   end
 
+  it "limits the text of a sequence only when its messages do not fit" do
+    sizes = [1, 3].map do |count|
+      sequence = render("sequence", triples + ("| A | B | A message |\n| B | C | An answer that needs two lines on a slide |\n" * count))
+      sequence.css(".suada-actors, table").map { |node| node["style"].to_s[/min\(1em, (\d+)px\)/, 1]&.to_i }.uniq
+    end
+    expect(sizes).to match([[nil], [be_between(20, 31)]])
+  end
+
   it "marks a message by row number and keeps inline markup" do
     sequence = render("sequence active=2", triples + "| App | API | Request |\n| API | App | `200` **OK** |")
     row = sequence.at_css('tbody tr[aria-current="step"]')
@@ -358,6 +366,13 @@ RSpec.describe "standard components" do
       direction = ->(part) { part.at_css(".suada-flow")["data-direction"] }
       chain = ("A".."J").map { |name| "Stage #{name}" }.each_cons(2).to_a
       expect([direction.call(chart(chain.take(3))), direction.call(chart(chain)), direction.call(chart(chain.take(3), "variant=down"))]).to eq(%w[right down down])
+    end
+
+    it "limits the text in pixels, so that a chart fits a theme with larger text" do
+      limit = ->(rows) { chart(rows).at_css(".suada-flow")["style"][/size: min\((.+?)em, (.+?)px\)/] && [$1.to_f, $2.to_f] }
+      short, long = limit.call([%w[A B]]), limit.call(("A".."G").each_cons(2).to_a)
+      expect(short.last).to be >= 44
+      expect(long.last).to be_between(long.first * 32, 40)
     end
 
     it "highlights a box by its label or number and keeps motion keys only in the boxes" do

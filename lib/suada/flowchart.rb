@@ -250,7 +250,9 @@ module Suada
         end
         [%(<path d="#{line}"/>), %(<svg class="suada-tip" data-back="#{back}" viewBox="0 0 10 10" style="left: #{tip[0]}%; top: #{tip[1]}%"><path d="M0 0L10 5L0 10Z"/></svg>#{text})]
       end
-      style = "--suada-size: #{plan.size}em; --suada-small: #{small(plan.size).round(2)}em; --suada-width: #{plan.width.round(2)}em; --suada-height: #{plan.total.round(2)}em; " \
+      # A theme can have larger text than the room above assumes, so the text also has a limit in pixels.
+      limit = [WIDTH / plan.width, HEIGHT / plan.total].min.to_f.clamp(plan.size, 9) * 32
+      style = "--suada-size: min(#{plan.size}em, #{limit.round(1)}px); --suada-small: #{small(plan.size).round(2)}em; --suada-width: #{plan.width.round(2)}em; --suada-height: #{plan.total.round(2)}em; " \
               "--suada-box: #{(plan.box * 100 / plan.width).round(2)}%; --suada-row: #{(plan.height * 100 / plan.total).round(2)}%"
       <<~HTML.delete("\n")
         <div class="suada-flow" aria-hidden="true" data-direction="#{plan.down ? 'down' : 'right'}" style="#{style}">

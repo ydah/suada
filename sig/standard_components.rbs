@@ -80,6 +80,7 @@ module Suada
     def self.decimal: (String) { () -> bot } -> Float
     def self.waterfall: (Array[Nokogiri::XML::Node]) { () -> bot } -> void
     def self.sequence: (Nokogiri::XML::Node, Array[Nokogiri::XML::Node]) { () -> bot } -> String
+    private def self.sequence_size: (Array[Nokogiri::XML::Node], Hash[String, Integer]) -> Integer?
     def self.current_line: (Nokogiri::XML::Node, String, String) { (String) -> bot } -> String
     def self.current_item: (Nokogiri::XML::DocumentFragment, String) -> Nokogiri::XML::Node?
   end

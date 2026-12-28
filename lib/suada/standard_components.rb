@@ -218,10 +218,28 @@ module Suada
         row["data-direction"] = from < to ? "right" : "left"
         row["style"] = "--suada-start: #{[from, to].min}; --suada-span: #{(from - to).abs + 1}"
       end
-      table["style"] = "--suada-actors: #{actors.size}"
+      size = sequence_size(rows, actors)
+      limit = "font-size: min(1em, #{size}px)" if size
+      table["style"] = ["--suada-actors: #{actors.size}", limit].compact.join("; ")
       labels = actors.keys.map { |name| "<span>#{CGI.escapeHTML(name)}</span>" }
-      %(<div class="suada-actors" aria-hidden="true">#{labels.join}</div>)
+      %(<div class="suada-actors" aria-hidden="true"#{%( style="#{limit}") if limit}>#{labels.join}</div>)
     end
+
+    # The largest text in pixels at which a long sequence fits below a heading, or nil if it fits at any size of the themes.
+    def self.sequence_size(rows, actors)
+      sizes = [44, 40, 36, 32, 28, 26, 24, 22, 20]
+      size = sizes.find do |pixels|
+        column = 1184.0 / pixels / actors.size
+        lines = ->(text, room) { (LineChart.width(text.strip) * 0.85 / room).ceil } #: ^(String, Float) -> Integer
+        messages = rows.sum(0.0) do |row|
+          from, to, message = row.css("td").map(&:text)
+          (lines.call(message.to_s, column * (actors.fetch(from.to_s.strip) - actors.fetch(to.to_s.strip)).abs) * 1.4) + 0.92
+        end
+        (messages + (actors.keys.map { |name| lines.call(name, column) }.max.to_i * 1.4)) * pixels <= 480
+      end
+      size == sizes.first ? nil : size || sizes.last
+    end
+    private_class_method :sequence_size
 
     def self.current_line(table, chart, active)
       heads = table.css("thead th").drop(1)
