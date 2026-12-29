@@ -142,6 +142,11 @@ RSpec.describe Suada::Migration::Quarto do
     expect(slides(text).fetch(0)).to include("> [!WARNING] Stop\n> Read\n>\n> this", "red ==m== `[x]{.y}` [l](https://a.test)", "[Video](https://a.test/v)", "[Page](https://a.test/p)")
   end
 
+  it "moves what two slides in a row share when both animate" do
+    found = slides("## A {auto-animate=\"true\"}\n\n- One\n\n## A {auto-animate=true}\n\n- One\n- Two\n\n## B\n\n## B {auto-animate=\"true\"}\n\nText\n")
+    expect(found.map { |slide| slide.include?('"transition":"morph"') }).to eq([false, true, false, false])
+  end
+
   it "keeps the color of a slide by its name" do
     found = slides("## A {background-color=\"aquamarine\"}\n\n## B {data-background=\"silver\"}\n\n## C {background-color=\"var(--x)\"}\n")
     expect(found.map { |slide| slide[/"background":"([^"]*)"/, 1] }).to eq(["#7fffd4", "#c0c0c0", nil])

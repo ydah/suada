@@ -41,7 +41,9 @@ module Suada
         options = head.merge(formats.find { |name, value| name.to_s.end_with?("revealjs") && value.is_a?(Hash) }&.last || {})
         text = insert(text, source.dir, source.path).gsub(/#{FENCE}|(?<!`)`[^`\n]+`(?!`)|<!--.*?-->[ \t]*\n?/m) { |found| found.start_with?("<!--") ? "" : found }
         keys = [] #: Array[String]
-        slides = split(parse(text), (options["slide-level"] || 2).to_i).filter_map { |slide| slide(slide, options, keys) }
+        slides = [nil, *split(parse(text), (options["slide-level"] || 2).to_i)].each_cons(2).filter_map do |previous, slide|
+          slide(slide, options, keys, morph: [previous, slide].all? { |item| item && item.attributes["auto-animate"] == "true" }) if slide
+        end
         "---\n#{settings(options).join}---\n\n#{[opening(options), *slides].compact.join("\n---\n\n")}"
       end
 
@@ -181,7 +183,7 @@ module Suada
       end
       private_class_method :background
 
-      def self.slide(slide, options, keys)
+      def self.slide(slide, options, keys, morph:)
         count = 0
         base = 0
         mark = lambda do |blocks|
@@ -224,6 +226,7 @@ module Suada
         settings[:font_size] = 24 if classes.include?("smaller") || options["smaller"] == true
         settings[:reveal] = true if steps.one? && incremental?(slide.blocks, options["incremental"] == true)
         settings[:draft] = true if slide.attributes["visibility"] == "hidden"
+        settings[:transition] = "morph" if morph
         steps = Marp.arrange(steps, settings)
         return if title.empty? && steps.all?(&:empty?) && !settings[:background]
 

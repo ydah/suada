@@ -156,6 +156,7 @@ The first command converts these parts:
 | `{background-image="photo.jpg"}` and a `background-color` such as `#1e2761` or `navy` | The `background` setting |
 | `::: {.columns}` with two or three columns | The `columns` layout, with `widths` for sizes in percent |
 | `. . .` and `::: {.fragment}` | One step each |
+| `{auto-animate="true"}` on two slides in a row | `"transition":"morph"` on the second one |
 | `::: {.incremental}` and `incremental: true` | `"reveal":true` |
 | `::: {.notes}` | The speaker note |
 | `::: {.callout-tip}` and the other callouts | An [alert](syntax.md#alerts) |

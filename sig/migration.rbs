@@ -127,7 +127,7 @@ module Suada
       private def self.plain: (untyped) -> String
       private def self.opening: (attributes) -> String?
       private def self.background: (attributes) -> settings
-      private def self.slide: (Slide, attributes, Array[String]) -> String?
+      private def self.slide: (Slide, attributes, Array[String], morph: bool) -> String?
       private def self.notes?: (Block) -> bool
       private def self.note: (Array[Block], attributes) -> String
       private def self.incremental?: (Array[Block], bool) -> bool
