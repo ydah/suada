@@ -295,7 +295,7 @@ The morning barista
 
 ## Bars
 
-Use a table with a header and at least one data row. Give each bar a label and a nonnegative number, such as `32`, `4.5` or `1,200`. All numbers can share a currency sign or a percent sign, such as `$32` or `45%`. Put other units in the header. The largest value fills the available width. If all values are zero, only the labels and numbers appear.
+Use a table with a header and at least one data row. Give each bar a label and a nonnegative number, such as `32`, `4.5` or `1,200`. All numbers can share a unit, such as `$32`, `45%`, `120 ms` or `30分`. The largest value fills the available width. If all values are zero, only the labels and numbers appear.
 
 ```markdown
 # First hour
@@ -330,7 +330,7 @@ To compare up to four numbers for each label, add columns to the table of `bars`
 
 ## Line
 
-Show how numbers change over time. Use a table with the labels of the horizontal axis in the first column and one to four lines in the others. Values can be negative, have decimals or group thousands, such as `-2.5` and `1,200`. A currency sign or a percent sign on all numbers, such as `-$32` or `45%`, also appears on the vertical axis. Put other units in the header. The vertical axis starts at zero unless all values are far from it.
+Show how numbers change over time. Use a table with the labels of the horizontal axis in the first column and one to four lines in the others. Values can be negative, have decimals or group thousands, such as `-2.5` and `1,200`. A unit on all numbers, such as `-$32`, `45%`, `120 ms` or `30分`, also appears on the vertical axis. The vertical axis starts at zero unless all values are far from it.
 
 ```markdown
 # Cups per month

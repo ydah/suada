@@ -181,9 +181,9 @@ module Suada
     # Spreadsheets write 1,200 for 1200. A comma in any other place, as in 1,5, stays and is refused.
     def self.ungroup(text) = text.match?(/\A[-−]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?\z/) ? text.delete(",") : text
 
-    # Returns the numbers without the unit that they share, and the unit, as in ¥1,200 or 30%.
+    # Returns the numbers without the unit that they share, and the unit, as in ¥1,200, 30% or 120円.
     def self.split_unit(texts)
-      units = texts.map { |text| [text[/\A[-−]?([¥￥$€£])/, 1].to_s, text[/[%％]\z/].to_s] }.uniq
+      units = texts.map { |text| [text[/\A[-−]?([¥￥$€£])/, 1].to_s, text[/(?<=\d) ?[\p{L}%％°²³\/$€£¥￥]+\z/].to_s] }.uniq
       yield if units.size > 1
       before, after = units.fetch(0) #: [String, String]
       [texts.map { |text| text.sub(before, "").delete_suffix(after) }, before, after]

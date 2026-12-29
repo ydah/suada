@@ -170,13 +170,18 @@ RSpec.describe "standard components" do
     end
   end
 
-  it "reads a currency or percent sign that all numbers share and repeats it on the axis" do
+  it "reads a unit that all numbers share and repeats it on the axis" do
     bars = render("bars", table + "| A | $1,200 |\n| B | $2,400 |").css("tbody td:last-child")
     expect([bars.map(&:text), bars.first["style"]]).to match([["$1,200", "$2,400"], /--suada-bar:\s*50(?:\.0+)?%/])
     expect(render("breakdown", table + "| A | 25% |\n| B | 75% |").css("i").map { |part| part["data-share"].to_f }).to eq([25.0, 75.0])
     axis = ["-¥1,000", "−¥1,000", "¥-1,000"].map { |low| render("line", table + "| A | #{low} |\n| B | ¥1,000 |").css(".suada-y").map(&:text) }
     expect(axis).to all(eq(["−¥1,000", "−¥500", "¥0", "¥500", "¥1,000"]))
-    [%w[30% 40], %w[$1 €2], %w[% 3%], %w[¥¥1 ¥¥2], %w[3px 4px]].product(%w[bars line]) do |(first, second), name|
+    { %w[1,200円 2,400円] => "円", ["1.2 ms", "2.4 ms"] => " ms", %w[$1.2M $2.4M] => "M", %w[5km/h 10km/h] => "km/h" }.each do |(low, high), unit|
+      rows = table + "| A | #{low} |\n| B | #{high} |"
+      expect(render("bars", rows).at_css("tbody td:last-child")["style"]).to match(/--suada-bar:\s*50(?:\.0+)?%/)
+      expect(render("line", rows).css(".suada-y").map(&:text)).to all(end_with(unit))
+    end
+    [%w[30% 40], %w[$1 €2], %w[% 3%], %w[¥¥1 ¥¥2], %w[3px 4em], %w[1.2万円 3億円], %w[5分30秒 6分10秒], %w[1e3 2e3], %w[12/20 13/20]].product(%w[bars line]) do |(first, second), name|
       expect { render(name, table + "| A | #{first} |\n| B | #{second} |") }.to raise_error(Suada::BuildError)
     end
   end
@@ -188,7 +193,7 @@ RSpec.describe "standard components" do
   end
 
   it "rejects malformed chart data and missing matrix rows" do
-    [table, table + "| | 4 |", table + "| A | -2 |", table + "| A | 3px |", "| A | B | C |\n|---|---|---|\n| a | 1 | |"].each do |body|
+    [table, table + "| | 4 |", table + "| A | -2 |", table + "| A | 3-4 |", "| A | B | C |\n|---|---|---|\n| a | 1 | |"].each do |body|
       expect { render("bars", body) }.to raise_error(Suada::BuildError, /bars/) do |err|
         expect(err.kind).to eq(:accepts)
       end
@@ -303,7 +308,7 @@ RSpec.describe "standard components" do
                    triples + "| A | 0 | 0 |", triples + "| A | 1 | 2ms |")
     expect_invalid("waterfall active=A", triples + "| A | 1 | 2 |")
     expect_invalid("breakdown", table, triples + "| A | 1 | 2 |", table + "| | 1 |", table + "| A | 0 |",
-                   table + "| A | -1 |\n| B | 2 |", table + "| A | 2px |")
+                   table + "| A | -1 |\n| B | 2 |", table + "| A | 2-3 |")
     expect_invalid("breakdown active=2", pair)
   end
 
