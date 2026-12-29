@@ -51,7 +51,7 @@
 :where(.suada-slide :not(pre) > code) { padding: .05em .25em; border-radius: .25em; background: color-mix(in srgb, currentColor 9%, transparent); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 :where(.suada-slide sup) { line-height: 0; }
 :where(.suada-slide kbd) { padding: 0 .35em; border: 1px solid; border-radius: .25em; font-size: .85em; }
-:where([class|="slot"] > blockquote) { margin-inline: 0; padding-inline-start: .8em; border-inline-start: .15em solid color-mix(in srgb, currentColor 35%, transparent); }
+:where([class|="slot"] > blockquote, [class|="slot"] > :is(blockquote, ul, ol, dl) blockquote) { margin-inline: 0; padding-inline-start: .8em; border-inline-start: .15em solid color-mix(in srgb, currentColor 35%, transparent); }
 :where([class|="slot"] > dl > dt) { font-weight: 700; }
 :where([class|="slot"] > dl > dd) { margin-inline-start: 1em; }
 :where([class|="slot"] > dl > dd > p) { margin-block: 0; }
