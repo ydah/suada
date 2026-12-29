@@ -218,6 +218,11 @@ module Suada
       if (child = slide.components[part])
         root = child.layout.copy_section || raise
         fill_slots(root, child, path, images, preview:)
+        if part.key
+          root["data-k"] = part.key
+          root["data-suada-line"] = part.line.to_s
+        end
+        root.to_html
       else
         style = Components::STYLES.find { |_, names| names.include?(part.name) }&.first || raise
         html = case style
@@ -237,15 +242,10 @@ module Suada
                              end
                  component.render(part, slide, path, rendered)
                end
-        root = Nokogiri::HTML5.fragment(html).at_css("div") || raise
-        root["data-component"] = part.name
-        root["data-suada-style"] = style
+        # The slot parses the HTML, so parsing it here too would only take time. Its first tag has no other ">".
+        keyed = %( data-k="#{CGI.escapeHTML(part.key)}" data-suada-line="#{part.line}") if part.key
+        html.sub(">") { %( data-component="#{part.name}" data-suada-style="#{style}"#{keyed}>) }
       end
-      if part.key
-        root["data-k"] = part.key
-        root["data-suada-line"] = part.line.to_s
-      end
-      root.to_html
     end
 
     def scope_footnotes(section, index, step)

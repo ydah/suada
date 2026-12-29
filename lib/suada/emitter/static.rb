@@ -26,6 +26,9 @@ module Suada
       # Parts of code that EMPHASIS does not color. They are most of the elements on a slide with code.
       UNCOLORED = /<span class="(?!(?:kd?|kn|s[12]?|m[if]|c1?)")[a-z][a-z0-9]{0,2}">([^<]*)<\/span>/
 
+      # The boxes and arrows of a flowchart. The table after them has the same words.
+      CHART = %r{<div class="suada-flow" aria-hidden="true".*?</div></div>}m
+
       def self.public_base(value)
         url = URI.parse(value)
         unless url.is_a?(URI::HTTP) && url.host && !url.userinfo && !url.query && !url.fragment
@@ -181,7 +184,7 @@ module Suada
 
       # With media, pictures and players stay above their descriptions. Without it, only the descriptions remain.
       def self.content(step, media: false)
-        fragment = Nokogiri::HTML5.fragment(media ? step.html : step.html.gsub(UNCOLORED, '\1'))
+        fragment = Nokogiri::HTML5.fragment(media ? step.html : step.html.gsub(CHART, "").gsub(UNCOLORED, '\1'))
         title = fragment.at_css(".slot-title")
         title_text = title&.text.to_s.tr("\n", " ")
         title&.remove

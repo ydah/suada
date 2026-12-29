@@ -13,6 +13,7 @@ module Suada
       MARKER: String
       EMPHASIS: String
       UNCOLORED: Regexp
+      CHART: Regexp
       MIME: Hash[String, String]
       def self.reader: (Deck::Rendered, ?embedded: bool, ?base_url: String?) -> String
       def self.public_base: (String) -> String

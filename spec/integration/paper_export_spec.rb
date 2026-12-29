@@ -116,6 +116,17 @@ RSpec.describe "document exports" do
     end
   end
 
+  it "shows the table of each flowchart in the outline and not its drawing" do
+    Dir.mktmpdir do |dir|
+      chart = "::: {use=flowchart}\n| From | To |\n|---|---|\n| %s | **B** |\n| **B** | C |\n:::\n"
+      File.write(File.join(dir, "deck.md"), "# A\n\n#{format(chart, 'One')}\n#{format(chart, 'Two')}\nLast\n")
+      outline = Nokogiri::HTML5(Suada::Emitter::Static.outline(Suada.compile(File.join(dir, "deck.md"))))
+      expect(outline.css("section td").map(&:text)).to eq(%w[One B B C Two B B C])
+      expect(outline.at_css("section").text).to include("Last")
+      expect(outline.at_css(".suada-flow, .suada-box, svg")).to be_nil
+    end
+  end
+
   context "with links between slides" do
     before do
       File.write(@deck, <<~MARKDOWN)
