@@ -12,7 +12,8 @@ module Suada
       FIGURE = /#{IMAGE}(?:\{[^}\n]*\})?/
       SIZE = /\A(w|width|h|height):(?:(\d+(?:\.\d+)?)(px|%)?|auto)\z/
       SIDE = /\A(left|right)(?::(\d+)(?:\.\d+)?%|:\S+)?\z/
-      COMMENT = /<!--(.*?)-->[ \t]*\n?/m
+      CODE = /(?<code>`+)(?!`)[^\n]*?(?<!`)\k<code>(?!`)/
+      COMMENT = /<!--(?<body>.*?)-->[ \t]*\n?/m
       CLASSES = %w[lead invert].freeze
       # The backgrounds of the built-in themes: dark, then light.
       INVERTED = { true => "#171a20", false => "#faf9f5" }.freeze
@@ -229,8 +230,10 @@ module Suada
       end
 
       def self.directives(text, local, state)
-        text.gsub(/<!--\s*fit\s*-->[ \t]*/, "").gsub(COMMENT) do |comment|
-          body = Regexp.last_match(1).to_s.lines
+        text.gsub(/#{CODE}|<!--\s*fit\s*-->[ \t]*/) { Regexp.last_match(:code) ? Regexp.last_match(0).to_s : "" }.gsub(/#{CODE}|#{COMMENT}/) do |comment|
+          next comment if Regexp.last_match(:code)
+
+          body = Regexp.last_match(:body).to_s.lines
           kept = body.reject do |line|
             match = DIRECTIVE.match(line)
             next line.strip.empty? unless match
@@ -238,9 +241,8 @@ module Suada
             name, value = match[2].to_s, match[3].to_s.delete(%q("'))
             value = value[URL, 1] if name == "backgroundImage" && value != "none"
             # The other classes belong to CSS that the new deck does not have.
-            known = value.to_s.split & CLASSES
-            value = known.join(" ") if name == "class" && !known.empty?
-            next false unless value && (name != "class" || (value.split - CLASSES).empty?)
+            value = (value.to_s.split & CLASSES).join(" ") if name == "class"
+            next false unless value
             value = Colors.hex(value) if name == "backgroundColor"
             unless value
               state.delete(name) if match[1] == ""

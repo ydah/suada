@@ -26,6 +26,7 @@ module Suada
       FIGURE: Regexp
       SIZE: Regexp
       SIDE: Regexp
+      CODE: Regexp
       COMMENT: Regexp
       DIRECTIVE: Regexp
       CLASSES: Array[String]
