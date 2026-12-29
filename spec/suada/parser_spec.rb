@@ -200,6 +200,7 @@ RSpec.describe Suada::Parser do
     "raw HTML in a list" => ["# A\n\n- <b>x</b>", 3],
     "raw HTML in a quote" => ["# A\n\n> <div>test</div>", 3],
     "an unsupported code decoration" => ["# A\n\n```ruby {2}\nputs 2\n```", 3],
+    "a NUL character in a language" => ["# A\n\n```ru\0by\nq\n```", 3],
     "an unknown language" => ["# A\n\n```xyz-linguistic\nq\n```", 3],
     "an unsupported fence" => ["# A\n\n::: {reveal}", 3],
     "nested slot fences" => ["::: {slot=a}\n::: {slot=b}\n", 2],

@@ -31,7 +31,7 @@ RSpec.describe Suada::Pipeline do
   end
 
   it "reports an image path with a null byte" do
-    expect { compile("# A\n\n![x](a\0.png)\n") }.to raise_error(Suada::BuildError, /local relative image path/) { |error| expect(error.line).to eq(3) }
+    expect { compile("# A\n\n![x](a\0.png)\n") }.to raise_error(Suada::BuildError, /No such file/) { |error| expect(error.line).to eq(3) }
   end
 
   it "stops at the first error and reports the slide of a reserved marker like the diagnostics pass" do

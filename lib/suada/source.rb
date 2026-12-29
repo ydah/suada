@@ -17,7 +17,8 @@ module Suada
         raise BuildError.new(kind: :source, message: "invalid UTF-8", help: "save the deck as UTF-8", file:, line:)
       end
 
-      text = text.delete_prefix("\uFEFF").gsub(/\r\n?/, "\n")
+      # Markdown shows a NUL character as U+FFFD, and Ruby refuses it in a path.
+      text = text.delete_prefix("\uFEFF").gsub(/\r\n?/, "\n").tr("\0", "\uFFFD")
       new(file, File.dirname(file), text, text.lines)
     end
   end
