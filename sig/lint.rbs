@@ -5,15 +5,16 @@ module Suada
     RULES: Hash[String, [String, String, String]]
     DIRECTIVE: Regexp
     def self.run: (Deck::Rendered, String, ?projection: Preflight::projection?, ?measurements: Array[row]?) -> Array[BuildError]
-    def self.static: (Deck::Rendered) -> Array[BuildError]
-    private def self.static_rows: (Deck::Rendered) -> Array[row]
+    def self.static: (Deck::Rendered, ?Hash[String, String]) -> Array[BuildError]
+    private def self.static_rows: (Deck::Rendered, ?Hash[String, String]) -> Array[row]
     private def self.report: (Array[row], Deck::Rendered) -> Array[BuildError]
-    def self.source_rows: (Deck::Rendered) -> Array[row]
+    def self.source_rows: (Deck::Rendered, ?Hash[String, String]) -> Array[row]
     HEAVY_IMAGE: Integer
-    private def self.lost_text: (String) -> Array[row]
+    private def self.lost_text: (String, ?String?) -> Array[row]
+    private def self.visit: (untyped, bool) { (untyped) -> void } -> void
     private def self.inline?: (untyped) -> bool
     DEFINITION: Regexp
-    private def self.broken_styles: (Deck::Rendered, String) -> Array[row]
+    private def self.broken_styles: (Deck::Rendered, String, ?Hash[String, String]) -> Array[row]
     private def self.moved_text: (Deck::Rendered) -> Array[row]
     private def self.heavy_images: (Deck::Rendered) -> Array[row]
     def self.advice: (String) -> Hash[String, String]

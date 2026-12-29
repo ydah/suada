@@ -69,11 +69,11 @@ module Suada
       report(rows + static_rows(deck), deck)
     end
 
-    # The findings that need no browser.
-    def self.static(deck) = report(static_rows(deck), deck)
+    # The findings that need no browser. An editor passes the text of files that are not saved yet.
+    def self.static(deck, unsaved = {}) = report(static_rows(deck, unsaved), deck)
 
-    def self.static_rows(deck)
-      rows = source_rows(deck)
+    def self.static_rows(deck, unsaved = {})
+      rows = source_rows(deck, unsaved)
       used = deck.slides.flat_map { |slide| slide.steps.map(&:layout) }.uniq
       root = File.join(File.dirname(File.expand_path(deck.path)), "")
       own, shared = deck.layouts.partition { |layout| File.expand_path(layout.file).start_with?(root) }
@@ -87,7 +87,7 @@ module Suada
 
         rows << { "rule" => "unused-layout", "message" => "layout '#{layout.name}' is not used", "file" => layout.file }
       end
-      rows.concat(broken_styles(deck, root))
+      rows.concat(broken_styles(deck, root, unsaved))
     end
     private_class_method :static_rows
 
@@ -109,7 +109,7 @@ module Suada
     private_class_method :report
 
     # The findings that need no browser and belong to a slide.
-    def self.source_rows(deck)
+    def self.source_rows(deck, unsaved = {})
       rows = [] #: Array[row]
       deck.slides.each do |slide|
         slide.speaker_notes.each do |note|
@@ -124,18 +124,18 @@ module Suada
         rows << { "rule" => error.code == "SU0820" ? "numbered-link" : "broken-link", "message" => error.message, "help" => error.help, "file" => error.file || deck.path,
                   "line" => error.line, "key" => slide.key, "slide" => slide.number, "step" => error.step_number || 1 }
       end
-      rows.concat(moved_text(deck), heavy_images(deck), [deck.path, *deck.files.values].uniq.flat_map { |file| lost_text(file) })
+      rows.concat(moved_text(deck), heavy_images(deck), [deck.path, *deck.files.values].uniq.flat_map { |file| lost_text(file, unsaved[file]) })
     end
 
     # Markdown drops the cells beyond the last column, and the footnotes and link definitions that no text refers to.
     # Suada shows the title of an image as its caption, but not in the middle of text.
-    def self.lost_text(file)
-      lines = Source.read(file).lines
+    def self.lost_text(file, unsaved = nil)
+      lines = (unsaved ? Source.from_text(file, unsaved) : Source.read(file)).lines
       rows = [] #: Array[row]
       code = Set.new #: Set[Integer]
       shown = Set.new #: Set[Integer]
       document = Commonmarker.parse(lines.join, options: { extension: Parser::EXTENSIONS })
-      document.walk do |node|
+      visit(document, lines.any? { |line| line.include?("![") }) do |node|
         type = node.type
         next unless %i[code_block html_block image table].include?(type)
 
@@ -158,7 +158,7 @@ module Suada
         end
       end
       text = lines.each_with_index.map { |line, index| code.include?(index + 1) ? "\n" : line }
-      breaks = document.select { |node| node.type == :thematic_break }.map { |node| node.source_position[:start_line] }
+      breaks = document.select { |node| node.type == :thematic_break }.to_set { |node| node.source_position[:start_line] }
       # Every slide has its own footnotes.
       text.each_with_index.slice_before { |_, index| breaks.include?(index + 1) }.each do |slide|
         labels = slide.map { |line, _| line[/\A {0,3}\[\^([^\]\s]+)\]:/, 1] }
@@ -191,6 +191,14 @@ module Suada
       rows
     end
 
+    # Visiting each word and table cell is slow, and only images need it.
+    def self.visit(node, inline, &block)
+      node.each do |child|
+        yield child
+        visit(child, inline, &block) if inline || !%i[paragraph heading table].include?(child.type)
+      end
+    end
+
     def self.inline?(image)
       parent = image.parent || raise
       item = parent.type == :link ? parent : image
@@ -202,12 +210,12 @@ module Suada
         node.source_position[:start_line] == line && !%i[image link softbreak].include?(node.type) && !(node.type == :text && node.string_content.strip.empty?)
       end
     end
-    private_class_method :lost_text, :inline?
+    private_class_method :lost_text, :visit, :inline?
 
-    def self.broken_styles(deck, root)
+    def self.broken_styles(deck, root, unsaved = {})
       files = deck.inputs.select { |file| file.end_with?(".css") && File.expand_path(file).start_with?(root) }
       files.flat_map do |file|
-        StylesheetCheck.run(AssetResolver.read(file)).map { |line, message| { "rule" => "broken-style", "message" => message, "file" => file, "line" => line } }
+        StylesheetCheck.run(unsaved[file] || AssetResolver.read(file)).map { |line, message| { "rule" => "broken-style", "message" => message, "file" => file, "line" => line } }
       end
     end
     private_class_method :broken_styles

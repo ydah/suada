@@ -121,7 +121,7 @@ RSpec.describe "suada lsp" do
     edit = actions.first.fetch("edit").fetch("changes").fetch(@uri).first
     expect(edit.fetch("newText")).to eq("default")
     send_message("textDocument/didChange", { textDocument: { uri: @uri, version: 2 }, contentChanges: [{ range: edit["range"], text: "default" }] })
-    expect(receive.dig("params", "diagnostics")).to be_empty
+    expect(receive.dig("params", "diagnostics").map { |item| item["severity"] }).not_to include(1)
     expect(request("textDocument/documentSymbol", { textDocument: { uri: @uri } }).first).to include("name" => "Opening", "children" => [include("name" => "intro")])
     expect(request("textDocument/hover", point(1, 7)).dig("contents", "value")).to include("default (explicit)")
     expect(request("textDocument/completion", point(2, 10)).map { |item| item["label"] }).to include("one")
@@ -291,6 +291,15 @@ RSpec.describe "suada lsp" do
     expect(outline.call).to eq(%w[two])
   end
 
+  it "warns about unsaved text that the slides do not show, unless the lint settings turn the rule off" do
+    warnings = ->(message) { message.dig("params", "diagnostics").map { |item| item.values_at("code", "severity") + [item.dig("range", "start", "line")] } }
+    open_document(@uri, "# A\n\n| A |\n| --- |\n| 1 | 2 |\n\n<!-- paginate: true -->\n")
+    expect(warnings.call(receive)).to contain_exactly(["SU0822", 2, 4], ["SU0817", 2, 6])
+    File.write(File.join(@dir, "suada.yml"), "lint:\n  lost-text: off\n")
+    send_message("textDocument/didChange", { textDocument: { uri: @uri, version: 2 }, contentChanges: [{ text: "# A\n\n| A |\n| --- |\n| 1 | 2 |\n" }] })
+    expect(warnings.call(receive)).to eq([])
+  end
+
   it "proposes one coordinated slide rename across the root, chapter, CSS and edition references" do
     chapter = File.join(@dir, "part.md")
     config = File.join(@dir, "suada.yml")
@@ -300,7 +309,7 @@ RSpec.describe "suada lsp" do
     File.write(config, "chapters: [part.md]\neditions:\n  web:\n    purpose: public\n    include: [intro, parse]\n")
     File.write(css, "[data-slide-key=parse] { color: red }")
     open_document(@uri, "<!-- {\"key\":\"intro\"} -->\n# Intro\n\n[Read](#parse/@start)\n")
-    expect(receive.dig("params", "diagnostics")).to be_empty
+    expect(receive.dig("params", "diagnostics").map { |item| item["severity"] }).not_to include(1)
     changes = request("textDocument/rename", point(3, 9).merge(newName: "rule")).fetch("changes")
     expect(changes.keys).to match_array([@uri, *[chapter, config, css].map { |path| Suada::LSP.uri(path) }])
     expect(changes.values.flatten.map { |item| item["newText"] }).to eq(["rule"] * 4)

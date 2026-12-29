@@ -28,7 +28,7 @@ module Suada
         @titles = rendered.slides.to_h { |slide| [slide.key, slide.title] }
         @step_names = rendered.step_names
         @slides = (@session.parsed_deck || raise).slides.reject { |slide| rendered.files.key?(slide.key) }
-        CompilationContext.broken_links(rendered) { |error| @errors << error }
+        @errors = findings(rendered, unsaved)
         load_edition_files(config, unsaved) if rendered.project.configured && !File.symlink?(config)
       rescue BuildErrors => failure
         @errors = failure.errors
@@ -268,6 +268,13 @@ module Suada
       end
 
       private
+
+      # The check command reports a mistake in the lint settings.
+      def findings(rendered, unsaved)
+        Lint.static(rendered, unsaved.merge(path => text))
+      rescue UsageError
+        []
+      end
 
       def destinations
         local_slides.to_h { |slide| [slide.key, nil] }.merge(@titles).flat_map do |key, title|
