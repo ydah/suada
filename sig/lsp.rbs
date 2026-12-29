@@ -99,6 +99,8 @@ module Suada
         def self.new: (Symbol, String, Integer, Integer, bool) -> Token
       end
       ATTRS: Regexp
+      LINK: Regexp
+      REFERENCE: Regexp
       attr_reader tokens: Array[Token]
       def initialize: (String, bool, ?config: bool) -> void
       private def edition_keys: (Psych::Nodes::Node?, Array[String], Array[String]) -> void

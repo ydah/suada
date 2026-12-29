@@ -5,6 +5,8 @@ module Suada
     class Keys
       Token = Data.define(:kind, :name, :start, :finish, :definition)
       ATTRS = /([a-z][a-z0-9-]*)=(?:"((?:\\.|[^"\\])*)"|'([^']*)'|([^\s{}'"]+))/
+      LINK = %r{\]\(\s*<?#([a-z0-9-]+)(?=[/>\s)])}
+      REFERENCE = %r{\A {0,3}\[[^\^\]][^\]]*\]:[ \t]*<?#([a-z0-9-]+)(?=[/>\s]|\z)}
       attr_reader :tokens
 
       def initialize(text, css, config: false)
@@ -64,13 +66,14 @@ module Suada
             elsif node.type == :html_block && first == last && lines.fetch(first - 1, "").match?(/\A\s*<!--\s*\{/)
               excluded.delete(first)
             end
-          elsif node.type == :link && first == last && node.url.start_with?("#")
-            row = lines.fetch(first - 1)
+          elsif node.type == :link && node.url.start_with?("#")
+            rows = lines[(first - 1)...last].to_a
+            finish = rows[0...-1].to_a.sum(&:bytesize) + pos[:end_column]
             column = pos[:start_column] - 1
-            link = row.byteslice(column...pos[:end_column]).to_s
-            match = /\]\(#([a-z0-9-]+)(?:\/[@a-z0-9-]+)?\)\z/.match(link)
-            if match
-              start = starts.fetch(first - 1) + row.byteslice(0, column).to_s.length
+            link = rows.join.byteslice(column...finish).to_s
+            place = link.rindex(LINK)
+            if place && (match = LINK.match(link, place))
+              start = starts.fetch(first - 1) + rows.fetch(0).byteslice(0, column).to_s.length
               add(:slide, match[1].to_s, start + match.begin(1).to_i, false)
             end
           elsif node.type == :code
@@ -87,6 +90,10 @@ module Suada
           if line.match?(/\A\s*<!--\s*\{/)
             match = /"key"\s*:\s*"([a-z0-9-]+)"/.match(line)
             add(:slide, match[1].to_s, start + match.begin(1).to_i, true) if match
+            next
+          end
+          if (match = REFERENCE.match(line)) && !excluded[i + 1]
+            add(:slide, match[1].to_s, start + match.begin(1).to_i, false)
             next
           end
           line.scan(Parser::InlineSpans::BODY) do

@@ -307,6 +307,13 @@ RSpec.describe "suada lsp" do
     expect(File.read(config)).to include("intro, parse")
   end
 
+  it "finds a slide name in each form of link, and not in code or footnotes" do
+    links = ["[次へ](#plan \"計画\")", "[![A](a.png)](<#plan>)", "[計画\nへ](#plan/2)", "`[x](#plan)`", "[^n]: #plan", "[r]: #plan", "```\n[r]: #plan\n```"]
+    text = "<!-- {\"key\":\"plan\"} -->\n# A\n\n#{links.join("\n\n")}\n"
+    found = Suada::LSP::Keys.new(text, false).tokens
+    expect(found.map { |token| [token.name, text[0...token.start].count("\n")] }).to eq([["plan", 3], ["plan", 5], ["plan", 8], ["plan", 0], ["plan", 14]])
+  end
+
   it "adds a key when a rename starts from a slide without one" do
     apply = lambda do |text, edits|
       starts = text.lines.each_with_object([0]) { |line, sum| sum << (sum.last + line.length) }
