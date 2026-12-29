@@ -116,18 +116,20 @@ module Suada
     def self.lost_text(file)
       lines = File.readlines(file, encoding: "UTF-8")
       rows = [] #: Array[row]
-      code = [] #: Array[Integer]
-      shown = [] #: Array[Integer]
+      code = Set.new #: Set[Integer]
+      shown = Set.new #: Set[Integer]
       document = Commonmarker.parse(lines.join, options: { extension: Parser::EXTENSIONS })
       document.walk do |node|
+        type = node.type
+        next unless %i[code_block html_block image table].include?(type)
+
         position = node.source_position
-        code.concat((position[:start_line]..position[:end_line]).to_a) if %i[code_block html_block].include?(node.type)
-        shown << position[:start_line] if node.type == :text
-        if node.type == :image && !node.title.empty? && inline?(node)
+        code.merge(position[:start_line]..position[:end_line]) if %i[code_block html_block].include?(type)
+        if type == :image && !node.title.empty? && inline?(node)
           rows << { "rule" => "lost-text", "message" => "an image inside text does not show its caption '#{node.title}'", "file" => file,
                     "line" => position[:start_line], "help" => "put the image in a paragraph of its own, or write the caption as text" }
         end
-        next unless node.type == :table
+        next unless type == :table
 
         width = node.first.to_a.size
         node.each do |row|
@@ -162,6 +164,9 @@ module Suada
       source = text.join
       source.scan(DEFINITION) do |label, words|
         line = source.byteslice(0, Regexp.last_match&.byteoffset(1)&.first || raise).to_s.count("\n") + 1
+        if shown.empty?
+          document.walk { |node| shown << node.source_position[:start_line] if node.type == :text }
+        end
         next if shown.include?(line) || source.scan(label.to_s).size > 1
 
         rows << { "rule" => "lost-text", "message" => "Markdown reads '#{label}: #{words}' as a link definition, so it does not appear", "file" => file,
