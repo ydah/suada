@@ -135,6 +135,11 @@ RSpec.describe Suada::Migration::Slidev do
     expect(slides("# Plan\n\nSome <span v-click>words</span>")).to eq(["# Plan\n\nSome words"])
   end
 
+  it "keeps the text whole after a list inside other tags" do
+    text = "# A long title here\n\n<div>\n<div>\n\n<v-clicks>\n\n- one\n\n</v-clicks>\n\n</div>\nThis sentence is longer than the title.\n</div>\n"
+    expect(slides(text).first).to end_with("- one\n\nThis sentence is longer than the title.")
+  end
+
   it "keeps text in one place while code appears around it" do
     steps = slides("# A\n\n```rb\n1\n```\n\nText\n\n<v-click>\n\n```rb\n2\n```\n\n</v-click>").first
     expect(steps).not_to include("slot=below")

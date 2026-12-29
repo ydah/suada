@@ -211,7 +211,7 @@ module Suada
 
         class Open < Struct[untyped]
           attr_reader name: String
-          attr_reader start: Integer
+          attr_accessor start: Integer
           attr_reader from: Integer?
           attr_reader indent: Integer
           attr_reader clicks: bool

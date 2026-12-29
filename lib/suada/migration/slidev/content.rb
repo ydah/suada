@@ -124,6 +124,8 @@ module Suada
         def flush(list: false)
           @parts << Part.new(@text, @from, nil, list) unless @text.empty?
           @text = +""
+          # The rest of each open tag starts here.
+          @open.each { |entry| entry.start = 0 }
         end
 
         def tag(scanner, token)
