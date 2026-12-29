@@ -275,8 +275,9 @@ RSpec.describe "document exports" do
   it "keeps the proportions of an image that sets one dimension and does not fit" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     File.write(File.join(@dir, "photo.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200"><rect width="1600" height="1200"/></svg>')
+    File.write(File.join(@dir, "box.svg"), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 30"><rect width="40" height="30"/></svg>')
     sizes = ["width=100%", "height=100%", "width=300px height=300px", "width=100% fit=fill"]
-    File.write(@deck, "---\ntheme: light\n---\n#{sizes.map { |size| "# Photo\n\n![A](photo.svg){#{size}}\n" }.join("\n---\n\n")}")
+    File.write(@deck, "---\ntheme: light\n---\n#{sizes.map { |size| "# Photo\n\n![A](photo.svg){#{size}}\n" }.join("\n---\n\n")}\n---\n\n# Box\n\nText\n\n![A](box.svg)\n")
     ratios = Suada::BrowserOutput.with_page(Suada.compile(@deck), @deck, "last") do |page, *|
       page.evaluate(<<~JS)
         [...document.querySelectorAll(".suada-page img")].map(image => {
@@ -286,7 +287,8 @@ RSpec.describe "document exports" do
       JS
     end
     expect(ratios.first(3)).to match([be_within(0.01).of(4.0 / 3), be_within(0.01).of(4.0 / 3), 1])
-    expect(ratios.last).to be > 2
+    expect(ratios[3]).to be > 2
+    expect(ratios.last).to be_within(0.01).of(4.0 / 3)
   end
 
   it "shrinks the pictures that a slide compares to the height of the slide" do

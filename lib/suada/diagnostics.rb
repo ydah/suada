@@ -36,7 +36,7 @@ module Suada
       "SU0600" => "Invalid theme selector. Check that the selector refers to keys and slots that the deck actually contains.",
       "SU0601" => "Unknown slide key in a CSS selector. Use the slide's current key or remove the override.",
       "SU0700" => "Asset failure. Use readable local files and a writable output directory.",
-      "SU0704" => "The SVG dimensions are missing or invalid. Set positive absolute width and height on the SVG root.",
+      "SU0704" => "The SVG dimensions are missing or invalid. Set a viewBox, or positive absolute width and height, on the SVG root.",
       "SU0800" => "A lint check failed. Read the reported finding and inspect the corresponding slide.",
       "SU0801" => "Slide content overflows. Resize or move the reported element inside the canvas.",
       "SU0802" => "Text is too small. Use at least the equivalent of 24 px at a 1280 px canvas width.",

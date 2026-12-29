@@ -823,12 +823,16 @@ RSpec.describe Suada::Pipeline do
     end
   end
 
-  it "rejects SVGs without an absolute size and allows an SVG with explicit dimensions" do
+  it "accepts SVGs with explicit dimensions or a view box and rejects the others" do
     layout("photo", %w[photo image 1])
-    write("drawing.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="20" />')
-    expect { compile("![alt](drawing.svg)") }.to raise_error(Suada::BuildError, /width/)
-    write("drawing.svg", '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10" />')
-    expect(compile("![alt](drawing.svg)").assets.size).to eq(1)
+    ['width="100%" height="20"', 'height="20"', "", 'viewBox="0 0 0 20"', 'viewBox="0 0 40"', 'viewBox="0 0 a b"', 'width="0" height="20" viewBox="0 0 40 20"', 'width="calc(1px)" viewBox="0 0 40 20"'].each do |size|
+      write("drawing.svg", %(<svg xmlns="http://www.w3.org/2000/svg" #{size} />))
+      expect { compile("![alt](drawing.svg)") }.to raise_error(Suada::BuildError, /width/), size
+    end
+    ['width="20" height="10"', 'viewBox="0 0 40 20"', 'viewBox=" -1.5,0 4e1 20 " width="100%"', 'width="1em" height="1em" viewBox="0 0 40 20"'].each do |size|
+      write("drawing.svg", %(<svg xmlns="http://www.w3.org/2000/svg" #{size} />))
+      expect(compile("![alt](drawing.svg)").assets.size).to eq(1), size
+    end
   end
 
   it "reports layout contracts at their original line and resolves explicit paths strictly" do

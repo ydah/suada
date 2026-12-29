@@ -8,6 +8,7 @@ module Suada
   class ImageResolver
     EXTENSIONS = %w[.png .jpg .jpeg .gif .webp .svg].freeze
     ABSOLUTE_LENGTH = /\A(?:\d+(?:\.\d+)?|\.\d+)(?:px|pt|pc|mm|cm|in|Q)?\z/i
+    LENGTH = /\A(?:\d+(?:\.\d+)?|\.\d+)(?:[a-z]+|%)?\z/i
 
     attr_reader :assets, :stamps
 
@@ -78,10 +79,14 @@ module Suada
 
     def validate_svg(bytes, src, line, slide)
       root = Nokogiri::XML(bytes) { |options| options.strict.nonet }.root
-      return if root && root.name == "svg" && root.namespace&.href == "http://www.w3.org/2000/svg" &&
-                %w[width height].all? { |name| (length = root[name]) && length.match?(ABSOLUTE_LENGTH) && length.to_f.positive? }
+      if root && root.name == "svg" && root.namespace&.href == "http://www.w3.org/2000/svg"
+        # Browsers take the proportions from the view box when a length is missing or relative, such as 100% or 1em.
+        box = root["viewBox"].to_s.strip.split(/[\s,]+/).map { |number| Float(number, exception: false) }
+        length = box.size == 4 && box.all? && box.last(2).all? { |side| side.to_f.positive? } ? LENGTH : ABSOLUTE_LENGTH
+        return if %w[width height].all? { |name| (value = root[name]) ? value.match?(length) && value.to_f.positive? : length == LENGTH }
+      end
 
-      fail_asset!(src, line, slide, "SVG needs its SVG namespace and positive absolute width and height")
+      fail_asset!(src, line, slide, "SVG needs its SVG namespace, and a viewBox or positive absolute width and height")
     rescue Nokogiri::XML::SyntaxError
       fail_asset!(src, line, slide, "invalid SVG document")
     end

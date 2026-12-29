@@ -90,6 +90,7 @@ module Suada
     attr_reader assets: Hash[String, String]
     EXTENSIONS: Array[String]
     ABSOLUTE_LENGTH: Regexp
+    LENGTH: Regexp
     @path: String
     @directory: String
 

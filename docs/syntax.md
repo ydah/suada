@@ -190,7 +190,7 @@ Layout templates and partials contain passive HTML. Keep scripts, event handlers
 | `0..*` | Any number. |
 | `2` or `2..4` | An exact count or inclusive range up to 99. |
 
-Suada sends the shallowest heading to `title`, code blocks to `code`, and other blocks to `body`. A standalone image goes to the layout's only image slot. Use an explicit group when the layout has several image slots. Supported files are PNG, JPEG, GIF, WebP, and SVG. Images must stay inside the deck directory. SVGs need positive, absolute width and height.
+Suada sends the shallowest heading to `title`, code blocks to `code`, and other blocks to `body`. A standalone image goes to the layout's only image slot. Use an explicit group when the layout has several image slots. Supported files are PNG, JPEG, GIF, WebP, and SVG. Images must stay inside the deck directory. An SVG needs a `viewBox`, or a positive width and height in a unit such as pixels. Without a width and height, it fills the space for the image.
 
 The layout sets the order on the slide, not the Markdown. The built-in layouts for one column show the text first, then the code, then the images. Text that you write after a code block still appears above it. To put text below the code or the image, use the `below` slot:
 
