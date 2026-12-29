@@ -432,6 +432,20 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "names the line of a stylesheet that browsers cannot read" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path, css = File.join(dir, "deck.md"), File.join(dir, "css", "local.css")
+      Dir.mkdir(File.join(dir, "css"))
+      File.write(path, "---\ntheme: light\n---\n# A")
+      File.write(css, "h1 { margin: 0 }\nh1 { color red }\n")
+      expect(described_class.run(Suada.compile(path), path).map { |finding| [finding.code, finding.file, finding.line] }).to eq([["SU0824", css, 2]])
+      File.write(File.join(dir, "suada.yml"), "lint:\n  broken-style: off\n")
+      expect(described_class.run(Suada.compile(path), path)).to eq([])
+    end
+  end
+
   it "reports cut-off formulas, squeezed images and only the deck's own unused layouts" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

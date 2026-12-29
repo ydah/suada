@@ -2,6 +2,7 @@
 
 require "psych"
 require_relative "browser_output"
+require_relative "stylesheet_check"
 
 module Suada
   module Lint
@@ -23,6 +24,7 @@ module Suada
       "visible-note" => ["SU0816", "warning", "write speaker notes in an HTML comment such as <!-- Mention the date. -->"],
       "visible-markup" => ["SU0819", "warning", "remove the syntax of another tool"],
       "ignored-directive" => ["SU0817", "warning", 'write slide settings as JSON, such as <!-- {"layout":"center","footer":false} -->'],
+      "broken-style" => ["SU0824", "warning", "correct this line of the CSS, because browsers skip what they cannot read"],
       "replaced-styles" => ["SU0818", "warning", "set theme: light in the frontmatter to keep the built-in styles and add yours"]
     }.freeze
     HEAVY_IMAGE = 2_000_000
@@ -77,7 +79,7 @@ module Suada
 
         rows << { "rule" => "unused-layout", "message" => "layout '#{layout.name}' is not used", "file" => layout.file }
       end
-      rows.concat(source_rows(deck))
+      rows.concat(source_rows(deck), broken_styles(deck, root))
       rows.filter_map do |row|
         rule = row.fetch("rule")
         code, default, help = RULES.fetch(rule) { ["SU0800", "warning", "check the #{rule} plugin rule"] }
@@ -187,6 +189,14 @@ module Suada
       end
     end
     private_class_method :lost_text, :inline?
+
+    def self.broken_styles(deck, root)
+      files = deck.inputs.select { |file| file.end_with?(".css") && File.expand_path(file).start_with?(root) }
+      files.flat_map do |file|
+        StylesheetCheck.run(AssetResolver.read(file)).map { |line, message| { "rule" => "broken-style", "message" => message, "file" => file, "line" => line } }
+      end
+    end
+    private_class_method :broken_styles
 
     # The layouts with a slot for text below the code and the images show all other text above them.
     def self.moved_text(deck)

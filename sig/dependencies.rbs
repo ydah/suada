@@ -18,6 +18,10 @@ module Crass
     def initialize: (String) -> void
     def parse_component_values: () -> Array[node]
   end
+
+  class Tokenizer
+    def self.tokenize: (String) -> Array[node]
+  end
 end
 
 module Commonmarker

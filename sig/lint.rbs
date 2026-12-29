@@ -10,11 +10,32 @@ module Suada
     private def self.lost_text: (String) -> Array[row]
     private def self.inline?: (untyped) -> bool
     DEFINITION: Regexp
+    private def self.broken_styles: (Deck::Rendered, String) -> Array[row]
     private def self.moved_text: (Deck::Rendered) -> Array[row]
     private def self.heavy_images: (Deck::Rendered) -> Array[row]
     def self.advice: (String) -> Hash[String, String]
     private def self.compare_modes: (Ferrum::Page, Array[row]) -> void
     private def self.configuration: (String, ?Array[String]) -> Hash[String, String]
+  end
+
+  class StylesheetCheck
+    OPENING: Hash[Symbol, Symbol]
+    NOTE: String
+    @css: String
+    @found: Array[[Integer, String]]
+    @statement: Array[Crass::node]
+
+    def self.run: (String) -> Array[[Integer, String]]
+    def initialize: (String) -> void
+    def run: () -> Array[[Integer, String]]
+
+    private
+
+    def mistake: (Crass::node, String) -> [Integer, String]
+    def variable?: () -> bool
+    def note?: () -> bool
+    def selector: () -> void
+    def declaration: () -> void
   end
 
   module Offline
