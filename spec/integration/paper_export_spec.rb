@@ -103,6 +103,19 @@ RSpec.describe "document exports" do
     expect(File.binread(path).scan(%r{/Type\s*/Page\b}).size).to eq(5)
   end
 
+  it "keeps only the colored parts of code in the outline" do
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "deck.md"), "# A\n\n```ruby\ndef a = b(1, \"<x>\") # c\n```\n")
+      deck = Suada.compile(File.join(dir, "deck.md"))
+      slide, outline = [deck.slides.first.html, Suada::Emitter::Static.outline(deck)].map { |html| Nokogiri::HTML5.fragment(html).at_css("code") }
+      expect(outline.text).to eq(slide.text)
+      kinds = outline.css("span[class]").map { |part| part["class"] }.uniq
+      expect(kinds).to include("k", "mi", "c1")
+      kinds.each { |kind| expect(Suada::Emitter::Static::EMPHASIS).to match(/\.#{kind}\b/) }
+      expect(slide.css("span[class]").size).to be > outline.css("span[class]").size
+    end
+  end
+
   context "with links between slides" do
     before do
       File.write(@deck, <<~MARKDOWN)

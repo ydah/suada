@@ -23,6 +23,8 @@ module Suada
                  ".highlight :is(.k,.kd,.kn){color:light-dark(#7f3c73,#e5a3d6)}.highlight :is(.s,.s1,.s2){color:light-dark(#0f614c,#8ddbc4)}" \
                  ".highlight :is(.mi,.mf){color:light-dark(#6b5113,#e9c989)}.highlight :is(.c,.c1){color:light-dark(#4c5850,#b1bdb5)}" \
                  ".highlight [data-mark],.highlight [data-mark] span{color:#20241f}"
+      # Parts of code that EMPHASIS does not color. They are most of the elements on a slide with code.
+      UNCOLORED = /<span class="(?!(?:kd?|kn|s[12]?|m[if]|c1?)")[a-z][a-z0-9]{0,2}">([^<]*)<\/span>/
 
       def self.public_base(value)
         url = URI.parse(value)
@@ -179,7 +181,7 @@ module Suada
 
       # With media, pictures and players stay above their descriptions. Without it, only the descriptions remain.
       def self.content(step, media: false)
-        fragment = Nokogiri::HTML5.fragment(step.html)
+        fragment = Nokogiri::HTML5.fragment(media ? step.html : step.html.gsub(UNCOLORED, '\1'))
         title = fragment.at_css(".slot-title")
         title_text = title&.text.to_s.tr("\n", " ")
         title&.remove
@@ -207,6 +209,8 @@ module Suada
       # Reading needs a step only if the next one drops or changes part of it.
       def self.reading_steps(steps)
         contents = steps.map { |step| [step, *content(step, media: true)] } #: Array[[Renderer::Step, String, String]]
+        return contents if contents.one?
+
         lines = contents.map do |_, title, body|
           fragment = Nokogiri::HTML5.fragment(body)
           # Each step of a traversal has the same text, so tell them apart by the node they visit.
@@ -319,7 +323,7 @@ module Suada
         embedded ? html : document(deck, "Read", html)
       end
 
-      def self.sections(deck, anchors: Edition::EMPTY) = deck.slides.map { |slide| section(slide, slide.steps, labels(deck), anchors:) }.join("\n")
+      def self.sections(deck, anchors: Edition::EMPTY) = labels(deck).then { |words| deck.slides.map { |slide| section(slide, slide.steps, words, anchors:) }.join("\n") }
 
       def self.outline(deck)
         frames = deck.slides.flat_map { |slide| slide.steps.map { |step| [slide, step] } } #: Array[[Renderer::Slide, Renderer::Step]]
