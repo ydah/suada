@@ -197,7 +197,7 @@ section.suada-slide {
   font-weight: 550;
   letter-spacing: -.025em;
 }
-.suada-slide :is(.suada-tree, .suada-traversal) li { padding-inline: .55em; }
+.suada-slide :is(.suada-tree, .suada-traversal) li:not([data-grow] li) { padding-inline: .55em; }
 .suada-slide .suada-node, .suada-slide :is(.suada-stack, .suada-queue) li {
   display: grid;
   place-items: center;

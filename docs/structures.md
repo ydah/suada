@@ -101,8 +101,8 @@ Set `variant=right` to grow the tree from left to right, which leaves more room 
 - Release
   - Write the notes
   - Run the checks
-    - Tests on both versions
-    - Links in the documents
+    - Tests
+    - Links
 :::
 ```
 
