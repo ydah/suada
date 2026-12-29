@@ -298,6 +298,8 @@ module Suada
   class Parser
     type cache = Hash[Integer, CachedSlide]
     EXTENSIONS: Hash[Symbol, bool | nil]
+    FORMULA: Regexp
+    CUTS: Regexp
     @source: Source
     @components: Components
     @settings: settings
@@ -356,6 +358,7 @@ module Suada
 
     private
 
+    def fence_formulas: (String) -> String
     def protected_markdown: (Array[Commonmarker::Node], Integer) -> Set[Integer]
     def reject_open_fence: (Commonmarker::Node, Integer) -> void
     def parse_slide: (Array[String], Integer, Integer, Set[Integer]) -> Slide
@@ -456,6 +459,7 @@ module Suada
       SCALES: Hash[String, Float]
       OTHERS: Array[String]
       COMMANDS: Array[String]
+      TYPED: Regexp
       BOLD: Hash[String, String]
       COLORS: Array[String]
       PLAIN: Regexp

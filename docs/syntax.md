@@ -272,7 +272,7 @@ Enclose inline math in `$…$` and display math in `$$…$$`. Suada renders nati
 | Symbols | Greek letters, relations such as `\leq` and `\approx`, arrows such as `\Rightarrow` and `\xrightarrow{f}`, sets such as `\in` and `\cup`, and dots such as `\cdots` |
 | Spaces | `\,`, `\;`, `\quad`, `\qquad`, `\hspace{1em}`, `\phantom{x}` |
 
-A display formula can also be a code fence with the language `math`. Use a fence when a line starts with `+` or `-`, which Markdown would otherwise read as a list.
+A display formula can also be a code fence with the language `math`. Use a fence when the formula contains blank lines.
 
 ````markdown
 ```math

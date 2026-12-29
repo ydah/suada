@@ -62,7 +62,10 @@ module Suada
           Fragment::Heading.new(line, node.header_level, spans.html(inline), spans.text(plain_text(node)))
         when :code_block
           attrs = {} #: settings
-          language, attrs = CodeAttributes.parse(@source.lines.fetch(line - 1), @path, line, @plugins.hooks.fetch(:fence).keys) if node.fenced?
+          opening = @source.lines.fetch(line - 1)
+          if opening.start_with?("$$") then language = "math"
+          elsif node.fenced? then language, attrs = CodeAttributes.parse(opening, @path, line, @plugins.hooks.fetch(:fence).keys)
+          end
           if attrs[:src] && !node.string_content.empty?
             error(line, "source excerpt fences must be empty", "remove the code between the fences or remove src and range/region", code: "SU0220")
           end
@@ -85,7 +88,7 @@ module Suada
           Fragment::Code.new(line, language, node.string_content, attrs)
         else
           if node.type == :paragraph && @source.lines.fetch(line - 1).strip == "$$" && node.none? { |child| child.type == :math }
-            error(line, "display math is cut off by other Markdown", "use a ```math fence, or remove blank lines and any + or - that starts a line")
+            error(line, "display math is cut off by other Markdown", "use a ```math fence, or remove the blank lines")
           end
           klass = BLOCKS[node.type]
           error(line, "unsupported Markdown construct '#{node.type}'", RAW_HELP) unless klass

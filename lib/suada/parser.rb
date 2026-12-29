@@ -28,6 +28,11 @@ module Suada
     EXTENSIONS = { header_ids: nil, table: true, autolink: true, strikethrough: true, footnotes: true, math_dollars: true, alerts: true, highlight: true,
                    cjk_friendly_emphasis: true, description_lists: true, tasklist: true, shortcodes: true }.freeze
 
+    # Code and comments come first, because their dollars start no formula. A formula ends before the next blank line or separator.
+    FORMULA = /^[ \t>]*(?<fence>`{3,}|~{3,}).*?(?:^[ \t>]*\k<fence>|\z)|<!--.*?(?:-->|\z)|^\$\$[ \t]*\n(?<body>(?:(?![ \t]*$|\$\$|-{3}|\+{3}|:{3}|`{3}|~{3})[^\n]*\n)+)\$\$[ \t]*$/m
+    # Markdown reads these lines as a list, a quote or a heading, also inside a formula.
+    CUTS = /^ {0,3}(?:(?:[-+*]|\#{1,6}|\d{1,9}[.)])(?:[ \t]|$)|>|=+[ \t]*$|-+[ \t]*$)/
+
     attr_reader :plugins, :moved
 
     def initialize(source, settings, plugins: nil, components: Components.new(source.path))
@@ -105,7 +110,7 @@ module Suada
       fail_at(first, "deck has no visible slides", "add a slide or remove its draft setting") if lines.empty?
 
       markdown = lines.join
-      doc = Commonmarker.parse(markdown, options: @options)
+      doc = Commonmarker.parse(fence_formulas(markdown), options: @options)
       suspect = markdown.match?(InlineSpans::RESERVED)
       boundaries = [] #: Array[Integer]
       blocks = [[]] #: Array[Array[Commonmarker::Node]]
@@ -153,6 +158,16 @@ module Suada
     end
 
     private
+
+    # Keeps the number of lines.
+    def fence_formulas(markdown)
+      return markdown unless markdown.include?("$$")
+
+      markdown.gsub(FORMULA) do |found|
+        body = Regexp.last_match&.[](:body)
+        body&.match?(CUTS) ? "```math\n#{body}```" : found
+      end
+    end
 
     def protected_markdown(blocks, first)
       protected_lines = Set.new
@@ -325,7 +340,7 @@ module Suada
     end
 
     def segment_nodes(segment, blocks, slide_offset)
-      return [Commonmarker.parse(segment.text, options: @options).to_a, segment.line - 1] unless blocks
+      return [Commonmarker.parse(fence_formulas(segment.text), options: @options).to_a, segment.line - 1] unless blocks
 
       lines = segment.line...(segment.line + segment.text.lines.size)
       [lines.flat_map { |line| blocks.fetch(line, []) }, slide_offset]

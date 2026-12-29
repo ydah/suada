@@ -87,6 +87,8 @@ module Suada
       OTHERS = %w[frac dfrac tfrac binom sqrt text mathrm boldsymbol bm color textcolor TeX LaTeX KaTeX operatorname overline underline underbrace overbrace underset overset pmod bmod mod left right middle begin end
                   rm bf it mathit not limits nolimits displaystyle textstyle boxed phantom hspace substack
                   cancel over choose tag label notag nonumber].freeze
+      # A symbol that a command draws can also be typed.
+      TYPED = %r{[\p{L}\p{Sm}+*\-/=<>|!.,:;?·#{SYMBOLS.values.grep(/[^\p{ASCII}\p{L}\p{Sm}]/).uniq.join}]}
       COMMANDS = [SYMBOLS, LIMITS, ACCENTS, SPACES, ALPHABETS, ALIASES, TEXT, ARROWS, SCALES].flat_map(&:keys).concat(FUNCTIONS, OTHERS).grep(/\A[a-zA-Z]+\z/).freeze
       # The names that both LaTeX and CSS know.
       COLORS = %w[black blue brown cyan gray green lime magenta olive orange pink purple red teal violet white yellow].freeze
@@ -188,7 +190,7 @@ module Suada
           return "<mn>#{number}</mn>"
         end
 
-        value = @scanner.scan(%r{[\p{L}\p{Sm}+*\-/=<>|!.,:;?]})
+        value = @scanner.scan(TYPED)
         fail_at("expected a math symbol or group") unless value
         symbol(value)
       end
