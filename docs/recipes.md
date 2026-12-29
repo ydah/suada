@@ -131,6 +131,38 @@ The first command converts these parts:
 
 Other comments, `<div>` and `<span>` tags, icons, `class` and `<style>` are left out, and so are the settings that have no equivalent. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as your own Vue components, `<Toc />`, other Mermaid diagrams, tables with merged cells and images from the Web. Add `--download` to the first command to save those images next to the deck. For a table of contents, use the [agenda](standard-components.md#agenda). Look at each slide as well: images can have another size, and text between two code blocks moves above them. Slidev themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
 
+## Move a deck from Quarto
+
+This reads a `.qmd` file in the `revealjs` format. Write the new deck next to it, so that it finds the images.
+
+```sh
+suada migrate slides.qmd --from quarto -o deck.md
+suada check deck.md
+suada lint deck.md
+```
+
+The first command converts these parts:
+
+| Quarto | Suada |
+| --- | --- |
+| `title`, `subtitle`, `author` and `date` | A first slide in the `center` layout, and the `title` and `author` settings |
+| `footer`, `logo`, `slide-number`, `lang`, `transition: fade` and dark themes such as `moon` | `footer`, `logo`, `page_numbers`, `lang`, `transition` and `theme: dark` |
+| `#` and `##` headings, `---` and `slide-level` | One slide each, with a `#` heading alone in the `center` layout |
+| `{.center}`, `{.smaller}`, `{#name}`, `{visibility="hidden"}` | The `center` layout, `font_size`, `key` and `draft` |
+| `{background-image="photo.jpg"}` and a `background-color` such as `#1e2761` | The `background` setting |
+| `::: {.columns}` with two or three columns | The `columns` layout, with `widths` for sizes in percent |
+| `. . .` and `::: {.fragment}` | One step each |
+| `::: {.incremental}` and `incremental: true` | `"reveal":true` |
+| `::: {.notes}` | The speaker note |
+| `::: {.callout-tip}` and the other callouts | An [alert](syntax.md#alerts) |
+| `![Caption](chart.png){width=50% fig-alt="Text"}` | `![Text](chart.png "Caption"){width=50%}` |
+| `code-line-numbers="1\|2-3"` and `filename` | `focus` and `title` |
+| A code cell with `echo: true` | A code block without its output |
+| A Mermaid flowchart or sequence diagram | A [flowchart](standard-components.md#flowchart) or [sequence](standard-components.md#sequence) |
+| `{{< include part.qmd >}}` and `child: part.qmd` | The slides of that file |
+
+Suada runs no code. Render the deck with Quarto, save the charts that you need as images and add them. Cells without `echo: true` are left out, as Quarto hides them in a presentation. The command prints how many cells had output. Comments, SCSS themes and other attributes are left out too. Everything else stays as you wrote it, and `suada check` shows the lines that need a change, such as an `<iframe>` with a local page. Add `--download` to the first command to save images from the Web next to the deck.
+
 ## Upgrade an older deck
 
 Run `suada migrate deck.md --dry-run` to see how numeric mark ranges change when counted as graphemes. Run `suada migrate deck.md` to apply the result. Include `--notes step` to switch notes explicitly. A second migration preserves ranges already marked with `syntax_version: 1`.

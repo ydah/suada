@@ -27,6 +27,16 @@ module Suada
 
         attr_reader :note
 
+        # Slidev ignores the lines after the end of the code.
+        def self.within(range, count)
+          range.split(",").filter_map do |part|
+            first, last = part.split("-", 2).map(&:to_i)
+            next if first.to_i > count
+
+            last.to_i > count ? "#{first}-#{count}" : part
+          end.join(",")
+        end
+
         def initialize(body, dir, base)
           @dir = dir
           @base = base
@@ -152,7 +162,8 @@ module Suada
             scanner.scan_until(%r{</video\s*>}i) if name == "video" && !single
           elsif name == "video" && scanner.check(/\s*<source\b/) then return true
           elsif name == "youtube" && attributes["id"] then @text << "[YouTube](https://www.youtube.com/watch?v=#{attributes['id']})"
-          elsif name == "poweredbyslidev" then nil
+          elsif name == "iframe" && attributes["src"].to_s.match?(%r{\Ahttps?://}) then @text << "[#{attributes['title'].to_s.empty? ? attributes['src'] : attributes['title'].to_s.delete('[]')}](#{attributes['src']})"
+          elsif %w[poweredbyslidev hr].include?(name) then nil
           elsif name == "tweet" && attributes["id"] then @text << "[Tweet](https://x.com/i/status/#{attributes['id']})"
           elsif name == "table" && (rows = table(scanner))
             @text << "\n\n#{rows}\n\n"
@@ -294,19 +305,9 @@ module Suada
         def focus(text, count = nil)
           ranges = text[/\{((?:\d[\d,\s-]*|\*|all|none|hide)(?:\|(?:\d[\d,\s-]*|\*|all|none|hide))*)\}/, 1].to_s.split("|").map { |range| range.delete(" ") }
           ranges -= ["hide"]
-          ranges = ranges.map { |range| within(range, count) } if count
+          ranges = ranges.map { |range| Content.within(range, count) } if count
           ranges = ranges.map { |range| range.match?(/[1-9]/) ? range : "all" }
           ranges.any? { |range| range != "all" } ? ["focus=#{ranges.join('|')}"] : []
-        end
-
-        # Slidev ignores the lines after the end of the code.
-        def within(range, count)
-          range.split(",").filter_map do |part|
-            first, last = part.split("-", 2).map(&:to_i)
-            next if first.to_i > count
-
-            last.to_i > count ? "#{first}-#{count}" : part
-          end.join(",")
         end
 
         # Each code block of a magic move replaces the one before it, and Suada animates code with the same key.

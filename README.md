@@ -108,7 +108,7 @@ Run `suada layouts site/eclipse/deck.md --explain eclipse/2` from this repositor
 | `suada export pptx --notes -o talk.pptx` | Place each step on a PowerPoint slide as an image. Use `--steps last` for one slide per source slide. |
 | `suada export handout -o handout.html` | Write final-step thumbnails and text. Choose an `.html` or `.pdf` file and add `--notes` to include speaker notes. |
 | `suada lint` | Find text that leaves the slide, is too small or is hard to read, and content that does not appear. |
-| `suada migrate talk.md --from marp -o deck.md` | Convert a [Marp deck](docs/recipes.md#move-a-deck-from-marp) and keep the original. `--from slidev` converts a [Slidev deck](docs/recipes.md#move-a-deck-from-slidev). |
+| `suada migrate talk.md --from marp -o deck.md` | Convert a [Marp deck](docs/recipes.md#move-a-deck-from-marp) and keep the original. `--from slidev` converts a [Slidev deck](docs/recipes.md#move-a-deck-from-slidev) and `--from quarto` a [Quarto presentation](docs/recipes.md#move-a-deck-from-quarto). |
 | `suada publish -- COMMAND [ARG...]` | Check the distribution for private notes and presenter files, then run your deployment command. |
 
 In the presenter window, press **B** for blackout, type a slide number and press **Enter** to jump, or press **?** for keyboard shortcuts. Select **Laser** or **Draw** and point at the current slide. **Clear ink** erases the marks. Navigation clears them on both screens. Use **A−** and **A+** to change the notes size. The agenda shows how far each section is under or over its planned time.

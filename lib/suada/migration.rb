@@ -7,6 +7,7 @@ require_relative "migration/images"
 require_relative "migration/marp"
 require_relative "migration/slidev"
 require_relative "migration/marp/html"
+require_relative "migration/quarto"
 
 module Suada
   module Migration
@@ -15,6 +16,7 @@ module Suada
       text = case from
              when "marp" then Marp.convert(source.text)
              when "slidev" then Slidev.convert(source)
+             when "quarto" then Quarto.convert(source)
              else update(source, notes)
              end
       return text if dry_run
@@ -37,12 +39,14 @@ module Suada
       raise BuildError.new(kind: :asset, message: Hint.system(e), file: out || path, help: "check that you can write to this folder")
     end
 
-    # Names the parts of a Marp or Slidev deck that decide how it looks and that the new deck does not have.
+    # Names the parts of a deck from another tool that decide what it shows and that the new deck does not have.
     def self.left_out(text)
       prose = text.gsub(Slidev::Content::FENCE, "")
       head = prose[/\A---\n(.*?)^---$/m, 1].to_s
-      theme = head[/^theme:[ \t]*["']?([^\s"'#]+)/, 1]
-      [("CSS" if prose.match?(/<style\b/i) || head.match?(/^style:/)), ("scripts" if prose.match?(/<script\b/i)),
+      theme = head[/^[ \t]*theme:[ \t]*\[?[ \t]*(?:default[ \t]*,[ \t]*)?["']?([^\s"'#,\]]+)/, 1]
+      cells = text.scan(Quarto::OUTPUT).size
+      [("CSS" if prose.match?(/<style\b/i) || head.match?(/^[ \t]*(?:style|css):/)), ("scripts" if prose.match?(/<script\b/i)),
+       ("the output of #{cells} code #{cells == 1 ? 'cell' : 'cells'}" if cells.positive?),
        ("theme '#{theme}'" if theme && !%w[default gaia uncover].include?(theme))].compact
     end
 

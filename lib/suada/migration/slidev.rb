@@ -64,7 +64,8 @@ module Suada
       rescue Psych::Exception
         nil
       end
-      private_class_method :mapping
+
+      def self.titled?(text) = text.gsub(Content::FENCE, "").match?(/^\#{1,6}\s/)
 
       def self.import(slides, dir, base, path, seen = [])
         result = [] #: Array[[meta, String, String]]
@@ -122,7 +123,7 @@ module Suada
         settings[:key] = meta["routeAlias"] if meta["routeAlias"].to_s.match?(/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/)
         if columns || side then settings[:layout] = "columns"
         elsif CENTERED.match?(layout) then settings[:layout] = "center"
-        elsif steps.none? { |text| text.match?(/^\#{1,6}\s/) } then settings[:layout] = "untitled"
+        elsif steps.none? { |text| titled?(text) } then settings[:layout] = "untitled"
         end
         background = layout == "image" ? meta["image"] : meta["background"]
         if Parser::PageSettings::COLOR.match?(background.to_s) then settings[:background] = background

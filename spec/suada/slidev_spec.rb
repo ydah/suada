@@ -96,6 +96,11 @@ RSpec.describe Suada::Migration::Slidev do
     expect(described_class.split(text).map { |meta, body| [meta, body[/# \w/]] }).to eq([[{}, "# A"], [{ "layout" => "center" }, "# B"], [{}, "# C"], [{}, "# D"]])
   end
 
+  it "finds no heading in code and links to pages from the Web" do
+    expect(slides("```sh\n# note\n```").fetch(0)).to start_with('<!-- {"layout":"untitled"} -->')
+    expect(slides("# A\n\n<iframe src=\"https://a.test/p\"></iframe>\n\n<hr>").fetch(0)).to eq("# A\n\n[https://a.test/p](https://a.test/p)")
+  end
+
   it "converts an HTML table that Markdown can show" do
     head = "<table class=\"mt-4\">\n<thead>\n<tr><th>Drink</th><th>Price</th></tr>\n</thead>\n"
     rows = "<tr>\n  <td><strong>Latte</strong> &amp; <a href=\"/tea\">tea</a></td>\n  <td class=\"x\"><div>4 | 5</div><div>EUR</div></td>\n</tr>"

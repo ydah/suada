@@ -72,6 +72,72 @@ module Suada
       end
     end
 
+    module Quarto
+      type attributes = Hash[String, untyped]
+
+      FENCE: Regexp
+      LINE: Regexp
+      DIV: Regexp
+      CLOSE: Regexp
+      HEADING: Regexp
+      RULE: Regexp
+      PAUSE: Regexp
+      INCLUDE: Regexp
+      CHILD: Regexp
+      INLINE: Regexp
+      ATTRIBUTE: Regexp
+      CELL: Regexp
+      OUTPUT: Regexp
+      ALERTS: Array[String]
+      DARK: Array[String]
+      NAMED: Hash[String, String]
+      PIXELS: Hash[String, Numeric]
+
+      class Block < Data
+        attr_reader kind: Symbol
+        attr_reader text: String
+        attr_reader attributes: attributes
+        attr_reader children: Array[Block]
+        attr_reader from: Integer
+        def self.new: (Symbol, String, attributes, Array[Block], Integer) -> instance
+        def with: (?text: String, ?children: Array[Block], ?from: Integer) -> Block
+      end
+
+      class Slide < Data
+        attr_reader level: Integer
+        attr_reader title: String?
+        attr_reader attributes: attributes
+        attr_reader blocks: Array[Block]
+        def self.new: (Integer, String?, attributes, Array[Block]) -> instance
+      end
+
+      def self.convert: (Source) -> String
+      private def self.split_head: (String) -> [attributes, String]
+      private def self.insert: (String, String, String, ?Array[String]) -> String
+      def self.attributes: (String?) -> attributes
+      private def self.parse: (String) -> Array[Block]
+      private def self.split: (Array[Block], Integer) -> Array[Slide]
+      private def self.settings: (attributes) -> Array[String]
+      private def self.names: (untyped) -> Array[String]
+      private def self.plain: (untyped) -> String
+      private def self.opening: (attributes) -> String?
+      private def self.background: (attributes) -> settings
+      private def self.slide: (Slide, attributes, Array[String]) -> String?
+      private def self.notes?: (Block) -> bool
+      private def self.note: (Array[Block], attributes) -> String
+      private def self.incremental?: (Array[Block], bool) -> bool
+      private def self.columns: (Array[Block]) -> [Integer, Array[Block]]?
+      private def self.widths: (Array[Block]) -> String?
+      private def self.slots: (Array[Block], Integer, Array[Block], Integer, attributes) -> String
+      private def self.body: (Array[Block], Integer, attributes) -> String
+      private def self.render: (Array[Block], Integer, attributes) -> String
+      private def self.quote: (String, String?, String) -> String
+      private def self.prose: (String, attributes) -> String
+      private def self.shortcode: (String, String, String, attributes) -> String
+      private def self.image: (MatchData, bool) -> String
+      private def self.code: (String, attributes) -> String
+    end
+
     module Slidev
       type meta = Hash[String, untyped]
 
@@ -82,7 +148,8 @@ module Suada
 
       def self.convert: (Source) -> String
       def self.split: (String) -> Array[[meta, String]]
-      private def self.mapping: (String) -> meta?
+      def self.mapping: (String) -> meta?
+      def self.titled?: (String) -> bool
       private def self.import: (Array[[meta, String]], String, String, String, ?Array[String]) -> Array[[meta, String, String]]
       private def self.settings: (meta) -> Array[String]
       private def self.slide: (meta, Content) -> String
@@ -137,6 +204,7 @@ module Suada
           def self.new: (String, Integer, Integer?, Integer, bool, String?) -> instance
         end
 
+        def self.within: (String, Integer) -> String
         @dir: String
         @base: String
         @parts: Array[Part]
@@ -176,7 +244,6 @@ module Suada
         def fence: (String) -> void
         def options: (String, ?Integer?) -> String
         def focus: (String, ?Integer?) -> Array[String]
-        def within: (String, Integer) -> String
         def move: (String) -> void
         def import: (String) -> void
       end
