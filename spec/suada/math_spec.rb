@@ -57,6 +57,25 @@ RSpec.describe "MathML" do
     expect(render('\\mathrm{\\mu m}').scan('mathvariant="normal"').size).to eq(2)
   end
 
+  it "accepts the older and shorter names of letter styles" do
+    text = ->(source) { Nokogiri::HTML5.fragment(render(source)).text }
+    expect(text.call('{\\bf v}x \\mathscr{L} \\mathfrak{gC} \\mathtt{a1} \\mbox{a b}')).to eq("𝐯xℒ𝔤ℭ𝚊𝟷a\u00A0b")
+    expect(render('{\\rm Ab}x').scan('mathvariant="normal"').size).to eq(2)
+    expect(render('\\textbf{a <b}')).to include(%(<mtext style="font-weight:bold">a\u00A0&lt;b</mtext>))
+  end
+
+  it "places limits as the source asks, stacks lines and labels arrows" do
+    formula = ->(source) { Nokogiri::HTML5.fragment(render(source)) }
+    expect(formula.call('\\int\\limits_0^1').at_css("munderover > mo")["movablelimits"]).to eq("false")
+    expect(formula.call('\\sum\\nolimits_0^1').at_css("msubsup > mo").text).to eq("∑")
+    expect(formula.call('\\operatorname*{arg\\,max}_x').at_css("munder > mo").text).to eq("arg\u2009max")
+    expect(formula.call('\\sum_{\\substack{i \\\\ j}} x').css("munder mtr").map(&:text)).to eq(%w[i j])
+    expect(formula.call('A \\xrightarrow[g]{f} B').at_css("munderover").element_children.map(&:text)).to eq(%w[→ g f])
+    expect(formula.call('a \\not\\in b \\not= c \\not< d').css("mo").map(&:text)).to eq(%w[∉ ≠ ≮])
+    expect { render('\\substack{a') }.to raise_error(Suada::BuildError, /missing '}'/)
+    expect { render('\\hspace{1em;color:red}') }.to raise_error(Suada::BuildError, /unsupported math space/)
+  end
+
   it "colors one term or the rest of a group" do
     colored = ->(source) { Nokogiri::HTML5.fragment(render(source)).css('mrow[style^="color:"]').map { |node| [node["style"], node.text] } }
     expect(colored.call('a \\textcolor{red}{x^2} b')).to eq([["color:red", "x2"]])

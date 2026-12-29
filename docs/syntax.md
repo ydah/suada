@@ -234,16 +234,16 @@ Enclose inline math in `$…$` and display math in `$$…$$`. Suada renders nati
 
 | Purpose | Commands |
 | --- | --- |
-| Fractions and roots | `\frac`, `\dfrac`, `\tfrac`, `\binom`, `\sqrt{x}`, `\sqrt[3]{x}` |
-| Sums, integrals and limits | `\sum`, `\prod`, `\int`, `\oint`, `\bigcup`, `\lim`, `\max`, `\min`, `\argmax` and similar |
-| Functions | `\sin`, `\cos`, `\log`, `\ln`, `\exp`, `\det` and similar, or `\operatorname{name}` |
-| Text and letter styles | `\text`, `\mathrm`, `\mathbf`, `\boldsymbol`, `\bm`, `\mathbb`, `\mathcal`, `\LaTeX` |
+| Fractions and roots | `\frac`, `\dfrac`, `\tfrac`, `\cfrac`, `\binom`, `\sqrt{x}`, `\sqrt[3]{x}` |
+| Sums, integrals and limits | `\sum`, `\prod`, `\int`, `\oint`, `\bigcup`, `\lim`, `\max`, `\min`, `\argmax` and similar. Add `\limits` or `\nolimits` to move the scripts, and use `\substack{a \\ b}` to stack them. |
+| Functions | `\sin`, `\cos`, `\log`, `\ln`, `\exp`, `\det` and similar, or `\operatorname{name}`. `\operatorname*{name}` places its script below. |
+| Text and letter styles | `\text`, `\mathrm`, `\mathbf`, `\boldsymbol`, `\bm`, `\mathbb`, `\mathcal`, `\mathfrak`, `\mathsf`, `\mathtt`, `\textbf`, `\textit`, `\rm`, `\bf`, `\LaTeX` |
 | Colors | `\textcolor{red}{x}` colors one term and `\color{#c00}` the rest of its group. Use a hex color or a common name such as `blue`. |
-| Accents and braces | `\hat`, `\bar`, `\vec`, `\tilde`, `\dot`, `\overline`, `\underline`, `\widehat`, `\underbrace`, `\overbrace`, `\underset`, `\overset` |
+| Accents and braces | `\hat`, `\bar`, `\vec`, `\tilde`, `\dot`, `\overline`, `\underline`, `\widehat`, `\underbrace`, `\overbrace`, `\underset`, `\overset`, `\boxed` |
 | Delimiters | `\left`, `\middle` and `\right` grow with the content. `\big`, `\Big`, `\bigg` and `\Bigg` set a size. |
 | Environments | `aligned`, `align`, `gathered`, `cases`, `matrix`, `pmatrix`, `bmatrix`, `vmatrix`, `array` |
-| Symbols | Greek letters, relations such as `\leq` and `\approx`, arrows such as `\Rightarrow`, sets such as `\in` and `\cup`, and dots such as `\cdots` |
-| Spaces | `\,`, `\;`, `\quad`, `\qquad` |
+| Symbols | Greek letters, relations such as `\leq` and `\approx`, arrows such as `\Rightarrow` and `\xrightarrow{f}`, sets such as `\in` and `\cup`, and dots such as `\cdots` |
+| Spaces | `\,`, `\;`, `\quad`, `\qquad`, `\hspace{1em}`, `\phantom{x}` |
 
 A display formula can also be a code fence with the language `math`. Use a fence when a line starts with `+` or `-`, which Markdown would otherwise read as a list.
 

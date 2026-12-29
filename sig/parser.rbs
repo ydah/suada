@@ -447,6 +447,9 @@ module Suada
       SPACES: Hash[String, Numeric]
       ALPHABETS: Hash[String, [Integer, Integer, Integer?]]
       EARLIER: Hash[Integer, String]
+      ALIASES: Hash[String, String]
+      TEXT: Hash[String, String]
+      ARROWS: Hash[String, String]
       ENVIRONMENTS: Hash[String, [String, String, String]]
       ALIGN: Hash[String, String]
       SIZES: Hash[String, Numeric]
@@ -474,6 +477,7 @@ module Suada
       def atom: (Integer depth, ?single: bool) -> String
       def symbol: (String value) -> String
       def command: (String name, Integer depth) -> String
+      def arrow: (String value, Integer depth) -> String
       def argument: (Integer depth) -> String
       def colored: () { () -> String } -> String
       def raw_argument: (String name) -> String

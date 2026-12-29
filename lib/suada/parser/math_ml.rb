@@ -23,6 +23,19 @@ module Suada
         "to" => "→", "rightarrow" => "→", "leftarrow" => "←", "gets" => "←", "leftrightarrow" => "↔", "uparrow" => "↑", "downarrow" => "↓",
         "Rightarrow" => "⇒", "Leftarrow" => "⇐", "Leftrightarrow" => "⇔", "implies" => "⟹", "iff" => "⟺", "mapsto" => "↦",
         "longrightarrow" => "⟶", "longleftarrow" => "⟵",
+        "impliedby" => "⟸", "longmapsto" => "⟼", "Longrightarrow" => "⟹", "Longleftarrow" => "⟸", "longleftrightarrow" => "⟷", "Longleftrightarrow" => "⟺",
+        "hookrightarrow" => "↪", "hookleftarrow" => "↩", "rightharpoonup" => "⇀", "rightharpoondown" => "⇁", "leftharpoonup" => "↼",
+        "leftharpoondown" => "↽", "rightleftharpoons" => "⇌", "leadsto" => "⇝", "twoheadrightarrow" => "↠", "rightarrowtail" => "↣",
+        "nearrow" => "↗", "searrow" => "↘", "nwarrow" => "↖", "swarrow" => "↙", "updownarrow" => "↕", "Uparrow" => "⇑", "Downarrow" => "⇓",
+        "prec" => "≺", "succ" => "≻", "preceq" => "⪯", "succeq" => "⪰", "asymp" => "≍", "doteq" => "≐", "triangleq" => "≜", "coloneqq" => "≔",
+        "subsetneq" => "⊊", "supsetneq" => "⊋", "sqsubseteq" => "⊑", "sqsupseteq" => "⊒", "nmid" => "∤", "nparallel" => "∦", "bowtie" => "⋈",
+        "dashv" => "⊣", "vDash" => "⊨", "lesssim" => "≲", "gtrsim" => "≳", "lhd" => "⊲", "rhd" => "⊳", "unlhd" => "⊴", "unrhd" => "⊵",
+        "ominus" => "⊖", "oslash" => "⊘", "uplus" => "⊎", "sqcup" => "⊔", "sqcap" => "⊓", "amalg" => "⨿", "wr" => "≀", "diamond" => "⋄",
+        "bigcirc" => "◯", "dagger" => "†", "ddagger" => "‡", "square" => "□", "blacksquare" => "■", "checkmark" => "✓", "degree" => "°",
+        "varpi" => "ϖ", "varrho" => "ϱ", "varsigma" => "ς", "wp" => "℘", "imath" => "ı", "jmath" => "ȷ", "eth" => "ð", "complement" => "∁",
+        "sharp" => "♯", "flat" => "♭", "natural" => "♮", "clubsuit" => "♣", "heartsuit" => "♡", "spadesuit" => "♠", "diamondsuit" => "♢",
+        "S" => "§", "P" => "¶", "copyright" => "©", "pounds" => "£", "backslash" => "\\", "dotsb" => "⋯", "dotsc" => "…",
+        "lvert" => "|", "rvert" => "|", "lVert" => "‖", "rVert" => "‖", "lbrace" => "{", "rbrace" => "}", "lbrack" => "[", "rbrack" => "]",
         "infty" => "∞", "partial" => "∂", "nabla" => "∇", "angle" => "∠", "triangle" => "△", "prime" => "′", "therefore" => "∴", "because" => "∵",
         "ldots" => "…", "dots" => "…", "cdots" => "⋯", "vdots" => "⋮", "ddots" => "⋱", "colon" => ":",
         "langle" => "⟨", "rangle" => "⟩", "lfloor" => "⌊", "rfloor" => "⌋", "lceil" => "⌈", "rceil" => "⌉", "vert" => "|", "Vert" => "‖",
@@ -31,21 +44,29 @@ module Suada
       }.freeze
       LIMITS = {
         "sum" => "∑", "prod" => "∏", "coprod" => "∐", "bigcup" => "⋃", "bigcap" => "⋂", "bigoplus" => "⨁", "bigotimes" => "⨂",
-        "bigvee" => "⋁", "bigwedge" => "⋀", "lim" => "lim", "limsup" => "lim sup", "liminf" => "lim inf", "max" => "max", "min" => "min",
+        "bigsqcup" => "⨆", "biguplus" => "⨄", "bigodot" => "⨀", "bigvee" => "⋁", "bigwedge" => "⋀", "lim" => "lim", "limsup" => "lim sup", "liminf" => "lim inf", "max" => "max", "min" => "min",
         "sup" => "sup", "inf" => "inf", "det" => "det", "gcd" => "gcd", "Pr" => "Pr", "argmax" => "arg max", "argmin" => "arg min"
       }.freeze
       FUNCTIONS = %w[sin cos tan cot sec csc arcsin arccos arctan sinh cosh tanh log ln lg exp dim ker deg arg hom].freeze
       # Browsers stretch the combining forms to the width of the base, and the spacing forms stay narrow.
       ACCENTS = { "hat" => "ˆ", "bar" => "¯", "vec" => "→", "tilde" => "˜", "dot" => "˙", "ddot" => "¨",
-                  "widehat" => "\u0302", "overrightarrow" => "\u20D7", "widetilde" => "~" }.freeze
-      WIDE = %w[widehat overrightarrow widetilde].freeze
+                  "widehat" => "\u0302", "overrightarrow" => "\u20D7", "widetilde" => "~", "overleftarrow" => "\u20D6",
+                  "check" => "ˇ", "breve" => "˘", "acute" => "´", "grave" => "`", "mathring" => "˚" }.freeze
+      WIDE = %w[widehat overrightarrow overleftarrow widetilde].freeze
       SPACES = { "," => 0.17, ":" => 0.22, ";" => 0.28, " " => 0.25, "!" => -0.17, "quad" => 1, "qquad" => 2 }.freeze
       # MathML Core has no bold or double-struck attribute, so letters map to their Unicode forms.
-      ALPHABETS = { "mathbf" => [0x1D400, 0x1D41A, 0x1D7CE], "mathbb" => [0x1D538, 0x1D552, 0x1D7D8], "mathcal" => [0x1D49C, 0x1D4B6, nil] }.freeze
+      ALPHABETS = { "mathbf" => [0x1D400, 0x1D41A, 0x1D7CE], "mathbb" => [0x1D538, 0x1D552, 0x1D7D8], "mathcal" => [0x1D49C, 0x1D4B6, nil],
+                    "mathfrak" => [0x1D504, 0x1D51E, nil], "mathsf" => [0x1D5A0, 0x1D5BA, 0x1D7E2], "mathtt" => [0x1D670, 0x1D68A, 0x1D7F6] }.freeze
       # Unicode encoded these letters before it reserved the blocks above.
       EARLIER = { 0x1D53A => "ℂ", 0x1D53F => "ℍ", 0x1D545 => "ℕ", 0x1D547 => "ℙ", 0x1D548 => "ℚ", 0x1D549 => "ℝ", 0x1D551 => "ℤ",
                   0x1D49D => "ℬ", 0x1D4A0 => "ℰ", 0x1D4A1 => "ℱ", 0x1D4A3 => "ℋ", 0x1D4A4 => "ℐ", 0x1D4A7 => "ℒ", 0x1D4A8 => "ℳ",
-                  0x1D4AD => "ℛ", 0x1D4BA => "ℯ", 0x1D4BC => "ℊ", 0x1D4C4 => "ℴ" }.freeze
+                  0x1D4AD => "ℛ", 0x1D4BA => "ℯ", 0x1D4BC => "ℊ", 0x1D4C4 => "ℴ",
+                  0x1D506 => "ℭ", 0x1D50B => "ℌ", 0x1D50C => "ℑ", 0x1D515 => "ℜ", 0x1D51D => "ℨ" }.freeze
+      # Commands that look the same on a slide, or nearly so.
+      ALIASES = { "mathscr" => "mathcal", "mathbbm" => "mathbb", "pmb" => "boldsymbol", "mbox" => "text", "textrm" => "text", "textnormal" => "text",
+                  "cfrac" => "dfrac", "dbinom" => "binom", "tbinom" => "binom", "stackrel" => "overset" }.freeze
+      TEXT = { "textbf" => "font-weight:bold", "textit" => "font-style:italic", "texttt" => "font-family:monospace", "textsf" => "font-family:sans-serif" }.freeze
+      ARROWS = { "xrightarrow" => "→", "xleftarrow" => "←" }.freeze
       # Bold letters that keep their slant, with the Greek ones that \mathbf leaves alone.
       BOLD = { 0x41..0x5A => 0x1D468, 0x61..0x7A => 0x1D482, 0x30..0x39 => 0x1D7CE, 0x391..0x3A9 => 0x1D71C, 0x3B1..0x3C9 => 0x1D736 }.flat_map do |range, start|
         range.map { |code| [[code].pack("U"), [start + code - range.begin].pack("U")] }
@@ -54,13 +75,14 @@ module Suada
       ENVIRONMENTS = {
         "aligned" => ["", "", "rl"], "align" => ["", "", "rl"], "align*" => ["", "", "rl"], "split" => ["", "", "rl"],
         "gathered" => ["", "", "c"], "gather" => ["", "", "c"], "gather*" => ["", "", "c"], "cases" => ["{", "", "l"],
-        "matrix" => ["", "", "c"], "pmatrix" => ["(", ")", "c"], "bmatrix" => ["[", "]", "c"], "Bmatrix" => ["{", "}", "c"],
+        "matrix" => ["", "", "c"], "smallmatrix" => ["", "", "c"], "pmatrix" => ["(", ")", "c"], "bmatrix" => ["[", "]", "c"], "Bmatrix" => ["{", "}", "c"],
         "vmatrix" => ["|", "|", "c"], "Vmatrix" => ["‖", "‖", "c"], "array" => ["", "", "c"]
       }.freeze
       ALIGN = { "l" => "left", "r" => "right", "c" => "center" }.freeze
       SIZES = { "big" => 1.2, "Big" => 1.8, "bigg" => 2.4, "Bigg" => 3 }.freeze
-      OTHERS = %w[frac dfrac tfrac binom sqrt text mathrm boldsymbol bm color textcolor TeX LaTeX KaTeX operatorname overline underline underbrace overbrace underset overset pmod bmod left right middle begin end].freeze
-      COMMANDS = [SYMBOLS, LIMITS, ACCENTS, SPACES, ALPHABETS].flat_map(&:keys).concat(FUNCTIONS, OTHERS).grep(/\A[a-zA-Z]+\z/).freeze
+      OTHERS = %w[frac dfrac tfrac binom sqrt text mathrm boldsymbol bm color textcolor TeX LaTeX KaTeX operatorname overline underline underbrace overbrace underset overset pmod bmod mod left right middle begin end
+                  rm bf it mathit not limits nolimits displaystyle textstyle boxed phantom hspace substack].freeze
+      COMMANDS = [SYMBOLS, LIMITS, ACCENTS, SPACES, ALPHABETS, ALIASES, TEXT, ARROWS].flat_map(&:keys).concat(FUNCTIONS, OTHERS).grep(/\A[a-zA-Z]+\z/).freeze
       # The names that both LaTeX and CSS know.
       COLORS = %w[black blue brown cyan gray green lime magenta olive orange pink purple red teal violet white yellow].freeze
       PLAIN = /\s*\{[^{}\\]+\}/
@@ -71,7 +93,7 @@ module Suada
       SIGN = %r{\A<mo>[+−±∓]</mo>\z}
       # An escaped < or > also ends in a semicolon.
       BEFORE_SIGN = %r{[=≤≥≠≈≡∼∝∈→⇒⟹⇔⟺,;:+−±×⋅∗/]</mo>\z}
-      ORDINARY = "∞∅∇∂∠△⊤⊥%$&#_"
+      ORDINARY = "∞∅∇∂∠△⊤⊥%$&#_℘∁□■✓°♯♭♮♣♡♠♢§¶©£\\"
       private_constant :COMMANDS, :PLAIN, :TOKEN, :ROW_END, :NAMED, :SIGN, :BEFORE_SIGN, :ORDINARY
 
       def initialize(source, file, line)
@@ -111,6 +133,11 @@ module Suada
 
       def scripts(base, depth)
         found = {} #: Hash[String, String]
+        below = base.start_with?('<mo movablelimits="true"', "<munder>", "<mover>")
+        if @scanner.skip(/\s*\\(no)?limits(?![a-zA-Z])/)
+          below = !@scanner[1]
+          base = base.sub(/\A<mo(?: movablelimits="true")?/, '<mo movablelimits="false"')
+        end
         while (script = @scanner.scan(/\s*(?:[_^]|'+)/)&.strip)
           kind = script.start_with?("'") ? "^" : script
           fail_at("repeated '#{kind}' in math") if found.key?(kind)
@@ -120,7 +147,7 @@ module Suada
 
         sub, sup = found.values_at("_", "^")
         # These bases carry their scripts below and above. The browser moves them to the side in inline math.
-        names = base.start_with?('<mo movablelimits="true"', "<munder>", "<mover>") ? %w[munder mover munderover] : %w[msub msup msubsup]
+        names = below ? %w[munder mover munderover] : %w[msub msup msubsup]
         name = names.fetch(sub && sup ? 2 : (sup ? 1 : 0))
         "<#{name}>#{base}#{sub}#{sup}</#{name}>"
       end
@@ -155,6 +182,7 @@ module Suada
       end
 
       def command(name, depth)
+        name = ALIASES.fetch(name, name)
         if (value = SYMBOLS[name]) then return symbol(value)
         elsif (value = LIMITS[name]) then return operator(value, limits: true)
         elsif FUNCTIONS.include?(name) then return operator(name)
@@ -165,6 +193,8 @@ module Suada
           return "<mi>#{letters(raw_argument(name), value)}</mi>" if @scanner.check(PLAIN)
 
           return argument(depth).gsub(TOKEN) { letters($&.to_s, value) }
+        elsif (value = TEXT[name]) then return %(<mtext style="#{value}">#{CGI.escapeHTML(raw_argument(name)).tr(' ', "\u00A0")}</mtext>)
+        elsif (value = ARROWS[name]) then return arrow(value, depth)
         end
 
         case name
@@ -178,10 +208,33 @@ module Suada
 
           %(<mi mathvariant="normal">#{CGI.escapeHTML(raw_argument(name))}</mi>)
         when "boldsymbol", "bm" then argument(depth).gsub(TOKEN) { BOLD.fetch($&.to_s) { |text| text.gsub(/\d/, BOLD) } }
+        when "rm" then row(depth + 1, blank: true).gsub("<mi>", '<mi mathvariant="normal">')
+        when "bf" then row(depth + 1, blank: true).gsub(TOKEN) { letters($&.to_s, ALPHABETS.fetch("mathbf")) }
+        when "it" then row(depth + 1, blank: true)
+        when "mathit" then argument(depth)
+        when "not"
+          # A symbol such as ∉ has a character of its own, and the others get a stroke.
+          argument(depth).sub(/(?<=>)[^<>]+(?=<)/) { |text| CGI.escapeHTML("#{CGI.unescapeHTML(text)}\u0338".unicode_normalize(:nfc)) }
+        when "displaystyle", "textstyle" then %(<mstyle displaystyle="#{name == 'displaystyle'}">#{row(depth + 1, blank: true)}</mstyle>)
+        when "boxed" then %(<mrow style="border:.06em solid;padding:.25em .35em">#{argument(depth)}</mrow>)
+        when "phantom" then "<mphantom>#{argument(depth)}</mphantom>"
+        when "hspace"
+          width = raw_argument(name).strip
+          fail_at("unsupported math space '#{width}'", "write a width such as 1em or 12px") unless width.match?(/\A-?(?:\d+(?:\.\d+)?|\.\d+)(?:em|ex|px|pt)\z/)
+          %(<mspace width="#{width}"></mspace>)
+        when "substack"
+          fail_at("\\substack needs lines in braces", "write \\substack{a \\\\ b}") unless @scanner.skip(/\s*\{/)
+          lines = [row(depth + 1)]
+          lines << row(depth + 1) while @scanner.skip(/\\\\/)
+          fail_at("missing '}' in math") unless @scanner.skip(/\}/)
+          %(<mtable style="math-depth:inherit"><mtr><mtd style="padding:0">#{lines.join('</mtd></mtr><mtr><mtd style="padding:0">')}</mtd></mtr></mtable>)
         when "color" then colored { row(depth + 1, blank: true) }
         when "textcolor" then colored { argument(depth) }
         when "TeX", "LaTeX", "KaTeX" then "<mtext>#{name}</mtext>"
-        when "operatorname" then operator(raw_argument(name))
+        when "operatorname"
+          limits = !@scanner.skip(/\*/).nil?
+          operator(raw_argument(name).gsub("\\,", "\u2009"), limits:)
+        when "mod" then %(<mspace width="1em"></mspace>#{operator(name)})
         when "bmod" then "<mo>mod</mo>"
         when "pmod" then %(<mspace width="1em"></mspace><mrow><mo>(</mo>#{operator('mod')}#{argument(depth)}<mo>)</mo></mrow>)
         when "overline", "underline"
@@ -202,6 +255,14 @@ module Suada
         else
           fail_at("unsupported math command '\\#{name}'", Hint.near(name, COMMANDS, "use a supported math command or a Unicode symbol"))
         end
+      end
+
+      def arrow(value, depth)
+        below = row(depth + 1) if @scanner.skip(/\s*\[/)
+        fail_at("missing ']' in math") if below && !@scanner.skip(/\]/)
+        below, above = [below, argument(depth)].map { |text| %(<mrow style="padding:0 .5em">#{text}</mrow>) if text }
+        line = %(<mo stretchy="true">#{value}</mo>)
+        below ? "<munderover>#{line}#{below}#{above}</munderover>" : "<mover>#{line}#{above}</mover>"
       end
 
       def argument(depth) = atom(depth + 1, single: true)
