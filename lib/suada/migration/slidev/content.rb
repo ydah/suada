@@ -270,24 +270,36 @@ module Suada
           chart = Mermaid.convert(token.lines[1..-2].to_a.join) if info.match?(/\A`+[ \t]*mermaid\b/)
           return @text << chart if chart
 
-          @text << "#{options(info)}\n#{token.lines.drop(1).join}"
+          @text << "#{options(info, token.lines.size - 2)}\n#{token.lines.drop(1).join}"
         end
 
-        def options(info)
+        def options(info, count = nil)
           open, language, rest = info.match(/\A([ \t]*`{3,})[ \t]*([\w+#.-]*)(.*)/)&.captures
           attributes = [] #: Array[String]
           title = rest.to_s[/\[([^\]]+)\]/, 1]
           attributes << %(title="#{title.delete('"')}") if title
-          attributes.concat(focus(rest.to_s))
+          attributes.concat(focus(rest.to_s, count))
           attributes << "lines" if rest.to_s.match?(/\blines:\s*true/)
           attributes.clear if %w[mermaid plantuml].include?(language)
           "#{open}#{language}#{" {#{attributes.join(' ')}}" unless attributes.empty?}"
         end
 
-        def focus(text)
+        def focus(text, count = nil)
           ranges = text[/\{((?:\d[\d,\s-]*|\*|all|none|hide)(?:\|(?:\d[\d,\s-]*|\*|all|none|hide))*)\}/, 1].to_s.split("|").map { |range| range.delete(" ") }
-          ranges = (ranges - ["hide"]).map { |range| range.match?(/[1-9]/) ? range : "all" }
+          ranges -= ["hide"]
+          ranges = ranges.map { |range| within(range, count) } if count
+          ranges = ranges.map { |range| range.match?(/[1-9]/) ? range : "all" }
           ranges.any? { |range| range != "all" } ? ["focus=#{ranges.join('|')}"] : []
+        end
+
+        # Slidev ignores the lines after the end of the code.
+        def within(range, count)
+          range.split(",").filter_map do |part|
+            first, last = part.split("-", 2).map(&:to_i)
+            next if first.to_i > count
+
+            last.to_i > count ? "#{first}-#{count}" : part
+          end.join(",")
         end
 
         # Each code block of a magic move replaces the one before it, and Suada animates code with the same key.

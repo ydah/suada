@@ -104,6 +104,12 @@ module Suada
 
       def render(display)
         body = row(0)
+        if display == "block" && @scanner.check(/\\\\/)
+          lines = [[body]]
+          lines << [row(0, blank: true)] while @scanner.skip(/\\\\(?:\[[^\]]*\])?/)
+          lines.pop if lines.fetch(-1) == [""]
+          body = table(lines, "c", equations: true)
+        end
         unless @scanner.eos?
           if @scanner.check(/&|\\\\/)
             fail_at("'#{@scanner.scan(/&|\\\\/)}' needs an environment in math", 'put the lines between \begin{aligned} and \end{aligned}')
@@ -349,17 +355,16 @@ module Suada
         fail_at("missing '\\end{#{name}}' in math") unless @scanner.skip(/\\end\s*\{#{Regexp.escape(name)}\}/)
         rows.pop if rows.fetch(-1) == [""]
         fail_at("empty math expression") if rows.empty?
-        fence(opening, table(rows, columns), closing)
+        fence(opening, table(rows, columns, equations: columns == "rl" || name.start_with?("gather")), closing)
       end
 
-      def table(rows, columns)
-        equations = columns == "rl"
+      def table(rows, columns, equations: false)
         body = rows.map do |cells|
           cells.each_with_index.map do |cell, index|
             # A relation after & keeps the space it would have between two terms.
             cell = cell.sub(/\A<mo>/, '<mo form="infix">') if equations && index.odd?
             align = ALIGN.fetch(columns[index % columns.size].to_s)
-            padding = equations ? ";padding-inline:#{index.positive? && index.even? ? '2em' : '0'} 0" : ""
+            padding = columns == "rl" ? ";padding-inline:#{index.positive? && index.even? ? '2em' : '0'} 0" : ""
             %(<mtd style="text-align:#{align}#{padding}"><mrow>#{cell}</mrow></mtd>)
           end.join
         end

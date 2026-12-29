@@ -488,7 +488,7 @@ module Suada
       def fenced: (Integer depth) -> String
       def fence: (String opening, String content, String closing) -> String
       def environment: (Integer depth) -> String
-      def table: (Array[Array[String]] rows, String columns) -> String
+      def table: (Array[Array[String]] rows, String columns, ?equations: bool) -> String
       def fail_at: (String message, ?String help) -> bot
     end
 

@@ -145,8 +145,9 @@ module Suada
         def wrap: (String, String, String?) -> String
         def items: () -> void
         def fence: (String) -> void
-        def options: (String) -> String
-        def focus: (String) -> Array[String]
+        def options: (String, ?Integer?) -> String
+        def focus: (String, ?Integer?) -> Array[String]
+        def within: (String, Integer) -> String
         def move: (String) -> void
         def import: (String) -> void
       end

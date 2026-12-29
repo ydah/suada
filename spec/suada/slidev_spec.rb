@@ -161,8 +161,9 @@ RSpec.describe Suada::Migration::Slidev do
   it "converts the options of code blocks" do
     {
       "ts {2|3-4,6|all}" => "ts {focus=2|3-4,6|all}", "ts {*|1} {lines:true, startLine:5}" => "ts {focus=all|1 lines}", "ts {0|1}" => "ts {focus=all|1}",
+      "ts {2-9|7|1,8}" => "ts {focus=2-6|all|1}",
       "ts [a.ts] {all}" => 'ts {title="a.ts"}', "ts twoslash" => "ts", "ts {monaco-run}" => "ts", "mermaid {scale: 0.8}" => "mermaid"
-    }.each { |before, after| expect(slides("# A\n\n```#{before}\nx\n```").first).to include("```#{after}\nx\n```"), before }
+    }.each { |before, after| expect(slides("# A\n\n```#{before}\n#{"x\n" * 6}```").first).to include("```#{after}\n#{"x\n" * 6}```"), before }
   end
 
   it "replaces HTML that Markdown can express and leaves the rest for check" do

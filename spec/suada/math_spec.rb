@@ -76,6 +76,13 @@ RSpec.describe "MathML" do
     expect { render('\\hspace{1em;color:red}') }.to raise_error(Suada::BuildError, /unsupported math space/)
   end
 
+  it "breaks a display formula into centered lines at full size" do
+    formula = Nokogiri::HTML5.fragment(Suada::Parser::MathML.new('\\frac{a}{b} \\\\ c \\\\', "deck.md", 3).render("block"))
+    expect(formula.css('mtable[displaystyle="true"] mtr').map(&:text)).to eq(%w[ab c])
+    expect(render('\\begin{gathered} a \\end{gathered}')).to include('<mtable displaystyle="true">')
+    expect(render('\\begin{matrix} a \\end{matrix}')).to include("<mtable><mtr>")
+  end
+
   it "colors one term or the rest of a group" do
     colored = ->(source) { Nokogiri::HTML5.fragment(render(source)).css('mrow[style^="color:"]').map { |node| [node["style"], node.text] } }
     expect(colored.call('a \\textcolor{red}{x^2} b')).to eq([["color:red", "x2"]])
