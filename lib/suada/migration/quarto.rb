@@ -223,11 +223,17 @@ module Suada
               around = base
               place = order.index(block.attributes["fragment-index"].to_s.to_i) if block.attributes["fragment-index"]
               step = place ? place + 1 : (count += 1)
-              next block.with(from: base, until: step, children: mark.call(block.children)) if names.include?("fade-out")
+              if names.include?("fade-out")
+                children = mark.call(block.children)
+                next block.with(from: around, until: [step, latest(children, around) + 1].max, children:)
+              end
 
               base = [base, step].max
               finish = step + 1 if names.intersect?(%w[fade-in-then-out current-visible])
-              block.with(from: base, until: finish, children: mark.call(block.children)).tap { base = around }
+              from = base
+              children = mark.call(block.children)
+              base = around
+              block.with(from:, until: finish && [finish, latest(children, from) + 1].max, children:)
             else block.with(from: base)
             end
           end
@@ -263,6 +269,10 @@ module Suada
         [("<!-- #{JSON.generate(settings)} -->\n" unless settings.empty?), [[first, note(slide.blocks, options)].reject { |part| part.to_s.empty? }.join("\n\n"), *rest].join("\n\n+++\n\n"), "\n"].join
       end
       private_class_method :slide
+
+      # A part must not disappear before the last part inside it was on the slide.
+      def self.latest(blocks, from) = blocks.map { |block| latest(block.children, block.from) }.push(from).max.to_i
+      private_class_method :latest
 
       def self.shown?(block, step) = block.from <= step && (block.until || (step + 1)) > step
       private_class_method :shown?

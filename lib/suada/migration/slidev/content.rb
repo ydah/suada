@@ -126,7 +126,12 @@ module Suada
         end
 
         def flush(list: false)
-          @parts << Part.new(@text, @from, @until, list) unless @text.empty?
+          unless @text.empty?
+            # Text that Slidev never shows gets one step, so that it is not lost.
+            finish = [@until, @from + 1].max if @until
+            @last = [@last, finish].max if finish && finish != @until
+            @parts << Part.new(@text, @from, finish, list)
+          end
           @text = +""
           # The rest of each open tag starts here.
           @open.each { |entry| entry.start = 0 }
@@ -166,8 +171,8 @@ module Suada
           @count = start unless first.to_s.match?(/\A\d/)
           @count += finish - start if finish && last.to_s.start_with?("+")
           hide = key.include?(".hide") || attributes.key?("hide")
-          # Slidev takes 0 as 1. What it hides from the start stays until the first click, so that no text is lost.
-          start = [start, 1].max if hide || (last.nil? && first.to_s.match?(/\A\d/))
+          # Slidev takes 0 as 1.
+          start = [start, 1].max if last.nil? && first.to_s.match?(/\A\d/)
           @last = [@last, start, finish].compact.max
           if hide then @until = [start, @until].compact.min
           else

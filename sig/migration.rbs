@@ -138,6 +138,7 @@ module Suada
       private def self.slide: (Slide, attributes, Array[String], morph: bool) -> String?
       private def self.fragments: (Array[Block]) -> Array[Block]
       private def self.places: (Array[Block]) -> Array[Integer]
+      private def self.latest: (Array[Block], Integer) -> Integer
       private def self.shown?: (Block, Integer) -> bool
       private def self.notes?: (Block) -> bool
       private def self.note: (Array[Block], attributes) -> String

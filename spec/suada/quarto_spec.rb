@@ -138,6 +138,8 @@ RSpec.describe Suada::Migration::Quarto do
     end
     expect(shown.call("fragment-index=20", 'fragment-index="3"', "", "fragment-index=3")).to eq(["", "p1p3", "p0p1p3", "p0p1p2p3"])
     expect(shown.call(".fade-out", ".fade-in-then-out", "")).to eq(["p0", "", "p1", "p2"])
+    late = slides("## A\n\n::: {.fragment .fade-out}\none\n\n. . .\n\ntwo\n:::\n\n::: {.fragment}\nend\n:::\n").fetch(0)
+    expect(late.split("\n\n+++\n\n").map { |step| step.scan(/one|two|end/) }).to eq([%w[one], %w[one two], %w[end]])
     text = "## A\n\n::: {.x}\none\n:::\n\n![](a.png){.fragment width=50%}\n\n[two]{.fragment}\n\nthree [four]{.fragment}\n"
     expect(slides(text).fetch(0).split("\n\n+++\n\n").map { |step| step.scan(/one|a\.png|two|four/) }).to eq([%w[one four], %w[one a.png four], %w[one a.png two four]])
   end
