@@ -4,6 +4,11 @@ module Suada
   module Structures
     AUTOMATIC = %w[traversal stack queue].freeze
     NAMES = (%w[tree array linked-list map] + AUTOMATIC).freeze
+    # The room for a tree that grows to the right and its longest line, in the font size of the component.
+    WIDTH = 26.0
+    HEIGHT = 11.0
+    LONGEST = 12.0
+    SIZES = [100, 85, 75, 65, 56].freeze
     module_function
 
     def expand(slide, path)
@@ -97,13 +102,29 @@ module Suada
     def render_tree(part, path)
       doc = tree(part, path)
       events = [] #: Array[event]
-      visit(doc.at_css("li") || raise, events, part, path)
+      root = doc.at_css("li") || raise
+      visit(root, events, part, path)
+      if part.variant
+        invalid(path, part.line, "invalid variant '#{part.variant}' of #{part.name}", "use variant=right, or remove variant to grow downwards") unless part.variant == "right"
+        width, height = measure(root)
+        list = root.parent || raise
+        list["data-direction"] = "right"
+        list["data-size"] = (SIZES.find { |size| width * size <= WIDTH * 100 && height * size <= HEIGHT * 100 } || SIZES.last).to_s
+      end
       return doc.to_html unless part.active
 
       action, node = events.fetch(selected(part, path, events.size))
       node["aria-current"] = "step"
       caption = %(<div class="suada-action">#{action}</div>) if part.name == "traversal"
       "#{doc.to_html}#{caption}"
+    end
+
+    def measure(item)
+      rows = (item.at_css(".suada-node") || raise).to_html.split("<br>").map { |row| LineChart.width(Nokogiri::HTML5.fragment(row).text.strip) }
+      children = item.xpath("./*/li").map { |child| measure(child) }
+      width = [rows.max.to_f, LONGEST].min + 1.2
+      height = (rows.sum { |row| [(row / LONGEST).ceil, 1].max } * 1.3) + 0.5
+      children.empty? ? [width, height] : [width + 0.9 + children.map(&:first).max.to_f, [height, children.sum(&:last)].max]
     end
 
     def visit(item, events, part, path)

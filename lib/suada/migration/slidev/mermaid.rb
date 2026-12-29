@@ -6,7 +6,7 @@ require_relative "../../flowchart"
 module Suada
   module Migration
     module Slidev
-      # Turns a Mermaid flowchart or sequence diagram into the table of a component.
+      # Turns a Mermaid flowchart or sequence diagram into the table of a component, and a mind map into a tree.
       module Mermaid
         HEAD = /\A\s*(?:graph|flowchart)(?:[ \t]+(TD|TB|LR))?[ \t]*(?:;|\n)/
         STYLE = /\A(?:style|classDef|class|linkStyle|click)\s/
@@ -18,10 +18,13 @@ module Suada
         MESSAGE = /\A([^:<>]+?)\s*--?(?:>>?|[x)])\s*[+-]?\s*([^:<>]+?)\s*:\s*(.+)\z/
         NOTE = /\Anote\s+(?:over|left\s+of|right\s+of)\s+[^:]+:\s*(.+)\z/i
 
+        TOPIC = /\A[^()\[\]{}]*(?:\(\((.+)\)\)|\)\)(.+)\(\(|\{\{(.+)\}\}|\((.+)\)|\)(.+)\(|\[(.+)\])\z/
+
         # Returns nil for a chart that the component cannot show in the same way.
         def self.convert(code)
           code = code.gsub(/%%[^\n]*/, "")
           return sequence(code.lines.map(&:strip).reject(&:empty?).drop(1)) if code.match?(/\A\s*sequenceDiagram[ \t]*\n/)
+          return mindmap(code.lines.drop_while { |line| line.strip.empty? }.drop(1)) if code.match?(/\A\s*mindmap[ \t]*\n/)
 
           head = HEAD.match(code) || return
           names = {} #: Hash[String, String]
@@ -63,6 +66,28 @@ module Suada
           "::: {use=sequence}\n| From | To | Message |\n| --- | --- | --- |\n#{rows.map { |row| "| #{row.join(' | ')} |\n" }.join}:::#{"\n\n#{notes.join("\n")}" if notes.any?}"
         end
         private_class_method :sequence
+
+        # A topic belongs to the last one above it with a smaller indent.
+        def self.mindmap(lines)
+          indents = [] #: Array[Integer]
+          rows = lines.filter_map do |line|
+            topic = line.strip
+            next if topic.empty? || topic.start_with?(":::", "::icon")
+
+            indent = line[/\A\s*/].to_s.size
+            indents.pop while indents.any? && indents.fetch(-1) >= indent
+            label = text(unquote(TOPIC.match(topic)&.captures&.compact&.first || topic).to_s.delete_prefix("`").delete_suffix("`"))
+            # Markdown would read these as a list, heading or quote in the item.
+            label = label.sub(/\A(\d+)(?=[.)](?:\s|\z))/, "\\1\\\\").sub(/\A(?=[-+*#>]+(?:\s|\z))/, "\\")
+            row = [indents.size, label] #: [Integer, String]
+            indents << indent
+            row
+          end
+          return if rows.count { |depth, _| depth.zero? } != 1 || rows.any? { |_, label| label.empty? || label.gsub("<br>", "").match?(/<\w/) }
+
+          "::: {use=tree variant=right}\n#{rows.map { |depth, label| "#{'  ' * depth}- #{label}\n" }.join}:::"
+        end
+        private_class_method :mindmap
 
         def self.statement(line, names, arrows)
           scanner = StringScanner.new(line)

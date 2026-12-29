@@ -124,6 +124,7 @@ The first command converts these parts:
 | `md magic-move` | One step for each code block, with a key that animates the change |
 | A Mermaid `graph` or `flowchart` with boxes, arrows and labels | A [flowchart](standard-components.md#flowchart) |
 | A Mermaid `sequenceDiagram` with messages and notes | A [sequence](standard-components.md#sequence), with the notes below it |
+| A Mermaid `mindmap` | A [tree](structures.md#tree) |
 | `/photo.png` | `public/photo.png` |
 | `<img>`, `<a>`, `<b>`, `<h1>`, `<li>` and similar tags | Markdown |
 | A `<table>` with a heading row and without merged cells | A Markdown table |
@@ -160,7 +161,7 @@ The first command converts these parts:
 | `![Caption](chart.png){width=50% fig-alt="Text"}` | `![Text](chart.png "Caption"){width=50%}` |
 | `code-line-numbers="1\|2-3"` and `filename` | `focus` and `title` |
 | A code cell with `echo: true`, and a cell for `webr` or `pyodide` | A code block without its output |
-| A Mermaid flowchart or sequence diagram | A [flowchart](standard-components.md#flowchart) or [sequence](standard-components.md#sequence) |
+| A Mermaid flowchart, sequence diagram or mind map | A [flowchart](standard-components.md#flowchart), [sequence](standard-components.md#sequence) or [tree](structures.md#tree) |
 | `{{< include part.qmd >}}` and `child: part.qmd` | The slides of that file |
 
 Suada runs no code. Render the deck with Quarto, save the charts that you need as images and add them. Cells without `echo: true` are left out, as Quarto hides them in a presentation. The command prints how many cells had output, and `suada lint` shows shortcodes of extensions. Comments, SCSS themes and other attributes are left out too. Everything else stays as you wrote it, and `suada check` shows the lines that need a change, such as an `<iframe>` with a local page. Add `--download` to the first command to save images from the Web next to the deck.

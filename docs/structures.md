@@ -80,6 +80,8 @@ Each key in the first column must be unique and nonempty. `active` counts data r
 Start with one root item. Indent each child under its parent.
 The optional `active` number highlights a node in the order it appears in the Markdown.
 
+Set `variant=right` to grow the tree from left to right, which leaves more room for long labels and many branches. Suada then chooses a text size that fits. The option also works for a traversal.
+
 ```markdown
 # Expression tree
 
@@ -89,6 +91,18 @@ The optional `active` number highlights a node in the order it appears in the Ma
   - Multiply
     - 2
     - 3
+:::
+
+---
+
+# Release plan
+
+::: {use=tree variant=right}
+- Release
+  - Write the notes
+  - Run the checks
+    - Tests on both versions
+    - Links in the documents
 :::
 ```
 

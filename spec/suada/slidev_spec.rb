@@ -149,6 +149,14 @@ RSpec.describe Suada::Migration::Slidev do
     expect(steps.map { |step| step.scan(/^:::/).size }).to eq([0, 0, 2, 2])
   end
 
+  it "turns Mermaid mind maps into trees" do
+    code = "mindmap\n  root((Map))\n    Origins\n      Long<br/>history\n      ::icon(fa fa-book)\n          id[1. Deep]\n    b)Cloud(\n    :::urgent\n    \"`# Quoted`\"\n"
+    tree = slides("## T\n\n```mermaid\n#{code}```").first
+    expect(tree).to eq("## T\n\n::: {use=tree variant=right}\n- Map\n  - Origins\n    - Long<br>history\n      - 1\\. Deep\n  - Cloud\n  - \\# Quoted\n:::")
+    expect(Suada.diagnostics(write("deck.md", tree))).to be_empty
+    ["mindmap\nA\nB", "mindmap\nA\n  <b>x</b>", "mindmap\n"].each { |other| expect(slides("## T\n\n```mermaid\n#{other}\n```").first).to include("```mermaid\nmindmap") }
+  end
+
   it "turns simple Mermaid sequence diagrams into the component and keeps the others" do
     head = "::: {use=sequence}\n| From | To | Message |\n| --- | --- | --- |\n"
     {
@@ -174,7 +182,7 @@ RSpec.describe Suada::Migration::Slidev do
   it "replaces HTML that Markdown can express and leaves the rest for check" do
     {
       "<h2>A</h2>\n<p>Text <b>bold</b><br>next</p>" => "## A\n\nText **bold**<br>next", "<ul>\n  <li>a</li>\n  <li><a href=\"https://example.com\">b</a></li>\n</ul>" => "- a\n- [b](https://example.com)",
-      "**<mdi-check /> Done**" => "**Done**", "- <LogosChrome/> **A** <s>old</s>" => "- **A** ~~old~~", "**A** <mdi-a /> **B <mdi-b />**" => "**A** **B**", "<Phase/>" => "<Phase/>", "<ruby>漢<rt>かん</rt></ruby>" => "<ruby>漢<rt>かん</rt></ruby>", "Text\n\n<br>\n\nMore<br/>\nEnd<br/>" => "Text\n\nMore<br>\nEnd", "A <kbd class=\"x\">B</kbd> [c](https://example.com){.d}" => "A <kbd>B</kbd> [c](https://example.com)",
+      "**<mdi-check /> Done**" => "**Done**", "- <LogosChrome/> **A** <s>old</s>" => "- **A** ~~old~~", "**A** <mdi-a /> **B <mdi-b />**" => "**A** **B**", "<Phase/>" => "<Phase/>", "<IcOutlineAndroid/> A <CibSocketIo/>" => "A", "<Icons/>" => "<Icons/>", "<ruby>漢<rt>かん</rt></ruby>" => "<ruby>漢<rt>かん</rt></ruby>", "Text\n\n<br>\n\nMore<br/>\nEnd<br/>" => "Text\n\nMore<br>\nEnd", "A <kbd class=\"x\">B</kbd> [c](https://example.com){.d}" => "A <kbd>B</kbd> [c](https://example.com)",
       '<Youtube id="x" />' => "[YouTube](https://www.youtube.com/watch?v=x)", '<video src="/a.mp4" controls></video>' => "![Video](public/a.mp4)", "<img :src=\"'/a.png'\" />" => "![](public/a.png)",
       "`<div>` and `$x` <https://example.com>" => "`<div>` and `$x` <https://example.com>", "<style>\n.a { color: red }\n</style>\nText" => "Text", "$$ {1|2}\nx\n$$" => "$$\nx\n$$",
       "- a\n\n<div>\n\n    - b\n      - c\n\n</div>" => "- a\n\n- b\n  - c", "<Counter :count=\"1\" />" => "<Counter :count=\"1\" />"

@@ -12,6 +12,8 @@ module Suada
       "diagram" => Diagram::NAMES, "stopwatch" => %w[stopwatch], "interactive" => Interactive::NAMES
     }.freeze
     DOCUMENTS = %w[standard-components structures diagrams stopwatch].map { |name| File.expand_path("../../docs/#{name}.md", __dir__ || raise) }.freeze
+    # The components whose variant is the direction in which they grow.
+    DIRECTED = %w[flowchart tree traversal].freeze
     ELEMENTS = %w[div span p article aside header footer main nav section figure figcaption h1 h2 h3 h4 h5 h6
                   strong em b i small sub sup code pre kbd samp mark cite q blockquote ol ul li dl dt dd
                   table caption thead tbody tfoot tr th td br hr time details summary slot].freeze
@@ -53,10 +55,10 @@ module Suada
           next unless part.is_a?(Fragment::Component)
 
           builtin = builtin?(part.name)
-          allowed = builtin && (Diagram::NAMES.include?(part.name) || (part.name == "flowchart" && !part.style))
+          allowed = builtin && (Diagram::NAMES.include?(part.name) || (DIRECTED.include?(part.name) && !part.style))
           if (part.variant || part.style) && !allowed
-            raise BuildError.for_frame(frame, @deck, :parse, part.line, "only arrows and shapes accept variant and style, and flowchart accepts variant",
-                                       "remove #{'variant and ' unless builtin && part.name == 'flowchart'}style from '#{part.name}'")
+            raise BuildError.for_frame(frame, @deck, :parse, part.line, "only arrows and shapes accept variant and style, and #{DIRECTED.join(', ')} accept variant",
+                                       "remove #{'variant and ' unless builtin && DIRECTED.include?(part.name)}style from '#{part.name}'")
           end
           if builtin
             @builtins << part.name

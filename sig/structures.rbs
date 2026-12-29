@@ -2,6 +2,10 @@ module Suada
   module Structures
     NAMES: Array[String]
     AUTOMATIC: Array[String]
+    WIDTH: Float
+    HEIGHT: Float
+    LONGEST: Float
+    SIZES: Array[Integer]
     type event = [String, Nokogiri::XML::Node]
     type operation = [String, Integer, String?]
 
@@ -11,6 +15,7 @@ module Suada
     def self?.selected: (Fragment::Component, String, Integer) -> Integer
     def self?.tree: (Fragment::Component, String) -> Nokogiri::XML::DocumentFragment
     def self?.render_tree: (Fragment::Component, String) -> String
+    def self?.measure: (Nokogiri::XML::Node) -> [Float, Float]
     def self?.visit: (Nokogiri::XML::Node, Array[event], Fragment::Component, String) -> void
     def self?.operations: (Fragment::Component, String) -> Array[operation]
     def self?.render_operations: (Fragment::Component, Mapper::Frame, String) -> String

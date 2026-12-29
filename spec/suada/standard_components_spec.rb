@@ -389,7 +389,7 @@ RSpec.describe "standard components" do
       end
       expect { chart([%w[A B]], "active=C") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(/active .* 1 through 2 .* A, B/) }
       expect { chart([%w[A B]], "variant=up") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(/variant=down/) }
-      expect { chart([%w[A B]], "style=bold") }.to raise_error(Suada::BuildError, /flowchart accepts variant/) { |error| expect(error.help).to eq("remove style from 'flowchart'") }
+      expect { chart([%w[A B]], "style=bold") }.to raise_error(Suada::BuildError, /flowchart, tree, traversal accept variant/) { |error| expect(error.help).to eq("remove style from 'flowchart'") }
     end
   end
 

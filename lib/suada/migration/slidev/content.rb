@@ -17,7 +17,7 @@ module Suada
         KEPT = %w[kbd sub sup ruby rt].freeze
         BLOCK = %w[div p section article header footer main center figure ul ol v-click v-after v-clicks].freeze
         # Icons can also have names such as MdiGithub.
-        ICON = /\A<(?:(?!v-)\w+[-:]|(?:Bi|Bx|Carbon|Devicon|Fa\d?|Ion|Logos|Lucide|Mdi|Noto|Octicon|Ph|Ri|SimpleIcons|SkillIcons|Tabler|Twemoji|Uim|VscodeIcons)[A-Z])/
+        ICON = /\A<(?:(?!v-)\w+[-:]|(?:AntDesign|Bi|Bx|Carbon|Ci[bl]|Codicon|Devicon|Fa\d?|FileIcons|Fluent|Heroicons|Ic|Ion|Logos|Lucide|Mdi|Noto|Octicon|Ph|Ri|SimpleIcons|SkillIcons|Tabler|Twemoji|Ui[lm]|VscodeIcons)[A-Z])/
         # A tag inside a list item, quote or table row must not end it.
         INSIDE = /^[ \t]*(?:[-*+>|]|\d+\.)[^\n]*\z/
         # The default widths of a slide in Suada and in Slidev.

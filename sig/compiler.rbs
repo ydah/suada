@@ -111,6 +111,7 @@ module Suada
     def self.reference: () -> String
     def self.help: (String) -> String?
     @builtins: Set[String]
+    DIRECTED: Array[String]
     ELEMENTS: Array[String]
     ATTRIBUTES: Array[String]
     @deck: String
