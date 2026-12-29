@@ -555,7 +555,7 @@ RSpec.describe Suada::Lint do
       markup = lint.call(["# A {.center}\n\nText", "# [fit] B\n\nText", "# C\n\none\n\n--\n\ntwo", "# D\n\none\n\n. . .\n\ntwo", "# R\n\none\n\n::right::\n\ntwo", "# F\n\nText[^typo]", "# E\n\nUse `--` and {braces} -- here\n\n`. . .`", "# S\n\n{{< own 1 >}} text\n\n`{{< own 2 >}}`", "# I\n\n![A](my image.svg)", "# J\n\n![A](image.svg) {width=50%}"].join("\n\n---\n\n"))
       expect(markup.grep(/SU0819/)).to eq(["{.center}", "[fit]", "--", ". . .", "::right::", "[^typo]", "{{< own 1 >}}", "![A](my image.svg)", "{width=50%}"].map { |text| "SU0819 the audience can see '#{text}'" })
       settings = lint.call("<!-- _class: lead -->\n<!-- layout: center -->\n# One\n\n^ secret\n\n---\n\n<!-- .slide: data-state=\"a\" -->\n# Two\n\nText\n\n---\n\n# Three\n\nText\n\n<!-- Classes: say hello -->")
-      expect(settings.grep(/SU081[67]/)).to match([/after '\^'/, /'_class' has no effect/, /'layout' has no effect/, /'.slide' has no effect/])
+      expect(settings.grep(/SU081[67]/)).to contain_exactly(/after '\^'/, /'_class' has no effect/, /'layout' has no effect/, /'.slide' has no effect/)
       expect(lint.call(%(<!-- {"layout":"used"} -->\n# Own))).to eq(["SU0807 layout 'spare' is not used"])
     end
   end
