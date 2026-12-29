@@ -47,6 +47,17 @@ RSpec.describe Suada::Migration::Images do
     expect(Dir.children(@dir)).to eq([])
   end
 
+  it "saves the images of a deck by hand, as the error for them says" do
+    path = File.join(@dir, "deck.md")
+    ["logo: #{@url}/raw.svg", "logo: '#{@url}/raw.svg'"].each do |logo|
+      File.write(path, "---\n#{logo}\n---\n<!-- { \"background\" : \"#{@url}/photo\" } -->\n# A\n\n[![x](#{@url}/a%20(1).png)](https://example.com)\n")
+      expect(Suada.diagnostics(path).first.help).to start_with("run suada migrate FILE --download")
+      expect { expect(Suada::CLI.start(["migrate", path, "--download"])).to eq(0) }.to output(/^3 images from the Web/).to_stdout
+      expect(File.read(path)).not_to include(@url)
+      expect(File.read(path)).to match(%r{^logo: '?images/raw-\h{8}\.svg'?$})
+    end
+  end
+
   it "downloads the images of a converted deck from the command line" do
     path = File.join(@dir, "slides.md")
     File.write(path, "# A\n\n<img src=\"#{@url}/photo\">\n\n---\n\n# B\n\n![](#{@url}/none.png)\n")

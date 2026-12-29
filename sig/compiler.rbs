@@ -89,6 +89,7 @@ module Suada
     def self.stamp: (String, ?String?) -> stamp?
     attr_reader assets: Hash[String, String]
     EXTENSIONS: Array[String]
+    LOCAL: String
     ABSOLUTE_LENGTH: Regexp
     LENGTH: Regexp
     @path: String
@@ -101,7 +102,7 @@ module Suada
     private
 
     def validate_svg: (String, String, Integer, Mapper::Frame) -> void
-    def fail_asset!: (String, Integer, Mapper::Frame, String) -> bot
+    def fail_asset!: (String, Integer, Mapper::Frame, String, ?String) -> bot
   end
 
   class Components

@@ -9,6 +9,7 @@ module Suada
     EXTENSIONS = %w[.png .jpg .jpeg .gif .webp .svg].freeze
     ABSOLUTE_LENGTH = /\A(?:\d+(?:\.\d+)?|\.\d+)(?:px|pt|pc|mm|cm|in|Q)?\z/i
     LENGTH = /\A(?:\d+(?:\.\d+)?|\.\d+)(?:[a-z]+|%)?\z/i
+    LOCAL = "use a supported local file inside the deck directory"
 
     attr_reader :assets, :stamps
 
@@ -34,7 +35,8 @@ module Suada
     def resolve(src, line, slide, extensions: EXTENSIONS, inline: false)
       kind = extensions == EXTENSIONS ? "image" : "media"
       if src.match?(%r{\A(?:/|[a-z][a-z0-9+.\-]*:)|[?#\\\x00]}i)
-        fail_asset!(src, line, slide, "expected a local relative #{kind} path")
+        remote = kind == "image" && src.match?(%r{\Ahttps?://}i)
+        fail_asset!(src, line, slide, "expected a local relative #{kind} path", remote ? "run suada migrate FILE --download to save it in images/, or use a file inside the deck directory" : LOCAL)
       end
       local = URI::RFC2396_PARSER.unescape(src)
       if !local.valid_encoding? || local.match?(%r{\A(?:/|[a-z][a-z0-9+.\-]*:)|[?#\\\x00]}i)
@@ -91,9 +93,8 @@ module Suada
       fail_asset!(src, line, slide, "invalid SVG document")
     end
 
-    def fail_asset!(src, line, slide, message)
-      raise BuildError.for_frame(slide, @chapter, :asset, line, "#{message}: '#{src}'",
-                                 "use a supported local file inside the deck directory")
+    def fail_asset!(src, line, slide, message, help = LOCAL)
+      raise BuildError.for_frame(slide, @chapter, :asset, line, "#{message}: '#{src}'", help)
     end
   end
 end
