@@ -10,7 +10,7 @@ Load the gem with `require "suada"`. All four entry points accept a Markdown pat
 
 | Call with defaults | Return value |
 | --- | --- |
-| `Suada.diagnostics("deck.md", edition: nil)` | An array of up to 50 `Suada::BuildError` objects. An empty array means validation passed. |
+| `Suada.diagnostics("deck.md", edition: nil, warnings: false)` | An array of up to 50 `Suada::BuildError` objects. An empty array means validation passed. For a deck without errors, `warnings: true` returns the warnings of `suada check`. |
 | `Suada.compile("deck.md", edition: nil)` | A `Suada::Deck::Rendered` with the selected slides, CSS and assets. |
 | `Suada.model("deck.md", edition: nil)` | A `Suada::Model::Deck` with structured content and motion plans. |
 | `Suada.build("deck.md", out: "dist", edition: nil, reader: false)` | A distribution result with `out_dir` (a `Pathname`) and `slide_count` (an integer). |

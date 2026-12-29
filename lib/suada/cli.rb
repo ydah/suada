@@ -8,7 +8,6 @@ require_relative "scaffold"
 
 module Suada
   autoload :BrowserOutput, "#{__dir__}/browser_output"
-  autoload :Lint, "#{__dir__}/lint"
   autoload :Preflight, "#{__dir__}/preflight"
   autoload :Publisher, "#{__dir__}/publisher"
   autoload :Server, "#{__dir__}/server"
@@ -278,10 +277,10 @@ module Suada
         require_relative "lsp"
         return LSP.new.run
       when "check"
-        errors = Suada.diagnostics(path, edition: opts[:edition]).map { |error| with_deck_hint(error, path) }
+        errors = Suada.diagnostics(path, edition: opts[:edition], warnings: true).map { |error| with_deck_hint(error, path) }
         format = opts.fetch(:format, "human")
         $stderr.puts Diagnostics.report(errors, format:) if !errors.empty? || %w[json sarif].include?(format)
-        return errors.empty? ? 0 : 1
+        return errors.any? { |error| error.severity == "error" } ? 1 : 0
       when "explain"
         code = Lint::RULES.dig(path, 0) || path.upcase.sub(/\A(?=\d)/, "SU")
         explanation = Diagnostics::EXPLANATIONS.fetch(code) { raise UsageError, unknown("diagnostic code", path, Diagnostics::EXPLANATIONS.keys + Lint::RULES.keys) }

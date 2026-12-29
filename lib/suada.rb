@@ -12,13 +12,15 @@ require_relative "suada/model"
 require_relative "suada/emitter/distribution"
 
 module Suada
+  autoload :Lint, "#{__dir__}/suada/lint"
+
   def self.compile(path = "deck.md", edition: nil)
     Pipeline.compile(path, edition:)
   end
 
-  def self.diagnostics(path = "deck.md", edition: nil)
-    Pipeline::Session.new(path, edition:).compile
-    []
+  def self.diagnostics(path = "deck.md", edition: nil, warnings: false)
+    deck = Pipeline::Session.new(path, edition:).compile
+    warnings ? Lint.static(deck) : []
   rescue BuildErrors => error
     error.errors
   end

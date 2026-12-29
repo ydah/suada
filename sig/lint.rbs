@@ -5,6 +5,9 @@ module Suada
     RULES: Hash[String, [String, String, String]]
     DIRECTIVE: Regexp
     def self.run: (Deck::Rendered, String, ?projection: Preflight::projection?, ?measurements: Array[row]?) -> Array[BuildError]
+    def self.static: (Deck::Rendered) -> Array[BuildError]
+    private def self.static_rows: (Deck::Rendered) -> Array[row]
+    private def self.report: (Array[row], Deck::Rendered) -> Array[BuildError]
     def self.source_rows: (Deck::Rendered) -> Array[row]
     HEAVY_IMAGE: Integer
     private def self.lost_text: (String) -> Array[row]

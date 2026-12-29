@@ -41,7 +41,7 @@ suada preview deck.md --port 4100 --editor vscode
 
 `suada check [DECK]`
 
-Compile and report source, layout and rendering errors without writing a distribution. Exit 1 if diagnostics are present. A clean check is silent in human format.
+Compile and report source, layout and rendering errors without writing a distribution. A deck without errors also gets the `suada lint` warnings that need no browser, such as links to missing slides, table cells that Markdown drops and mistakes in CSS. Exit 1 on errors. Warnings alone pass. A clean check is silent in human format.
 
 ## suada lint
 

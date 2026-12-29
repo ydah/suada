@@ -36,7 +36,7 @@ module Suada
 
     def self.run(deck, path, projection: nil, measurements: nil)
       plugin_rules = deck.plugins.hooks.fetch(:lint).keys
-      severities = configuration(path, plugin_rules)
+      configuration(path, plugin_rules)
       script = File.read(File.join(__dir__ || raise, "assets", "lint.js")).gsub(/^export /, "")
       rows = BrowserOutput.with_page(deck, path, "all") do |page, width, _height|
         builtins = page.evaluate(<<~JS) #: Array[row]
@@ -66,6 +66,14 @@ module Suada
         end
         builtins
       end #: Array[row]
+      report(rows + static_rows(deck), deck)
+    end
+
+    # The findings that need no browser.
+    def self.static(deck) = report(static_rows(deck), deck)
+
+    def self.static_rows(deck)
+      rows = source_rows(deck)
       used = deck.slides.flat_map { |slide| slide.steps.map(&:layout) }.uniq
       root = File.join(File.dirname(File.expand_path(deck.path)), "")
       own, shared = deck.layouts.partition { |layout| File.expand_path(layout.file).start_with?(root) }
@@ -79,7 +87,12 @@ module Suada
 
         rows << { "rule" => "unused-layout", "message" => "layout '#{layout.name}' is not used", "file" => layout.file }
       end
-      rows.concat(source_rows(deck), broken_styles(deck, root))
+      rows.concat(broken_styles(deck, root))
+    end
+    private_class_method :static_rows
+
+    def self.report(rows, deck)
+      severities = configuration(deck.path, deck.plugins.hooks.fetch(:lint).keys)
       rows.filter_map do |row|
         rule = row.fetch("rule")
         code, default, help = RULES.fetch(rule) { ["SU0800", "warning", "check the #{rule} plugin rule"] }
@@ -93,6 +106,7 @@ module Suada
                        slide_key: row["key"], step_number: row["step"])
       end
     end
+    private_class_method :report
 
     # The findings that need no browser and belong to a slide.
     def self.source_rows(deck)

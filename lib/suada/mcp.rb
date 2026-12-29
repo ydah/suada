@@ -144,7 +144,7 @@ module Suada
         result = { left:, right:, changed: } #: settings
         result[:changedPixels] = BrowserOutput.changed_pixels(deck, frames) if args["visual"]
         text(JSON.generate(result))
-      when "check" then text(Diagnostics.json(Suada.diagnostics(path), base_dir: @root))
+      when "check" then text(Diagnostics.json(Suada.diagnostics(path, warnings: true), base_dir: @root))
       when "lint" then text(Diagnostics.json(Lint.run(Pipeline::Session.new(path, preview: true).compile, path), base_dir: @root))
       when "layouts"
         parsed = Deck::Parsed.parse(Source.read(path), errors: Diagnostics::Collection.new(path))
