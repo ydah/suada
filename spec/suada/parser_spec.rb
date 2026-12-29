@@ -13,7 +13,7 @@ RSpec.describe Suada::Parser do
     end
   end
 
-  it "keeps four plain HTML tags and rejects tags with attributes or without a partner" do
+  it "keeps some plain HTML tags and rejects tags with attributes or without a partner" do
     heading, table, list = parse("# Long<br>title H<sub>2</sub>O\n\n| a |\n|---|\n| x<BR/>y |\n\n- **<kbd>Ctrl</kbd>** [x<sup>2</sup>]{k=v} `<br>`").slides.first.fragments
     expect([heading.text, heading.inline_html]).to eq(["Long title H2O", "Long<br>\ntitle H<sub>2</sub>O"])
     expect(table.html).to include("x<br>\ny")
@@ -59,6 +59,16 @@ RSpec.describe Suada::Parser do
     expect { parse("---\ntransition: slide\n---\n# T\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("use one of: cut, fade, morph") }
     expect(parse("# T\n\n---\n\nnext: steps\n---\n").slides.last.fragments.first.text).to eq("next: steps")
     expect(Suada::Parser::PageSettings::KEYS - Suada::Parser::PageSettings::VALUES.keys).to eq(["transition"])
+  end
+
+  it "puts a reading above a word and in brackets where only the text remains" do
+    heading, text = parse("# <ruby>漢字<rt>かんじ</rt></ruby>の話\n\nこれは\n<ruby>**東**<RT>とう</RT>京<rt>きょう</rt></ruby>\nです").slides.first.fragments
+    expect(heading.text).to eq("漢字（かんじ）の話")
+    expect(heading.inline_html).to eq("<ruby>漢字<rp>（</rp><rt>かんじ</rt><rp>）</rp></ruby>の話")
+    expect(Nokogiri::HTML5.fragment(text.html).text.strip).to eq("これは東（とう）京（きょう）です")
+    ["<rt>a</rt>", "<ruby>a<rt>b</ruby>", "<ruby>a<sub><rt>b</rt></sub></ruby>", "<ruby>a<rp>(</rp><rt>b</rt></ruby>"].each do |markdown|
+      expect { parse("# T\n\nA #{markdown}") }.to raise_error(Suada::BuildError, %r{</?(?:rt|rp|ruby)>})
+    end
   end
 
   it "suggests the Markdown for common HTML tags" do

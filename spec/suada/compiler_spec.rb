@@ -84,6 +84,8 @@ RSpec.describe Suada::Pipeline do
     expect(before.keys).to eq(%w[a b c d])
     expect(after.slice(*before.keys)).to eq(before)
     expect(c.css(".suada-g").map(&:text)).to eq(["a\u0301", "b"])
+    reading = Nokogiri::HTML5.fragment(compile("# [<ruby>漢<rt>かん</rt></ruby>字]{k=a morph=text}").slides.first.html)
+    expect([reading.css(".suada-g").map(&:text), reading.css("rp").map(&:inner_html)]).to eq([%w[漢 か ん 字], %w[（ ）]])
   end
 
   it "renders headings, external links, language markup, and the original layout classes" do

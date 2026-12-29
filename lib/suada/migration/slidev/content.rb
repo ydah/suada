@@ -14,7 +14,7 @@ module Suada
         NOTE = /<!--((?:(?!-->).)*)-->\s*((?:<(style|script)\b.*?<\/\3\s*>\s*)*)\z/m
         PLAIN = %w[div span p section article header footer main center small font u button figure figcaption transform autofittext v-drag v-click v-after v-clicks].freeze
         WRAPPED = { "b" => "**", "strong" => "**", "i" => "*", "em" => "*", "code" => "`", "mark" => "==", "s" => "~~", "del" => "~~", "strike" => "~~" }.freeze
-        KEPT = %w[kbd sub sup].freeze
+        KEPT = %w[kbd sub sup ruby rt].freeze
         BLOCK = %w[div p section article header footer main center figure ul ol v-click v-after v-clicks].freeze
         # Icons can also have names such as MdiGithub.
         ICON = /\A<(?:(?!v-)\w+[-:]|(?:Bi|Bx|Carbon|Devicon|Fa\d?|Ion|Logos|Lucide|Mdi|Noto|Octicon|Ph|Ri|SimpleIcons|SkillIcons|Tabler|Twemoji|Uim|VscodeIcons)[A-Z])/

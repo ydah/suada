@@ -44,7 +44,7 @@ RSpec.describe Suada::Preflight do
     end
 
     it "retains individual issues, source lines, unknown contrast and actual projected sizes" do
-      File.write(@path, "<!-- {\"key\":\"show\"} -->\n# Show\n\nOne\n\nTwo\n")
+      File.write(@path, "<!-- {\"key\":\"show\"} -->\n# Show\n\n<ruby>One<rt>1</rt></ruby>\n\nTwo\n")
       File.write(@css, <<~CSS)
         .suada-slide { background: linear-gradient(white, black); }
         .suada-slide p { font-size: 32px; position: relative; left: 1600px; }
@@ -58,6 +58,7 @@ RSpec.describe Suada::Preflight do
       expect(rows.select { |row| row["rule"] == "overflow" && row["status"] == "fail" }.map { |row| row["line"] }).to include(4, 6)
       expect(rows).to include(a_hash_including("rule" => "contrast", "status" => "unknown", "key" => "show"))
       expect(rows).to include(a_hash_including("rule" => "min-font-size", "projectedFontPx" => 32 * report.dig("projection", "scale")))
+      expect(rows.select { |row| row["rule"] == "min-font-size" && row["line"] == 4 }.map { |row| row["fontPx"] }.uniq).to eq([32])
     end
 
     it "walks every step of both distributions, distinguishes links from resources and excludes notes" do

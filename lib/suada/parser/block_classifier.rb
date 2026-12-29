@@ -15,12 +15,13 @@ module Suada
       NO_HIGHLIGHTER = { syntax_highlighter: nil }.freeze
       MEDIA_OPTIONS = { play: :flag, captions: :string, lang: :string, poster: :string }.freeze
       RAW_HELP = "rewrite the content using Markdown headings, paragraphs, lists, quotes, tables or code blocks; " \
-                 "only <br>, <kbd>, <sub> and <sup> are allowed, without attributes"
+                 "only <br>, <kbd>, <sub>, <sup>, <ruby> and <rt> are allowed, without attributes"
       TAG_HELP = {
         "img" => "write ![Description](image.png), with a size such as {width=50%} after it",
         "div" => 'for columns, write <!-- {"layout":"columns"} --> and put the content in ::: {slot=left} and ::: {slot=right}',
         "p center" => 'remove the tag; to center the slide, write <!-- {"layout":"center"} -->',
         "span u font" => "write [text]{mark=a} to highlight text",
+        "rp" => "remove the tag and its bracket; Suada adds brackets where only the text remains",
         "b strong" => "write **text**", "i em" => "write *text*", "s del strike" => "write ~~text~~", "code" => "write `text`",
         "h1 h2 h3 h4 h5 h6" => "write one # for each level and a space before the heading", "blockquote" => "write > before each line",
         "ul ol li" => "write - or 1. before each item", "input" => "write - [ ] or - [x] before a task", "pre" => "write ``` on the lines before and after the code",
@@ -175,7 +176,12 @@ module Suada
           when :math then part.literal
           when :text, :code then part.string_content
           when :shortcode then part.to_html
-          when :html_inline then " " if part.literal.match?(/\A<br/i)
+          when :html_inline
+            case part.literal
+            when /\A<br/i then " "
+            when /\A<rt/i then "（"
+            when %r{\A</rt}i then "）"
+            end
           end
         end.join
       end

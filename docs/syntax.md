@@ -142,13 +142,17 @@ The phrase becomes a `mark` element. Restyle it in your CSS with a `mark` select
 
 ## Inline HTML
 
-Four HTML tags work without attributes: `<br>` starts a new line, also in headings and table cells, and `<kbd>`, `<sub>` and `<sup>` mark keys, subscripts and superscripts.
+These HTML tags work without attributes: `<br>` starts a new line, also in headings and table cells, `<kbd>`, `<sub>` and `<sup>` mark keys, subscripts and superscripts, and `<ruby>` with `<rt>` puts a reading above a word.
 
 ```markdown
 # A long title<br>on two lines
 
 Press <kbd>Esc</kbd> to add H<sub>2</sub>O.
+
+<ruby>漢字<rt>かんじ</rt></ruby>
 ```
+
+Where only the text remains, such as in search and in an editable PowerPoint file, the reading follows the word in brackets: 漢字（かんじ）.
 
 Suada rejects all other HTML in slides.
 

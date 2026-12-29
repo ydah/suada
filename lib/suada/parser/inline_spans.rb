@@ -12,7 +12,9 @@ module Suada
       MID = "\u{F0002}"
       CLOSE = "\u{F0003}"
       RESERVED = /[\u{F0001}-\u{F0003}]/
-      TAG = %r{\A<(?:br\s*/?|(?<close>/)?(?<name>kbd|sub|sup))>\z}i
+      TAG = %r{\A<(?:br\s*/?|(?<close>/)?(?<name>kbd|sub|sup|ruby|rt))>\z}i
+      # Browsers hide the brackets. They keep a reading apart from its word where only the text remains.
+      READING = { "<rt>" => "<rp>（</rp><rt>", "</rt>" => "</rt><rp>）</rp>" }.freeze
       OMITTED = "<!-- raw HTML omitted -->"
       MARKERS = /#{OPEN}(\d+)#{MID}|#{CLOSE}/
       OPTIONS = { k: :key, from: :key, in: %w[fade rise draw none], out: %w[fade sink none], morph: %w[text],
@@ -21,7 +23,7 @@ module Suada
 
       # Korean separates words with spaces, so Hangul is not here.
       WIDE = /[\p{Han}\u3000-\u30FF\u31F0-\u31FF\uFF01-\uFF9F]/
-      INLINE = "(?:strong|em|del|mark|a|span|code|sub|sup|kbd)"
+      INLINE = "(?:strong|em|del|mark|a|span|code|sub|sup|kbd|ruby|rt|rp)"
       WRAPPED = %r{<pre.*?</pre>|(?<=#{WIDE})(?<close>(?:</#{INLINE}>)*)\n(?<open>(?:<#{INLINE}\b[^>]*>)*)(?=#{WIDE})}m
 
       IMAGE_OPTIONS = { width: :string, height: :string, fit: %w[contain cover fill none scale-down] }.freeze
@@ -52,7 +54,7 @@ module Suada
         @html = [] #: Array[String]
         @images = [] #: Array[Fragment::Image]
         node.walk do |child|
-          @html << (child.literal.match?(/\A<br/i) ? "<br>\n" : child.literal.downcase) if child.type == :html_inline
+          @html << (child.literal.match?(/\A<br/i) ? "<br>\n" : child.literal.downcase.gsub(%r{</?rt>}, READING)) if child.type == :html_inline
           if child.type == :math
             tag = child.to_html
             display = tag.start_with?('<span data-math-style="display">') ? "block" : "inline"
@@ -114,7 +116,10 @@ module Suada
             next unless tag && (name = tag[:name]&.downcase)
 
             line = @offset + child.source_position[:start_line]
-            next open << [name, line] unless tag[:close]
+            unless tag[:close]
+              error(line, "<rt> outside <ruby>", "write <ruby>漢字<rt>かんじ</rt></ruby>") if name == "rt" && open.last&.first != "ruby"
+              next open << [name, line]
+            end
 
             unmatched("/#{name}", line) unless open.pop&.first == name
           elsif child.type == :image

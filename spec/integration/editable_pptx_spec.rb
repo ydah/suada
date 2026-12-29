@@ -56,6 +56,23 @@ RSpec.describe "editable PowerPoint export" do
     end
   end
 
+  it "writes a reading in brackets after its word" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      deck = File.join(dir, "deck.md")
+      target = File.join(dir, "edit.pptx")
+      File.write(deck, "# A\n\n短い<ruby>漢字<rt>かんじ</rt></ruby>です\n\n#{"あ" * 8}<ruby>東<rt>とう</rt>京<rt>きょう</rt></ruby>#{"い" * 200}\n")
+      expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
+      slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
+      texts = slide.xpath("//p:sp").map { |shape| shape.xpath(".//a:t").map(&:text).join }
+      expect(texts).to include("短い漢字（かんじ）です", start_with("#{"あ" * 8}東（とう）京（きょう）い"))
+      short = slide.xpath("//p:sp").find { |shape| shape.xpath(".//a:t").text.start_with?("短い") }
+      expect(short.xpath(".//a:rPr/@sz").map(&:value).uniq.size).to eq(1)
+      expect(short.at_xpath("p:txBody/a:bodyPr")["wrap"]).to eq("none")
+    end
+  end
+
   it "keeps faded text faded and leaves out invisible text" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 

@@ -35,6 +35,7 @@ module Suada
         nested = span.css("[data-k]").any?
         span.xpath(".//text()").each do |node|
           owned = !nested || node.ancestors.find { |parent| parent.key?("data-k") }&.[]("data-k") == span["data-k"]
+          owned &&= node.ancestors.first&.name != "rp"
           length = node.text.bytesize
           body = +""
           while consumed < length

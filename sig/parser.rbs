@@ -502,6 +502,7 @@ module Suada
       CLOSE: String
       RESERVED: Regexp
       TAG: Regexp
+      READING: Hash[String, String]
       OMITTED: String
       MARKERS: Regexp
       OPTIONS: Hash[Symbol, Attributes::rule]
