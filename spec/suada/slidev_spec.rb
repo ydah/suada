@@ -170,6 +170,8 @@ RSpec.describe Suada::Migration::Slidev do
     expect(shown.call(first, code.call("{1|2|all}"), last)).to eq(["1", "P1 1|2|all", "P1 all P2"])
     expect(shown.call(first, code.call("{hide|1|2}{at:'+2'}"), last)).to eq(["", "P1", "P1 1|2", "P1 2 P2"])
     expect(shown.call(first, code.call("{1|2}{at:1}"), last)).to eq(["1", "P1 2", "P1 2 P2"])
+    write("a.rb", "1\n2\n3\n")
+    expect(shown.call("<<< @/a.rb {|1|2-}")).to eq(["all|1|2-3"])
     expect(shown.call("<v-clicks>\n\n- P1\n\n#{code.call('{|2-}')}\n\n- P2\n\n</v-clicks>")).to eq(["", "P1", "P1 all|2-2", "P1 2-2 P2"])
   end
 

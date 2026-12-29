@@ -443,8 +443,10 @@ module Suada
         def import(token)
           path, rest = token.delete_prefix("<<<").strip.split(/\s+/, 2)
           file, region = path.to_s.split("#", 2)
-          attributes = ["src=#{resolve(file.to_s)}", region ? "region=#{region}" : "range=all"]
-          walk(rest.to_s) { |range| "```#{File.extname(file.to_s).delete_prefix('.')} {#{[*attributes, *("focus=#{range}" if range)].join(' ')}}\n```" }
+          source = resolve(file.to_s)
+          attributes = ["src=#{source}", region ? "region=#{region}" : "range=all"]
+          full = File.join(@dir, source)
+          walk(rest.to_s, (File.foreach(full).count if !region && File.file?(full))) { |range| "```#{File.extname(file.to_s).delete_prefix('.')} {#{[*attributes, *("focus=#{range}" if range)].join(' ')}}\n```" }
         end
       end
     end
