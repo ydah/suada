@@ -93,7 +93,7 @@ module Suada
 
     def self.report(rows, deck)
       severities = configuration(deck.path, deck.plugins.hooks.fetch(:lint).keys)
-      rows.filter_map do |row|
+      rows.uniq.filter_map do |row|
         rule = row.fetch("rule")
         code, default, help = RULES.fetch(rule) { ["SU0800", "warning", "check the #{rule} plugin rule"] }
         severity = severities.fetch(rule, default)

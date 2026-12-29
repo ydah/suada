@@ -214,7 +214,7 @@ RSpec.describe "suada CLI" do
   end
 
   it "warns about mistakes that need no browser to find, and passes unless a rule is an error" do
-    File.write(File.join(@dir, "deck.md"), "# Talk\n\n[Next](#nope)\n\n| A |\n| --- |\n| 1 | 2 |\n")
+    File.write(File.join(@dir, "deck.md"), "# Talk\n\n[Next](#nope) [Last](#nope)\n\n| A |\n| --- |\n| 1 | 2 |\n")
     _, error, status = cli("check", "--format", "json")
     expect(JSON.parse(error).fetch("diagnostics").map { |item| item.values_at("code", "severity") }).to eq([%w[SU0815 warning], %w[SU0822 warning]])
     expect(status.exitstatus).to eq(0)
