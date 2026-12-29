@@ -10,7 +10,7 @@ module Suada
     def self?.scale: (Float, Float) -> Array[Float]
     def self?.label: (Float, Array[Float], String, String) -> String
     def self?.legend: (Array[String]) -> String
-    def self?.plot: (Array[String], Array[String], Array[Array[Float]], Array[String]) -> String
+    def self?.plot: (Array[String], Array[String], Array[Array[Float?]], Array[String]) -> String
     def self?.spans: (String, labels) -> String
     def self?.share: (Integer | Float, Integer | Float) -> Float
     def self?.width: (String) -> Float

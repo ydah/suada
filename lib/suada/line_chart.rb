@@ -16,13 +16,18 @@ module Suada
       rows = table.css("tbody tr").map { |row| row.css("td").map { |cell| cell.text.strip } }
       yield "use 2 to #{SERIES + 1} columns: labels, then up to #{SERIES} lines" unless heads.size.between?(1, SERIES)
       yield "include at least two data rows" if rows.size < 2
-      yield "fill in each cell" if [heads, *rows].flatten.any?(&:empty?)
-      texts, before, after = StandardComponents.split_unit(rows.flat_map { |row| row.drop(1) }) { yield "give all numbers the same unit" }
-      series = texts.map { |text| number(text) { yield "use decimal values such as 12, 1,200, 0.5, -3 or 30%" } }.each_slice(heads.size).to_a.transpose
-      ticks = scale(series.flatten.min.to_f, series.flatten.max.to_f)
+      yield "give each row a label and each line a name" if [*heads, *rows.map { |row| row.fetch(0) }].any?(&:empty?)
+      cells = rows.flat_map { |row| row.drop(1) }
+      yield "give each line at least one number" if cells.each_slice(heads.size).to_a.transpose.any? { |column| column.all?(&:empty?) }
+      texts, before, after = StandardComponents.split_unit(cells.reject(&:empty?)) { yield "give all numbers the same unit" }
+      numbers = texts.map { |text| number(text) { yield "use decimal values such as 12, 1,200, 0.5, -3 or 30%, or leave a cell empty" } }
+      ticks = scale(numbers.min.to_f, numbers.max.to_f)
       low, high = ticks.first.to_f, ticks.last.to_f
-      heights = series.map { |values| values.map { |value| share(value - low, high - low) } }
-      named = heights.map(&:last).sort.each_cons(2).all? { |a, b| b.to_f - a.to_f >= NAME }
+      left = numbers.map { |value| share(value - low, high - low) }.each
+      heights = cells.map { |cell| left.next unless cell.empty? }.each_slice(heads.size).to_a.transpose
+      ends = heights.map(&:last)
+      # The name of a line that stops early would stand alone at the edge.
+      named = ends.all? && ends.map(&:to_f).sort.each_cons(2).all? { |a, b| b.to_f - a.to_f >= NAME }
       "#{legend(heads) unless named}#{plot(rows.map { |row| row.fetch(0) }, ticks.map { |tick| label(tick, ticks, before, after) }, heights, named ? heads : [])}"
     end
 
@@ -60,10 +65,12 @@ module Suada
       rows = ticks.each_with_index.map { |tick, index| [tick, share(index, ticks.size - 1)] } #: labels
       grid = rows.map { |_, y| "M0 #{(100 - y).round(3)}H100" }.join
       lines = heights.map do |values|
-        points = values.each_with_index.map { |y, index| "#{share(index, last)} #{(100 - y).round(3)}" }
-        dots = labels.size <= 12 ? points : points.last(1)
+        points = values.each_with_index.map { |y, index| "#{share(index, last)} #{(100 - y).round(3)}" if y }
+        # An empty cell leaves a gap. A number between two gaps has no line, so it needs its dot.
+        runs = points.chunk_while { |a, b| a && b }.map(&:compact).reject(&:empty?)
+        dots = labels.size <= 12 ? points.compact : [*runs.select(&:one?).flatten, points.compact.last].uniq
         # Safari stretches the round ends of a point without any length.
-        %(<path d="M#{points.join('L')}"/><path class="suada-dots" d="#{dots.map { |point| "M#{point}h.01" }.join}"/>)
+        %(<path d="#{runs.map { |run| "M#{run.join('L')}" }.join}"/><path class="suada-dots" d="#{dots.map { |point| "M#{point}h.01" }.join}"/>)
       end
       columns = labels.each_with_index.map { |text, index| [text, share(index, last)] } #: labels
       room = last * (labels.map { |text| width(text) }.max.to_f + 0.8)
@@ -71,7 +78,7 @@ module Suada
         at = WIDTHS.select { |em| (index % (room / em).ceil).zero? }
         %(<span class="suada-x" data-at="#{at.join(' ')}" style="left: #{x}%">#{CGI.escapeHTML(text)}</span>) if at.any?
       end
-      ends = names.each_with_index.map { |name, index| [name, heights.fetch(index).fetch(-1)] } #: labels
+      ends = names.each_with_index.map { |name, index| [name, heights.fetch(index).fetch(-1).to_f] } #: labels
       # Labels are centered on their points, so the first and the last one need room beside the chart.
       before = [*rows.map { |text, _| width(text) }, [(width(labels.fetch(0)) / 2) - 0.5, 9.0].min].max.to_f
       after = [*names.map { |name| width(name) }, *columns.map { |text, x| (width(text) / 2) - 0.8 - ((100 - x) * 0.01 * WIDTHS.min.to_f) }].max.to_f.clamp(0.0, 9.0)

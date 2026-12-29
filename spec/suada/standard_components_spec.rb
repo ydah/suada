@@ -135,7 +135,7 @@ RSpec.describe "standard components" do
     expect(line.call(["Jan", 1, 9], ["Feb", 5, 5.1]).css(".suada-line-names span").map(&:text)).to eq(%w[A B])
     days = line.call(*(1..40).map { |n| ["Day #{n}", n, n] })
     expect([36, 24, 14, 7].map { |em| days.css(".suada-x[data-at~='#{em}']").size }).to eq([8, 6, 4, 2])
-    { ["Jan", 1, 2] => "two data rows", ["Jan", "1,5", 2] => "decimal values", ["Jan", "", 2] => "each cell" }.each do |row, help|
+    { ["Jan", 1, 2] => "two data rows", ["Jan", "1,5", 2] => "decimal values", ["", 1, 2] => "a label" }.each do |row, help|
       rows = help.start_with?("two") ? [row] : [row, ["Feb", 1, 2]]
       expect { line.call(*rows) }.to raise_error(Suada::BuildError, /line/) { |error| expect(error.help).to include(help) }
     end
@@ -158,6 +158,15 @@ RSpec.describe "standard components" do
     expect { render("bars", wide) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include("use 2 to 5 columns") }
     expect { render("sequence", "| A | B |\n| --- | --- |\n| 1 | 2 |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("use 3 columns: from, to and message") }
     expect { render("breakdown", wide) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("use 2 columns: label and number") }
+  end
+
+  it "leaves a gap in a line for each empty cell" do
+    chart = render("line", "| M | A | B |\n|---|---|---|\n| 1 | 0 | 10 |\n| 2 | 5 | |\n| 3 | | 10 |\n| 4 | | 10 |\n| 5 | 10 | |")
+    expect(chart.css("g path:first-child").map { |path| path["d"] }).to eq(["M0.0 100.0L25.0 50.0M100.0 0.0", "M0.0 0.0M50.0 0.0L75.0 0.0"])
+    expect([chart.css(".suada-dots").map { |path| path["d"].count("M") }, chart.css(".suada-line-names span").size, chart.css(".suada-end").size]).to eq([[3, 3], 2, 0])
+    long = (1..14).map { |n| "| #{n} | #{n unless [3, 5].include?(n)} |\n" }.join
+    expect(render("line", table + long).at_css(".suada-dots")["d"].count("M")).to eq(2)
+    expect { render("line", "| M | A | B |\n|---|---|---|\n| 1 | 0 | |\n| 2 | 5 | |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("give each line at least one number") }
   end
 
   it "reads numbers with thousands separators and keeps them as written" do

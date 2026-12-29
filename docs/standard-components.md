@@ -330,7 +330,7 @@ To compare up to four numbers for each label, add columns to the table of `bars`
 
 ## Line
 
-Show how numbers change over time. Use a table with the labels of the horizontal axis in the first column and one to four lines in the others. Values can be negative, have decimals or group thousands, such as `-2.5` and `1,200`. A unit on all numbers, such as `-$32`, `45%`, `120 ms` or `30分`, also appears on the vertical axis. The vertical axis starts at zero unless all values are far from it.
+Show how numbers change over time. Use a table with the labels of the horizontal axis in the first column and one to four lines in the others. Values can be negative, have decimals or group thousands, such as `-2.5` and `1,200`. A unit on all numbers, such as `-$32`, `45%`, `120 ms` or `30分`, also appears on the vertical axis. An empty cell leaves a gap in the line, such as for months to come. The vertical axis starts at zero unless all values are far from it.
 
 ```markdown
 # Cups per month
@@ -347,7 +347,7 @@ Show how numbers change over time. Use a table with the labels of the horizontal
 
 Set `active` to highlight a line, counting from 1, as in `{use=line active=2}`. The other lines fade.
 
-Each line has its name at its end. If the names would touch, they move above the chart. If the labels of the horizontal axis do not all fit, the chart shows every second or third one, for example. Screen readers and the reading page get the table.
+Each line has its name at its end. If the names would touch or a line stops early, they move above the chart. If the labels of the horizontal axis do not all fit, the chart shows every second or third one, for example. Screen readers and the reading page get the table.
 
 ## Matrix
 
