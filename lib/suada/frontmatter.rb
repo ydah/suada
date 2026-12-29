@@ -12,10 +12,14 @@ module Suada
     DEFAULTS = { aspect_ratio: "16:9", breaks: false, lang: "en", transition: "cut", notes: "legacy" }.freeze
     KEYS = %w[title author description footer logo page_numbers layouts css theme time aspect_ratio canvas breaks lang transition notes dispatch date syntax_version plugins trusted_html].freeze
     OTHER_TOOLS = {
-      "marp" => "run suada migrate DECK --from marp -o NEW to convert a Marp deck", "paginate" => "did you mean 'page_numbers'?", "size" => "did you mean 'aspect_ratio'?",
+      **{ "Marp" => %w[marp], "Slidev" => %w[highlighter lineNumbers drawings mdc colorSchema fonts themeConfig routerMode], "Quarto" => %w[format execute] }.flat_map do |tool, names|
+        names.map { |name| [name, "run suada migrate DECK --from #{tool.downcase} -o NEW to convert a #{tool} deck"] }
+      end.to_h,
+      "paginate" => "did you mean 'page_numbers'?", "size" => "did you mean 'aspect_ratio'?",
       "style" => "put the rules in css/local.css next to the deck, and set a theme such as theme: light to keep the other styles",
       "header" => "use footer; there is no setting for text at the top", "math" => "remove this line; $x^2$ and $$x^2$$ need no setting",
-      "headingDivider" => "remove this line and write --- between slides", "layout" => 'write <!-- {"layout":"center"} --> at the start of the slide'
+      "headingDivider" => "remove this line and write --- between slides", "layout" => 'write <!-- {"layout":"center"} --> at the start of the slide',
+      "background" => 'write <!-- {"background":"photo.jpg"} --> at the start of the slide', "subtitle" => "write it below the heading of the first slide"
     }.freeze
     CANVASES = {
       "16:9" => [1280, 720].freeze, "4:3" => [960, 720].freeze,

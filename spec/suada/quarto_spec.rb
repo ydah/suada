@@ -155,6 +155,15 @@ RSpec.describe Suada::Migration::Quarto do
     expect { convert("{{< include loop.qmd >}}\n") }.to raise_error(Suada::BuildError, /cannot include/)
   end
 
+  it "is the advice for a presentation that is not converted yet, as for Marp and Slidev" do
+    path = File.join(@dir, "slides.qmd")
+    advice = ["format:\n  revealjs: default", "colorSchema: dark", "marp: true", "subtitle: Sales"].map do |setting|
+      File.write(path, "---\n#{setting}\n---\n# A\n")
+      Suada.diagnostics(path).fetch(0).help
+    end
+    expect(advice).to match([/--from quarto -o NEW/, /--from slidev -o NEW/, /--from marp -o NEW/, /below the heading/])
+  end
+
   it "says how many cells had output" do
     path = File.join(@dir, "slides.qmd")
     File.write(path, "---\nformat:\n  revealjs:\n    theme: [default, own.scss]\n---\n## A\n\n```{r}\nplot(1)\n```\n\n```{r}\n#| include: false\nx\n```\n\n```{python}\n1\n```\n")
