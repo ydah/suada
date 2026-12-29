@@ -14,7 +14,7 @@ module Suada
             line
           end
         end
-        doc = Commonmarker.parse(markdown.join, options:)
+        doc = Parser.markdown(markdown.join, options)
         return unless doc.any? { |node| node.type == :footnote_definition }
 
         doc.group_by { |node| first + node.source_position[:start_line] - 1 }

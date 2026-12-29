@@ -33,6 +33,9 @@ module Commonmarker
   class Node
     include Enumerable[Node]
 
+    def initialize: (Symbol, ?content: String) -> void
+    def insert_before: (Node) -> bool
+    def delete: () -> void
     def each: () { (Node) -> void } -> void
     def walk: () { (Node) -> void } -> void
             | () -> Enumerator[Node, void]

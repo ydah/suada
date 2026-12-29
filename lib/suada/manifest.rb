@@ -63,7 +63,7 @@ module Suada
       options = { render: { unsafe: false, hardbreaks: true, github_pre_lang: true, escaped_char_spans: true },
                   extension: { header_ids: nil, table: true, autolink: true, strikethrough: true, tasklist: true, shortcodes: true } } #: Commonmarker::options
       markdown = notes.map(&:text).join("\n\n")
-      html = Commonmarker.parse(markdown, options: options).to_html(options: options, plugins: { syntax_highlighter: nil })
+      html = Parser.markdown(markdown, options).to_html(options: options, plugins: { syntax_highlighter: nil })
       fragment = Nokogiri::HTML5.fragment(html)
       fragment.css("img").each { |image| image.replace(CGI.escapeHTML(image["alt"].to_s)) }
       fragment.css("a[href]").each do |link|

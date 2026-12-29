@@ -33,6 +33,23 @@ module Suada
     # Markdown reads these lines as a list, a quote, a heading or the end of a paragraph, also inside a formula.
     CUTS = /^ {0,3}(?:(?:[-+*]|\#{1,6}|\d{1,9}[.)])(?:[ \t]|$)|>|=+[ \t]*$|-+[ \t]*$)|^[ \t]*$/
 
+    # Two tildes cross out text, as in Marp and Slidev. One is a sign, as in 10~20.
+    def self.markdown(text, options)
+      document = Commonmarker.parse(text, options:)
+      return document unless text.match?(/(?<!~)~(?!~)/)
+
+      single = document.walk.select do |node|
+        node.type == :strikethrough && node.first&.source_position&.fetch(:start_column) == node.source_position[:start_column] + 1
+      end
+      single.each do |node|
+        node.insert_before(Commonmarker::Node.new(:text, content: "~"))
+        node.each { |child| node.insert_before(child) }
+        node.insert_before(Commonmarker::Node.new(:text, content: "~"))
+        node.delete
+      end
+      document
+    end
+
     attr_reader :plugins, :moved
 
     def initialize(source, settings, plugins: nil, components: Components.new(source.path))
@@ -110,7 +127,7 @@ module Suada
       fail_at(first, "deck has no visible slides", "add a slide or remove its draft setting") if lines.empty?
 
       markdown = lines.join
-      doc = Commonmarker.parse(fence_formulas(markdown), options: @options)
+      doc = Parser.markdown(fence_formulas(markdown), @options)
       suspect = markdown.match?(InlineSpans::RESERVED)
       boundaries = [] #: Array[Integer]
       blocks = [[]] #: Array[Array[Commonmarker::Node]]
@@ -349,7 +366,7 @@ module Suada
     end
 
     def segment_nodes(segment, blocks, slide_offset)
-      return [Commonmarker.parse(fence_formulas(segment.text), options: @options).to_a, segment.line - 1] unless blocks
+      return [Parser.markdown(fence_formulas(segment.text), @options).to_a, segment.line - 1] unless blocks
 
       lines = segment.line...(segment.line + segment.text.lines.size)
       [lines.flat_map { |line| blocks.fetch(line, []) }, slide_offset]

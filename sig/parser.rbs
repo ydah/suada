@@ -306,6 +306,7 @@ module Suada
     EXTENSIONS: Hash[Symbol, bool | nil]
     FORMULA: Regexp
     CUTS: Regexp
+    def self.markdown: (String, Commonmarker::options) -> Commonmarker::Node
     @source: Source
     @components: Components
     @settings: settings
