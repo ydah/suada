@@ -213,11 +213,11 @@ module Suada
         class Open < Struct[untyped]
           attr_reader name: String
           attr_accessor start: Integer
-          attr_reader from: Integer?
+          attr_reader from: [Integer, Integer?]?
           attr_reader indent: Integer
-          attr_reader clicks: bool
+          attr_reader clicks: String?
           attr_reader href: String?
-          def self.new: (String, Integer, Integer?, Integer, bool, String?) -> instance
+          def self.new: (String, Integer, [Integer, Integer?]?, Integer, String?, String?) -> instance
         end
 
         def self.within: (String, Integer) -> String
@@ -228,6 +228,8 @@ module Suada
         @text: String
         @count: Integer
         @from: Integer
+        @until: Integer?
+        @last: Integer
         @indent: Integer
         @moves: Integer
         @steps: Array[String]?
@@ -248,13 +250,15 @@ module Suada
         def flush: (?list: bool) -> void
         def tag: (StringScanner, String) -> void
         def void: (String, Hash[String, String], String, StringScanner, bool) -> bool?
+        def moment: (String, Hash[String, String]) -> void
+        def click: (String?, Integer) -> Integer
         def switch: (StringScanner) -> bool?
         def table: (StringScanner) -> String?
         def media: (String, Hash[String, String]) -> void
         def close: (String, String) -> void
-        def finish: (Integer) -> void
+        def finish: ([Integer, Integer?]) -> void
         def wrap: (String, String, String?) -> String
-        def items: () -> void
+        def items: (String) -> void
         def comment: (String, StringScanner) -> void
         def math: (String) -> void
         def scale: () -> Numeric

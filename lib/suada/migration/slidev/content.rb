@@ -50,6 +50,7 @@ module Suada
           @text = +""
           @count = 0
           @from = 0
+          @last = 0
           @indent = 0
           @moves = 0
           read(body)
@@ -58,12 +59,14 @@ module Suada
         # All clicks belong to one list, or to lists without another list around them.
         def reveal?
           clicks, still = @parts.partition { |part| part.from.positive? }
-          !clicks.empty? && clicks.all?(&:list) && nodes(still.map(&:text).join).none? { |node| node.type == :list }
+          !clicks.empty? && clicks.all?(&:list) && clicks.map(&:from).then { |from| from == from.uniq.sort } && @parts.none?(&:until) && nodes(still.map(&:text).join).none? { |node| node.type == :list }
         end
 
         def steps
           @steps ||= begin
-            last = reveal? ? [@count] : (0..@count).to_a
+            total = [@count, @last].max
+            changes = [0, *@parts.flat_map { |part| [part.from, part.until] }.compact].uniq.sort
+            last = reveal? ? [total] : changes.select { |step| step <= total }
             texts = last.map { |step| tidy(@parts.select { |part| part.from <= step && (part.until.nil? || step < part.until) }.map(&:text).join) }
             texts = texts.chunk_while { |a, b| a == b }.map(&:first)
             texts.shift while texts.size > 1 && texts.first.to_s.empty?
@@ -123,7 +126,7 @@ module Suada
         end
 
         def flush(list: false)
-          @parts << Part.new(@text, @from, nil, list) unless @text.empty?
+          @parts << Part.new(@text, @from, @until, list) unless @text.empty?
           @text = +""
           # The rest of each open tag starts here.
           @open.each { |entry| entry.start = 0 }
@@ -137,21 +140,40 @@ module Suada
           attributes["src"] ||= attributes[":src"].to_s[/\A'([^']*)'\z/, 1].to_s
           block = @text.empty? || @text.match?(/\n[ \t]*\z/)
           clicks = block && (name == "v-clicks" || attributes.key?("v-clicks"))
-          after = name == "v-after" || attributes.key?("v-after")
-          click = block && !clicks && (after || name == "v-click" || attributes.key?("v-click"))
-          from = @from if click || clicks
+          click = %w[v-click v-after].include?(name) ? name : attributes.keys.find { |key| key.match?(/\Av-(?:click|after)(?:\.|\z)/) } unless clicks || !block
+          from = [@from, @until] if click || clicks #: [Integer, Integer?]?
           flush if from
-          @from = after ? @count : (@count += 1) if click
+          moment(click, attributes) if click
           if void(name, attributes, token, scanner, !scanner[:void].nil?)
             finish(from) if from
             return
           end
 
-          entry = Open.new(name, @text.size, from, @indent, clicks, attributes["href"])
+          entry = Open.new(name, @text.size, from, @indent, clicks ? (attributes["at"] || attributes[":at"]).to_s : nil, attributes["href"])
           # The first line inside a tag tells how far its content is indented.
           @indent = scanner[1].to_s.size if scanner.check(/[ \t]*\n(?:[ \t]*\n)*([ \t]*)(?=\S)/)
           @open << entry
         end
+
+        # Sets when the content of a tag appears and disappears. A sign counts from the click before.
+        def moment(key, attributes)
+          value = key.start_with?("v-after") ? "+0" : (attributes[key] || attributes["at"] || attributes[":at"]).to_s
+          return if value == "false"
+
+          first, last = value.delete("[]'\" ").split(",")
+          start = click(first, @count)
+          finish = click(last, start) if last
+          @count = start unless first.to_s.match?(/\A\d/)
+          @count += finish - start if finish && last.to_s.start_with?("+")
+          @last = [@last, start, finish].compact.max
+          if key.include?(".hide") || attributes.key?("hide") then @until = [start, @until].compact.min
+          else
+            @from = [start, @from].max
+            @until = [finish, @until].compact.min
+          end
+        end
+
+        def click(text, before) = text.to_s.match?(/\A\d+\z/) ? text.to_i : before + (text.to_s[/\A[+-]\d+\z/] || 1).to_i
 
         # Handles tags that have no content, and returns nil for all others.
         def void(name, attributes, token, scanner, single)
@@ -258,7 +280,7 @@ module Suada
           entry = @open.delete_at(index)
           @indent = entry.indent
           if entry.from
-            if entry.clicks then items
+            if entry.clicks then items(entry.clicks)
             elsif !PLAIN.include?(name) then @text = wrap(name, @text, entry.href)
             end
             return finish(entry.from) unless name == "li"
@@ -266,7 +288,7 @@ module Suada
             # An empty line between the items would spread out the list.
             @text = @text.delete_prefix("\n").chomp
             flush
-            @from = entry.from
+            @from, @until = entry.from
           elsif entry.start <= @text.size
             content = @text.slice!(entry.start..).to_s
             @text << wrap(name, content, entry.href)
@@ -276,7 +298,7 @@ module Suada
         def finish(from)
           @text << "\n\n" unless @text.empty?
           flush
-          @from = from
+          @from, @until = from
         end
 
         def wrap(name, content, href)
@@ -298,7 +320,10 @@ module Suada
           "#{"\n" unless @text.end_with?("\n")}#{'  ' * [depth - 1, 0].max}- #{content.strip}\n"
         end
 
-        def items
+        def items(at)
+          before = @count
+          at = at.delete("'\" ")
+          @count = click(at, before) - 1
           text = @text
           @text = +""
           lines = text.lines
@@ -314,6 +339,8 @@ module Suada
             @text << lines[first.to_i...last].to_a.join
             flush(list:)
           end
+          @last = [@last, @count].max
+          @count = before if at.match?(/\A\d+\z/)
         end
 
         def fence(token)

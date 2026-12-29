@@ -119,7 +119,7 @@ The first command converts these parts:
 | `hide: true` and `routeAlias` | `"draft":true` and `key` |
 | `src: ./pages/intro.md#2-4` | The slides of that file |
 | `<v-clicks>` around a list | `"reveal":true` |
-| `<v-click>` and `v-click` on a block | One step for each click |
+| `<v-click>` and `v-click` on a block | One step for each click, in the order that `at`, a number or a range gives |
 | `{2-3\|5\|all}`, `[app.ts]` and `{lines:true}` after the language of a code block | `focus`, `title` and `lines` |
 | `<<< @/snippets/app.ts` | A code block with `src` |
 | `<v-switch>` | One step for each click, with the template for that click |

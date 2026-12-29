@@ -147,6 +147,18 @@ RSpec.describe Suada::Migration::Slidev do
     expect(slide.call("layout: one-half-img")).to match(/"layout":"columns".*\{slot=left\}\nText.*\{slot=right\}\n!\[\]\(a\/b.png\)/m)
   end
 
+  it "follows the positions of clicks" do
+    shown = lambda do |*tags|
+      text = tags.each_with_index.map { |tag, i| tag.include?("%") ? tag.sub("%", "\n\n- P#{i}\n- Q#{i}\n\n") : "<div #{tag}>P#{i}</div>" }.join("\n\n")
+      slides("# A\n\n#{text}\n").first.split("\n\n+++\n\n").map { |step| step.scan(/[PQ]\d/).join }
+    end
+    expect(shown.call('v-click="99999999"', 'v-click="1"')).to eq(["", "P1", "P0P1"])
+    expect(shown.call("v-click", "v-click=\"'+2'\"", "v-after")).to eq(["", "P0", "P0P1P2"])
+    expect(shown.call('v-click="[1,2]"', "v-click.hide=\"1\"", "v-click.fade")).to eq(["P1", "P0P2", "P2"])
+    expect(shown.call("v-click", "<v-click hide>%</v-click>")).to eq(["P1Q1", "P0P1Q1", "P0"])
+    expect(shown.call('<v-clicks at="2">%</v-clicks>', "v-click")).to eq(["", "P1", "P0P1", "P0Q0P1"])
+  end
+
   it "shows the template of v-switch that belongs to each click" do
     switch = ->(*names) { "<v-switch>\n#{names.map { |name| "<template ##{name}>\n\nShow #{name}\n\n</template>" }.join("\n\n")}\n</v-switch>" }
     shown = ->(text) { slides("# A\n\n#{text}\n").first.split("\n\n+++\n\n").map { |step| step.scan(/Show [\d-]+|End/).join(",") } }
