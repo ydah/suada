@@ -125,6 +125,7 @@ The first command converts these parts:
 | A Mermaid `graph` or `flowchart` with boxes, arrows and labels | A [flowchart](standard-components.md#flowchart) |
 | A Mermaid `sequenceDiagram` with messages and notes | A [sequence](standard-components.md#sequence), with the notes below it |
 | A Mermaid `mindmap` | A [tree](structures.md#tree) |
+| `<QRCode data="https://example.com">` | A `qr` code block, and the [plugin](api.md#experimental-plugins) for it |
 | `/photo.png` | `public/photo.png` |
 | `<img>`, `<a>`, `<b>`, `<h1>`, `<li>` and similar tags | Markdown |
 | A `<table>` without merged cells | A Markdown table |

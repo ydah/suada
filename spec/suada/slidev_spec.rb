@@ -117,6 +117,13 @@ RSpec.describe Suada::Migration::Slidev do
     expect(slides("<table><tr><th>A</th></tr><tr><td>B</td><td>C</td></tr></table>").first).to end_with("| A |  |\n| --- | --- |\n| B | C |")
   end
 
+  it "turns QR codes into code blocks for the plugin" do
+    text = convert("# Links\n\n<div class=\"x\">\n<QRCode\n  :width=\"300\"\n  data=\"https://a.test/?a=1\"\n/>\n</div>\n\n---\n\n# More\n\n<QRCode value=\"b\"></QRCode>\n")
+    expect(text).to start_with("---\ntheme: light\nplugins: qr\n---\n").and include("# Links\n\n```qr\nhttps://a.test/?a=1\n```\n", "# More\n\n```qr\nb\n```")
+    expect(Suada.compile(write("deck.md", text)).slides.map { |slide| slide.html.scan("<img").size }).to eq([1, 1])
+    ["- <QRCode data=\"a\"/>", '<QRCode :data="link"/>'].each { |other| expect(convert("# Links\n\n#{other}")).to include("<QRCode") }
+  end
+
   it "shows the parts of v-click in steps" do
     steps = slides("# Plan\n\n<v-click>\n\nFirst\n\n</v-click>\n\n<div v-click class=\"mt-4\">\n  Second\n</div>\n\n<p v-after>Third</p>").first
     expect(steps).to eq("# Plan\n\n+++\n\n# Plan\n\nFirst\n\n+++\n\n# Plan\n\nFirst\n\nSecond\n\nThird")

@@ -168,6 +168,8 @@ module Suada
           elsif name == "toc"
             first, last = %w[mindepth maxdepth].map { |side| (attributes[side] || attributes[":#{side}"]).to_i }
             @text << "\n\n<Toc #{first} #{last}>\n\n"
+          elsif name == "qrcode" && (link = attributes.values_at("data", "value", "href", "url", "text").compact.first) && !link.strip.empty? && !INSIDE.match?(@text)
+            @text << "\n\n```qr\n#{link.strip}\n```\n\n"
           elsif name == "tweet" && attributes["id"] then @text << "[Tweet](https://x.com/i/status/#{attributes['id']})"
           elsif name == "table" && (rows = table(scanner))
             @text << "\n\n#{rows}\n\n"

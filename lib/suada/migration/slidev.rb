@@ -22,7 +22,8 @@ module Suada
         defaults = head["defaults"].is_a?(Hash) ? head["defaults"] : {} #: Hash[String, untyped]
         slides = slides.map.with_index { |(meta, body, base), index| [{ "layout" => ("cover" if index.zero?) }.compact.merge(defaults, meta), Content.new(body, source.dir, base)] }
         titles = titles(slides)
-        "---\n#{settings(head).join}---\n\n#{slides.map { |meta, content| slide(meta, content, titles) }.join("\n---\n\n")}"
+        body = slides.map { |meta, content| slide(meta, content, titles) }.join("\n---\n\n")
+        "---\n#{settings(head).join}#{"plugins: qr\n" if body.match?(/^```qr$/)}---\n\n#{body}"
       end
 
       # Returns the depth and the title of each slide in the table of contents.
