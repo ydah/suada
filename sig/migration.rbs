@@ -29,6 +29,8 @@ module Suada
       CODE: Regexp
       IMAGE_OR_SKIPPED: Regexp
       COMMENT: Regexp
+      DECK: Array[String]
+      LOCAL: Regexp
       DIRECTIVE: Regexp
       CLASSES: Array[String]
       INVERTED: Hash[bool, String]

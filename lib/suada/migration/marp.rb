@@ -22,6 +22,8 @@ module Suada
       FONT_SIZE = /(<style scoped>.*?)\bsection\s*\{\s*font-size:\s*(\d+)px\s*;?\s*\}[ \t]*\n?(.*?<\/style>)/m
       URL = /\Aurl\((.+)\)\z/
       STYLE = %r{<style\b[^>]*>.*?</style\s*>[ \t]*\n?}mi
+      DECK = %w[marp theme size headingDivider header footer title author description lang math].freeze
+      LOCAL = /\A(?:_\w+|class|paginate|color|style|transition|background\w+)\z/
       DIRECTIVE = /\A\s*(_?)(class|paginate|backgroundImage|backgroundColor)\s*:\s*(.*?)\s*\z/
 
       def self.convert(text)
@@ -51,7 +53,18 @@ module Suada
       def self.split_head(text)
         lines = text.lines
         finish = lines.drop(1).index { |line| line.strip == "---" } if lines.first&.strip == "---"
-        finish ? [lines[1..finish].to_a, lines.drop(finish + 2)] : [[], lines]
+        head, body = finish ? [lines[1..finish].to_a, lines.drop(finish + 2)] : [[], lines]
+        comment = /\A\s*#{COMMENT}/.match(body.join)
+        return [head, body] unless comment
+
+        # Marp also reads these settings from a comment.
+        rows = "#{comment[:body].to_s.strip}\n".lines.slice_when { |_, line| line.match?(/\A[\w-]+\s*:/) }.to_a
+        names = rows.map { |row| row.first.to_s[/\A([\w-]+)\s*:/, 1].to_s }
+        return [head, body] unless names.intersect?(DECK) && names.all? { |name| DECK.include?(name) || LOCAL.match?(name) }
+
+        deck = rows.zip(names).filter_map { |row, name| row if DECK.include?(name) }
+        rest = (rows - deck).join
+        [head + deck.flatten, "#{"<!--\n#{rest}-->\n" unless rest.empty?}#{comment.post_match}".lines]
       end
       private_class_method :split_head
 
@@ -263,7 +276,7 @@ module Suada
           body = Regexp.last_match(:body).to_s.lines
           kept = body.reject do |line|
             match = DIRECTIVE.match(line)
-            next line.strip.empty? unless match
+            next false unless match
 
             name, value = match[2].to_s, match[3].to_s.delete(%q("'))
             value = value[URL, 1] if name == "backgroundImage" && value != "none"
@@ -283,7 +296,7 @@ module Suada
           end
           next comment if kept == body
 
-          kept.empty? ? "" : "<!--#{kept.join}-->\n"
+          kept.join.strip.empty? ? "" : "<!--#{kept.join}-->\n"
         end
       end
       private_class_method :directives

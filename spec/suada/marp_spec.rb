@@ -79,8 +79,8 @@ RSpec.describe Suada::Migration::Marp do
   end
 
   it "leaves out classes that belong to the CSS of the old deck" do
-    text = described_class.convert("---\nmarp: true\nclass: lead\n---\n# A\n\n---\n\n<!-- _class: wide -->\n# B\n\n---\n\n<!--\nclass: wide\nSay hello\n-->\n# C\n\n---\n\n# D\n")
-    expect(text.split("---\n\n").drop(1).map(&:strip)).to eq(["<!-- {\"layout\":\"center\"} -->\n# A", "# B", "<!--Say hello\n-->\n# C", "# D"])
+    text = described_class.convert("---\nmarp: true\nclass: lead\n---\n# A\n\n---\n\n<!-- _class: wide -->\n# B\n\n---\n\n<!--\nclass: wide\nSay hello\n\nThen wait\n-->\n# C\n\n---\n\n# D\n")
+    expect(text.split("---\n\n").drop(1).map(&:strip)).to eq(["<!-- {\"layout\":\"center\"} -->\n# A", "# B", "<!--\nSay hello\n\nThen wait\n-->\n# C", "# D"])
     codes = "Write `<!-- _class: wide -->`, `<!-- fit -->`, `![bg](a.png)` or `![w:9 A](a.png)`.\n"
     expect(described_class.convert("# A\n\n#{codes}")).to end_with("---\n\n# A\n\n#{codes}")
   end
@@ -91,9 +91,17 @@ RSpec.describe Suada::Migration::Marp do
     expect(["2", "[2]", "[1, 3]", "\n  - 3", "false"].map(&titles)).to eq([%w[A BC D E], %w[A BC DE], %w[AB C D E], %w[AB C DE], %w[ABC DE]])
   end
 
+  it "reads the settings of the deck from a comment at the start" do
+    convert = ->(text) { described_class.convert(text) }
+    settings = "theme: gaia\nsize: 4:3\npaginate: true\nfooter: Team\nheadingDivider:\n  - 2\n"
+    expect(convert.call("<!--\n#{settings}-->\n# A\n\n## B\n")).to eq(convert.call("---\n#{settings}---\n# A\n\n## B\n"))
+    expect(convert.call("---\nmarp: true\nsize: 16:9\n---\n\n<!-- size: 4:3 -->\n# A\n")).to eq(%(---\naspect_ratio: "4:3"\nbreaks: true\n---\n\n# A\n))
+    ["<!-- Title: say hello -->\n# A\n", "<!--\ntitle: One\nnotes: Two\n-->\n# A\n"].each { |text| expect(convert.call(text)).to eq("---\nbreaks: true\n---\n\n#{text}") }
+  end
+
   it "ignores the images in comments" do
     text = described_class.convert("# A\n\n<!-- ![bg](old.png) -->\n\n---\n\n<!--\n![bg](old.png) ![w:9 B](b.png)\n-->\n![bg](new.png)\n# B\n")
-    expect(text.split("---\n\n").drop(1).map(&:strip)).to eq(["# A\n\n<!-- ![bg](old.png) -->", "<!-- {\"background\":\"new.png\"} -->\n<!--![bg](old.png) ![w:9 B](b.png)\n-->\n\n# B"])
+    expect(text.split("---\n\n").drop(1).map(&:strip)).to eq(["# A\n\n<!-- ![bg](old.png) -->", "<!-- {\"background\":\"new.png\"} -->\n<!--\n![bg](old.png) ![w:9 B](b.png)\n-->\n\n# B"])
   end
 
   it "keeps background colors until another one replaces them" do
