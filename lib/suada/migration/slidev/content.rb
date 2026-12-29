@@ -86,16 +86,23 @@ module Suada
             end
             token = scanner.matched.to_s
             prose(body.byteslice(start...(scanner.pos - token.bytesize)).to_s)
-            if token.start_with?("<!--") || scanner[:raw] then next
+            if token.start_with?("<!--") then comment(token, scanner)
+            elsif scanner[:raw] then next
             elsif scanner[:ticks] then fence(token)
             elsif token.start_with?("<<<") then import(token)
-            elsif token.start_with?("$$") then @text << "$$"
+            elsif token.start_with?("$$") then math(token)
             elsif scanner[:code] then @text << token
             else tag(scanner, token)
             end
           end
           flush
         end
+
+        def comment(_token, _scanner) = nil
+
+        def math(_token) = @text << "$$"
+
+        def scale = SCALE
 
         def prose(text)
           text = text.gsub(/(?<=\n)[ \t]+/) { |space| space[@indent..].to_s }
@@ -187,7 +194,7 @@ module Suada
         def media(name, attributes)
           size = %w[width height].filter_map do |side|
             number, unit = attributes[side].to_s.match(/\A(\d+(?:\.\d+)?)(px|%)?\z/)&.captures
-            "#{side}=#{unit == '%' ? "#{number}%" : "#{(number.to_f * SCALE).round}px"}" if number
+            "#{side}=#{unit == '%' ? "#{number}%" : "#{(number.to_f * scale).round}px"}" if number
           end
           label = attributes["alt"].to_s.delete("[]\n")
           label = "Video" if name != "img" && label.empty?

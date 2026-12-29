@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
+require "cgi/escape"
 require "json"
+require "psych"
 
 module Suada
   module Migration
@@ -15,21 +17,22 @@ module Suada
       # The backgrounds of the built-in themes: dark, then light.
       INVERTED = { true => "#171a20", false => "#faf9f5" }.freeze
       FONT_SIZE = /(<style scoped>.*?)\bsection\s*\{\s*font-size:\s*(\d+)px\s*;?\s*\}[ \t]*\n?(.*?<\/style>)/m
+      URL = /\Aurl\((.+)\)\z/
+      STYLE = %r{<style\b[^>]*>.*?</style\s*>[ \t]*\n?}mi
       DIRECTIVE = /\A\s*(_?)(class|paginate|backgroundImage|backgroundColor)\s*:\s*(.*?)\s*\z/
 
       def self.convert(text)
-        head, body = split_head(text)
-        head = head.reject.with_index { |line, index| line.match?(/\A\w+:\s*\z/) && !head[index + 1].to_s.match?(/\A[ \t-]/) }
+        lines, body = split_head(text)
+        head = entries(lines)
         # A name that starts with _ belongs to the first slide.
-        first, head = head.partition { |line| line.match?(/\A_(?:class|paginate|backgroundImage|backgroundColor):/) }
-        body = ["<!--\n", *first, "-->\n", *body] unless first.empty?
-        state = {} #: Hash[String, String]
-        head.reject! { |line| state["class"] = Regexp.last_match(1).to_s if line =~ /\Aclass:\s*["']?((?:lead|invert)(?:\s+(?:lead|invert))?)["']?\s*\z/ }
-        state["dark"] = "true" if state["class"].to_s.split.include?("invert")
-        head.reject! { |line| state["backgroundColor"] = Regexp.last_match(1).to_s if line =~ /\AbackgroundColor:\s*["']?(#(?:\h{3}|\h{6}))["']?\s*\z/ }
-        head.reject! { |line| state["paginate"] = Regexp.last_match(1).to_s if line =~ /\Apaginate:\s*(\w+)\s*\z/ }
+        first = head.select { |name, _| name.match?(/\A_(?:class|paginate|backgroundImage|backgroundColor)\z/) }
+        body = ["<!--\n", *first.map { |name, value| "#{name}: #{value.split.join(' ')}\n" }, "-->\n", *body] unless first.empty?
+        classes = head["class"].to_s.split & CLASSES
+        image = head["backgroundImage"].to_s.delete(%q("'))[URL, 1]
+        state = { "class" => classes.join(" "), "paginate" => head["paginate"], "backgroundImage" => image,
+                  "backgroundColor" => head["backgroundColor"].to_s[Parser::PageSettings::COLOR], "dark" => ("true" if classes.include?("invert")) }.compact
         # One setting hides both the footer and the number, so a deck with a footer keeps the number.
-        state["footer"] = "true" if head.any? { |line| line.start_with?("footer:") }
+        state["footer"] = "true" unless head.values_at("header", "footer").join.empty?
         slides = split_slides(body).map { |lines, code, stars| slide(lines, code, stars, state) }
         numbered = slides.any? { |_, _, number| number }
         text = slides.map do |settings, content, number|
@@ -46,27 +49,57 @@ module Suada
       end
       private_class_method :split_head
 
-      def self.settings(head, state, numbered)
-        lines = head.reject { |line| line.match?(/\A(?:marp|math):|\A\s*\z/) }
-        lines = lines.map do |line|
-          line.sub(/\Atheme:\s*["']?(?:default|gaia|uncover)["']?[ \t]*$/, "theme: #{state['dark'] ? 'dark' : 'light'}")
-              .sub(/\Afooter:\s*["']?!\[[^\]]*\]\(([^()\s]+)\)["']?[ \t]*$/, 'logo: \1')
-              .sub(/\Asize:\s*["']?(16:9|4:3|4K)["']?[ \t]*$/i) { %(aspect_ratio: "#{Regexp.last_match(1).to_s.sub(/4k/i, '16:9')}") }
+      # Marp accepts values that YAML does not, such as an image or a color without quotes.
+      def self.entries(lines)
+        lines.slice_when { |_, line| line.match?(/\A[\w-]+\s*:/) }.filter_map do |entry|
+          name, value = entry.join.match(/\A([\w-]+)\s*:(.*)\z/m)&.captures
+          [name, scalar(value.to_s)] if name
+        end.to_h
+      end
+      private_class_method :entries
+
+      def self.scalar(text)
+        raw = text.strip
+        document = Psych.parse("a:#{text}") unless raw.start_with?("#", "!")
+        node = document.root&.children&.last if document
+        case node
+        when Psych::Nodes::Scalar then node.value
+        when Psych::Nodes::Sequence then node.children.filter_map { |item| item.value if item.is_a?(Psych::Nodes::Scalar) }.join(" ")
+        else raw
         end
-        lines << "theme: dark\n" if state["dark"] && lines.none? { |line| line.start_with?("theme:") }
-        lines << "page_numbers: true\n" if numbered
+      rescue Psych::SyntaxError
+        text.strip[/\A(['"])(.*)\1\z/m, 2] || text.strip
+      end
+      private_class_method :scalar
+
+      # Marp ignores the names that it does not know, and its styles and themes have no meaning here.
+      def self.settings(head, state, numbered)
+        notes = head.values_at("header", "footer").compact
+        rows = head.slice("title", "author", "description", "lang")
+        rows["theme"] = state["dark"] ? "dark" : "light" if state["dark"] || head["theme"]
+        rows["aspect_ratio"] = head["size"].to_s.sub(/\A4k\z/i, "16:9") if head["size"].to_s.match?(/\A(?:16:9|4:3|4k)\z/i)
+        rows["logo"] = notes.join(" ")[IMAGE, :src].to_s
+        rows["footer"] = notes.map { |note| plain(note) }.reject(&:empty?).join(" · ")
+        rows["page_numbers"] = "true" if numbered
         # Marp shows every line break of the source.
-        lines << "breaks: true\n" unless lines.any? { |line| line.start_with?("breaks:") }
-        lines
+        rows["breaks"] = head.fetch("breaks", "true")
+        rows["headingDivider"] = head["headingDivider"]
+        rows.reject { |_, value| value.to_s.strip.empty? }.map { |name, value| "#{name}: #{value.to_s.match?(%r{\A[\w./-]+\z}) ? value : JSON.generate(value)}\n" }
       end
       private_class_method :settings
+
+      # The footer shows its text without Markdown.
+      def self.plain(text)
+        CGI.unescapeHTML(text.gsub(IMAGE, "").gsub(/\[([^\]\n]*)\]\([^()\n]*\)/, '\1').gsub(/<[^>\n]*>|\*\*|__|[*`]/, " ")).split.join(" ")
+      end
+      private_class_method :plain
 
       # Returns the lines of each slide, which of them are code, and whether its lists use the marker of a fragmented list.
       def self.split_slides(lines)
         breaks = [] #: Array[Integer]
         code = [] #: Array[Integer]
         lists = {} #: Hash[Integer, bool]
-        Commonmarker.parse(lines.join, options: { extension: Parser::EXTENSIONS }).each do |node|
+        Commonmarker.parse(lines.join.encode("UTF-8"), options: { extension: Parser::EXTENSIONS }).each do |node|
           index = node.source_position[:start_line] - 1
           breaks << index if node.type == :thematic_break
           lists[index] = lines.fetch(index).lstrip.start_with?("*") if node.type == :list
@@ -85,27 +118,36 @@ module Suada
         local = {} #: Hash[String, String]
         parts = lines.zip(code).chunk_while { |a, b| a[1] == b[1] }.map do |rows|
           text = rows.map(&:first).join
-          rows.dig(0, 1) ? [text, true] : [font_size(directives(text, local, state), settings), false]
+          rows.dig(0, 1) ? [text, true] : [font_size(directives(text, local, state), settings).gsub(STYLE, ""), false]
         end #: Array[[String, bool]]
         prose = parts.filter_map { |text, inside| text unless inside }.join
         backgrounds = prose.gsub(IMAGE).map { Regexp.last_match || raise }.select { |match| background?(match) }
         # A slide has one background, so several of them stay for the writer to choose from.
         only = backgrounds.first if backgrounds.one?
         text = parts.map { |part, inside| inside ? part : part.gsub(IMAGE) { image(Regexp.last_match || raise, only) }.gsub(/\n{3,}/, "\n\n") }.join.strip.encode("UTF-8")
+        columns = Html.columns(text) unless only
+        if columns
+          settings[:layout] = "columns"
+          text = columns
+        elsif parts.any? { |part, inside| !inside && part.match?(Html::NEEDED) }
+          text = Html.new(text).markdown
+        end
         titled = Commonmarker.parse(text, options: { extension: Parser::EXTENSIONS }).any? { |node| node.type == :heading }
-        background = local["backgroundImage"] || local["backgroundColor"] || state["backgroundColor"]
+        image = local["backgroundImage"] || state["backgroundImage"]
+        background = image == "none" ? nil : image
+        background ||= local["backgroundColor"] || state["backgroundColor"]
         settings[:background] = background if background
         classes = local.fetch("class", state["class"]).to_s.split
         inverted = classes.include?("invert")
-        settings[:layout] = "center" if classes.include?("lead")
+        settings[:layout] ||= "center" if classes.include?("lead")
         if only
           source = only[:src].to_s
           side, share = only[:alt].to_s.split.filter_map { |word| word.match(SIDE)&.captures }.first
           if side
             settings[:layout] = "columns"
-            image = share.to_i
-            if image.between?(1, 99) && image != 50
-              widths = [100 - image, image].map { |part| part / image.gcd(100) }
+            part = share.to_i
+            if part.between?(1, 99) && part != 50
+              widths = [100 - part, part].map { |size| size / part.gcd(100) }
               settings[:widths] = (side == "left" ? widths.reverse : widths).join(":")
             end
             text = columns(text, side, source)
@@ -123,7 +165,7 @@ module Suada
         settings[:layout] ||= "untitled" unless titled
         settings[:reveal] = true if stars
         text = below(text) unless settings[:layout] == "columns"
-        [settings, "#{text}\n", !["", "false"].include?(local.fetch("paginate", state["paginate"]).to_s)]
+        [settings, "#{text}\n", !["", "false", "hide", "skip"].include?(local.fetch("paginate", state["paginate"]).to_s)]
       end
       private_class_method :slide
 
@@ -163,8 +205,11 @@ module Suada
             next line.strip.empty? unless match
 
             name, value = match[2].to_s, match[3].to_s.delete(%q("'))
-            value = value[/\Aurl\((.*)\)\z/, 1] if name == "backgroundImage"
-            next false unless value && (name != "class" || (value.split - CLASSES).empty?) && (name != "backgroundImage" || match[1] == "_")
+            value = value[URL, 1] if name == "backgroundImage" && value != "none"
+            # The other classes belong to CSS that the new deck does not have.
+            known = value.to_s.split & CLASSES
+            value = known.join(" ") if name == "class" && !known.empty?
+            next false unless value && (name != "class" || (value.split - CLASSES).empty?)
             if name == "backgroundColor" && !Parser::PageSettings::COLOR.match?(value)
               state.delete(name) if match[1] == ""
               next false

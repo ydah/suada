@@ -94,11 +94,50 @@ RSpec.describe Suada::Migration::Marp do
       .to eq(["theme: light", ['{"background":"#171a20"}', '{"layout":"center","background":"a.png","dim":true}']])
   end
 
-  it "turns a scoped text size into font_size and keeps the other rules" do
+  it "turns a scoped text size into font_size and leaves other styles out" do
     size = ->(css) { described_class.convert("<style scoped>\n#{css}\n</style>\n# A\n").split("---\n", 3).last }
     expect(size.call("section { font-size: 24px; }")).to eq("\n<!-- {\"font_size\":24} -->\n# A\n")
-    expect(size.call("section {\n  font-size: 20px\n}\ntable { width: 100%; }")).to include('"font_size":20', "table { width", "</style>")
-    ["section { font-size: 4px; }", "section { font-size: 80%; }", "section h1 { font-size: 24px; }"].each { |css| expect(size.call(css)).to include(css) }
+    expect(size.call("section {\n  font-size: 20px\n}\ntable { width: 100%; }")).to eq("\n<!-- {\"font_size\":20} -->\n# A\n")
+    ["section { font-size: 4px; }", "section { font-size: 80%; }", "section h1 { font-size: 24px; }"].each { |css| expect(size.call(css)).to eq("\n# A\n") }
+  end
+
+  it "writes only the settings that Suada knows" do
+    head = ->(lines) { described_class.convert("---\nmarp: true\n#{lines}\n---\n# A\n").split("---\n")[1].lines(chomp: true) - ["breaks: true"] }
+    {
+      "theme: my-theme # mine\nname: x\ncolor: #fff\nstyle: |\n  section {\n    color: red;\n  }\n\n  h1 { color: blue }\ntitle: One: two" => ['title: "One: two"', "theme: light"],
+      "header: '**Team** [site](https://example.com)'\nfooter: \"A &amp; B\"" => ['footer: "Team site · A & B"'],
+      "header: ![h:20](a.png) Name\nfooter: ''" => ["logo: a.png", "footer: Name"], "class:\n  - invert\n  - wide" => ["theme: dark"],
+      "paginate: skip\nheadingDivider: 2" => ["headingDivider: 2"], "size: 16:9" => ['aspect_ratio: "16:9"']
+    }.each { |before, after| expect(head.call(before)).to eq(after), before }
+  end
+
+  it "uses the background image of the deck on each slide without one of its own" do
+    text = described_class.convert("---\nbackgroundImage: url('a.png')\n---\n# A\n\n---\n\n![bg](b.png)\n# B\n\n---\n\n<!-- _backgroundImage: none -->\n# C\n\n---\n\n<!-- backgroundImage: url(\"c.png\") -->\n# D\n\n---\n\n# E\n")
+    expect(text.split("\n---\n").drop(1).map { |slide| slide[/"background":"([^"]*)"/, 1] }).to eq(["a.png", "b.png", nil, "c.png", "c.png"])
+  end
+
+  it "replaces HTML that Markdown can express and keeps the notes" do
+    {
+      "<br>\n\n<div style=\"color: red\">\n\nText <b>bold</b>\n\n</div>" => "Text **bold**", '<img src="/a.png" width="300">' => "![](/a.png){width=300px}",
+      "- a <!-- say a -->\n- b\n\n<!-- say b -->" => "- a\n- b\n\n<!-- say a -->\n\n<!--\nsay b\n-->", "<b>x</b>\n\n$${a}$$" => "**x**\n\n$${a}$$",
+      "<center>\n\n```html {x}\n<div>\n```\n\n</center>" => "```html {x}\n<div>\n```", "<Unknown>" => "<Unknown>"
+    }.each { |before, after| expect(slides("# T\n\n#{before}\n").first).to eq("# T\n\n#{after}\n"), before }
+  end
+
+  it "converts an empty deck and slides without text" do
+    expect(["", "<br>", "<!-- _class: lead -->", "<div></div>\n\n---\n"].map { |text| described_class.convert(text) }).to all(start_with("---\nbreaks: true\n---\n"))
+  end
+
+  it "reads a setting of the first slide that takes several lines" do
+    expect(described_class.convert("---\n_class:\n  - lead\n  - 'x\n\n    y'\n---\n- a\n")).to end_with("<!-- {\"layout\":\"center\"} -->\n- a\n")
+  end
+
+  it "turns a row of two elements into columns" do
+    row = ->(name, *cells) { "<div class=\"#{name}\">\n#{cells.map { |cell| "<div>\n\n#{cell}\n\n</div>\n" }.join}</div>" }
+    expect(slides("# T\n\nIntro\n\n#{row.call('columns', "One\n\n```html\n</div>\n```", '<div>Two</div>')}\n\n<!-- note -->\n"))
+      .to eq(["<!-- {\"layout\":\"columns\"} -->\n# T\n\n::: {slot=left}\nIntro\n\nOne\n\n```html\n</div>\n```\n:::\n\n::: {slot=right}\nTwo\n:::\n\n<!-- note -->\n"])
+    [row.call("columns", "One", "Two", "Three"), row.call("box", "One", "Two"), "#{row.call('grid', 'One', 'Two')}\n\nAfter", "```html\n#{row.call('grid', 'One', 'Two')}\n```"]
+      .each { |text| expect(slides("# T\n\n#{text}\n").first).not_to include("slot="), text }
   end
 
   it "keeps text below the code or the image that it follows" do

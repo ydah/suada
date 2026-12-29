@@ -30,10 +30,15 @@ module Suada
       CLASSES: Array[String]
       INVERTED: Hash[bool, String]
       FONT_SIZE: Regexp
+      URL: Regexp
+      STYLE: Regexp
 
       def self.convert: (String) -> String
       private def self.split_head: (String) -> [Array[String], Array[String]]
-      private def self.settings: (Array[String], Hash[String, String], bool) -> Array[String]
+      private def self.entries: (Array[String]) -> Hash[String, String]
+      private def self.scalar: (String) -> String
+      private def self.settings: (Hash[String, String], Hash[String, String], bool) -> Array[String]
+      private def self.plain: (String) -> String
       private def self.split_slides: (Array[String]) -> Array[[Array[String], Array[bool], bool]]
       private def self.slide: (Array[String], Array[bool], bool, Hash[String, String]) -> [settings, String, bool]
       private def self.font_size: (String, settings) -> String
@@ -44,6 +49,26 @@ module Suada
       private def self.image: (MatchData, MatchData?) -> String
       def self.columns: (String, String, String) -> String
       def self.group: (String, String) -> String
+
+      class Html < Slidev::Content
+        NEEDED: Regexp
+        WRAPPER: Regexp
+        @comments: Array[String]
+
+        def self.convert: (String) -> String
+        def self.columns: (String) -> String?
+        def initialize: (String) -> void
+        def markdown: () -> String
+        def resolve: (String) -> String
+
+        private
+
+        def scale: () -> Numeric
+        def math: (String) -> void
+        def import: (String) -> void
+        def fence: (String) -> void
+        def comment: (String, StringScanner) -> void
+      end
     end
 
     module Slidev
@@ -144,6 +169,9 @@ module Suada
         def finish: (Integer) -> void
         def wrap: (String, String, String?) -> String
         def items: () -> void
+        def comment: (String, StringScanner) -> void
+        def math: (String) -> void
+        def scale: () -> Numeric
         def fence: (String) -> void
         def options: (String, ?Integer?) -> String
         def focus: (String, ?Integer?) -> Array[String]

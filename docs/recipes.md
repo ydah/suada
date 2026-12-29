@@ -79,19 +79,22 @@ The first command converts these parts:
 | Marp | Suada |
 | --- | --- |
 | `paginate`, `size` and the built-in themes | `page_numbers`, `aspect_ratio` and `theme: light` or `theme: dark` |
-| A `footer` that is only an image | `logo` |
+| The text of `header` and `footer` | `footer`, without Markdown |
+| An image in `header` or `footer` | `logo` |
 | `class: lead` | The `center` layout |
 | `class: invert` | `theme: dark` for the deck, or a dark `background` for one slide |
 | `<style scoped>` that sets the `font-size` of `section` in pixels | The `font_size` setting |
-| `![bg](photo.jpg)`, `_backgroundImage` and a `backgroundColor` such as `#1e2761` | The `background` setting |
+| `![bg](photo.jpg)`, `backgroundImage` and a `backgroundColor` such as `#1e2761` | The `background` setting |
 | `![bg brightness:.5](photo.jpg)`, or any value below 1 | `"dim":true` next to `background` |
 | `![bg left](photo.jpg)` and `![bg right:40%](photo.jpg)` | The `columns` layout, with `widths` for a size in percent |
 | `![w:300 Chart](chart.png)` | `![Chart](chart.png){width=300px}` |
 | A list that starts with `*` | `"reveal":true` |
 | Text after the last code block or image | The `below` slot |
+| Two `<div>` elements in one with a class or style such as `columns`, `grid` or `flex` | The `columns` layout |
+| Other HTML that Markdown can express, such as `<br>`, `<b>`, `<img>` and simple tables | Markdown |
 | `<!-- fit -->` in a heading | The heading without it |
 
-Other filters on a background, such as `blur` and `opacity`, are left out. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as `style`, raw HTML and images from the Web. Add `--download` to the first command to save those images next to the deck. `suada lint` shows comments such as `_color` that have no effect. Look at each slide as well: text between two code blocks or images moves above them, and so does the text of a slide whose heading comes after the image. Marp themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
+CSS, themes, settings that Suada does not have, and other filters on a background, such as `blur` and `opacity`, are left out. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as other HTML and images from the Web. Add `--download` to the first command to save those images next to the deck. `suada lint` shows comments such as `_color` that have no effect. Look at each slide as well: text between two code blocks or images moves above them, and so does the text of a slide whose heading comes after the image. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
 
 ## Move a deck from Slidev
 

@@ -6,6 +6,7 @@ require_relative "parser/code_attributes"
 require_relative "migration/images"
 require_relative "migration/marp"
 require_relative "migration/slidev"
+require_relative "migration/marp/html"
 
 module Suada
   module Migration
