@@ -7,6 +7,8 @@ module Suada
   module StandardComponents
     NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall
                layers checklist code-result quote bars line matrix branch shortcuts anatomy sequence waterfall breakdown agenda flowchart].freeze
+    # A unit after a number, as in 30%, 120 ms or 1,200円.
+    UNIT = /(?<=\d) ?[\p{L}%％°²³\/$€£¥￥]+\z/
     SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy bars line breakdown sequence waterfall flowchart].freeze
     COLUMNS = {
       "sequence" => %w[from to message], "waterfall" => %w[task start duration], "breakdown" => %w[label number],
@@ -183,7 +185,7 @@ module Suada
 
     # Returns the numbers without the unit that they share, and the unit, as in ¥1,200, 30% or 120円.
     def self.split_unit(texts)
-      units = texts.map { |text| [text[/\A[-−]?([¥￥$€£])/, 1].to_s, text[/(?<=\d) ?[\p{L}%％°²³\/$€£¥￥]+\z/].to_s] }.uniq
+      units = texts.map { |text| [text[/\A[-−]?([¥￥$€£])/, 1].to_s, text[UNIT].to_s] }.uniq
       yield if units.size > 1
       before, after = units.fetch(0) #: [String, String]
       [texts.map { |text| text.sub(before, "").delete_suffix(after) }, before, after]

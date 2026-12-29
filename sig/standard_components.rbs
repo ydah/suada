@@ -71,6 +71,7 @@ module Suada
 
   module StandardComponents
     NAMES: Array[String]
+    UNIT: Regexp
     SELECTABLE: Array[String]
     COLUMNS: Hash[String, Array[String]]
     def self.render: (Fragment::Component, Mapper::Frame, String, Array[String]) -> String

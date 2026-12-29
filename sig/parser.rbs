@@ -615,6 +615,7 @@ module Suada
     NUMBER: Regexp
 
     def self?.html: (String, String, ?String?) { (Integer?, String, String) -> bot } -> String
+    def self?.numbers?: (Array[String], Integer) -> bool
     def self?.separator: (String, String) -> String
     def self?.rows: (String, String) { (Integer, String, String) -> bot } -> Array[[Integer, Array[String]]]
     def self?.row: (Array[String], String, Array[bool]) -> String

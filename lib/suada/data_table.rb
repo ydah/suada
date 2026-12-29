@@ -27,8 +27,17 @@ module Suada
         yield nil, "columns is empty", "choose from: #{head.join(', ')}" if chosen.empty?
         head, *cells = [head, *cells].map { |items| items.values_at(*chosen) }
       end
-      right = head.each_index.map { |column| cells.all? { |row| NUMBER.match?(row.fetch(column)) } }
+      right = head.each_index.map { |column| numbers?(cells.map { |row| row.fetch(column) }.reject(&:empty?), column) }
       "<table>\n<thead>\n#{row(head, 'th', right)}</thead>\n<tbody>\n#{cells.map { |items| row(items, 'td', right) }.join}</tbody>\n</table>\n"
+    end
+
+    # The first column often names dates, such as 1月 or 2026年, so a unit does not make it a column of numbers.
+    def numbers?(texts, column)
+      return false if texts.empty?
+      return true if texts.all?(NUMBER)
+
+      units = texts.map { |text| text[StandardComponents::UNIT] }.uniq
+      column.positive? && units.size == 1 && texts.all? { |text| NUMBER.match?(text.delete_suffix(units.first.to_s)) }
     end
 
     # Spreadsheets write semicolons in CSV where the comma is the decimal sign.

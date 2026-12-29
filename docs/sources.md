@@ -65,7 +65,7 @@ The signs indicate insertion (+), deletion (−), movement (↕), or replacement
 
 ## Make a table from CSV
 
-With Suada 1.22 or later, a fence with the language `csv` becomes a table. Use `tsv` for cells pasted from a spreadsheet, which are separated by tabs. If the header of a `csv` table has no commas, semicolons or tabs can separate the cells. The first line is the header. Columns that contain only numbers align to the right.
+With Suada 1.22 or later, a fence with the language `csv` becomes a table. Use `tsv` for cells pasted from a spreadsheet, which are separated by tabs. If the header of a `csv` table has no commas, semicolons or tabs can separate the cells. The first line is the header. Columns of numbers align to the right, also with empty cells or a shared unit such as `120 ms`.
 
 ````markdown
 # Cups per month
