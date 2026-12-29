@@ -374,11 +374,12 @@ RSpec.describe Suada::Lint do
       path, part = File.join(dir, "talk.md"), File.join(dir, "part.md")
       File.write(path, "# A {.center}\n\n`--`\n\n+++ {carry}\n\n![B](my chart.png)\n")
       File.write(File.join(dir, "suada.yml"), "chapters:\n  - part.md\n")
-      File.write(part, "# C\n\nNote: secret\n\n> Note: quoted\n\n- Note: listed\n\nUse `[^1]` and {braces} -- here\n\n<!-- Note: hidden -->\n")
+      File.write(part, "# C\n\nNote: secret\n\n> Note: quoted\n\n- Note: listed\n\n  ::: {use=bars}\n\nUse `[^1]` and {braces} -- here\n\n<!-- Note: hidden -->\n")
       rows = described_class.static(Suada.compile(path)).map { |row| [row.code, File.basename(row.file), row.line, row.step_number, row.message] }
       expect(rows).to eq([
         ["SU0819", "talk.md", 1, 1, "the audience can see '{.center}'"], ["SU0819", "talk.md", 7, 2, "the audience can see '![B](my chart.png)'"],
-        ["SU0816", "part.md", 3, 1, "the audience can see the text after 'Note:'"]
+        ["SU0816", "part.md", 3, 1, "the audience can see the text after 'Note:'"],
+        ["SU0819", "part.md", 9, 1, "the audience can see '::: {use=bars}'"]
       ])
     end
   end

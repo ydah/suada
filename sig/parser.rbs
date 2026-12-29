@@ -446,6 +446,7 @@ module Suada
 
       private
 
+      def self.named: (String?, Array[String]) -> [String?, String?]
       def self.error: (String, Integer, String) -> bot
     end
 
@@ -565,6 +566,7 @@ module Suada
     class SlotFence
       HELP: String
       COLUMNS_HELP: String
+      ALERTS: Hash[String, String]
       OPTIONS: Hash[Symbol, Attributes::rule]
 
       class Segment < Data

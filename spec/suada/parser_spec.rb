@@ -57,7 +57,8 @@ RSpec.describe Suada::Parser do
     }.each do |settings, help|
       expect { parse("<!-- #{settings} -->\n# T\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq(help) }
     end
-    { "::: flowchart" => "write ::: {use=flowchart}", ":::left" => /\{slot=left\}/, "::: notes" => "write <!-- Text --> for a speaker note" }.each do |fence, help|
+    { "::: flowchart" => "write ::: {use=flowchart}", ":::left" => /\{slot=left\}/, "::: notes" => "write <!-- Text --> for a speaker note",
+      "::: {.columns}" => /\{slot=left\}/, "::: {.steps}" => "write ::: {use=steps}", "::: tip" => /> \[!TIP\]/, ":::message" => /> \[!NOTE\]/, "::: {.callout-warning}" => /> \[!WARNING\]/, ":::: {use=steps}" => /three colons/ }.each do |fence, help|
       expect { parse("# T\n\n#{fence}\nText\n:::\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(help) }
     end
     expect(["Navy", "#123"].map { |color| parse(%(<!-- {"background":"#{color}"} -->\n# T\n)).slides.first.settings[:background] }).to eq(["#000080", "#123"])

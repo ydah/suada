@@ -24,7 +24,8 @@ module Suada
         match = /\A([^\s{}]+)?\s*(?:\{(.*)\})?\z/.match(info)
         error(path, line, "unsupported code fence options") unless match
         language, body = match.captures
-        return [language, {}] unless body
+        language, name = named(language, fences)
+        return [language, name ? { title: name } : {}] unless body
 
         data = DataTable::SEPARATORS.key?(language) && !fences.include?(language)
         allowed = (data ? DATA_OPTIONS : OPTIONS).dup
@@ -34,6 +35,7 @@ module Suada
         end
         allowed.default_proc = ->(_, key) { :string if /\Amark-[a-z0-9-]+\z/.match?(key) }
         attrs = Attributes.parse(body, allowed:, file: path, line:)
+        attrs = { title: name, **attrs } if name
         attrs = { range: "all", **attrs } if data && attrs[:src] && !attrs[:region]
         if attrs.keys.intersect?(%i[src range region dedent cite]) &&
            (!attrs[:src] || attrs.slice(:range, :region).size != 1 || fences.include?(language))
@@ -67,11 +69,17 @@ module Suada
         [language, attrs]
       end
 
+      # Qiita and Zenn write the name of the file after the language, as in ruby:app.rb.
+      def self.named(language, fences)
+        kind, name = language&.match(/\A([\w+#.-]+):([^:]+)\z/)&.captures
+        kind && name && !DataTable::SEPARATORS.key?(kind) && !fences.include?(kind) ? [kind, name] : [language, nil]
+      end
+
       def self.error(path, line, message)
         raise BuildError.new(kind: :parse, file: path, line:, message:,
                              help: 'write a language and optional attributes in braces, such as ruby {title="app.rb" focus=2-3}')
       end
-      private_class_method :error
+      private_class_method :error, :named
     end
   end
 end

@@ -387,7 +387,7 @@ A code fence can declare a language followed by an attribute group. The language
 | `mark-a='11 + 5'` | Marks a unique literal substring in tone `a`. Requires `glyphs`. |
 | `mark-a='2:1-4'` | Marks an inclusive range on line 2. Lines and columns start at 1. Columns count grapheme clusters. Separate multiple ranges with spaces. |
 | `wipe=a` | Draws the highlight for tone `a`. For multiple tones, quote a space-separated list. Each tone needs a corresponding `mark-TONE` attribute. |
-| `title="app.rb"` | Shows a file name or another short label above the code. Restyle it through the `suada-code-title` class. |
+| `title="app.rb"` | Shows a file name or another short label above the code. Restyle it through the `suada-code-title` class. A file name after the language, as in `ruby:app.rb`, does the same. |
 | `lines` | Displays source line numbers. |
 | `focus=2-3` | Emphasizes the given line or inclusive range. Separate multiple ranges with commas, as in `focus=1,3-4`. Separate steps with `\|` to [walk through the code](#code-one-part-at-a-time). |
 | `diff` | Marks lines beginning with `+` or `-` as additions or deletions. |

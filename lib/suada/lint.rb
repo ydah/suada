@@ -36,8 +36,8 @@ module Suada
 
     VISIBLE_NOTE = /\A\s*(notes?:|\?\?\?|\^(?=\s))/i
     # The syntax of other tools, and a pattern that finds slides worth parsing in the HTML.
-    MARKUP = /\A(?:--|\. \. \.|::\w+::)\z|\A\[fit\]|\{\{<.*?>\}\}|\{[.#][\w-][^{}]*\}\z|\[\^[\w-]+\]|!\[[^\]]*\]\([^)]+\)|\{(?:width|height)=[^{}]*\}/
-    SUSPECT = /\{\{&lt;|\{[.#]|\{(?:width|height)=|\[\^|!\[|>\s*(?:\[fit\]|--|\. \. \.|::\w+::|notes?:|\?\?\?|\^)/i
+    MARKUP = /\A[:：]{3}[^\n]*|\A(?:--|\. \. \.|::\w+::)\z|\A\[fit\]|\{\{<.*?>\}\}|\{[.#][\w-][^{}]*\}\z|\[\^[\w-]+\]|!\[[^\]]*\]\([^)]+\)|\{(?:width|height)=[^{}]*\}/
+    SUSPECT = /\{\{&lt;|\{[.#]|\{(?:width|height)=|\[\^|!\[|>\s*(?:[:：]{3}|\[fit\]|--|\. \. \.|::\w+::|notes?:|\?\?\?|\^)/i
 
     # "[Note]: Free" is a link definition to Markdown. A web address, a file name or "#" shows that the author wanted one.
     DEFINITION = /^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(\[[^\]^\n][^\]\n]*\]):[ \t]*\n?[ \t]*(?!\w+:|\S*[\/#<]|\S*\.[a-z]\w*$)(\S+)[ \t]*$/i
@@ -184,6 +184,7 @@ module Suada
       when /\A\{/ then 'remove it, or set a layout such as <!-- {"layout":"center"} -->'
       when "[fit]" then "remove it"
       when /\A\[\^/ then "write the footnote as #{shown}: Text on the same slide"
+      when /\A[:：]{3}/ then "write ::: with ASCII colons at the start of the line"
       when /\A::/ then 'set <!-- {"layout":"columns"} --> and put the content in ::: {slot=left} and ::: {slot=right}'
       else "write +++ {carry} for a new step or --- for a new slide"
       end

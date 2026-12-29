@@ -30,6 +30,13 @@ RSpec.describe Suada::Pipeline do
     write("layouts/#{name}.html", %(<section class="custom">\n#{html.join("\n")}\n</section>))
   end
 
+  it "shows a file name that follows the language of a code block" do
+    code = ->(info) { Nokogiri::HTML5.fragment(compile("# A\n\n```#{info}\nx = 1\n```\n").slides.first.html).css(".suada-code-title, pre code").map { |node| node["class"][/language-\S+/] || node.text } }
+    { "ruby:lib/app.rb" => %w[lib/app.rb language-ruby], "ruby:app.rb {focus=1}" => %w[app.rb language-ruby], 'ruby:a.rb {title="b.rb"}' => %w[b.rb language-ruby], "ruby" => %w[language-ruby] }.each do |info, shown|
+      expect(code.call(info)).to eq(shown)
+    end
+  end
+
   it "names the formats of images and a similar file next to a missing one" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "talk.md")

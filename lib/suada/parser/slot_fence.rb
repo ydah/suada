@@ -7,6 +7,8 @@ module Suada
     class SlotFence
       HELP = "pair an opening fence with ::: within the same step"
       COLUMNS_HELP = 'name the "columns" layout and put the content in ::: {slot=left} and ::: {slot=right}'
+      # The boxes of other tools and the block quotes that stand for them.
+      ALERTS = { "note" => "NOTE", "info" => "NOTE", "message" => "NOTE", "tip" => "TIP", "important" => "IMPORTANT", "warning" => "WARNING", "caution" => "CAUTION", "danger" => "CAUTION" }.freeze
       Segment = Data.define(:attrs, :line, :text, :children)
       OPTIONS = { slot: :key, call: :string, tone: :key, below: :flag, use: :key, k: :key, active: :string, variant: :key, style: :key }.freeze
 
@@ -29,7 +31,7 @@ module Suada
           if text.strip == ":::"
             fail_at(file, number, "closing ::: without an open group") if stack.one?
             stack.pop
-          elsif (match = /\A:::\s*\{(.*)\}\s*\z/.match(text))
+          elsif (match = /\A:::\s*\{(?!\s*\.)(.*)\}\s*\z/.match(text))
             attrs = attributes(match[1], file, number, directives)
             if !stack.one? && (!attrs[:use] || parent.attrs[:call] || parent.attrs[:plugin_directive])
               fail_at(file, number, "nested slot or callout group")
@@ -75,6 +77,8 @@ module Suada
         name = text[/\A:+\s*\{?\s*\.?([\w-]+)/, 1].to_s
         return "write ::: {use=#{name}}" if Components::STYLES.values.flatten.include?(name)
         return "write <!-- Text --> for a speaker note" if name.match?(/\Anotes?\z/)
+        return "start the first line with > [!#{ALERTS.fetch(name.delete_prefix('callout-'))}] and the others with >" if ALERTS.key?(name.delete_prefix("callout-"))
+        return "start a fence with three colons, as in ::: {use=steps}" if text.start_with?("::::")
 
         text.match?(/\b(?:col|left\b|right\b)/) ? COLUMNS_HELP : HELP
       end
