@@ -59,6 +59,10 @@ RSpec.describe "the documentation site" do
     end
   end
 
+  it "shows every cell of the tables in the guides" do
+    Dir[File.expand_path("../../docs/*.md", __dir__)].each { |file| expect(Suada::Lint.send(:lost_text, file)).to eq([]), file }
+  end
+
   it "resolves every guide, search result, asset and internal link under a project subdirectory" do
     guides = Dir[File.expand_path("../../docs/*.md", __dir__)].map { |f| File.basename(f, ".md") + ".html" }
     guides << "diagnostics.html"

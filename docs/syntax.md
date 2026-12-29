@@ -267,7 +267,7 @@ Enclose inline math in `$…$` and display math in `$$…$$`. Suada renders nati
 | Accents and braces | `\hat`, `\bar`, `\vec`, `\tilde`, `\dot`, `\overline`, `\underline`, `\widehat`, `\underbrace`, `\overbrace`, `\underset`, `\overset`, `\boxed`, `\cancel` |
 | Delimiters | `\left`, `\middle` and `\right` grow with the content. `\big`, `\Big`, `\bigg` and `\Bigg` set a size. |
 | Sizes | `\small`, `\large`, `\Large`, `\huge` and similar change the rest of the group. |
-| Environments | `aligned`, `align`, `gathered`, `equation`, `cases`, `dcases`, `rcases`, `matrix`, `pmatrix`, `bmatrix`, `vmatrix`, `array`. Write `\begin{array}{c|c}` and `\hline` to draw lines. |
+| Environments | `aligned`, `align`, `gathered`, `equation`, `cases`, `dcases`, `rcases`, `matrix`, `pmatrix`, `bmatrix`, `vmatrix`, `array`. Write `\begin{array}{c\|c}` and `\hline` to draw lines. |
 | Numbers | `\tag{1}` writes (1) after the formula. Suada does not number formulas and leaves out `\label` and `\nonumber`. |
 | Symbols | Greek letters, relations such as `\leq` and `\approx`, arrows such as `\Rightarrow` and `\xrightarrow{f}`, sets such as `\in` and `\cup`, and dots such as `\cdots` |
 | Spaces | `\,`, `\;`, `\quad`, `\qquad`, `\hspace{1em}`, `\phantom{x}` |
