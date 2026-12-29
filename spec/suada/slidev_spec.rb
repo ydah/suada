@@ -107,10 +107,14 @@ RSpec.describe Suada::Migration::Slidev do
     expect(slides("## Menu\n\n#{head}<tbody>#{rows}<tr><td>Water</td></tr></tbody></table>\n\nAfter").first).to eq(
       "## Menu\n\n| Drink | Price |\n| --- | --- |\n| **Latte** &amp; [tea](/tea) | 4 \\| 5<br>EUR |\n| Water |\n\nAfter"
     )
-    ['<tr><td colspan="2">A</td></tr>', "<tr v-click><td>A</td></tr>", "<tr><td><ul><li>A</li></ul></td></tr>", "<tr><td>1</td><td>2</td><td>3</td></tr>"].each do |row|
+    ['<tr><td colspan="2">A</td></tr>', "<tr v-click><td>A</td></tr>", "<tr><td><ul><li>A</li></ul></td></tr>", "<tr><td>1<td>2</tr>"].each do |row|
       expect(slides("## Menu\n\n#{head}#{row}</table>").first).to include("<table"), row
     end
-    expect(slides("## Menu\n\n<table><tr><td>A</td></tr></table>").first).to include("<table")
+  end
+
+  it "gives an HTML table the empty headings that Markdown needs" do
+    expect(slides("<table><tr></tr><tr><td>A</td></tr><tr><th>B</th><td>C</td></tr></table>").first).to end_with("|  |  |\n| --- | --- |\n| A |\n| B | C |")
+    expect(slides("<table><tr><th>A</th></tr><tr><td>B</td><td>C</td></tr></table>").first).to end_with("| A |  |\n| --- | --- |\n| B | C |")
   end
 
   it "shows the parts of v-click in steps" do

@@ -193,17 +193,20 @@ module Suada
           html = scanner.check_until(%r{</table\s*>}i).to_s
           return if INSIDE.match?(@text) || html.empty? || html.match?(/<table\b|\b(?:col|row)span\b|\bv-|\{\{|```/i)
 
-          head, *body = html.scan(%r{<tr\b[^>]*>(.*?)</tr\s*>}mi).map { |(row)| row.to_s.scan(%r{<(t[hd])\b[^>]*>(.*?)</\1\s*>}mi) }
-          return unless head && head.any? && head.all? { |kind, _| kind.to_s.casecmp?("th") } && body.all? { |row| row.size <= head.size }
+          cells = html.scan(%r{<tr\b[^>]*>(.*?)</tr\s*>}mi).map { |(row)| row.to_s.scan(%r{<(t[hd])\b[^>]*>(.*?)</\1\s*>}mi) }.reject(&:empty?)
+          width = cells.map(&:size).max.to_i
+          return if width.zero? || cells.sum(&:size) != html.scan(/<t[hd]\b/i).size
 
-          rows = [head, *body].map do |row|
+          # Markdown needs a heading row, and shows nothing for an empty one.
+          cells = [[["th", ""]], *cells] unless cells[0].all? { |kind, _| kind.to_s.casecmp?("th") }
+          rows = [cells[0] + ([["th", ""]] * (width - cells[0].size)), *cells.drop(1)].map do |row|
             row.map { |_, cell| Content.new(cell.to_s, @dir, @base).steps.last.to_s.gsub(/\s*\n[ \t]*\n\s*/, "<br>").gsub(/(?<!\\)\|/, "\\|") }
           end
           return if rows.flatten.any? { |cell| cell.match?(/^[ \t]*(?:[-*+#>]|\d+\.)[ \t]|<br>(?:[-*+#>]|\d+\.)[ \t]/) }
 
           scanner.pos += html.bytesize
           lines = rows.map { |row| "| #{row.map { |cell| cell.split.join(' ') }.join(' | ')} |" }
-          lines.insert(1, "|#{' --- |' * head.size}").join("\n")
+          lines.insert(1, "|#{' --- |' * width}").join("\n")
         end
 
         def media(name, attributes)

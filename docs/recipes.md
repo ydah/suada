@@ -127,7 +127,7 @@ The first command converts these parts:
 | A Mermaid `mindmap` | A [tree](structures.md#tree) |
 | `/photo.png` | `public/photo.png` |
 | `<img>`, `<a>`, `<b>`, `<h1>`, `<li>` and similar tags | Markdown |
-| A `<table>` with a heading row and without merged cells | A Markdown table |
+| A `<table>` without merged cells | A Markdown table |
 | `<Youtube>` and `<Tweet>` | A link |
 | `<Toc />` | A list of the headings, without links |
 | The comment at the end of a slide | The speaker note |
