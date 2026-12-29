@@ -47,7 +47,8 @@ RSpec.describe "MathML" do
     expect(Nokogiri::HTML5.fragment(render('\\mathbb{RA}\\mathbf{x1}\\mathcal{LA}')).text).to eq("ℝ𝔸𝐱𝟏ℒ𝒜")
     expect(render('n \\log n')).to include(%(<mi>n</mi><mspace width="0.17em"></mspace><mo lspace="0"))
     expect(render('a = -b')).to include('<mo form="prefix">−</mo>')
-    expect(render('[0, 1)')).to include("<mo>[</mo>").and include("<mo>)</mo>")
+    expect(render('[0, 1)')).to include('<mo stretchy="false">[</mo>').and include('<mo stretchy="false">)</mo>')
+    expect(render('(\\frac{a}{b}) (\\sum x) (\\int f)').scan("<mo>(</mo>").size).to eq(3)
   end
 
   it "applies a letter style to commands and keeps the slant of bold symbols" do

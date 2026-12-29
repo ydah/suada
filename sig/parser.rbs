@@ -459,6 +459,7 @@ module Suada
       COLORS: Array[String]
       PLAIN: Regexp
       TOKEN: Regexp
+      TALL: Regexp
       ROW_END: Regexp
       NAMED: Regexp
       SIGN: Regexp

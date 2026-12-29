@@ -88,13 +88,14 @@ module Suada
       PLAIN = /\s*\{[^{}\\]+\}/
       # The text of a letter or a number.
       TOKEN = /(?<=<mi>|<mn>)[^<&]+/
+      TALL = /<m(?:frac|under|over>|table|sqrt|root)|(?:stretchy|movablelimits)="true"|[∫∬∭∮]/
       ROW_END = /[}\])&]|\\\\|\\(?:end|right)(?![a-zA-Z])/
       NAMED = /\A<mo(?: movablelimits="true")? lspace/
       SIGN = %r{\A<mo>[+−±∓]</mo>\z}
       # An escaped < or > also ends in a semicolon.
       BEFORE_SIGN = %r{[=≤≥≠≈≡∼∝∈→⇒⟹⇔⟺,;:+−±×⋅∗/]</mo>\z}
       ORDINARY = "∞∅∇∂∠△⊤⊥%$&#_℘∁□■✓°♯♭♮♣♡♠♢§¶©£\\"
-      private_constant :COMMANDS, :PLAIN, :TOKEN, :ROW_END, :NAMED, :SIGN, :BEFORE_SIGN, :ORDINARY
+      private_constant :COMMANDS, :PLAIN, :TOKEN, :TALL, :ROW_END, :NAMED, :SIGN, :BEFORE_SIGN, :ORDINARY
 
       def initialize(source, file, line)
         @scanner = StringScanner.new(source)
@@ -166,7 +167,9 @@ module Suada
           # Half-open intervals such as [0, 1) mix both kinds.
           closing = @scanner.scan(opening == "{" ? /\}/ : /[)\]]/)
           fail_at("missing '#{{ '{' => '}', '(' => ')', '[' => ']' }.fetch(opening)}' in math") unless closing
-          content = "<mo>#{opening}</mo>#{content}<mo>#{closing}</mo>" unless opening == "{"
+          # WebKit enlarges and raises a stretchy bracket even around a single letter.
+          open = content.match?(TALL) ? "<mo>" : '<mo stretchy="false">'
+          content = "#{open}#{opening}</mo>#{content}#{open}#{closing}</mo>" unless opening == "{"
           return "<mrow>#{content}</mrow>"
         end
         return command(@scanner[1].to_s, depth) if @scanner.scan(/\\([a-zA-Z]+|[^a-zA-Z\s]| )/)
