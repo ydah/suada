@@ -71,6 +71,10 @@ for (const name of names) {
     assert.equal(await page.evaluate(() => window.printed), 12);
     await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
     assert.equal(await page.locator("#print").count(), 0);
+
+    const picture = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 20"/>');
+    await page.setContent(`<link rel="stylesheet" href="${new URL("suada.css", origin)}"><section class="suada-slide"><table><tr><td><img style="width:240px" src="${picture}"></td></tr></table></section>`);
+    assert.equal(await page.locator("img").evaluate(node => Math.round(node.getBoundingClientRect().height)), 160);
     assert.deepEqual(errors, []);
   });
 }
