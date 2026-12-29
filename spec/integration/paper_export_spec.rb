@@ -268,7 +268,7 @@ RSpec.describe "document exports" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     skip "requires Poppler and FFmpeg" unless %w[pdftoppm ffmpeg].all? { |tool| system(tool, "-version", out: File::NULL, err: File::NULL) || system(tool, "-v", out: File::NULL, err: File::NULL) }
 
-    File.write(@deck, "# Pixel parity\n\nVisible body text\n")
+    File.write(@deck, "---\nprogress: true\n---\n\n# Pixel parity\n\nVisible body text\n")
     Dir.mkdir(File.join(@dir, "css"))
     File.write(File.join(@dir, "css", "parity.css"), ".suada-slide { background: #359a65 } .slot-title { background: #fbde76 }")
     deck = Suada.compile(@deck)
@@ -285,9 +285,12 @@ RSpec.describe "document exports" do
     Suada::BrowserOutput.images(deck, @deck, dir, steps: "last", format: "png")
     expect(system("pdftoppm", "-singlefile", "-r", "96", "-png", pdf, File.join(@dir, "page"))).to be(true)
     web_rgb = rgb(web)
+    line, above = [2, 20].map { |rows| web_rgb.bytesize - (1280 * 3 * rows) + (640 * 3) }
     [Dir.glob(File.join(dir, "*.png")).fetch(0), File.join(@dir, "page.png")].each do |file|
       actual = rgb(file)
       expect(actual.bytesize).to eq(web_rgb.bytesize)
+      expect(actual.byteslice(line, 3).bytes).to match(web_rgb.byteslice(line, 3).bytes.map { |value| be_within(24).of(value) })
+      expect(actual.getbyte(above + 1) - actual.getbyte(line + 1)).to be > 48
       different = 0
       (0...actual.bytesize).step(3) do |pixel|
         different += 1 if (0..2).any? { |ch| (actual.getbyte(pixel + ch) - web_rgb.getbyte(pixel + ch)).abs > 24 }
