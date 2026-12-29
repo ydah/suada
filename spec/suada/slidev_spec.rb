@@ -200,6 +200,7 @@ RSpec.describe Suada::Migration::Slidev do
     list = ->(tag) { convert(format(deck, tag)).split("\n---\n\n")[2].strip.delete_prefix("<!-- {\"layout\":\"untitled\"} -->\n") }
     expect(list["<Toc />"]).to eq("- One\n  - Two\n    - Named")
     expect(list['<Toc text-sm minDepth="2" :maxDepth="2"></Toc>']).to eq("- Two")
+    expect(convert("# A\n\n---\nlevel: true\n---\n\n# B\n\n---\n\n<Toc />\n")).to include("- A\n- B")
     expect(list["```html\n<Toc />\n```"]).to eq("```html\n<Toc />\n```")
   end
 

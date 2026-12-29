@@ -159,7 +159,7 @@ The first command converts these parts:
 | `::: {.callout-tip}` and the other callouts | An [alert](syntax.md#alerts) |
 | `![Caption](chart.png){width=50% fig-alt="Text"}` | `![Text](chart.png "Caption"){width=50%}` |
 | `code-line-numbers="1\|2-3"` and `filename` | `focus` and `title` |
-| A code cell with `echo: true` | A code block without its output |
+| A code cell with `echo: true`, and a cell for `webr` or `pyodide` | A code block without its output |
 | A Mermaid flowchart or sequence diagram | A [flowchart](standard-components.md#flowchart) or [sequence](standard-components.md#sequence) |
 | `{{< include part.qmd >}}` and `child: part.qmd` | The slides of that file |
 

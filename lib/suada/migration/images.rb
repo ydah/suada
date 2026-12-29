@@ -9,7 +9,7 @@ module Suada
     # Saves the images that a deck shows from the Web in its folder.
     module Images
       CODE = /^[ \t]*(?<fence>`{3,}|~{3,}).*?^[ \t]*\k<fence>[`~]*[ \t]*$|(?<ticks>(?<!`)`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)\k<ticks>(?!`)/m
-      ADDRESS = %r{(?<before>!\[[^\]\n]*\]\(|"background":")(?<url>https?://(?:[^\s"<>()]|\([^\s()]*\))+)}
+      ADDRESS = %r{(?<before>!\[[^\]\n]*\]\(|"background":"|^logo: ")(?<url>https?://(?:[^\s"<>()]|\([^\s()]*\))+)}
       TYPES = { "image/png" => ".png", "image/jpeg" => ".jpg", "image/gif" => ".gif", "image/webp" => ".webp", "image/svg+xml" => ".svg" }.freeze
       LIMIT = 50 * 1024 * 1024
       REDIRECTS = 5

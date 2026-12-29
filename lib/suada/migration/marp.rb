@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-require "cgi/escape"
 require "json"
+require "nokogiri"
 require "psych"
 
 module Suada
@@ -88,9 +88,11 @@ module Suada
       end
       private_class_method :settings
 
+      def self.unescape(text) = Nokogiri::HTML5.fragment(text).text.tr("\u00A0", " ")
+
       # The footer shows its text without Markdown.
       def self.plain(text)
-        CGI.unescapeHTML(text.gsub(IMAGE, "").gsub(/\[([^\]\n]*)\]\([^()\n]*\)/, '\1').gsub(/<[^>\n]*>|\*\*|__|[*`]/, " ")).split.join(" ")
+        unescape(text.gsub(IMAGE, "").gsub(/\[([^\]\n]*)\]\([^()\n]*\)/, '\1').gsub(%r{</?[A-Za-z][^>\n]*>}, " ").gsub(/\*\*|__|[*`]/, "")).split.join(" ")
       end
       private_class_method :plain
 

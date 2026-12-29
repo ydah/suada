@@ -28,12 +28,12 @@ RSpec.describe Suada::Migration::Images do
   end
 
   it "saves each image once, with the type that the server names" do
-    text = "<!-- {\"background\":\"#{@url}/photo?w=1\",\"dim\":true} -->\n# A\n\n![x](#{@url}/a%20(1).png) ![y](#{@url}/a%20(1).png){width=9px} ![z](#{@url}/move \"T\") ![s](#{@url}/raw.svg)\n"
+    text = "---\nlogo: \"#{@url}/raw.svg\"\n---\n\n<!-- {\"background\":\"#{@url}/photo?w=1\",\"dim\":true} -->\n# A\n\n![x](#{@url}/a%20(1).png) ![y](#{@url}/a%20(1).png){width=9px} ![z](#{@url}/move \"T\") ![s](#{@url}/raw.svg)\n"
     result, saved, failed = described_class.download(text, @dir)
     expect(failed).to eq({})
-    expect(saved.map { |path| path.sub(/-\h{8}\./, ".") }).to eq(%w[images/photo.jpg images/a-20-1.png images/move.jpg images/raw.svg])
-    expect(result).to eq("<!-- {\"background\":\"#{saved[0]}\",\"dim\":true} -->\n# A\n\n![x](#{saved[1]}) ![y](#{saved[1]}){width=9px} ![z](#{saved[2]} \"T\") ![s](#{saved[3]})\n")
-    expect(File.binread(File.join(@dir, saved[1]))).to eq("png")
+    expect(saved.map { |path| path.sub(/-\h{8}\./, ".") }).to eq(%w[images/raw.svg images/photo.jpg images/a-20-1.png images/move.jpg])
+    expect(result).to eq("---\nlogo: \"#{saved[0]}\"\n---\n\n<!-- {\"background\":\"#{saved[1]}\",\"dim\":true} -->\n# A\n\n![x](#{saved[2]}) ![y](#{saved[2]}){width=9px} ![z](#{saved[3]} \"T\") ![s](#{saved[0]})\n")
+    expect(File.binread(File.join(@dir, saved[2]))).to eq("png")
     count = @requests.size
     expect(described_class.download(text, @dir).first).to eq(result)
     expect(@requests.size).to eq(count)

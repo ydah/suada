@@ -44,6 +44,7 @@ module Suada
       private def self.slide: (Array[String], Array[bool], bool, Hash[String, String]) -> [settings, String, bool]
       private def self.font_size: (String, settings) -> String
       def self.below: (String) -> String
+      def self.unescape: (String) -> String
       def self.arrange: (Array[String], settings) -> Array[String]
       private def self.order: (String) -> Array[Integer]
       private def self.directives: (String, Hash[String, String], Hash[String, String]) -> String
@@ -81,6 +82,8 @@ module Suada
       LINE: Regexp
       DIV: Regexp
       CLOSE: Regexp
+      TILDES: Regexp
+      BRACES: Regexp
       HEADING: Regexp
       RULE: Regexp
       PAUSE: Regexp
@@ -138,6 +141,7 @@ module Suada
       private def self.prose: (String, attributes) -> String
       private def self.shortcode: (String, String, String, attributes) -> String
       private def self.image: (MatchData, bool) -> String
+      private def self.echo: (attributes) -> String
       private def self.code: (String, attributes) -> String
     end
 

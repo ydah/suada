@@ -49,7 +49,7 @@ module Suada
       [("CSS" if prose.match?(/<style\b/i) || head.match?(/^[ \t]*(?:style|css):/)), ("scripts" if prose.match?(/<script\b/i)),
        ("the output of #{cells} code #{cells == 1 ? 'cell' : 'cells'}" if cells.positive?),
        ("#{arrows} #{arrows == 1 ? 'arrow' : 'arrows'}" if arrows.positive?),
-       ("theme '#{theme}'" if theme && !%w[default gaia uncover].include?(theme))].compact
+       ("theme '#{theme}'" if theme && !%w[default gaia uncover light dark white black].include?(theme))].compact
     end
 
     def self.update(source, notes)

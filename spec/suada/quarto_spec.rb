@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "timeout"
 require "tmpdir"
 require "suada/cli"
 require "suada/migration"
@@ -150,6 +151,32 @@ RSpec.describe Suada::Migration::Quarto do
     column = "::: {.column}\nSame\n:::\n"
     expect(slides("## A\n\n:::: {.columns}\n#{column * 2}::::\n").fetch(0).scan("Same").size).to eq(2)
     expect(slides("## A\n\n:::: {.columns}\n#{column * 4}::::\n").fetch(0)).not_to include("slot=")
+  end
+
+  it "shows the code of cells for which any setting asks" do
+    cell = "## A\n\n```{r}\nprint(1)\n```\n"
+    ["echo: true", "execute:\n  echo: true", "format:\n  revealjs:\n    echo: true", "knitr:\n  opts_chunk:\n    echo: true"].each { |setting| expect(slides("---\n#{setting}\n---\n#{cell}").last).to include("```r\nprint(1)"), setting }
+    ["execute:\n  echo: false\necho: true", "knitr: a\nexecute: b"].each { |setting| expect(slides("---\n#{setting}\n---\n#{cell}").last).to eq("## A"), setting }
+    live = ["{webr-r}\n1", "{webr}\n2", "{pyodide-python}\n3", "{webr-r}\n#| context: setup\n4", "{webr}\n#| check: true\n5"].map { |code| "```#{code}\n```\n" }.join("\n")
+    expect(slides("## A\n\n#{live}").first).to eq("## A\n\n```r\n1\n```\n\n```r\n2\n```\n\n```python\n3\n```")
+  end
+
+  it "takes braces and brackets for attributes only where Quarto does" do
+    {
+      "$\\sqrt[3]{x}$ costs $5, not $6 [w]{.red}" => "$\\sqrt[3]{x}$ costs $5, not $6 w", "$$\n\\sqrt[n]{b}\n$$" => "$$\n\\sqrt[n]{b}\n$$",
+      "`<!-- a -->` b <!-- c -->" => "`<!-- a -->` b", "~~~python\n# one\n## two\n~~~" => "```python\n# one\n## two\n```"
+    }.each { |text, after| expect(slides("## A\n\n#{text}\n").first).to eq("## A\n\n#{after}"), text }
+    { "Hello [World]{.red}" => "Hello World", "The set {1, 2}" => "The set {1, 2}", "A {#sec-a .x}" => "A", "A {-}" => "A" }.each { |title, after| expect(slides("## #{title}\n\nX\n").first).to end_with("## #{after}\n\nX") }
+  end
+
+  it "keeps the words of titles and reads the settings of a format from an extension" do
+    text = "---\ntitle: Why x < 5 and **y** > `3`, simple\nformat:\n  clean-revealjs:\n    footer: '&nbsp;A &bull; <b>B</b>'\n---\n## A\n"
+    expect(convert(text)).to include('title: "Why x < 5 and y > 3, simple"', 'footer: "A • B"')
+  end
+
+  it "converts a long line in a short time" do
+    text = "## A\n\n{{< a#{' ' * 20_000}\n\n#{'[x]' * 5000}\n"
+    expect(Timeout.timeout(20) { slides(text).size }).to eq(1)
   end
 
   it "reads other files in the folder and refuses the rest" do

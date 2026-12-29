@@ -36,7 +36,7 @@ module Suada
           title = title.to_s.gsub(/!\[[^\]]*\]\([^)]*\)(?:\{[^}]*\})?|\[\^[^\]]+\]|<br>/, " ").split.join(" ")
           next if title.empty?
 
-          level = (meta["level"] || marks.to_s.size).to_i.clamp(1, 6)
+          level = (meta["level"].is_a?(Integer) ? meta["level"] : marks.to_s.size).clamp(1, 6)
           levels.pop while levels.any? && levels.fetch(-1) >= level
           levels << level
           [levels.size, title] #: [Integer, String]

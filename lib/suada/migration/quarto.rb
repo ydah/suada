@@ -11,19 +11,22 @@ module Suada
     # Rewrites a Quarto presentation in the revealjs format. Suada runs no code, so the output of code cells is left out.
     module Quarto
       FENCE = Slidev::Content::FENCE
+      TILDES = /^(?<space>[ \t]*)(?<tildes>~{3,})(?<info>[^\n]*\n)(?<lines>(?:.*?\n)??)[ \t]*\k<tildes>~*[ \t]*$/m
       LINE = /#{FENCE}\n?|[^\n]*\n|[^\n]+\z/
       DIV = /\A\s*:{3,}\s*(?:\{((?:"[^"]*"|'[^']*'|[^}"'])*)\}|([\w-]+))\s*:*\s*\z/
       CLOSE = /\A\s*:{3,}\s*\z/
-      HEADING = /\A(\#{1,6})(?:[ \t]+(.*?))?[ \t]*(?:\{([^{}]*)\})?[ \t]*\n?\z/
+      # Braces right after a link or a span belong to it, and others can be text.
+      BRACES = /(?<![\])])\{(\s*(?:[#.][\w:.-]|[\w-]+\s*=)[^{}\n]*|-)\}/
+      HEADING = /\A(\#{1,6})(?:[ \t]+(.*?))?[ \t]*#{BRACES}?[ \t]*\n?\z/
       RULE = /\A(?:-[ \t]*){3,}\n?\z|\A(?:\*[ \t]*){3,}\n?\z|\A(?:_[ \t]*){3,}\n?\z/
       PAUSE = /^\. \. \.[ \t]*(?:\n|\z)/
       INCLUDE = /^[ \t]*\{\{<\s*include\s+["']?([^\s"'>]+)["']?\s*>\}\}[ \t]*$/
       CHILD = /\A[ \t]*`{3,}[ \t]*\{r\b[^\n]*?(?:\bchild\s*=\s*|\}[ \t]*\n(?:\#\|[^\n]*\n)*?\#\|[ \t]*child:[ \t]*)["']([^"'\n]+)["']/
-      INLINE = /(?<code>`+)(?!`).*?(?<!`)\k<code>(?!`)|\{\{<\s*(?<short>[\w-]+)\s*(?<value>[^{}]*?)\s*>\}\}|(?<image>!)?\[(?<text>(?:[^\[\]\n]|\[[^\[\]\n]*\])*)\](?:\((?<src>[^()\s]+)(?<title>\s+"[^"\n]*")?\s*\))?(?<braces>\{[^{}\n]*\})?/
+      INLINE = /(?<code>`+)(?!`).*?(?<!`)\k<code>(?!`)|(?<math>(?<!\\)\$\$(?m:.*?)\$\$|(?<![\\$])\$(?=[^\s$])[^$\n]*(?<=\S)\$(?!\d))|\{\{<\s*(?<short>[\w-]+)(?<value>[^{}]*)>\}\}|(?<image>!)?\[(?<text>(?:[^\[\]\n]|\[[^\[\]\n]*\])*)\](?:\((?<src>[^()\s]+)(?<title>\s+"[^"\n]*")?\s*\))?(?<braces>\{[^{}\n]*\})?/
       ATTRIBUTE = /#([\w:.-]+)|\.([\w-]+)|([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'}]+))/
       CELL = /\A(\{?)\{([A-Za-z][\w-]*)([^}]*)\}/
       # A cell that runs, without the options that hide what it shows.
-      OUTPUT = /^[ \t]*`{3,}[ \t]*\{(?:r|python|julia|ojs)\b(?![^\n]*\b(?:include|eval)\s*=\s*F)(?![^\n]*\n(?:\s*(?:\#|\/\/)\|[^\n]*\n)*?\s*(?:\#|\/\/)\|\s*(?:(?:include|eval):\s*false|child:))/
+      OUTPUT = /^[ \t]*`{3,}[ \t]*\{(?!mermaid\b)[A-Za-z][\w-]*(?![^\n]*\b(?:include|eval)\s*=\s*F)(?![^\n]*\n(?:\s*(?:\#|\/\/)\|[^\n]*\n)*?\s*(?:\#|\/\/)\|\s*(?:(?:include|eval):\s*false|child:))/
       RESULT = /`r [^`\n]+`/
       ALERTS = %w[note tip important warning caution].freeze
       DARK = %w[dark black night moon league blood dracula].freeze
@@ -34,8 +37,10 @@ module Suada
 
       def self.convert(source)
         head, text = split_head(source.text)
-        options = head["format"].is_a?(Hash) && head["format"]["revealjs"].is_a?(Hash) ? head.merge(head["format"]["revealjs"]) : head
-        text = insert(text, source.dir, source.path).gsub(/#{FENCE}|<!--.*?-->[ \t]*\n?/m) { |found| found.start_with?("<!--") ? "" : found }
+        # An extension has a format name such as clean-revealjs.
+        formats = head["format"].is_a?(Hash) ? head["format"] : {} #: Hash[String, untyped]
+        options = head.merge(formats.find { |name, value| name.to_s.end_with?("revealjs") && value.is_a?(Hash) }&.last || {})
+        text = insert(text, source.dir, source.path).gsub(/#{FENCE}|(?<!`)`[^`\n]+`(?!`)|<!--.*?-->[ \t]*\n?/m) { |found| found.start_with?("<!--") ? "" : found }
         keys = [] #: Array[String]
         slides = split(parse(text), (options["slide-level"] || 2).to_i).filter_map { |slide| slide(slide, options, keys) }
         "---\n#{settings(options).join}---\n\n#{[opening(options), *slides].compact.join("\n---\n\n")}"
@@ -49,6 +54,13 @@ module Suada
       private_class_method :split_head
 
       def self.insert(text, dir, path, seen = [])
+        text = text.gsub(/#{FENCE}|#{TILDES}/) do |found|
+          match = Regexp.last_match || raise
+          next found unless match[:tildes]
+
+          mark = "`" * [3, *match[:lines].to_s.scan(/`+/).map { |run| run.size + 1 }].max.to_i
+          "#{match[:space]}#{mark}#{match[:info]}#{match[:lines]}#{match[:space]}#{mark}"
+        end
         text.gsub(/#{FENCE}|#{INCLUDE}/) do |found|
           name = found.match?(/\A[ \t]*`/) ? found[CHILD, 1] : found[INCLUDE, 1]
           next found unless name
@@ -146,7 +158,7 @@ module Suada
       private_class_method :names
 
       def self.plain(text)
-        CGI.unescapeHTML(prose(text.to_s, {}).gsub(/!?\[([^\]\n]*)\]\([^()\n]*\)/, '\1').gsub(/<[^>\n]*>|\*\*|__|[*`]/, " ")).split.join(" ")
+        Marp.unescape(prose(text.to_s, {}).gsub(/!?\[([^\]\n]*)\]\([^()\n]*\)/, '\1').gsub(%r{</?[A-Za-z][^>\n]*>}, " ").gsub(/\*\*|__|[*`]/, "")).split.join(" ")
       end
       private_class_method :plain
 
@@ -157,7 +169,7 @@ module Suada
 
         found = options["title-slide-attributes"].is_a?(Hash) ? options["title-slide-attributes"].transform_keys { |name| name.to_s.delete_prefix("data-") } : {} #: Hash[String, untyped]
         date = options["date"].to_s
-        lines = [plain(options["subtitle"]), names(options["author"]).join(", "), (date unless date.match?(/\A(?:today|now|last-modified)?\z/))].reject { |line| line.to_s.empty? }
+        lines = [plain(options["subtitle"]), names(options["author"]).join(", "), (date unless date.match?(/\A(?:today|now|last-modified|Sys\..*)?\z/))].reject { |line| line.to_s.empty? }
         "<!-- #{JSON.generate({ layout: 'center' }.merge(background(found)))} -->\n# #{title}\n#{lines.map { |line| "\n#{line}\n" }.join}"
       end
       private_class_method :opening
@@ -303,13 +315,13 @@ module Suada
 
       def self.prose(text, options)
         # A rule inside a div would start another slide in Suada.
-        text = text.gsub(/^(?:-[ \t]*){3,}$/, "").gsub(/^(\#{1,6}[ \t][^\n]*?)[ \t]*\{[^{}\n]*\}[ \t]*$/, '\1').gsub(/^[ \t]*\{[.#][^{}\n]*\}[ \t]*$/, "")
+        text = text.gsub(/^(?:-[ \t]*){3,}$/, "").gsub(/^(\#{1,6}[ \t][^\n]*?)[ \t]*#{BRACES}[ \t]*$/, '\1').gsub(/^[ \t]*\{[.#][^{}\n]*\}[ \t]*$/, "")
         text.gsub(INLINE) do |found|
           match = Regexp.last_match || raise
-          alone = match.pre_match.match?(/(?:\A|\n)[ \t]*\z/) && match.post_match.match?(/\A[ \t]*(?:\n|\z)/)
-          if match[:code] then found
-          elsif match[:short] then shortcode(match[:short].to_s, match[:value].to_s, found, options)
-          elsif match[:image] && match[:src] then image(match, alone)
+          if match[:code] || match[:math] then found
+          elsif match[:short] then shortcode(match[:short].to_s, match[:value].to_s.strip, found, options)
+          elsif match[:image] && match[:src]
+            image(match, match.pre_match.match?(/(?:\A|\n)[ \t]*\z/) && match.post_match.match?(/\A[ \t]*(?:\n|\z)/))
           elsif match[:src] then "[#{prose(match[:text].to_s, options)}](#{match[:src]}#{match[:title]})"
           elsif match[:braces]
             inner = prose(match[:text].to_s, options)
@@ -348,6 +360,12 @@ module Suada
       end
       private_class_method :image
 
+      def self.echo(options)
+        chunk = options["knitr"]["opts_chunk"] if options["knitr"].is_a?(Hash)
+        [options["execute"], options, chunk].filter_map { |part| part["echo"]&.to_s if part.is_a?(Hash) }.first.to_s
+      end
+      private_class_method :echo
+
       def self.code(text, options)
         # Three braces show a shortcode instead of running it.
         first, *lines = text.gsub(/\{(\{\{<[^{}\n]*>\}\})\}/, '\1').lines
@@ -367,10 +385,12 @@ module Suada
           chart = Slidev::Mermaid.convert(lines.join) if cell[2] == "mermaid"
           return chart if chart
 
-          echo = found["echo"] || cell[3].to_s[/\becho\s*=\s*(\w+)/, 1]&.downcase || (options["execute"].is_a?(Hash) ? options["execute"]["echo"].to_s : "")
+          # The audience edits and runs these cells, so they always show their code.
+          live = cell[2].to_s.match?(/\A(?:webr|pyodide)\b/) && found["context"] != "setup" && !found.values_at("setup", "check").include?("true")
+          echo = found["echo"] || cell[3].to_s[/\becho\s*=\s*(\w+)/, 1]&.downcase || (live ? "true" : echo(options))
           return "" unless !cell[1].to_s.empty? || cell[2] == "mermaid" || (%w[true fenced].include?(echo) && found["include"] != "false")
 
-          found["classes"] = [cell[2].to_s.sub(/\A(?:webr|pyodide)-/, "").sub(/\Aojs\z/, "js")]
+          found["classes"] = [{ "webr" => "r", "pyodide" => "python", "ojs" => "js" }.fetch(cell[2].to_s) { |name| name.sub(/\A(?:webr|pyodide)-/, "") }]
         elsif info.include?("{")
           found = attributes(info[/\{.*\}/]).then { |given| given.merge("classes" => [*found["classes"].reject(&:empty?), *given["classes"]]) }
         end
