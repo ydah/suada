@@ -142,6 +142,11 @@ RSpec.describe Suada::Migration::Quarto do
     expect(slides(text).fetch(0)).to include("> [!WARNING] Stop\n> Read\n>\n> this", "red ==m== `[x]{.y}` [l](https://a.test)", "[Video](https://a.test/v)", "[Page](https://a.test/p)")
   end
 
+  it "converts letters below and above the line only where Quarto does" do
+    text = "## CO~2~\n\nH~2~O, 10^-3^ mol, ~~gone~~, `a~b~c ^x^`, $x^2 y^2$, A ^ B ^ C, \\~2~, [^1] and [^2]\n\nhttps://a.test/~b/~c ~/d,~/e\n"
+    expect(slides(text).fetch(0)).to eq("## CO<sub>2</sub>\n\nH<sub>2</sub>O, 10<sup>-3</sup> mol, ~~gone~~, `a~b~c ^x^`, $x^2 y^2$, A ^ B ^ C, \\~2~, [^1] and [^2]\n\nhttps://a.test/~b/~c ~/d,~/e")
+  end
+
   it "writes what a shortcode stands for and keeps those of extensions for lint" do
     text = "---\ninfo:\n  repo: a/b\n---\n## A\n\n{{< video https://a.test/v\n  title=\"Talk\"\n>}} {{< video a.mp4 >}} {{< youtube abc >}} {{< meta info.repo >}} {{< own 1 >}}\n\n```md\n{{{< fa x >}}}\n```\n"
     expect(slides(text).fetch(0)).to include("[Talk](https://a.test/v) ![Video](a.mp4) [YouTube](https://www.youtube.com/watch?v=abc) a/b {{< own 1 >}}", "```md\n{{< fa x >}}\n```")

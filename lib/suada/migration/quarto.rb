@@ -22,7 +22,7 @@ module Suada
       PAUSE = /^\. \. \.[ \t]*(?:\n|\z)/
       INCLUDE = /^[ \t]*\{\{<\s*include\s+["']?([^\s"'>]+)["']?\s*>\}\}[ \t]*$/
       CHILD = /\A[ \t]*`{3,}[ \t]*\{r\b[^\n]*?(?:\bchild\s*=\s*|\}[ \t]*\n(?:\#\|[^\n]*\n)*?\#\|[ \t]*child:[ \t]*)["']([^"'\n]+)["']/
-      INLINE = /(?<code>`+)(?!`).*?(?<!`)\k<code>(?!`)|(?<math>(?<!\\)\$\$(?m:.*?)\$\$|(?<![\\$])\$(?=[^\s$])[^$\n]*(?<=\S)\$(?!\d))|\{\{<\s*(?<short>[\w-]+)(?<value>[^{}]*)>\}\}|(?<image>!)?\[(?<text>(?:[^\[\]\n]|\[[^\[\]\n]*\])*)\](?:\((?<src>[^()\s]+)(?<title>\s+"[^"\n]*")?\s*\))?(?<braces>\{[^{}\n]*\})?/
+      INLINE = /(?<code>`+)(?!`).*?(?<!`)\k<code>(?!`)|(?<math>(?<!\\)\$\$(?m:.*?)\$\$|(?<![\\$])\$(?=[^\s$])[^$\n]*(?<=\S)\$(?!\d))|\{\{<\s*(?<short>[\w-]+)(?<value>[^{}]*)>\}\}|(?<![~\\\/])~(?<sub>[^\s~\/][^\s~]*)~(?!~)|(?<!\\)\^(?<sup>[^\s^\[\]]+)\^|(?<image>!)?\[(?<text>(?:[^\[\]\n]|\[[^\[\]\n]*\])*)\](?:\((?<src>[^()\s]+)(?<title>\s+"[^"\n]*")?\s*\))?(?<braces>\{[^{}\n]*\})?/
       ATTRIBUTE = /#([\w:.-]+)|\.([\w-]+)|([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'}]+))/
       CELL = /\A(\{?)\{([A-Za-z][\w-]*)([^}]*)\}/
       # A cell that runs, without the options that hide what it shows.
@@ -320,6 +320,9 @@ module Suada
           match = Regexp.last_match || raise
           if match[:code] || match[:math] then found
           elsif match[:short] then shortcode(match[:short].to_s, match[:value].to_s.strip, found, options)
+          elsif (small = match[:sub] || match[:sup])
+            tag = match[:sub] ? "sub" : "sup"
+            "<#{tag}>#{small}</#{tag}>"
           elsif match[:image] && match[:src]
             image(match, match.pre_match.match?(/(?:\A|\n)[ \t]*\z/) && match.post_match.match?(/\A[ \t]*(?:\n|\z)/))
           elsif match[:src] then "[#{prose(match[:text].to_s, options)}](#{match[:src]}#{match[:title]})"
