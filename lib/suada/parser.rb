@@ -33,22 +33,31 @@ module Suada
     # Markdown reads these lines as a list, a quote, a heading or the end of a paragraph, also inside a formula.
     CUTS = /^ {0,3}(?:(?:[-+*]|\#{1,6}|\d{1,9}[.)])(?:[ \t]|$)|>|=+[ \t]*$|-+[ \t]*$)|^[ \t]*$/
 
-    # Two tildes cross out text, as in Marp and Slidev. One is a sign, as in 10~20.
+    # Some signs look like markup to the parser: a single tilde, as in 10~20, and == between words, as in a==1.
     def self.markdown(text, options)
       document = Commonmarker.parse(text, options:)
-      return document unless text.match?(/(?<!~)~(?!~)/)
+      return document unless text.match?(/(?<!~)~(?!~)|\w==\w/)
 
-      single = document.walk.select do |node|
-        node.type == :strikethrough && node.first&.source_position&.fetch(:start_column) == node.source_position[:start_column] + 1
-      end
-      single.each do |node|
-        node.insert_before(Commonmarker::Node.new(:text, content: "~"))
+      document.walk.to_a.each do |node|
+        next unless (sign = sign(node))
+
+        node.insert_before(Commonmarker::Node.new(:text, content: sign))
         node.each { |child| node.insert_before(child) }
-        node.insert_before(Commonmarker::Node.new(:text, content: "~"))
+        node.insert_before(Commonmarker::Node.new(:text, content: sign))
         node.delete
       end
       document
     end
+
+    def self.sign(node)
+      case node.type
+      when :strikethrough then "~" if node.first&.source_position&.fetch(:start_column) == node.source_position[:start_column] + 1
+      when :highlight
+        sides = [[node.previous_sibling, node.first], [node.to_a.last, node.next_sibling]]
+        "==" if sides.all? { |pair| pair.map { |part| part.string_content if part && part.type == :text }.join("\n").match?(/\w\n\w/) }
+      end
+    end
+    private_class_method :sign
 
     attr_reader :plugins, :moved
 

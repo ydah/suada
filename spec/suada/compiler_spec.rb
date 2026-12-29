@@ -110,6 +110,12 @@ RSpec.describe Suada::Pipeline do
     expect(Suada::Manifest.note_markup(compile("# A\n\n<!-- 1~2 3~4 -->\n").slides.first.speaker_notes)).to include("1~2 3~4")
   end
 
+  it "keeps == between words as a sign and highlights a phrase" do
+    html = compile("# A\n\nif a==1 and **b**, c==2 は==重要==です ==key==\n").slides.first.html
+    text = Nokogiri::HTML5.fragment(html).at_css("p")
+    expect([text.text, text.css("mark").map(&:text)]).to eq(["if a==1 and b, c==2 は重要です key", %w[重要 key]])
+  end
+
   it "lets an address in a table break at its slashes and leaves other links alone" do
     links = Nokogiri::HTML5.fragment(compile("# A\n\nhttps://a.jp/b/c\n\n| A | B |\n|---|---|\n| https://a.jp/b/c?d=1&e=/ | [a/b](https://a.jp/b) |\n").slides.first.html).css("a")
     expect(links.map(&:inner_html)).to eq(["https://a.jp/b/c", "https://a.jp/<wbr>b/<wbr>c<wbr>?d=1<wbr>&amp;e=/", "a/b"])

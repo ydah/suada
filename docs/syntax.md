@@ -133,7 +133,7 @@ A term can have several definitions, each on a line that starts with a colon. Wi
 
 ## Highlights
 
-Put `==` on both sides of a phrase to highlight it, or `~~` to cross it out. A single `~` is an ordinary sign, as in `10~20`.
+Put `==` on both sides of a phrase to highlight it, or `~~` to cross it out. A single `~` is an ordinary sign, as in `10~20`, and so is `==` between letters or digits, as in `a==1`.
 
 ```markdown
 Ship the ==smallest== change first.

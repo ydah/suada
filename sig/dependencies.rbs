@@ -35,6 +35,8 @@ module Commonmarker
 
     def initialize: (Symbol, ?content: String) -> void
     def insert_before: (Node) -> bool
+    def previous_sibling: () -> Node?
+    def next_sibling: () -> Node?
     def delete: () -> void
     def each: () { (Node) -> void } -> void
     def walk: () { (Node) -> void } -> void
