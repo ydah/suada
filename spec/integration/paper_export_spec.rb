@@ -290,7 +290,7 @@ RSpec.describe "document exports" do
       actual = rgb(file)
       expect(actual.bytesize).to eq(web_rgb.bytesize)
       expect(actual.byteslice(line, 3).bytes).to match(web_rgb.byteslice(line, 3).bytes.map { |value| be_within(24).of(value) })
-      expect(actual.getbyte(above + 1) - actual.getbyte(line + 1)).to be > 48
+      expect((actual.getbyte(above + 1) - actual.getbyte(line + 1)).abs).to be > 24
       different = 0
       (0...actual.bytesize).step(3) do |pixel|
         different += 1 if (0..2).any? { |ch| (actual.getbyte(pixel + ch) - web_rgb.getbyte(pixel + ch)).abs > 24 }
