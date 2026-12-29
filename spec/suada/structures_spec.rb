@@ -51,9 +51,11 @@ RSpec.describe "data structures" do
 
   it "grows a tree to the right in a text size that fits" do
     list = ->(markdown, attrs = "") { frames("::: {use=tree variant=right#{attrs}}\n#{markdown}\n:::").first.at_css(".suada-tree > ul") }
-    expect(list.call(tree, " active=4").to_h).to include("data-direction" => "right", "data-size" => "100")
-    many = ->(count) { "- Root\n#{(1..count).map { |number| "  - Item #{number}\n" }.join}" }
-    expect([8, 10, 40].map { |count| list.call(many.call(count))["data-size"] }).to eq(%w[75 56 56])
+    expect(list.call(tree, " active=4")["data-grow"]).to eq("right")
+    size = ->(markdown) { list.call(markdown)["style"].scan(/[\d.]+/).map(&:to_f) }
+    expect(size.call("- あいう\n")).to eq([4.2, 1.8])
+    expect(size.call("- あいう\n  - か\n  - あ<br>い\n")).to eq([7.3, 4.9])
+    expect(size.call("- あいう\n  - #{"か" * 30}\n")).to eq([18.3, 4.4])
     expect(frames("::: {use=traversal variant=right}\n#{tree}\n:::").size).to eq(10)
     expect { list.call(tree, " style=bold") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("remove style from 'tree'") }
     expect { frames("::: {use=tree variant=up}\n#{tree}\n:::") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include("variant=right") }

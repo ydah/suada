@@ -4,11 +4,8 @@ module Suada
   module Structures
     AUTOMATIC = %w[traversal stack queue].freeze
     NAMES = (%w[tree array linked-list map] + AUTOMATIC).freeze
-    # The room for a tree that grows to the right and its longest line, in the font size of the component.
-    WIDTH = 26.0
-    HEIGHT = 11.0
+    # The longest line of a tree that grows to the right, in its font size.
     LONGEST = 12.0
-    SIZES = [100, 85, 75, 65, 56].freeze
     module_function
 
     def expand(slide, path)
@@ -108,8 +105,8 @@ module Suada
         invalid(path, part.line, "invalid variant '#{part.variant}' of #{part.name}", "use variant=right, or remove variant to grow downwards") unless part.variant == "right"
         width, height = measure(root)
         list = root.parent || raise
-        list["data-direction"] = "right"
-        list["data-size"] = (SIZES.find { |size| width * size <= WIDTH * 100 && height * size <= HEIGHT * 100 } || SIZES.last).to_s
+        list["data-grow"] = "right"
+        list["style"] = "--suada-tree-width: #{width.round(1)}; --suada-tree-height: #{height.round(1)}"
       end
       return doc.to_html unless part.active
 

@@ -4,10 +4,12 @@
 :where(.suada-center > h1:empty) { display: none; }
 .suada-center > h1:not(:has(~ div)) { margin-block-end: 0; }
 :where(.suada-center > div) { max-width: 100%; }
+/* These fit themselves to the width of the slot, which would otherwise fit itself to them. */
+:where(.suada-center > div:has(.suada-plot, .suada-bars, .suada-waterfall, .suada-flow, [data-grow])) { width: 100%; }
 :where(.suada-center > div > :first-child) { margin-block-start: 0; }
 :where(.suada-center > div:not(:has(~ div)) > :last-child) { margin-block-end: 0; }
 :where(.suada-center > div > :is(ul, ol, dl, table)) { width: fit-content; margin-inline: auto; }
-:where(.suada-center > div > :is(ul, ol, dl, pre, table)) { text-align: start; }
+:where(.suada-center :is(ul, ol, dl, pre, table)) { text-align: start; }
 :where(.suada-center > div > blockquote) { padding: 0; border: 0; }
 :where(.suada-center > [class="slot-image"] > a:only-child) { margin-inline: auto; }
 .suada-center :is(.suada-figure, .suada-figure > a) { align-items: center; }
