@@ -96,7 +96,7 @@ suada export handout deck.md --edition web --steps keyframes -o selected.pdf
 | `broken-style` | `warning` | A CSS file in the deck's directory has a mistake that makes browsers skip a declaration or a rule: a missing colon, semicolon, bracket or quotation mark, or a note that starts with `//`. |
 | `heavy-image` | `warning` | An image file is larger than 2 MB. The first step that shows the image reports it. |
 | `reserved-area` | `warning` | Content overlaps a reserved screen area. |
-| `broken-link` | `warning` | A link such as `[Details](#details)` names a slide that is not in the deck. |
+| `broken-link` | `warning` | A link such as `[Details](#details)` names a slide that is not in the deck, or a link such as `[Handout](handout.pdf)` names a file next to the deck. Suada does not publish that file. |
 | `numbered-link` | `warning` | A link such as `[Plan](#slide-3)` uses the number of a slide, because its heading has no letters `a` to `z` or digits. The link names another slide after you add or move slides. Set `key` on the slide. |
 | `visible-note` | `warning` | A paragraph starts with `Note:`, `Notes:`, `???` or `^`. Other tools hide such text as speaker notes, but Suada shows it. |
 | `visible-markup` | `warning` | The slide shows syntax for another tool, such as `--`, `. . .` or `::right::` on its own line, `[fit]`, `{.center}` or `{{< video a.mp4 >}}`. |

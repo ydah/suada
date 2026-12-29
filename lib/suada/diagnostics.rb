@@ -51,7 +51,7 @@ module Suada
       "SU0812" => "The deck has no private speaker notes. Add comments wherever the presenter needs a reminder.",
       "SU0813" => "A step failed to load offline. Check its local resources and rebuild both the directory and single-file outputs.",
       "SU0814" => "Content overlaps a reserved area. Move it above the bottom margin or clear of the speaker video.",
-      "SU0815" => "A link names a slide that is not in this deck. Correct the key or add the slide.",
+      "SU0815" => "A link names a slide that is not in this deck, or a file that is not published with it. Correct the key, add the slide or link to an address on the Web.",
       "SU0816" => "Speaker notes written for another tool are visible on the slide. Move the text into an HTML comment.",
       "SU0817" => "A setting written for another tool has no effect. Write slide settings as a JSON object in an HTML comment.",
       "SU0818" => "The deck's CSS replaces the built-in styles. Set a theme to keep them, or style .suada-slide yourself.",

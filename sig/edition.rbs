@@ -52,6 +52,7 @@ module Suada
     def initialize: (Source, String?, Hash[String, String], SourceResolver::cache) -> void
     def inputs: () -> Array[String]
     def step_names: (Array[Parser::Slide]) -> Hash[String, Hash[String, Integer]]
+    FILE_LINK: Regexp
     def self.broken_links: (Deck::Rendered) { (BuildError) -> void } -> void
     def self.missing_slide: (Deck::Rendered, String, String) -> String
     def validate_links: (Deck::Rendered) -> void

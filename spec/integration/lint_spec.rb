@@ -16,6 +16,17 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "warns about links to files next to the deck, which are not published" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      ["資料 1.pdf", "~a"].each { |name| File.write(File.join(dir, name), "x") }
+      File.write(path, "# A\n\n[a](https://example.com/deck.md) [b](mailto:a@example.com) [c](../deck.md) [d](/deck.md) [e](other/) [f](missing.pdf) [g](a%00b) [h](~b) [i](?deck.md)\n\n---\n\n# B\n\n[j](<資料 1.pdf#page=2>)\n\n<!-- step -->\n\n[k](~a)\n")
+      errors = Suada::CompilationContext.enum_for(:broken_links, Suada::Pipeline::Session.new(path).compile).to_a
+      expect(errors.map { |error| [error.code, error.severity, error.slide_number || error.slide_key, error.message[/'(.*)'/, 1]] }.uniq).to eq([["SU0815", "warning", "b", "資料 1.pdf"], ["SU0815", "warning", "b", "~a"]])
+      expect(errors.first).to have_attributes(line: 9, help: %r{https://example.com/資料 1.pdf\z})
+    end
+  end
+
   it "reports each image file over 2 MB once, where it first appears" do
     Dir.mktmpdir do |dir|
       { "big one.svg" => 2_100_000, "wall.svg" => 3_000_000, "small.svg" => 1_900_000 }.each do |name, size|
