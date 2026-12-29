@@ -29,7 +29,7 @@ module Suada
                    cjk_friendly_emphasis: true, description_lists: true, tasklist: true, shortcodes: true }.freeze
 
     # Code and comments come first, because their dollars start no formula. A formula ends before the next dollars or separator.
-    FORMULA = /^[ \t>]*(?<fence>`{3,}|~{3,}).*?(?:^[ \t>]*\k<fence>|\z)|<!--.*?(?:-->|\z)|^\$\$[ \t]*\n(?<body>(?:(?!-{3}|\+{3}|:{3}|`{3}|~{3})(?:(?!\$\$)[^\n])*\n)+)\$\$[ \t]*$/m
+    FORMULA = /^[ \t>]*(?<fence>`{3,}|~{3,}).*?(?:^[ \t>]*\k<fence>|\z)|<!--.*?(?:-->|\z)|^(?<lead>[ >]*)\$\$[ \t]*\n(?<body>(?:(?!-{3}|\+{3}|:{3}|`{3}|~{3})(?>\k<lead>|(?=[ \t>]*$))(?:(?!\$\$)[^\n])*+\n)++)\k<lead>\$\$[ \t]*$/m
     # Markdown reads these lines as a list, a quote, a heading or the end of a paragraph, also inside a formula.
     CUTS = /^ {0,3}(?:(?:[-+*]|\#{1,6}|\d{1,9}[.)])(?:[ \t]|$)|>|=+[ \t]*$|-+[ \t]*$)|^[ \t]*$/
 
@@ -164,9 +164,18 @@ module Suada
       return markdown unless markdown.include?("$$")
 
       markdown.gsub(FORMULA) do |found|
-        body = Regexp.last_match&.[](:body)
-        body&.match?(CUTS) ? "```math\n#{body}```" : found
+        match = Regexp.last_match || raise
+        lead = match[:lead].to_s
+        body = match[:body]
+        next found unless body && body.gsub(/^#{lead}/, "").match?(CUTS) && (lead.size < 4 || lead.include?(">") || listed?(match.pre_match, lead.size))
+
+        "#{lead}```math\n#{body}#{lead}```"
       end
+    end
+
+    # Four spaces start a code block outside of a list.
+    def listed?(text, indent)
+      text.lines.reverse_each.find { |line| line.match?(/\A {0,#{indent - 1}}\S/) }.to_s.match?(/\A *(?:[-+*]|\d+[.)]) /)
     end
 
     def protected_markdown(blocks, first)

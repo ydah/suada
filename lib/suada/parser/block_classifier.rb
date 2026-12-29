@@ -36,7 +36,8 @@ module Suada
       # The default titles in a Japanese deck.
       ALERTS = { "Note" => "補足", "Tip" => "ヒント", "Important" => "重要", "Warning" => "警告", "Caution" => "注意" }.freeze
       ALERT_TITLE = %r{(?<=<p class="markdown-alert-title">)(?:#{ALERTS.keys.join('|')})(?=</p>)}
-      NESTED_CODE = %r{<pre lang="([^"]*)"><code>(.*?)</code></pre>}m
+      # Commonmarker 2 marks a formula.
+      NESTED_CODE = %r{<pre lang="([^"]*)"(?: data-math-style="display")?><code>(.*?)</code></pre>}m
 
       def initialize(source, options, plugins, lang)
         @plugins = plugins
@@ -63,7 +64,7 @@ module Suada
         when :code_block
           attrs = {} #: settings
           opening = @source.lines.fetch(line - 1)
-          if opening.start_with?("$$") then language = "math"
+          if node.fenced? && opening.lstrip.start_with?("$$") then language = "math"
           elsif node.fenced? then language, attrs = CodeAttributes.parse(opening, @path, line, @plugins.hooks.fetch(:fence).keys)
           end
           if attrs[:src] && !node.string_content.empty?
@@ -92,7 +93,9 @@ module Suada
           end
           klass = BLOCKS[node.type]
           error(line, "unsupported Markdown construct '#{node.type}'", RAW_HELP) unless klass
-          html = highlight(node.to_html(options: @options, plugins: NO_HIGHLIGHTER))
+          lines = [] #: Array[Integer]
+          node.walk { |child| lines << (offset + child.source_position[:start_line] + 1) if child.type == :code_block && child.fence_info[/\A\S+/] == "math" }
+          html = highlight(node.to_html(options: @options, plugins: NO_HIGHLIGHTER), lines)
           html = html.gsub(ALERT_TITLE, ALERTS) if @japanese
           klass.new(line, spans.html(html))
         end
@@ -108,10 +111,12 @@ module Suada
 
       private
 
-      # Code inside a list or quote gets the same classes as a code block of its own.
-      def highlight(html)
+      # Code inside a list or quote gets the same classes as a code block of its own. A formula starts on the next of the lines.
+      def highlight(html, lines)
         html.gsub(NESTED_CODE) do |block|
           language, code = Regexp.last_match&.captures || raise
+          next "<p>#{MathML.new(CGI.unescapeHTML(code.to_s), @path, lines.shift || raise).render('block')}</p>" if language == "math"
+
           lexer = Language.find(CGI.unescapeHTML(language.to_s))
           next block unless lexer
 

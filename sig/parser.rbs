@@ -359,6 +359,7 @@ module Suada
     private
 
     def fence_formulas: (String) -> String
+    def listed?: (String, Integer) -> bool
     def protected_markdown: (Array[Commonmarker::Node], Integer) -> Set[Integer]
     def reject_open_fence: (Commonmarker::Node, Integer) -> void
     def parse_slide: (Array[String], Integer, Integer, Set[Integer]) -> Slide
@@ -421,7 +422,7 @@ module Suada
 
       def standalone: (Array[Commonmarker::Node], Integer) -> Array[[Commonmarker::Node, Commonmarker::Node?, String?, Integer]]?
       def embed: (Commonmarker::Node, Commonmarker::Node?, String?, Integer, Integer) -> (Fragment::Image | Fragment::Media)
-      def highlight: (String) -> String
+      def highlight: (String, Array[Integer]) -> String
       def validate_tree: (Commonmarker::Node, Integer) -> void
       def plain_text: (Commonmarker::Node) -> String
       def comment: (String, Integer) -> (Note | settings)

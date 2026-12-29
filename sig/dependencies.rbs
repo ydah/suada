@@ -42,6 +42,7 @@ module Commonmarker
     def first: () -> Node?
     def header_level: () -> Integer
     def fenced?: () -> bool
+    def fence_info: () -> String
     def string_content: () -> String
     def string_content=: (String) -> String
     def title: () -> String

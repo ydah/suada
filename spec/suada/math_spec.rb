@@ -156,6 +156,23 @@ RSpec.describe "MathML" do
     end
   end
 
+  it "reads formulas inside lists and quotes and keeps a code block that shows one" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      page = ->(text) { File.write(path, "# A\n\n#{text}\n") && Nokogiri::HTML5.fragment(Suada.compile(path).slides.first.html) }
+      { "- A\n\n  $$\n  a\n  + b\n  $$" => "li", "1. A\n   - B\n\n     $$\n     a\n\n     + b\n     $$" => "li li", "> $$\n> a\n>\n> + b\n> $$" => "blockquote",
+        "- A\n\n  ```math\n  a + b\n  ```" => "li", " $$\n a\n + b\n $$" => ".slot-body" }.each do |text, parent|
+        expect(page.call(text).css("#{parent} > p > math[display='block']").map(&:text)).to eq(["a+b"]), text
+      end
+      expect(page.call("Text\n\n    $$\n    - a\n    $$").at_css("code").text).to eq("$$\n- a\n$$\n")
+      # Blank lines must not multiply the ways to read a formula that does not end.
+      expect { page.call("$$\na#{"\n" * 99}b") }.to raise_error(Suada::BuildError, /display math is cut off/)
+      ["- A\n\n  $$\n  - a\n  \\oops\n  $$", "- A\n\n  ```math\n  a\n  \\oops\n  ```"].each do |text|
+        expect { page.call(text) }.to raise_error(Suada::BuildError, /oops/) { |error| expect(error.line).to eq(7) }
+      end
+    end
+  end
+
   it "reads the symbols that commands draw when they are typed" do
     expect(render("…°⟨†⟩⇒·")).to include("…", "°", "⟨", "†", "⟩", "⇒", "·")
   end
