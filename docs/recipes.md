@@ -93,6 +93,7 @@ The first command converts these parts:
 | Text, code and images in any other order | The `stack` layout |
 | Two `<div>` elements in one with a class or style such as `columns`, `grid` or `flex` | The `columns` layout |
 | Other HTML that Markdown can express, such as `<br>`, `<b>`, `<img>` and simple tables | Markdown |
+| `headingDivider` in the frontmatter | `---` before each of these headings |
 | `<!-- fit -->` in a heading | The heading without it |
 
 CSS, themes, other classes, settings that Suada does not have, and other filters on a background, such as `blur` and `opacity`, are left out. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as other HTML and images from the Web. Add `--download` to the first command to save those images next to the deck. `suada lint` shows comments such as `_color` that have no effect. Look at each slide as well: a heading that comes after the image moves above it. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).

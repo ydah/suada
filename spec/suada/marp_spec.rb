@@ -85,6 +85,12 @@ RSpec.describe Suada::Migration::Marp do
     expect(described_class.convert("# A\n\n#{codes}")).to end_with("---\n\n# A\n\n#{codes}")
   end
 
+  it "starts a slide at each heading that headingDivider names" do
+    body = "# A\n\nText\n## B\n\n### C\n\n```md\n# code\n```\n\n---\n\n<!-- _class: lead -->\n## D\n\n# E\n"
+    titles = ->(value) { described_class.convert("---\nheadingDivider: #{value}\n---\n#{body}").split("\n---\n\n").drop(1).map { |text| text.scan(/^#+ ([A-E])/).join } }
+    expect(["2", "[2]", "[1, 3]", "\n  - 3", "false"].map(&titles)).to eq([%w[A BC D E], %w[A BC DE], %w[AB C D E], %w[AB C DE], %w[ABC DE]])
+  end
+
   it "ignores the images in comments" do
     text = described_class.convert("# A\n\n<!-- ![bg](old.png) -->\n\n---\n\n<!--\n![bg](old.png) ![w:9 B](b.png)\n-->\n![bg](new.png)\n# B\n")
     expect(text.split("---\n\n").drop(1).map(&:strip)).to eq(["# A\n\n<!-- ![bg](old.png) -->", "<!-- {\"background\":\"new.png\"} -->\n<!--![bg](old.png) ![w:9 B](b.png)\n-->\n\n# B"])
@@ -120,7 +126,7 @@ RSpec.describe Suada::Migration::Marp do
       "theme: my-theme # mine\nname: x\ncolor: #fff\nstyle: |\n  section {\n    color: red;\n  }\n\n  h1 { color: blue }\ntitle: One: two" => ['title: "One: two"', "theme: light"],
       "header: '**Team** [site](https://example.com)'\nfooter: \"A &amp; B\"" => ['footer: "Team site · A & B"'],
       "header: ![h:20](a.png) Name\nfooter: ''" => ["logo: a.png", "footer: Name"], "class:\n  - invert\n  - wide" => ["theme: dark"],
-      "paginate: skip\nheadingDivider: 2" => ["headingDivider: 2"], "size: 16:9" => ['aspect_ratio: "16:9"']
+      "paginate: skip\nheadingDivider: 2" => [], "size: 16:9" => ['aspect_ratio: "16:9"']
     }.each { |before, after| expect(head.call(before)).to eq(after), before }
   end
 

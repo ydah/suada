@@ -36,7 +36,10 @@ module Suada
                   "backgroundColor" => Colors.hex(head["backgroundColor"].to_s), "dark" => ("true" if classes.include?("invert")) }.compact
         # One setting hides both the footer and the number, so a deck with a footer keeps the number.
         state["footer"] = "true" unless head.values_at("header", "footer").join.empty?
-        slides = split_slides(body).map { |lines, code, stars| slide(lines, code, stars, state) }
+        levels = head["headingDivider"].to_s.split(/\D+/).map(&:to_i)
+        # One number includes the larger headings. A list names each level.
+        levels = (1..levels.first.to_i).to_a unless lines.join.match?(/^headingDivider\s*:\s*(?:\[|-)/)
+        slides = split_slides(divide(body, levels)).map { |lines, code, stars| slide(lines, code, stars, state) }
         numbered = slides.any? { |_, _, number| number }
         text = slides.map do |settings, content, number|
           settings = settings.merge(footer: false) if numbered && !number && !state["footer"]
@@ -86,7 +89,6 @@ module Suada
         rows["page_numbers"] = "true" if numbered
         # Marp shows every line break of the source.
         rows["breaks"] = head.fetch("breaks", "true")
-        rows["headingDivider"] = head["headingDivider"]
         rows.reject { |_, value| value.to_s.strip.empty? }.map { |name, value| "#{name}: #{value.to_s.match?(%r{\A[\w./-]+\z}) ? value : JSON.generate(value)}\n" }
       end
       private_class_method :settings
@@ -98,6 +100,21 @@ module Suada
         unescape(text.gsub(IMAGE, "").gsub(/\[([^\]\n]*)\]\([^()\n]*\)/, '\1').gsub(%r{</?[A-Za-z][^>\n]*>}, " ").gsub(/\*\*|__|[*`]/, "")).split.join(" ")
       end
       private_class_method :plain
+
+      # Writes the breaks that Marp adds before headings of these levels.
+      def self.divide(lines, levels)
+        return lines if levels.empty?
+
+        filled = false
+        starts = Commonmarker.parse(lines.join.encode("UTF-8"), options: { extension: Parser::EXTENSIONS }).filter_map do |node|
+          index = node.source_position[:start_line] - 1
+          start = index if filled && node.type == :heading && levels.include?(node.header_level)
+          filled = node.type != :thematic_break && (filled || node.type != :html_block)
+          start
+        end
+        lines.each_with_index.flat_map { |line, index| starts.include?(index) ? ["\n", "---\n", "\n", line] : [line] }
+      end
+      private_class_method :divide
 
       # Returns the lines of each slide, which of them are code, and whether its lists use the marker of a fragmented list.
       def self.split_slides(lines)

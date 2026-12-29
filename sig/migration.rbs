@@ -42,6 +42,7 @@ module Suada
       private def self.scalar: (String) -> String
       private def self.settings: (Hash[String, String], Hash[String, String], bool) -> Array[String]
       private def self.plain: (String) -> String
+      private def self.divide: (Array[String], Array[Integer]) -> Array[String]
       private def self.split_slides: (Array[String]) -> Array[[Array[String], Array[bool], bool]]
       private def self.slide: (Array[String], Array[bool], bool, Hash[String, String]) -> [settings, String, bool]
       private def self.images: (String, MatchData?) -> String
