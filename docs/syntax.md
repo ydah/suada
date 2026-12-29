@@ -206,6 +206,27 @@ The code above prints 3.
 
 A deck with its own `layouts/` directory, such as one from `suada new`, needs this slot in its layout file.
 
+If text, code and images take turns, name the `stack` layout. It shows everything in the order of the Markdown, and images shrink to fit. The heading is optional. A file `layouts/stack.html` in the deck replaces this layout.
+
+````markdown
+<!-- {"layout":"stack"} -->
+# Install Git
+
+Check whether you have it:
+
+```sh
+git --version
+```
+
+If not, install it:
+
+```sh
+brew install git
+```
+````
+
+The content is one slot, so a step after `+++ {carry}` keeps the heading and replaces the rest. In your own layout, a slot named `content` receives everything that has no slot of its own, on slides that name the layout.
+
 Use `![Diagram](images/model.png){width=40% fit=contain}` to size a standalone image. Both `width` and `height` accept a nonnegative percentage or pixel length, such as `40%` or `320px`. The `fit` values are `contain`, `cover`, `fill`, `none`, and `scale-down`. An image keeps its proportions unless you set both `width` and `height` or another `fit`. In the default layout, images and videos shrink to fit the height left below the text, and a percentage `height` is relative to that space.
 
 Write several images in one paragraph to place them side by side in the image slot. Wrap an image in a link to open an address when it is clicked, and put its attributes after the link.

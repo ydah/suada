@@ -90,11 +90,12 @@ The first command converts these parts:
 | `![w:300 Chart](chart.png)` | `![Chart](chart.png){width=300px}` |
 | A list that starts with `*` | `"reveal":true` |
 | Text after the last code block or image | The `below` slot |
+| Text, code and images in any other order | The `stack` layout |
 | Two `<div>` elements in one with a class or style such as `columns`, `grid` or `flex` | The `columns` layout |
 | Other HTML that Markdown can express, such as `<br>`, `<b>`, `<img>` and simple tables | Markdown |
 | `<!-- fit -->` in a heading | The heading without it |
 
-CSS, themes, settings that Suada does not have, and other filters on a background, such as `blur` and `opacity`, are left out. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as other HTML and images from the Web. Add `--download` to the first command to save those images next to the deck. `suada lint` shows comments such as `_color` that have no effect. Look at each slide as well: text between two code blocks or images moves above them, and so does the text of a slide whose heading comes after the image. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
+CSS, themes, settings that Suada does not have, and other filters on a background, such as `blur` and `opacity`, are left out. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as other HTML and images from the Web. Add `--download` to the first command to save those images next to the deck. `suada lint` shows comments such as `_color` that have no effect. Look at each slide as well: a heading that comes after the image moves above it. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
 
 ## Move a deck from Slidev
 
@@ -129,7 +130,7 @@ The first command converts these parts:
 | `<Youtube>` and `<Tweet>` | A link |
 | The comment at the end of a slide | The speaker note |
 
-Other comments, `<div>` and `<span>` tags, icons, `class` and `<style>` are left out, and so are the settings that have no equivalent. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as your own Vue components, `<Toc />`, other Mermaid diagrams, tables with merged cells and images from the Web. Add `--download` to the first command to save those images next to the deck. For a table of contents, use the [agenda](standard-components.md#agenda). Look at each slide as well: images can have another size, and text between two code blocks moves above them. Slidev themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
+Other comments, `<div>` and `<span>` tags, icons, `class` and `<style>` are left out, and so are the settings that have no equivalent. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as your own Vue components, `<Toc />`, other Mermaid diagrams, tables with merged cells and images from the Web. Add `--download` to the first command to save those images next to the deck. For a table of contents, use the [agenda](standard-components.md#agenda). Look at each slide as well, because images can have another size. Slidev themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
 
 ## Move a deck from Quarto
 
@@ -161,7 +162,7 @@ The first command converts these parts:
 | A Mermaid flowchart or sequence diagram | A [flowchart](standard-components.md#flowchart) or [sequence](standard-components.md#sequence) |
 | `{{< include part.qmd >}}` and `child: part.qmd` | The slides of that file |
 
-Suada runs no code. Render the deck with Quarto, save the charts that you need as images and add them. Cells without `echo: true` are left out, as Quarto hides them in a presentation. The command prints how many cells had output, and `suada lint` shows shortcodes of extensions. Text between two code blocks or images moves above them. Comments, SCSS themes and other attributes are left out too. Everything else stays as you wrote it, and `suada check` shows the lines that need a change, such as an `<iframe>` with a local page. Add `--download` to the first command to save images from the Web next to the deck.
+Suada runs no code. Render the deck with Quarto, save the charts that you need as images and add them. Cells without `echo: true` are left out, as Quarto hides them in a presentation. The command prints how many cells had output, and `suada lint` shows shortcodes of extensions. Comments, SCSS themes and other attributes are left out too. Everything else stays as you wrote it, and `suada check` shows the lines that need a change, such as an `<iframe>` with a local page. Add `--download` to the first command to save images from the Web next to the deck.
 
 ## Upgrade an older deck
 

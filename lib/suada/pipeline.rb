@@ -210,7 +210,7 @@ module Suada
         css += "\n" + File.read(File.join(__dir__ || raise, "styles", "footer.css")) if slides.any? { |slide| slide.include?('class="suada-footer"') }
         css += "\n" + File.read(File.join(__dir__ || raise, "styles", "dim.css")) if slides.any? { |slide| slide.include?(" data-dim-background") || slide.include?(' data-backdrop="dark"') }
         css += "\n" + File.read(File.join(__dir__ || raise, "styles", "light.css")) if slides.any? { |slide| slide.include?(' data-backdrop="light"') }
-        %w[columns center].each do |name|
+        %w[columns center stack].each do |name|
           css += "\n" + File.read(File.join(__dir__ || raise, "styles", "#{name}.css")) if checked.slides.any? { |frame| frame.layout.file == AssetResolver::NAMED[name] }
         end
         components = checked.slides.flat_map(&:component_layouts).map(&:file)

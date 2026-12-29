@@ -123,6 +123,19 @@ RSpec.describe Suada::Pipeline do
     end
   end
 
+  it "shows everything in the order of the Markdown in the stack layout" do
+    File.write(File.join(@dir, "a.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"></svg>')
+    slide = compile(%(<!-- {"layout":"stack"} -->\nOne\n\n```ruby\n2\n```\n\nThree[^a]\n\n![4](a.svg)\n\n- 5\n\n# Title\n\n[^a]: Note\n)).slides.first
+    root = Nokogiri::HTML5.fragment(slide.html)
+    expect(root.at_css(".slot-content").element_children.map(&:name)).to eq(%w[p pre p img ul])
+    expect([slide.title, root.css(".slot-footnotes li").size]).to eq(["Title", 1])
+    layout("own", ["title", "inline", "1"], ["code", "code", "0..*"], ["content", "blocks code", "0..*"])
+    root = Nokogiri::HTML5.fragment(compile(%(<!-- {"layout":"own"} -->\n# A\n\n```ruby\n1\n```\n\nB\n)).slides.first.html)
+    expect(root.css("pre.slot-code, .slot-content p").map { |node| node.text.strip }).to eq(%w[1 B])
+    layout("page", ["title", "inline", "1"], ["body", "blocks", "0..*"], ["code", "code", "0..*"])
+    expect(compile("# A\n\n```ruby\n1\n```\n\nB\n").slides.first.layout).to eq("page")
+  end
+
   it "offers a layout without a title only to slides that name it" do
     deck = compile(%(<!-- {"layout":"untitled"} -->\n```ruby\n1\n```\n\n```ruby\n2\n```\n\n---\n\n# Second\n\nText\n))
     expect(deck.slides.map { |slide| [slide.layout, slide.title] }).to eq([["untitled", ""], %w[default Second]])

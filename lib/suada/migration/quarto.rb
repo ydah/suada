@@ -213,7 +213,7 @@ module Suada
         settings[:font_size] = 24 if classes.include?("smaller") || options["smaller"] == true
         settings[:reveal] = true if steps.one? && incremental?(slide.blocks, options["incremental"] == true)
         settings[:draft] = true if slide.attributes["visibility"] == "hidden"
-        steps = steps.map { |text| Marp.below(text) } if steps.one? && !columns
+        steps = Marp.arrange(steps, settings)
         return if title.empty? && steps.all?(&:empty?) && !settings[:background]
 
         texts = steps.map { |text| [("#{'#' * slide.level} #{title}" unless title.empty?), text].compact.reject(&:empty?).join("\n\n") }

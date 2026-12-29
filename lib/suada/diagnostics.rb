@@ -59,7 +59,7 @@ module Suada
       "SU0820" => "A link depends on the position of a slide. Set a key on that slide and link to the key.",
       "SU0821" => "An image file is larger than 2 MB, so the slide appears late on a slow connection. Resize the image or save it as JPEG or WebP.",
       "SU0822" => "Markdown leaves out table cells beyond the last column and footnotes that no text refers to. Add the column or the reference, or write \\| for a bar inside a cell.",
-      "SU0823" => "The layout shows text above code and images, whatever their order in the Markdown. Put text that belongs below them into ::: {slot=below}.",
+      "SU0823" => "The layout shows text above code and images, whatever their order in the Markdown. Put text that belongs below them into ::: {slot=below}, or name the stack layout, which keeps the order.",
       "SU0824" => "Browsers skip a CSS declaration or rule that they cannot read, and show no message. Look for a missing colon, semicolon, bracket or quotation mark, or a note that starts with //.",
       "SU1000" => "Plugin activation or execution failed. Check the project selection, installed gem, and operator permissions.",
       "SU0900" => "Publish verification failed. Build a fresh distribution before running the publish command.",

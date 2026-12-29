@@ -17,7 +17,7 @@ module Suada
       "heavy-motion" => ["SU0808", "warning", "split up the animated text"],
       "heavy-image" => ["SU0821", "warning", "resize it to about twice its size on the slide, or save it as JPEG or WebP"],
       "lost-text" => ["SU0822", "warning", "write \\| for a bar inside a table cell, or add a column to the heading row"],
-      "moved-text" => ["SU0823", "warning", "put the text into ::: {slot=below} to show it below"],
+      "moved-text" => ["SU0823", "warning", "put the text into ::: {slot=below}, or write <!-- {\"layout\":\"stack\"} --> to keep the order"],
       "reserved-area" => ["SU0814", "warning", "move the content above the reserved screen area"],
       "broken-link" => ["SU0815", "warning", "link to a slide key in this deck"],
       "numbered-link" => ["SU0820", "warning", "give the slide a key of its own"],

@@ -30,6 +30,8 @@ module Suada
       unassigned = [] #: unassigned
       slide = Frame.new(source:, step:, layout:, assigned:, unassigned:, components: {})
       title = Fragment.title(fragments)
+      # This slot keeps the order of the Markdown. Without a request, it could make a second layout match the slide.
+      ordered = layout.slots.key?("content") && (step.attrs[:layout] || source.settings[:layout]) == layout.name
       fragments.each do |part|
         if part.is_a?(Fragment::SlotGroup)
           unless layout.slots.key?(part.slot)
@@ -40,6 +42,7 @@ module Suada
           (assigned[part.slot] ||= []).concat(part.children)
         else
           name = destination(part, title, slide, path)
+          name = "content" if ordered && name != "title" && !(name.is_a?(String) && layout.slots.key?(name))
           name.is_a?(String) && layout.slots.key?(name) ? (assigned[name] ||= []) << part : unassigned << [name, part]
         end
       end

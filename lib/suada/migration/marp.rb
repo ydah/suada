@@ -164,7 +164,7 @@ module Suada
         end
         settings[:layout] ||= "untitled" unless titled
         settings[:reveal] = true if stars
-        text = below(text) unless settings[:layout] == "columns"
+        text = arrange([text], settings).first
         [settings, "#{text}\n", !["", "false", "hide", "skip"].include?(local.fetch("paginate", state["paginate"]).to_s)]
       end
       private_class_method :slide
@@ -180,6 +180,35 @@ module Suada
         end
       end
       private_class_method :font_size
+
+      # Text, code and images in this order fit the usual layouts, which also have a slot for text at the end.
+      def self.arrange(steps, settings)
+        return steps if settings[:layout] == "columns"
+
+        orders = steps.map { |text| order(text) }
+        center = settings[:layout] == "center"
+        # Text would jump between two slots if a later step adds a block of code or an image below it.
+        moved = steps.one? || (center && orders.fetch(-1).count(&:positive?) < 2) ? steps.map { |text| below(text) } : steps
+        # Text at the end has left the order if it has a slot of its own now.
+        orders = orders.map { |ranks| ranks.reverse.drop_while(&:zero?).reverse } if moved != steps
+        return moved if center || orders.all? { |ranks| ranks == ranks.sort }
+
+        settings[:layout] = "stack"
+        steps
+      end
+
+      # Returns 0 for text, 1 for code and 2 for an image, for each block below the title.
+      def self.order(text)
+        lines = text.lines
+        nodes = Commonmarker.parse(text, options: { extension: Parser::EXTENSIONS }).reject { |node| %i[html_block footnote_definition].include?(node.type) }
+        title = nodes.select { |node| node.type == :heading }.min_by(&:header_level)
+        nodes.reject { |node| node == title }.map do |node|
+          next 1 if node.type == :code_block
+
+          node.type == :paragraph && lines[(node.source_position[:start_line] - 1)...node.source_position[:end_line]].to_a.join.gsub(FIGURE, "").strip.empty? ? 2 : 0
+        end
+      end
+      private_class_method :order
 
       # Marp keeps the order of the source. The layouts of Suada show text above code and images unless it is in this slot.
       def self.below(text)

@@ -108,16 +108,12 @@ module Suada
         layout = meta["layout"].to_s
         side = layout[/\bimage-(left|right)\b/, 1] if meta["image"].is_a?(String)
         columns = layout.match?(/\Atwo-cols/) || content.steps.first.to_s.match?(/^::(?:left|right)::/)
-        # Text would jump between two slots if a later step adds a block of code or an image below it.
-        below = content.steps.one? || content.steps.last.to_s.scan(/#{Content::FENCE}|#{Marp::IMAGE}/).size < 2
         steps = content.steps.map do |text|
           text = "#{text.rstrip}\n\n[#{meta['url']}](#{meta['url']})" if layout.start_with?("iframe") && meta["url"]
           next slots(text) if columns
 
           text = text.gsub(SLOT, "").strip
-          next Marp.columns(text, side, content.resolve(meta["image"])) if side
-
-          below ? Marp.below(text) : text
+          side ? Marp.columns(text, side, content.resolve(meta["image"])) : text
         end
         settings = {} #: settings
         settings[:key] = meta["routeAlias"] if meta["routeAlias"].to_s.match?(/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/)
@@ -125,6 +121,7 @@ module Suada
         elsif CENTERED.match?(layout) then settings[:layout] = "center"
         elsif steps.none? { |text| titled?(text) } then settings[:layout] = "untitled"
         end
+        steps = Marp.arrange(steps, settings)
         background = layout == "image" ? meta["image"] : meta["background"]
         if Parser::PageSettings::COLOR.match?(background.to_s) then settings[:background] = background
         elsif background.to_s.match?(%r{\A[^\s()#]*[./][^\s()]*\z})

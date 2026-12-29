@@ -60,13 +60,13 @@ RSpec.describe Suada::Migration::Marp do
     expect(title).to end_with("# Report\n\nSales team\n")
     expect(split).to eq(%(<!-- {"layout":"columns","widths":"3:2"} -->\n## Split\n\n::: {slot=left}\nText\n\n<!-- Say hello. -->\n:::\n\n::: {slot=right}\n![](a.svg)\n:::\n))
     expect(photo).to eq(%(<!-- {"background":"a.svg","layout":"untitled"} -->\nWords\n))
-    expect(sizes).to include('{"reveal":true}', '![A chart](a.svg "Source"){width=300px}', "[![B](a.svg)](https://example.com){height=50%}",
+    expect(sizes).to include('{"reveal":true,"layout":"stack"}', '![A chart](a.svg "Source"){width=300px}', "[![B](a.svg)](https://example.com){height=50%}",
                              "```md\n---\n![w:300 A](a.svg)\n<!-- _class: lead -->\n```")
     Dir.mktmpdir do |dir|
       File.write(File.join(dir, "a.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"/>')
       File.write(File.join(dir, "deck.md"), described_class.convert(marp))
       deck = Suada.compile(File.join(dir, "deck.md"))
-      expect(deck.slides.map { |slide| slide.steps.last.layout.to_s }).to eq(%w[center columns untitled default])
+      expect(deck.slides.map { |slide| slide.steps.last.layout.to_s }).to eq(%w[center columns untitled stack])
       expect(deck.slides[1].notes).to eq("Say hello.")
     end
   end
@@ -138,6 +138,14 @@ RSpec.describe Suada::Migration::Marp do
       .to eq(["<!-- {\"layout\":\"columns\"} -->\n# T\n\n::: {slot=left}\nIntro\n\nOne\n\n```html\n</div>\n```\n:::\n\n::: {slot=right}\nTwo\n:::\n\n<!-- note -->\n"])
     [row.call("columns", "One", "Two", "Three"), row.call("box", "One", "Two"), "#{row.call('grid', 'One', 'Two')}\n\nAfter", "```html\n#{row.call('grid', 'One', 'Two')}\n```"]
       .each { |text| expect(slides("# T\n\n#{text}\n").first).not_to include("slot="), text }
+  end
+
+  it "keeps the order of slides on which text, code and images take turns" do
+    code = "```ruby\n1\n```\n"
+    layout = ->(text) { slides(text).first[/"layout":"(\w+)"/, 1] }
+    ["# A\n\n#{code}\nB\n\n#{code}", "# A\n\n![](a.png)\n\n#{code}", "![](a.png)\n\n# A\n\nB\n"].each { |text| expect(layout.call(text)).to eq("stack"), text }
+    ["# A\n\nB\n\n#{code}\n![](a.png)\n\nC\n", "# A\n\nB\n"].each { |text| expect(layout.call(text)).to be_nil, text }
+    expect(layout.call("<!-- _class: lead -->\n# A\n\n#{code}\nB\n\n#{code}")).to eq("center")
   end
 
   it "keeps text below the code or the image that it follows" do
