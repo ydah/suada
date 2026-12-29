@@ -10,11 +10,17 @@ module Suada
     private def self.report: (Array[row], Deck::Rendered) -> Array[BuildError]
     def self.source_rows: (Deck::Rendered, ?Hash[String, String]) -> Array[row]
     HEAVY_IMAGE: Integer
+    private def self.visible_syntax: (Deck::Rendered, Hash[String, String]) -> Array[row]
+    private def self.visible_text: (Nokogiri::XML::Node) -> [String, String?]?
+    private def self.markup_help: (String) -> String
     private def self.lost_text: (String, ?String?) -> Array[row]
     private def self.visit: (untyped, bool) { (untyped) -> void } -> void
     private def self.inline?: (untyped) -> bool
     DEFINITION: Regexp
     BARE_SETTING: Regexp
+    VISIBLE_NOTE: Regexp
+    MARKUP: Regexp
+    SUSPECT: Regexp
     COMMENT: Regexp
     private def self.broken_styles: (Deck::Rendered, String, ?Hash[String, String]) -> Array[row]
     private def self.moved_text: (Deck::Rendered) -> Array[row]

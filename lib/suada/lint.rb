@@ -34,6 +34,11 @@ module Suada
     # Without its braces, a page setting is a speaker note.
     BARE_SETTING = /\A["'“](#{Parser::PageSettings::KEYS.join('|')})["'”]\s*:/
 
+    VISIBLE_NOTE = /\A\s*(notes?:|\?\?\?|\^(?=\s))/i
+    # The syntax of other tools, and a pattern that finds slides worth parsing in the HTML.
+    MARKUP = /\A(?:--|\. \. \.|::\w+::)\z|\A\[fit\]|\{\{<.*?>\}\}|\{[.#][\w-][^{}]*\}\z|\[\^[\w-]+\]|!\[[^\]]*\]\([^)]+\)|\{(?:width|height)=[^{}]*\}/
+    SUSPECT = /\{\{&lt;|\{[.#]|\{(?:width|height)=|\[\^|!\[|>\s*(?:\[fit\]|--|\. \. \.|::\w+::|notes?:|\?\?\?|\^)/i
+
     # "[Note]: Free" is a link definition to Markdown. A web address, a file name or "#" shows that the author wanted one.
     DEFINITION = /^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(\[[^\]^\n][^\]\n]*\]):[ \t]*\n?[ \t]*(?!\w+:|\S*[\/#<]|\S*\.[a-z]\w*$)(\S+)[ \t]*$/i
 
@@ -125,6 +130,7 @@ module Suada
                     "key" => slide.key, "slide" => slide.number, "step" => note.step }
         end
       end
+      rows.concat(visible_syntax(deck, unsaved))
       CompilationContext.broken_links(deck) do |error|
         slide = deck.slides.find { |item| item.key == error.slide_key } || raise
         rows << { "rule" => error.code == "SU0820" ? "numbered-link" : "broken-link", "message" => error.message, "help" => error.help, "file" => error.file || deck.path,
@@ -132,6 +138,57 @@ module Suada
       end
       rows.concat(moved_text(deck), heavy_images(deck), [deck.path, *deck.files.values].uniq.flat_map { |file| lost_text(file, unsaved[file]) })
     end
+
+    # Notes and markup of other tools that the audience can see.
+    def self.visible_syntax(deck, unsaved)
+      rows = [] #: Array[row]
+      deck.slides.each do |slide|
+        next unless SUSPECT.match?(slide.html)
+
+        file = deck.files.fetch(slide.key, deck.path)
+        lines = (unsaved[file] ? Source.from_text(file, unsaved[file].to_s) : Source.read(file)).lines
+        starts = deck.origins.select { |row| row["position"]["key"] == slide.key }.group_by { |row| row["position"]["step"] }
+        Nokogiri::HTML5.fragment(slide.html).css("section[data-step]").each do |step|
+          number = step["data-step"].to_i
+          first = starts.fetch(number, []).map { |row| row["declaredAt"]["line"] }.min || 1
+          step.css("p, h1, h2, h3, h4, h5, h6").each do |node|
+            rule, shown = visible_text(node)
+            next unless rule && shown
+
+            found = lines.each_index.find { |index| index >= first - 1 && lines.fetch(index).include?(shown) }
+            line = found ? found + 1 : first
+            next if rows.any? { |row| row["key"] == slide.key && row["rule"] == rule && row["line"] == line }
+
+            note = rule == "visible-note"
+            rows << { "rule" => rule, "message" => "the audience can see #{'the text after ' if note}'#{shown}'", "help" => note ? RULES.fetch(rule).fetch(2) : markup_help(shown),
+                      "line" => line, "key" => slide.key, "slide" => slide.number, "step" => number }
+          end
+        end
+      end
+      rows
+    end
+
+    def self.visible_text(node)
+      text = node.text.strip
+      note = text[VISIBLE_NOTE, 1]
+      return ["visible-note", note] if note && node.name == "p" && node.ancestors.to_a.none? { |parent| %w[li blockquote dd].include?(parent.name) }
+
+      ["visible-markup", text[MARKUP]] unless node.at_css("code")
+    end
+
+    def self.markup_help(shown)
+      case shown
+      when /\A\{\{/ then "write what it stands for"
+      when /\A!\[/ then "write %20 for each space in the file name, as in ![Chart](my%20chart.png)"
+      when /\A\{(?:width|height)/ then "put it right after the image, without a space, as in ![Chart](chart.png){width=50%}"
+      when /\A\{/ then 'remove it, or set a layout such as <!-- {"layout":"center"} -->'
+      when "[fit]" then "remove it"
+      when /\A\[\^/ then "write the footnote as #{shown}: Text on the same slide"
+      when /\A::/ then 'set <!-- {"layout":"columns"} --> and put the content in ::: {slot=left} and ::: {slot=right}'
+      else "write +++ {carry} for a new step or --- for a new slide"
+      end
+    end
+    private_class_method :visible_syntax, :visible_text, :markup_help
 
     # Markdown drops the cells beyond the last column, and the footnotes and link definitions that no text refers to.
     # Suada shows the title of an image as its caption, but not in the middle of text.
