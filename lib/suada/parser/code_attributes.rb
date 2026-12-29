@@ -21,6 +21,11 @@ module Suada
           raise BuildError.new(kind: :parse, file: path, line:, message: "line numbers need an attribute name", help: "write {focus=#{ranges.gsub('*', 'all')}}")
         end
 
+        # Zenn writes diff before the language.
+        if (match = /\Adiff\s+([\w+#.-]+)(?::([^\s"{}]+))?\z/.match(info))
+          options = match[2] ? "diff title=\"#{match[2]}\"" : "diff"
+          raise BuildError.new(kind: :parse, file: path, line:, message: "unsupported code fence options", help: "write #{match[1]} {#{options}}")
+        end
         match = /\A([^\s{}]+)?\s*(?:\{(.*)\})?\z/.match(info)
         error(path, line, "unsupported code fence options") unless match
         language, body = match.captures

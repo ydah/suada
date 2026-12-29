@@ -35,6 +35,10 @@ RSpec.describe Suada::Pipeline do
     { "ruby:lib/app.rb" => %w[lib/app.rb language-ruby], "ruby:app.rb {focus=1}" => %w[app.rb language-ruby], 'ruby:a.rb {title="b.rb"}' => %w[b.rb language-ruby], "ruby" => %w[language-ruby] }.each do |info, shown|
       expect(code.call(info)).to eq(shown)
     end
+    { "diff ruby" => "write ruby {diff}", "diff ruby:app.rb" => 'write ruby {diff title="app.rb"}' }.each do |info, help|
+      expect { code.call(info) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq(help) }
+    end
+    expect(code.call('ruby {diff title="app.rb"}').first).to eq("app.rb")
   end
 
   it "names the formats of images and a similar file next to a missing one" do
