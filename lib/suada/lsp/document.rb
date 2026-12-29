@@ -21,7 +21,7 @@ module Suada
       def replace(text)
         raise ArgumentError, "document too large" if text.bytesize > LIMIT
         raise ArgumentError, "invalid UTF-8" unless text.valid_encoding?
-        @text = text.gsub("\r\n", "\n")
+        @text = text.gsub(/\r\n?/, "\n")
         @lines = @text.split("\n", -1)
         @lines = [""] if @lines.empty?
         offset = 0

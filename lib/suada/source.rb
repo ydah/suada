@@ -17,7 +17,7 @@ module Suada
         raise BuildError.new(kind: :source, message: "invalid UTF-8", help: "save the deck as UTF-8", file:, line:)
       end
 
-      text = text.delete_prefix("\uFEFF").gsub("\r\n", "\n")
+      text = text.delete_prefix("\uFEFF").gsub(/\r\n?/, "\n")
       new(file, File.dirname(file), text, text.lines)
     end
   end

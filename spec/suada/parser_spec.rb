@@ -93,6 +93,11 @@ RSpec.describe Suada::Parser do
     expect(deck.slides.map(&:key)).to eq(%w[ruby ruby-3 ruby-2 last last-2])
   end
 
+  it "accepts every kind of line end" do
+    text = "# One\n\nText\n\n---\n\n# Two\n\n- a\n- b\n"
+    expect(["\r", "\r\n"].map { |line_end| parse(text.gsub("\n", line_end)).slides }).to all(eq(parse(text).slides))
+  end
+
   it "tracks original lines, keys, breaks, notes and section times" do
     deck = parse(<<~MARKDOWN.gsub("\n", "\r\n").prepend("\uFEFF"))
       ---

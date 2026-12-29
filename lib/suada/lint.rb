@@ -114,7 +114,7 @@ module Suada
     # Markdown drops the cells beyond the last column, and the footnotes and link definitions that no text refers to.
     # Suada shows the title of an image as its caption, but not in the middle of text.
     def self.lost_text(file)
-      lines = File.readlines(file, encoding: "UTF-8")
+      lines = Source.read(file).lines
       rows = [] #: Array[row]
       code = Set.new #: Set[Integer]
       shown = Set.new #: Set[Integer]
