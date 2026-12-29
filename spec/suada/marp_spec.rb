@@ -85,6 +85,11 @@ RSpec.describe Suada::Migration::Marp do
     expect(described_class.convert("# A\n\n#{codes}")).to end_with("---\n\n# A\n\n#{codes}")
   end
 
+  it "ignores the images in comments" do
+    text = described_class.convert("# A\n\n<!-- ![bg](old.png) -->\n\n---\n\n<!--\n![bg](old.png) ![w:9 B](b.png)\n-->\n![bg](new.png)\n# B\n")
+    expect(text.split("---\n\n").drop(1).map(&:strip)).to eq(["# A\n\n<!-- ![bg](old.png) -->", "<!-- {\"background\":\"new.png\"} -->\n<!--![bg](old.png) ![w:9 B](b.png)\n-->\n\n# B"])
+  end
+
   it "keeps background colors until another one replaces them" do
     deck = %(---\nmarp: true\nbackgroundColor: "#1e2761"\n---\n# A\n\n---\n\n<!-- _backgroundColor: '#fff' -->\n# B\n\n---\n\n# C\n\n---\n\n<!-- backgroundColor: var(--x) -->\n# D\n\n---\n\n# E\n)
     text = described_class.convert(deck)

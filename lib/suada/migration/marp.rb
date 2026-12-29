@@ -13,7 +13,8 @@ module Suada
       SIZE = /\A(w|width|h|height):(?:(\d+(?:\.\d+)?)(px|%)?|auto)\z/
       SIDE = /\A(left|right)(?::(\d+)(?:\.\d+)?%|:\S+)?\z/
       CODE = /(?<code>`+)(?!`)[^\n]*?(?<!`)\k<code>(?!`)/
-      CODE_OR_IMAGE = /#{CODE}|#{IMAGE}/
+      # Images inside code and comments are not on the slide.
+      IMAGE_OR_SKIPPED = /#{CODE}|<!--.*?-->|#{IMAGE}/m
       COMMENT = /<!--(?<body>.*?)-->[ \t]*\n?/m
       CLASSES = %w[lead invert].freeze
       # The backgrounds of the built-in themes: dark, then light.
@@ -125,7 +126,7 @@ module Suada
           rows.dig(0, 1) ? [text, true] : [font_size(directives(text, local, state), settings).gsub(STYLE, ""), false]
         end #: Array[[String, bool]]
         prose = parts.filter_map { |text, inside| text unless inside }.join
-        backgrounds = prose.gsub(CODE_OR_IMAGE).map { Regexp.last_match || raise }.select { |match| !match[:code] && background?(match) }
+        backgrounds = prose.gsub(IMAGE_OR_SKIPPED).map { Regexp.last_match || raise }.select { |match| match[:src] && background?(match) }
         # A slide has one background, so several of them stay for the writer to choose from.
         only = backgrounds.first if backgrounds.one?
         text = parts.map { |part, inside| inside ? part : images(part, only).gsub(/\n{3,}/, "\n\n") }.join.strip.encode("UTF-8")
@@ -174,9 +175,9 @@ module Suada
       private_class_method :slide
 
       def self.images(text, only)
-        text.gsub(CODE_OR_IMAGE) do |found|
+        text.gsub(IMAGE_OR_SKIPPED) do |found|
           match = Regexp.last_match || raise
-          match[:code] ? found : image(match, only)
+          match[:src] ? image(match, only) : found
         end
       end
       private_class_method :images
