@@ -182,6 +182,7 @@ RSpec.describe Suada::Migration::Slidev do
   it "replaces HTML that Markdown can express and leaves the rest for check" do
     {
       "<h2>A</h2>\n<p>Text <b>bold</b><br>next</p>" => "## A\n\nText **bold**<br>next", "<ul>\n  <li>a</li>\n  <li><a href=\"https://example.com\">b</a></li>\n</ul>" => "- a\n- [b](https://example.com)",
+      "<ruby>漢<rp>（</rp><rt>かん</rt><rp>）</rp></ruby>字" => "<ruby>漢<rt>かん</rt></ruby>字",
       "**<mdi-check /> Done**" => "**Done**", "- <LogosChrome/> **A** <s>old</s>" => "- **A** ~~old~~", "**A** <mdi-a /> **B <mdi-b />**" => "**A** **B**", "<Phase/>" => "<Phase/>", "<IcOutlineAndroid/> A <CibSocketIo/>" => "A", "<Icons/>" => "<Icons/>", "<ruby>漢<rt>かん</rt></ruby>" => "<ruby>漢<rt>かん</rt></ruby>", "Text\n\n<br>\n\nMore<br/>\nEnd<br/>" => "Text\n\nMore<br>\nEnd", "A <kbd class=\"x\">B</kbd> [c](https://example.com){.d}" => "A <kbd>B</kbd> [c](https://example.com)",
       '<Youtube id="x" />' => "[YouTube](https://www.youtube.com/watch?v=x)", '<video src="/a.mp4" controls></video>' => "![Video](public/a.mp4)", "<img :src=\"'/a.png'\" />" => "![](public/a.png)",
       "`<div>` and `$x` <https://example.com>" => "`<div>` and `$x` <https://example.com>", "<style>\n.a { color: red }\n</style>\nText" => "Text", "$$ {1|2}\nx\n$$" => "$$\nx\n$$",

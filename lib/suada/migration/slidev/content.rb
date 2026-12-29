@@ -163,6 +163,7 @@ module Suada
           elsif name == "video" && scanner.check(/\s*<source\b/) then return true
           elsif name == "youtube" && attributes["id"] then @text << "[YouTube](https://www.youtube.com/watch?v=#{attributes['id']})"
           elsif name == "iframe" && attributes["src"].to_s.match?(%r{\Ahttps?://}) then @text << "[#{attributes['title'].to_s.empty? ? attributes['src'] : attributes['title'].to_s.delete('[]')}](#{attributes['src']})"
+          elsif name == "rp" then scanner.skip(%r{[^<\n]*</rp\s*>}i)
           elsif %w[poweredbyslidev hr arrow v-drag-arrow vdragarrow].include?(name) then nil
           elsif name == "toc"
             first, last = %w[mindepth maxdepth].map { |side| (attributes[side] || attributes[":#{side}"]).to_i }
