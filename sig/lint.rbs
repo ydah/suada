@@ -21,6 +21,7 @@ module Suada
     VISIBLE_NOTE: Regexp
     BROKEN_COMMENT: Regexp
     MARKUP: Regexp
+    SLIP: Regexp
     SUSPECT: Regexp
     COMMENT: Regexp
     private def self.broken_styles: (Deck::Rendered, String, ?Hash[String, String]) -> Array[row]

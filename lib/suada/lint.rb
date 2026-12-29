@@ -38,7 +38,9 @@ module Suada
     BROKEN_COMMENT = /<!-[^\n]{0,40}/
     # The syntax of other tools, and a pattern that finds slides worth parsing in the HTML.
     MARKUP = /\A[:：]{3}[^\n]*|\A(?:--|\. \. \.|::\w+::)\z|\A\[fit\]|\{\{<.*?>\}\}|\{[.#][\w-][^{}]*\}\z|\[\^[\w-]+\]|!\[[^\]]*\]\([^)]+\)|\{(?:width|height)=[^{}]*\}/
-    SUSPECT = /\{\{&lt;|&lt;!-|\{[.#]|\{(?:width|height)=|\[\^|!\[|>\s*(?:[:：]{3}|\[fit\]|--|\. \. \.|::\w+::|notes?:|\?\?\?|\^)/i
+    # Markdown with a small mistake stays on the slide as it is.
+    SLIP = /\A\|(?:[^\n|]*\|){2,}\s*?$|\A(?:\#{2,6}[^\s#]|\#{1,6}\u3000)[^\n]*|\*\*(?:[ \u3000][^*\n]*|[^*\n]*[ \u3000])\*\*|\[(?!\d+\])[^\]\n]+\] \(https?:[^)\s]+\)/
+    SUSPECT = /\{\{&lt;|&lt;!-|\{[.#]|\{(?:width|height)=|\[\^|!\[|\*\*|\] \(|>\s*(?:\||#|[:：]{3}|\[fit\]|--|\. \. \.|::\w+::|notes?:|\?\?\?|\^)/i
 
     # "[Note]: Free" is a link definition to Markdown. A web address, a file name or "#" shows that the author wanted one.
     DEFINITION = /^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(\[[^\]^\n][^\]\n]*\]):[ \t]*\n?[ \t]*(?!\w+:|\S*[\/#<]|\S*\.[a-z]\w*$)(\S+)[ \t]*$/i
@@ -180,12 +182,16 @@ module Suada
 
       return if node.at_css("code")
 
-      (comment = text[BROKEN_COMMENT]) ? ["visible-note", comment] : ["visible-markup", text[MARKUP]]
+      (comment = text[BROKEN_COMMENT]) ? ["visible-note", comment] : ["visible-markup", text[MARKUP] || text[SLIP]]
     end
 
     def self.markup_help(shown)
       case shown
       when /\A<!-/ then "put the comment on its own line, between <!-- and -->"
+      when /\A\|/ then "write a row such as | --- | --- | below the heading row, with as many columns"
+      when /\A#/ then "put a normal space after the # signs"
+      when /\A\*\*/ then "remove the spaces just inside the ** signs"
+      when /\A\[[^\^\]][^\]]*\] / then "remove the space between ] and ("
       when /\A\{\{/ then "write what it stands for"
       when /\A!\[/ then "write %20 for each space in the file name, as in ![Chart](my%20chart.png)"
       when /\A\{(?:width|height)/ then "put it right after the image, without a space, as in ![Chart](chart.png){width=50%}"
@@ -206,6 +212,7 @@ module Suada
       rows = [] #: Array[row]
       code = Set.new #: Set[Integer]
       shown = Set.new #: Set[Integer]
+      settings = lines.first&.chomp == "---" ? (lines.drop(1).index { |line| line.chomp == "---" } || 0) + 2 : 0
       if lines.first&.chomp == "---"
         lines.drop(1).take_while { |line| line.chomp != "---" }.each_with_index do |line, index|
           name, hidden = COMMENT.match(line)&.captures
@@ -217,13 +224,17 @@ module Suada
       document = Commonmarker.parse(lines.join, options: { extension: Parser::EXTENSIONS })
       visit(document, lines.any? { |line| line.include?("![") }) do |node|
         type = node.type
-        next unless %i[code_block html_block image table].include?(type)
+        next unless %i[code_block html_block image table heading].include?(type)
 
         position = node.source_position
         code.merge(position[:start_line]..position[:end_line]) if %i[code_block html_block].include?(type)
         if type == :image && !node.title.empty? && inline?(node)
           rows << { "rule" => "lost-text", "message" => "an image inside text does not show its caption '#{node.title}'", "file" => file,
                     "line" => position[:start_line], "help" => "put the image in a paragraph of its own, or write the caption as text" }
+        end
+        if type == :heading && position[:start_line] > settings && lines.fetch(position[:end_line] - 1).chomp == "---"
+          rows << { "rule" => "ignored-directive", "message" => "the '---' makes a heading of the text above it and starts no slide", "file" => file,
+                    "line" => position[:end_line], "help" => "leave a blank line above ---, or write ## before a heading" }
         end
         next unless type == :table
 

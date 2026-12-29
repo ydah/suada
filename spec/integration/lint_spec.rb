@@ -384,6 +384,21 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "reports a separator right below text and Markdown with a small mistake" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "talk.md")
+      File.write(path, "---\ntheme: light\n---\n\n# A\n\ntext\n---\n\n##B\n\n| a | b |\n|---|\n| 1 | 2 |\n\n** bold **\n\n[site] (https://example.org)\n\n. . .\n")
+      expect(described_class.static(Suada.compile(path)).sort_by(&:line).map { |row| [row.code, row.line, row.help] }).to eq([
+        ["SU0817", 8, "leave a blank line above ---, or write ## before a heading"], ["SU0819", 10, "put a normal space after the # signs"],
+        ["SU0819", 12, "write a row such as | --- | --- | below the heading row, with as many columns"],
+        ["SU0819", 16, "remove the spaces just inside the ** signs"], ["SU0819", 18, "remove the space between ] and ("],
+        ["SU0819", 20, "write +++ {carry} for a new step or --- for a new slide"]
+      ])
+      File.write(path, "# A\n\nMore\n====\n\nLess\n-----\n\n2 ** 3, |x| and #tag\n\nAs in [1] (https://example.org)\n\n**bold**\n\n`** a **`\n\n- a\n---\n\n# B\n")
+      expect(described_class.static(Suada.compile(path))).to eq([])
+    end
+  end
+
   it "reports a comment without its end that hides a slide or shows on one" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "talk.md")

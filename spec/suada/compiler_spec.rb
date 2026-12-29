@@ -30,6 +30,12 @@ RSpec.describe Suada::Pipeline do
     write("layouts/#{name}.html", %(<section class="custom">\n#{html.join("\n")}\n</section>))
   end
 
+  it "explains a heading without a normal space after its sign" do
+    { "#A\n" => "put a normal space after the # of the heading", "#\u3000A\n" => "put a normal space after the # of the heading", "A\n" => "add a heading for the title slot" }.each do |text, help|
+      expect { compile(text) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to start_with(help) }
+    end
+  end
+
   it "shows a file name that follows the language of a code block" do
     code = ->(info) { Nokogiri::HTML5.fragment(compile("# A\n\n```#{info}\nx = 1\n```\n").slides.first.html).css(".suada-code-title, pre code").map { |node| node["class"][/language-\S+/] || node.text } }
     { "ruby:lib/app.rb" => %w[lib/app.rb language-ruby], "ruby:app.rb {focus=1}" => %w[app.rb language-ruby], 'ruby:a.rb {title="b.rb"}' => %w[b.rb language-ruby], "ruby" => %w[language-ruby] }.each do |info, shown|
