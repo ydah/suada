@@ -137,6 +137,8 @@ module Suada
       attr_reader components: Hash[Fragment::Component, Frame]
       def component_layouts: () -> Array[Layout]
       def binds_values?: () -> bool
+      def columns: () -> Array[String]
+      def share: (Fragment::part) -> Float
       private def agenda?: (Array[untyped]) -> bool
       attr_reader assigned: assignments
       attr_reader unassigned: unassigned

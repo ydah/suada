@@ -329,6 +329,22 @@ RSpec.describe "standard components" do
       render("flowchart #{options}".strip, "| From | To | Label |\n|---|---|---|\n#{arrows.map { |row| "| #{[*row, nil].take(3).join(' | ')} |\n" }.join}")
     end
 
+    it "fits the column that it stands in" do
+      chart = "::: {use=flowchart}\n| From | To | Label |\n|---|---|---|\n| Order | Pay | |\n| Pay | Brew | accepted |\n| Brew | Counter | for here |\n:::"
+      slide = lambda do |settings, slots|
+        compile("<!-- {\"layout\":\"columns\"#{settings}} -->\n# A\n\n#{slots.map { |name| "::: {slot=#{name}}\n#{chart}\n:::\n" }.join("\n")}")
+      end
+      charts = ->(deck) { Nokogiri::HTML5.fragment(deck.slides.first.html).css(".suada-flow") }
+      width = ->(part) { part["style"][/--suada-width: ([\d.]+)em/, 1].to_f * part["style"][/min\(([\d.]+)em/, 1].to_f }
+      expect(charts.call(compile("# A\n\n#{chart}\n")).map { |part| part["data-direction"] }).to eq(%w[right])
+      halves, thirds, uneven = [["", %w[left right]], ["", %w[left middle right]], [%(,"widths":"3:1"), %w[left right]]].map { |settings, slots| charts.call(slide.call(settings, slots)) }
+      expect(halves.map { |part| part["data-direction"] }).to eq(%w[down down])
+      expect(halves.map(&width)).to all(be <= 17.8)
+      expect(thirds.map(&width)).to all(be <= 11.4)
+      # The same chart twice, in columns of different widths.
+      expect(width.call(uneven.first)).to be > width.call(uneven.last)
+    end
+
     def spots(part)
       part.css(".suada-box").to_h { |box| [box.text, box["style"].scan(/[\d.]+/).map(&:to_f)] }
     end
@@ -370,7 +386,7 @@ RSpec.describe "standard components" do
     end
 
     it "limits the text in pixels, so that a chart fits a theme with larger text" do
-      limit = ->(rows) { chart(rows).at_css(".suada-flow")["style"][/size: min\((.+?)em, (.+?)px\)/] && [$1.to_f, $2.to_f] }
+      limit = ->(rows) { chart(rows).at_css(".suada-flow")["style"][/size: min\((.+?)em, (.+?)px/] && [$1.to_f, $2.to_f] }
       short, long = limit.call([%w[A B]]), limit.call(("A".."G").each_cons(2).to_a)
       expect(short.last).to be >= 44
       expect(long.last).to be_between(long.first * 32, 40)

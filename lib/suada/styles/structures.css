@@ -4,6 +4,7 @@
   font-size: clamp(1em, 1.35em, 60px);
   min-height: 6em;
 }
+:where(.suada-thirds) [data-suada-style="structures"] { font-size: 1em; }
 .suada-slide [data-suada-style="structures"] :is(ol, ul) {
   display: flex;
   justify-content: center;

@@ -113,12 +113,11 @@ module Suada
       font_size = slide.source.settings[:font_size]
       add_style(section, "font-size:#{font_size}px") if font_size
       fill_slots(section, slide, path, images, preview:)
-      if slide.layout.file == AssetResolver::NAMED["columns"]
-        # Every step gets three columns, so that the text does not move when the middle one appears.
-        thirds = slide.source.steps.any? { |step| step.fragments.any? { |part| part.is_a?(Fragment::SlotGroup) && part.slot == "middle" } }
-        section.add_class("suada-thirds") if thirds
-        room = (thirds ? 23.7 : 25.0) * 32 / (font_size || 32)
-        size_columns(section, slide, path, thirds ? %w[left middle right] : %w[left right], room.to_f)
+      columns = slide.columns
+      unless columns.empty?
+        section.add_class("suada-thirds") if columns.size == 3
+        room = (columns.size == 3 ? 23.7 : 25.0) * 32 / (font_size || 32)
+        size_columns(section, slide, path, columns, room.to_f)
       end
       CodeComparison.apply(section, slide, path)
       slide.step.callouts.each do |call|

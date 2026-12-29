@@ -112,4 +112,36 @@ RSpec.describe "charts beside other content" do
       browser&.quit
     end
   end
+
+  it "keeps the text of a flowchart inside its boxes in narrow columns" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    require_relative "../support/chrome"
+
+    Dir.mktmpdir do |dir|
+      chart = "::: {use=flowchart}\n| From | To | Label |\n|---|---|---|\n| Order | Pay | |\n| Pay | Brew | accepted |\n| Brew | Counter | for here |\n| Brew | Rider | to go |\n:::"
+      FileUtils.mkdir_p("#{dir}/layouts")
+      slots = %w[one two three].map { |name| %(<div><slot name="#{name}" accepts="blocks code image media" arity="0..*"></slot></div>) }.join
+      File.write("#{dir}/layouts/own.html", %(<section class="suada-slide"><h1><slot name="title" accepts="inline" arity="0..1"></slot></h1><div style="display:grid;grid-template-columns:repeat(3,1fr)">#{slots}</div></section>))
+      slides = { "columns" => %w[left middle right], "own" => %w[one two three] }.map do |layout, names|
+        "<!-- {\"layout\":\"#{layout}\"} -->\n# #{layout}\n\n#{names.map { |name| "::: {slot=#{name}}\n#{chart}\n:::\n" }.join("\n")}"
+      end
+      File.write("#{dir}/deck.md", slides.join("\n---\n\n"))
+      expect(Suada::CLI.start(%W[build --single-file #{dir}/one.html #{dir}/deck.md])).to eq(0)
+      browser = Chrome.start(timeout: 15)
+      %w[columns own].each do |key|
+        page = browser.create_page
+        page.go_to("file://#{dir}/one.html##{key}")
+        Timeout.timeout(5) { sleep 0.02 until page.evaluate("document.querySelector('.suada-host')?.shadowRoot.querySelectorAll('.suada-box').length === 15") }
+        outside = page.evaluate(<<~JS)
+          [...document.querySelector('.suada-host').shadowRoot.querySelectorAll('.suada-box')].filter(box => {
+            const text = box.firstElementChild.getBoundingClientRect(), frame = box.getBoundingClientRect();
+            return text.top < frame.top || text.bottom > frame.bottom || text.left < frame.left || text.right > frame.right;
+          }).map(box => box.textContent)
+        JS
+        expect(outside).to eq([])
+      end
+    ensure
+      browser&.quit
+    end
+  end
 end

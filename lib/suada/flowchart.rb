@@ -22,7 +22,7 @@ module Suada
 
     module_function
 
-    def render(table, variant, active)
+    def render(table, variant, active, room = WIDTH)
       rows = table.css("tbody tr").map { |row| row.css("td").to_a }
       yield "use two or three columns: from, to and an optional label" unless table.css("thead th").count.between?(2, 3)
       ends = rows.map { |cells| cells.take(2).map { |cell| name(cell) } }
@@ -46,8 +46,8 @@ module Suada
       ranks, chains = lanes(names.size, arrows)
       ranks = sort(ranks, chains)
       lanes = arrows.zip(chains).to_h { |arrow, chain| [chain.to_a.fetch(chain.to_a.first == arrow.from ? 1 : -2), arrow] }.reject { |box, _| box < names.size }
-      plan = choose(numbers.keys, arrows, lanes, ranks, variant)
-      draw(names, arrows, chains, ranks, place(ranks, chains, names.size, plan), plan, current)
+      plan = choose(numbers.keys, arrows, lanes, ranks, variant, room)
+      draw(names, arrows, chains, ranks, place(ranks, chains, names.size, plan), plan, current, room)
     end
 
     # The text of a cell, with its line breaks.
@@ -138,14 +138,13 @@ module Suada
     end
 
     # The largest text at which all boxes fit. From left to right looks best on a wide slide.
-    def choose(names, arrows, lanes, ranks, variant)
+    def choose(names, arrows, lanes, ranks, variant, room)
       word = names.map { |name| name.scan(/[[:ascii:]&&[^\s-]]+/).map { |part| LineChart.width(part.to_s) }.max.to_f }.max.to_f + PADDING
-      plans = SIZES.lazy.flat_map { |size| (variant ? [variant] : VARIANTS).map { |name| plan(names, arrows, lanes, ranks, name == "down", size, word.clamp(BOX, LONGEST)) } }
+      plans = SIZES.lazy.flat_map { |size| (variant ? [variant] : VARIANTS).map { |name| plan(names, arrows, lanes, ranks, name == "down", size, word.clamp(BOX, LONGEST), room / size) } }
       plans.find { |item| item.box >= [word, 4].max && item.total <= HEIGHT / item.size } || plans.max_by { |item| [item.box * item.size, 5].min - (item.total * item.size / HEIGHT) } || raise
     end
 
-    def plan(names, arrows, lanes, ranks, down, size, most)
-      room = WIDTH / size
+    def plan(names, arrows, lanes, ranks, down, size, most, room)
       label = arrows.map { |arrow| length(arrow, size) }.max.to_f
       gap = if label.zero? then down ? 1.6 : 2.2
             else down ? 2.4 : [label + 1.8, 10.0].min
@@ -213,7 +212,7 @@ module Suada
       rank.each_with_index.map { |box, index| [box, ((low.fetch(index) + high.fetch(index)) / 2).clamp(first, [first, last].max) + packed.fetch(index)] }
     end
 
-    def draw(names, arrows, chains, ranks, centers, plan, current)
+    def draw(names, arrows, chains, ranks, centers, plan, current, room)
       long, wide = plan.down ? [plan.total, plan.width] : [plan.width, plan.total]
       depth = plan.down ? plan.height : plan.box
       starts = ranks.each_with_index.flat_map { |rank, index| rank.map { |box| [box, index * (depth + plan.gap)] } }.to_h
@@ -251,8 +250,9 @@ module Suada
         [%(<path d="#{line}"/>), %(<svg class="suada-tip" data-back="#{back}" viewBox="0 0 10 10" style="left: #{tip[0]}%; top: #{tip[1]}%"><path d="M0 0L10 5L0 10Z"/></svg>#{text})]
       end
       # A theme can have larger text than the room above assumes, so the text also has a limit in pixels.
-      limit = [WIDTH / plan.width, HEIGHT / plan.total].min.to_f.clamp(plan.size, 9) * 32
-      style = "--suada-size: min(#{plan.size}em, #{limit.round(1)}px); --suada-small: #{small(plan.size).round(2)}em; --suada-width: #{plan.width.round(2)}em; --suada-height: #{plan.total.round(2)}em; " \
+      limit = [room / plan.width, HEIGHT / plan.total].min.to_f.clamp(plan.size, 9) * 32
+      # In a narrower place the text shrinks with the boxes, once the space inside them is used up.
+      style = "--suada-size: min(#{plan.size}em, #{limit.round(1)}px, #{(100 / (plan.width * 0.9)).round(2)}cqi); --suada-small: #{small(plan.size).round(2)}em; --suada-width: #{plan.width.round(2)}em; --suada-height: #{plan.total.round(2)}em; " \
               "--suada-box: #{(plan.box * 100 / plan.width).round(2)}%; --suada-row: #{(plan.height * 100 / plan.total).round(2)}%"
       <<~HTML.delete("\n")
         <div class="suada-flow" aria-hidden="true" data-direction="#{plan.down ? 'down' : 'right'}" style="#{style}">

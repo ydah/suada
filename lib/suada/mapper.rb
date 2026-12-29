@@ -9,6 +9,24 @@ module Suada
         components.values.flat_map { |frame| [frame.layout, *frame.component_layouts] }
       end
 
+      # Every step gets three columns, so that the text does not move when the middle one appears.
+      def columns
+        return [] unless layout.file == AssetResolver::NAMED["columns"]
+
+        thirds = source.steps.any? { |step| step.fragments.any? { |part| part.is_a?(Fragment::SlotGroup) && part.slot == "middle" } }
+        thirds ? %w[left middle right] : %w[left right]
+      end
+
+      # The part of the width of the slide that a component has, with an allowance for the gaps between columns.
+      def share(part)
+        index = columns.index { |name| assigned.fetch(name).any? { |item| item.equal?(part) } }
+        return 1.0 unless index
+
+        widths = source.settings[:widths].to_s.split(":").map(&:to_i)
+        widths = columns.map { 1 } if widths.size != columns.size
+        widths.fetch(index) * (1 - (0.04 * (columns.size - 1))) / widths.sum
+      end
+
       # Whether the slide shows a value from elsewhere in the deck, such as the number of slides or the sections.
       def binds_values? = layout.binds_values? || assigned.any? { |_, items| agenda?(items) }
 

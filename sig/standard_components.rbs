@@ -52,7 +52,7 @@ module Suada
     # The numbers of the boxes and lanes in each rank.
     type ranks = Array[Array[Integer]]
 
-    def self?.render: (Nokogiri::XML::Node, String?, String?) { (String) -> bot } -> String
+    def self?.render: (Nokogiri::XML::Node, String?, String?, ?Float) { (String) -> bot } -> String
     def self?.name: (Nokogiri::XML::Node) -> String
     def self?.lanes: (Integer, Array[Arrow]) -> [ranks, Array[Array[Integer]]]
     def self?.backward: (Integer, Array[Arrow]) -> Array[Arrow]
@@ -62,11 +62,11 @@ module Suada
     def self?.crossings: (ranks, Array[[Integer, Integer]]) -> Integer
     def self?.length: (Arrow, Integer | Float) -> Float
     def self?.small: (Integer | Float) -> Float
-    def self?.choose: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, String?) -> Plan
-    def self?.plan: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, bool, Integer | Float, Float) -> Plan
+    def self?.choose: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, String?, Float) -> Plan
+    def self?.plan: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, bool, Integer | Float, Float, Float) -> Plan
     def self?.place: (ranks, Array[Array[Integer]], Integer, Plan) -> Hash[Integer, Float]
     def self?.settle: (Array[Integer], Array[Float], ^(Integer) -> Float, Float, Float) -> Array[[Integer, Float]]
-    def self?.draw: (Array[Nokogiri::XML::Node], Array[Arrow], Array[Array[Integer]], ranks, Hash[Integer, Float], Plan, Integer?) -> String
+    def self?.draw: (Array[Nokogiri::XML::Node], Array[Arrow], Array[Array[Integer]], ranks, Hash[Integer, Float], Plan, Integer?, Float) -> String
   end
 
   module StandardComponents

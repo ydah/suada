@@ -46,7 +46,7 @@ module Suada
       when "flowchart"
         invalid.call("write one Markdown table") unless kinds == [:table]
         table = Nokogiri::HTML5.fragment(body).at_css("table") || raise
-        chart = Flowchart.render(table, part.variant, active, &invalid)
+        chart = Flowchart.render(table, part.variant, active, Flowchart::WIDTH * frame.share(part), &invalid)
         # The boxes have the motion keys, and the table is there for screen readers.
         table.css("[data-k]").each { |node| node.remove_attribute("data-k") }
         body = chart + table.to_html
