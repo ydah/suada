@@ -369,6 +369,16 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "reports page settings that lack their braces" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "talk.md")
+      File.write(path, ["\"font_size\": 26", "Key: greet everyone", '"Hello": say it twice', '{"layout":"center"}'].map { |note| "# A\n\n<!-- #{note} -->\n" }.join("\n---\n\n"))
+      expect(described_class.source_rows(Suada.compile(path)).map { |row| row.values_at("rule", "slide", "message") }).to eq([
+        ["ignored-directive", 1, "'font_size' has no effect and becomes a speaker note"]
+      ])
+    end
+  end
+
   it "reports the end of a title that YAML reads as a comment" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "talk.md")

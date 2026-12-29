@@ -31,6 +31,9 @@ module Suada
     # Marp and reveal.js read these comments as settings. Here they are speaker notes.
     DIRECTIVE = /\A(_[a-z]+|class|paginate|background(?:Color|Image)|header|footer|layout|transition|\.(?:slide|element))\s*:/i
 
+    # Without its braces, a page setting is a speaker note.
+    BARE_SETTING = /\A["'“](#{Parser::PageSettings::KEYS.join('|')})["'”]\s*:/
+
     # "[Note]: Free" is a link definition to Markdown. A web address, a file name or "#" shows that the author wanted one.
     DEFINITION = /^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(\[[^\]^\n][^\]\n]*\]):[ \t]*\n?[ \t]*(?!\w+:|\S*[\/#<]|\S*\.[a-z]\w*$)(\S+)[ \t]*$/i
 
@@ -116,7 +119,7 @@ module Suada
       rows = [] #: Array[row]
       deck.slides.each do |slide|
         slide.speaker_notes.each do |note|
-          next unless (name = note.text[DIRECTIVE, 1])
+          next unless (name = note.text[DIRECTIVE, 1] || note.text[BARE_SETTING, 1])
 
           rows << { "rule" => "ignored-directive", "message" => "'#{name}' has no effect and becomes a speaker note", "line" => note.line,
                     "key" => slide.key, "slide" => slide.number, "step" => note.step }

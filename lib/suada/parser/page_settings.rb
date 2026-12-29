@@ -67,7 +67,7 @@ module Suada
 
       # Adds the quotes that JSON needs, as in {key: intro}, and replaces curly and single ones.
       def self.repair(comment)
-        text = comment.tr("“”‘’'", '"').gsub(/([{,]\s*)(\w+)(?=\s*:)/, '\1"\2"').gsub(/(:\s*)(?!(?:true|false)\b)([[:alpha:]][^",{}]*?)(?=\s*[,}])/, '\1"\2"')
+        text = comment.tr("“”‘’'", '"').gsub(/(?<=:)\s*(?:true|false)\b/i, &:downcase).gsub(/([{,]\s*)(\w+)(?=\s*:)/, '\1"\2"').gsub(/(:\s*)(?!(?:true|false)\b)([[:alpha:]][^",{}]*?)(?=\s*[,}])/, '\1"\2"')
         fields = JSON.parse(text.sub(/,\s*\}/, "}"))
         JSON.generate(fields) if (fields.keys - KEYS).empty?
       rescue JSON::ParserError

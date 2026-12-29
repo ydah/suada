@@ -14,6 +14,7 @@ module Suada
     private def self.visit: (untyped, bool) { (untyped) -> void } -> void
     private def self.inline?: (untyped) -> bool
     DEFINITION: Regexp
+    BARE_SETTING: Regexp
     COMMENT: Regexp
     private def self.broken_styles: (Deck::Rendered, String, ?Hash[String, String]) -> Array[row]
     private def self.moved_text: (Deck::Rendered) -> Array[row]

@@ -50,6 +50,7 @@ RSpec.describe Suada::Parser do
 
   it "shows how to write slide settings with invalid JSON or values" do
     {
+      '{"footer":False, "key":"a"}' => 'write <!-- {"footer":false,"key":"a"} -->',
       "{key: intro}" => 'write <!-- {"key":"intro"} -->', "{'key':'intro','skip':true,}" => 'write <!-- {"key":"intro","skip":true} -->',
       '{“section”: “はじめに”, time: 5}' => 'write <!-- {"section":"はじめに","time":5} -->', '{key: a, section: "It\'s"}' => "write one JSON object in a standalone HTML comment",
       '{"skip":"true"}' => "write true or false without quotes", '{"transition":"slide"}' => "use one of: cut, fade, morph"
