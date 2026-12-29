@@ -115,6 +115,7 @@ RSpec.describe "MathML" do
     expect(colored.call('a \\textcolor{red}{x^2} b')).to eq([["color:red", "x2"]])
     expect(colored.call('\\frac{\\color{#c00} a + b}{c} d')).to eq([["color:#c00", "a+b"]])
     expect(colored.call('(\\color{red} a \\color{black})')).to eq([["color:red", "a"], ["color:black", ""]])
+    expect(colored.call('\\textcolor{darkgray}{x}')).to eq([["color:darkgray", "x"]])
     expect { render('\\color{redd} x') }.to raise_error(Suada::BuildError, /unsupported math color 'redd'/) { |error| expect(error.help).to include("'red'") }
   end
 

@@ -468,7 +468,6 @@ module Suada
       COMMANDS: Array[String]
       TYPED: Regexp
       BOLD: Hash[String, String]
-      COLORS: Array[String]
       PLAIN: Regexp
       TOKEN: Regexp
       TALL: Regexp

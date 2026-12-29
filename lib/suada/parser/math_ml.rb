@@ -91,7 +91,6 @@ module Suada
       TYPED = %r{[\p{L}\p{Sm}+*\-/=<>|!.,:;?·#{SYMBOLS.values.grep(/[^\p{ASCII}\p{L}\p{Sm}]/).uniq.join}]}
       COMMANDS = [SYMBOLS, LIMITS, ACCENTS, SPACES, ALPHABETS, ALIASES, TEXT, ARROWS, SCALES].flat_map(&:keys).concat(FUNCTIONS, OTHERS).grep(/\A[a-zA-Z]+\z/).freeze
       # The names that both LaTeX and CSS know.
-      COLORS = %w[black blue brown cyan gray green lime magenta olive orange pink purple red teal violet white yellow].freeze
       PLAIN = /\s*\{[^{}\\]+\}/
       # The text of a letter or a number.
       TOKEN = /(?<=<mi>|<mn>)[^<&]+/
@@ -306,8 +305,8 @@ module Suada
 
       def colored
         color = raw_argument("color").strip
-        unless COLORS.include?(color) || color.match?(PageSettings::COLOR)
-          fail_at("unsupported math color '#{color}'", Hint.near(color, COLORS, "use a hex color such as #c00 or one of: #{COLORS.join(', ')}"))
+        unless Colors.hex(color)
+          fail_at("unsupported math color '#{color}'", Hint.near(color, Colors::NAMES.keys, "use a hex color such as #c00 or a CSS color name such as navy"))
         end
         %(<mrow style="color:#{color}">#{yield}</mrow>)
       end

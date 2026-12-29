@@ -263,7 +263,7 @@ Enclose inline math in `$…$` and display math in `$$…$$`. Suada renders nati
 | Sums, integrals and limits | `\sum`, `\prod`, `\int`, `\oint`, `\bigcup`, `\lim`, `\max`, `\min`, `\argmax` and similar. Add `\limits` or `\nolimits` to move the scripts, and use `\substack{a \\ b}` to stack them. |
 | Functions | `\sin`, `\cos`, `\log`, `\ln`, `\exp`, `\det` and similar, or `\operatorname{name}`. `\operatorname*{name}` places its script below. |
 | Text and letter styles | `\text`, `\mathrm`, `\mathbf`, `\boldsymbol`, `\bm`, `\mathbb`, `\mathcal`, `\mathfrak`, `\mathsf`, `\mathtt`, `\textbf`, `\textit`, `\rm`, `\bf`, `\LaTeX` |
-| Colors | `\textcolor{red}{x}` colors one term and `\color{#c00}` the rest of its group. Use a hex color or a common name such as `blue`. |
+| Colors | `\textcolor{red}{x}` colors one term and `\color{#c00}` the rest of its group. Use a hex color or a CSS color name such as `navy`. |
 | Accents and braces | `\hat`, `\bar`, `\vec`, `\tilde`, `\dot`, `\overline`, `\underline`, `\widehat`, `\underbrace`, `\overbrace`, `\underset`, `\overset`, `\boxed`, `\cancel` |
 | Delimiters | `\left`, `\middle` and `\right` grow with the content. `\big`, `\Big`, `\bigg` and `\Bigg` set a size. |
 | Sizes | `\small`, `\large`, `\Large`, `\huge` and similar change the rest of the group. |
