@@ -165,8 +165,11 @@ module Suada
           finish = click(last, start) if last
           @count = start unless first.to_s.match?(/\A\d/)
           @count += finish - start if finish && last.to_s.start_with?("+")
+          hide = key.include?(".hide") || attributes.key?("hide")
+          # Slidev takes 0 as 1. What it hides from the start stays until the first click, so that no text is lost.
+          start = [start, 1].max if hide || (last.nil? && first.to_s.match?(/\A\d/))
           @last = [@last, start, finish].compact.max
-          if key.include?(".hide") || attributes.key?("hide") then @until = [start, @until].compact.min
+          if hide then @until = [start, @until].compact.min
           else
             @from = [start, @from].max
             @until = [finish, @until].compact.min

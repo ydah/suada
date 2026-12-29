@@ -157,6 +157,8 @@ RSpec.describe Suada::Migration::Slidev do
     expect(shown.call('v-click="[1,2]"', "v-click.hide=\"1\"", "v-click.fade")).to eq(["P1", "P0P2", "P2"])
     expect(shown.call("v-click", "<v-click hide>%</v-click>")).to eq(["P1Q1", "P0P1Q1", "P0"])
     expect(shown.call('<v-clicks at="2">%</v-clicks>', "v-click")).to eq(["", "P1", "P0P1", "P0Q0P1"])
+    expect(shown.call("v-after.hide", "v-click", "v-click")).to eq(["P0", "P1", "P1P2"])
+    expect(shown.call('v-click="0"', 'v-click.hide="0"', 'v-click="[0,1]"')).to eq(["P1P2", "P0"])
   end
 
   it "shows the template of v-switch that belongs to each click" do
