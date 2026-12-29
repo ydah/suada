@@ -170,13 +170,12 @@ module Suada
     def self.parse: (Source source) -> settings
     NOT_PROSE: Regexp
     def self.language: (String) -> String
+    def self.rewrite: (String?) -> String?
 
     private
 
     def self.reject: (Source, Integer, String) -> bot
     def self.valid?: (String) -> bool
-    def self.rewrite: (String?) -> String?
-
     def self.value_for: (Symbol, String, Source, Integer) -> (String | Integer | bool | [Integer, Integer] | Array[String])
     def self.fail_at: (Source, Integer, String, ?String, ?code: String) -> bot
   end

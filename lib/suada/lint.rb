@@ -34,6 +34,9 @@ module Suada
     # "[Note]: Free" is a link definition to Markdown. A web address, a file name or "#" shows that the author wanted one.
     DEFINITION = /^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(\[[^\]^\n][^\]\n]*\]):[ \t]*\n?[ \t]*(?!\w+:|\S*[\/#<]|\S*\.[a-z]\w*$)(\S+)[ \t]*$/i
 
+    # "Meetup #3" loses its end in YAML. A space after the sign shows that the author wanted a comment.
+    COMMENT = /\A(#{Frontmatter::TEXT.join('|')}):\s+(?!["'|>#])\S.*?\s(#\S.*?)\s*\z/
+
     def self.run(deck, path, projection: nil, measurements: nil)
       plugin_rules = deck.plugins.hooks.fetch(:lint).keys
       configuration(path, plugin_rules)
@@ -134,6 +137,14 @@ module Suada
       rows = [] #: Array[row]
       code = Set.new #: Set[Integer]
       shown = Set.new #: Set[Integer]
+      if lines.first&.chomp == "---"
+        lines.drop(1).take_while { |line| line.chomp != "---" }.each_with_index do |line, index|
+          name, hidden = COMMENT.match(line)&.captures
+          next unless name && hidden
+
+          rows << { "rule" => "lost-text", "message" => "YAML reads '#{hidden}' as a comment, so it is not part of the #{name}", "file" => file, "line" => index + 2, "help" => Frontmatter.rewrite(line).to_s }
+        end
+      end
       document = Commonmarker.parse(lines.join, options: { extension: Parser::EXTENSIONS })
       visit(document, lines.any? { |line| line.include?("![") }) do |node|
         type = node.type

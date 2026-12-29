@@ -369,6 +369,18 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "reports the end of a title that YAML reads as a comment" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "talk.md")
+      settings = ["title: Meetup #3", "description: C# and F#", "author: Mika # the host", 'footer: "Room #2"', "theme: light #dark"]
+      File.write(path, "---\n#{settings.join("\n")}\n---\n# A\n\nfooter: Room #2\n")
+      rows = described_class.source_rows(Suada.compile(path))
+      expect(rows.map { |row| row.values_at("rule", "line", "message", "help") }).to eq([
+        ["lost-text", 2, "YAML reads '#3' as a comment, so it is not part of the title", 'put the value in quotes: title: "Meetup #3"']
+      ])
+    end
+  end
+
   it "reports text that the slide shows above the code or image before it" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")

@@ -28,7 +28,7 @@ module Suada
     VALUES = {
       aspect_ratio: "use one of: #{CANVASES.keys.join(', ')}, or set canvas such as canvas: 1600x1000", canvas: "write WIDTHxHEIGHT in pixels, such as 1280x720",
       dispatch: "use strict or ranked", breaks: "use true or false", page_numbers: "use true, false or total", progress: "use true or false", footer: "write some text", logo: "write the path of an image, such as images/logo.svg", date: "write a date such as 2026-12-05", lang: "use a language tag such as ja or en-GB",
-      syntax_version: "use 1", title: "write some text", author: "write a name", description: "write a sentence about the deck"
+      syntax_version: "use 1", theme: "write the name in lowercase, such as dark", transition: "write the name in lowercase, such as fade", title: "write some text", author: "write a name", description: "write a sentence about the deck"
     }.freeze
     TEXT = %w[title author description footer].freeze
     FLAT = "write settings as flat key: value pairs"
@@ -146,7 +146,8 @@ module Suada
       when :date
         return raw if /\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/.match?(raw)
       when :lang
-        return raw if LANGUAGE_TAG.match?(raw)
+        # jp is the country. No language has this code.
+        return raw.sub(/\Ajp(?=-|\z)/i, "ja") if LANGUAGE_TAG.match?(raw)
       when :notes
         return raw if %w[legacy step].include?(raw)
 
@@ -168,6 +169,6 @@ module Suada
     def self.fail_at(source, line, message, help = FLAT, **diagnostic)
       raise BuildError.new(kind: :frontmatter, file: source.path, line:, message:, help:, **diagnostic)
     end
-    private_class_method :fail_at, :value_for, :reject, :valid?, :rewrite
+    private_class_method :fail_at, :value_for, :reject, :valid?
   end
 end

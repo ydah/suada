@@ -527,6 +527,14 @@ RSpec.describe Suada::Pipeline do
     expect(deck.call("progress: false").slides.map(&:html).join).not_to include("suada-progress")
   end
 
+  it "reads the country code jp as Japanese and names the lowercase spelling of a theme" do
+    langs = %w[jp JP jp-JP ja en jpr].map { |lang| compile("---\nlang: #{lang}\n---\n# A\n").settings[:lang] }
+    expect(langs).to eq(%w[ja ja ja-JP ja en jpr])
+    ["theme: Dark", "transition: Fade"].each do |setting|
+      expect { compile("---\n#{setting}\n---\n# A\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include("lowercase") }
+    end
+  end
+
   it "reports every wrong setting in one run" do
     expect { compile("---\nmarp: true\ntitle: T\nstyle: x\npage_numbers: 3\n---\n# One\n") }.to raise_error(Suada::BuildErrors) do |error|
       expect(error.errors.map { |item| [item.line, item.message[/'\w+'/]] }).to eq([[2, "'marp'"], [4, "'style'"], [5, "'page_numbers'"]])

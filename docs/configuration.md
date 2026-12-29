@@ -91,7 +91,7 @@ suada export handout deck.md --edition web --steps keyframes -o selected.pdf
 | `font-not-loaded` | `warning` | The first requested font family has a failed font face and no loaded face. |
 | `unused-layout` | `warning` | No step in the selected deck uses a layout from the deck's own directory. |
 | `heavy-motion` | `warning` | A step contains more than 500 motion glyphs. |
-| `lost-text` | `warning` | Some text does not appear on the slide: a table cell beyond the last column, a footnote that no text on its slide refers to, a second footnote with the same name, a line such as `[Note]: Free` that Markdown reads as a link definition, or the caption of an image in the middle of text. |
+| `lost-text` | `warning` | Some text does not appear on the slide: a table cell beyond the last column, a footnote that no text on its slide refers to, a second footnote with the same name, a line such as `[Note]: Free` that Markdown reads as a link definition, the end of a setting such as `title: Meetup #3`, which YAML reads as a comment, or the caption of an image in the middle of text. |
 | `moved-text` | `warning` | Text after a code block or an image appears above it on the slide. Put the text into [`::: {slot=below}`](syntax.md#layout-contracts) to show it below, or name the `stack` layout to keep the order. |
 | `broken-style` | `warning` | A CSS file in the deck's directory has a mistake that makes browsers skip a declaration or a rule: a missing colon, semicolon, bracket or quotation mark, or a note that starts with `//`. |
 | `heavy-image` | `warning` | An image file is larger than 2 MB. The first step that shows the image reports it. |
