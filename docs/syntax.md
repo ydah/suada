@@ -234,14 +234,16 @@ Enclose inline math in `$…$` and display math in `$$…$$`. Suada renders nati
 
 | Purpose | Commands |
 | --- | --- |
-| Fractions and roots | `\frac`, `\dfrac`, `\tfrac`, `\cfrac`, `\binom`, `\sqrt{x}`, `\sqrt[3]{x}` |
+| Fractions and roots | `\frac`, `\dfrac`, `\tfrac`, `\cfrac`, `{a \over b}`, `\binom`, `{n \choose k}`, `\sqrt{x}`, `\sqrt[3]{x}` |
 | Sums, integrals and limits | `\sum`, `\prod`, `\int`, `\oint`, `\bigcup`, `\lim`, `\max`, `\min`, `\argmax` and similar. Add `\limits` or `\nolimits` to move the scripts, and use `\substack{a \\ b}` to stack them. |
 | Functions | `\sin`, `\cos`, `\log`, `\ln`, `\exp`, `\det` and similar, or `\operatorname{name}`. `\operatorname*{name}` places its script below. |
 | Text and letter styles | `\text`, `\mathrm`, `\mathbf`, `\boldsymbol`, `\bm`, `\mathbb`, `\mathcal`, `\mathfrak`, `\mathsf`, `\mathtt`, `\textbf`, `\textit`, `\rm`, `\bf`, `\LaTeX` |
 | Colors | `\textcolor{red}{x}` colors one term and `\color{#c00}` the rest of its group. Use a hex color or a common name such as `blue`. |
-| Accents and braces | `\hat`, `\bar`, `\vec`, `\tilde`, `\dot`, `\overline`, `\underline`, `\widehat`, `\underbrace`, `\overbrace`, `\underset`, `\overset`, `\boxed` |
+| Accents and braces | `\hat`, `\bar`, `\vec`, `\tilde`, `\dot`, `\overline`, `\underline`, `\widehat`, `\underbrace`, `\overbrace`, `\underset`, `\overset`, `\boxed`, `\cancel` |
 | Delimiters | `\left`, `\middle` and `\right` grow with the content. `\big`, `\Big`, `\bigg` and `\Bigg` set a size. |
-| Environments | `aligned`, `align`, `gathered`, `cases`, `matrix`, `pmatrix`, `bmatrix`, `vmatrix`, `array` |
+| Sizes | `\small`, `\large`, `\Large`, `\huge` and similar change the rest of the group. |
+| Environments | `aligned`, `align`, `gathered`, `equation`, `cases`, `dcases`, `rcases`, `matrix`, `pmatrix`, `bmatrix`, `vmatrix`, `array`. Write `\begin{array}{c|c}` and `\hline` to draw lines. |
+| Numbers | `\tag{1}` writes (1) after the formula. Suada does not number formulas and leaves out `\label` and `\nonumber`. |
 | Symbols | Greek letters, relations such as `\leq` and `\approx`, arrows such as `\Rightarrow` and `\xrightarrow{f}`, sets such as `\in` and `\cup`, and dots such as `\cdots` |
 | Spaces | `\,`, `\;`, `\quad`, `\qquad`, `\hspace{1em}`, `\phantom{x}` |
 

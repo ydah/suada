@@ -74,15 +74,20 @@ module Suada
       # Each environment has an opening fence, a closing fence and a column alignment that repeats.
       ENVIRONMENTS = {
         "aligned" => ["", "", "rl"], "align" => ["", "", "rl"], "align*" => ["", "", "rl"], "split" => ["", "", "rl"],
-        "gathered" => ["", "", "c"], "gather" => ["", "", "c"], "gather*" => ["", "", "c"], "cases" => ["{", "", "l"],
+        "gathered" => ["", "", "c"], "gather" => ["", "", "c"], "gather*" => ["", "", "c"], "equation" => ["", "", "c"], "equation*" => ["", "", "c"],
+        "cases" => ["{", "", "l"], "dcases" => ["{", "", "l"], "rcases" => ["", "}", "l"],
         "matrix" => ["", "", "c"], "smallmatrix" => ["", "", "c"], "pmatrix" => ["(", ")", "c"], "bmatrix" => ["[", "]", "c"], "Bmatrix" => ["{", "}", "c"],
         "vmatrix" => ["|", "|", "c"], "Vmatrix" => ["‖", "‖", "c"], "array" => ["", "", "c"]
       }.freeze
       ALIGN = { "l" => "left", "r" => "right", "c" => "center" }.freeze
       SIZES = { "big" => 1.2, "Big" => 1.8, "bigg" => 2.4, "Bigg" => 3 }.freeze
+      # The text sizes of LaTeX.
+      SCALES = { "tiny" => 0.5, "scriptsize" => 0.7, "footnotesize" => 0.8, "small" => 0.9, "normalsize" => 1.0, "large" => 1.2,
+                 "Large" => 1.44, "LARGE" => 1.73, "huge" => 2.07, "Huge" => 2.49 }.freeze
       OTHERS = %w[frac dfrac tfrac binom sqrt text mathrm boldsymbol bm color textcolor TeX LaTeX KaTeX operatorname overline underline underbrace overbrace underset overset pmod bmod mod left right middle begin end
-                  rm bf it mathit not limits nolimits displaystyle textstyle boxed phantom hspace substack].freeze
-      COMMANDS = [SYMBOLS, LIMITS, ACCENTS, SPACES, ALPHABETS, ALIASES, TEXT, ARROWS].flat_map(&:keys).concat(FUNCTIONS, OTHERS).grep(/\A[a-zA-Z]+\z/).freeze
+                  rm bf it mathit not limits nolimits displaystyle textstyle boxed phantom hspace substack
+                  cancel over choose tag label notag nonumber].freeze
+      COMMANDS = [SYMBOLS, LIMITS, ACCENTS, SPACES, ALPHABETS, ALIASES, TEXT, ARROWS, SCALES].flat_map(&:keys).concat(FUNCTIONS, OTHERS).grep(/\A[a-zA-Z]+\z/).freeze
       # The names that both LaTeX and CSS know.
       COLORS = %w[black blue brown cyan gray green lime magenta olive orange pink purple red teal violet white yellow].freeze
       PLAIN = /\s*\{[^{}\\]+\}/
@@ -101,6 +106,7 @@ module Suada
         @scanner = StringScanner.new(source)
         @file = file
         @line = line
+        @scale = 1.0
       end
 
       def render(display)
@@ -127,6 +133,11 @@ module Suada
         loop do
           @scanner.skip(/\s+/)
           break if @scanner.eos? || @scanner.check(ROW_END)
+          if !result.empty? && @scanner.skip(/\\(over|choose)(?![a-zA-Z])/)
+            choose = @scanner[1] == "choose"
+            fraction = %(<mfrac#{' linethickness="0"' if choose}><mrow>#{result}</mrow><mrow>#{row(depth + 1)}</mrow></mfrac>)
+            return choose ? "<mrow><mo>(</mo>#{fraction}<mo>)</mo></mrow>" : fraction
+          end
           # As in TeX, a script needs no base.
           base = @scanner.check(/[_^]/) ? "<mrow></mrow>" : atom(depth)
           # As in TeX, a function name keeps a thin space from a preceding term and a sign after an operator stays with its operand.
@@ -204,6 +215,7 @@ module Suada
           return argument(depth).gsub(TOKEN) { letters($&.to_s, value) }
         elsif (value = TEXT[name]) then return %(<mtext style="#{value}">#{CGI.escapeHTML(raw_argument(name)).tr(' ', "\u00A0")}</mtext>)
         elsif (value = ARROWS[name]) then return arrow(value, depth)
+        elsif (value = SCALES[name]) then return scaled(value) { row(depth + 1, blank: true) }
         end
 
         case name
@@ -226,6 +238,12 @@ module Suada
           argument(depth).sub(/(?<=>)[^<>]+(?=<)/) { |text| CGI.escapeHTML("#{CGI.unescapeHTML(text)}\u0338".unicode_normalize(:nfc)) }
         when "displaystyle", "textstyle" then %(<mstyle displaystyle="#{name == 'displaystyle'}">#{row(depth + 1, blank: true)}</mstyle>)
         when "boxed" then %(<mrow style="border:.06em solid;padding:.25em .35em">#{argument(depth)}</mrow>)
+        when "cancel"
+          %(<mrow style="padding:.1em .15em;background:linear-gradient(to top left,transparent calc(50% - .04em),currentColor 0 calc(50% + .04em),transparent 0)">#{argument(depth)}</mrow>)
+        when "tag" then %(<mrow><mspace width="2em"></mspace><mtext>(#{CGI.escapeHTML(raw_argument(name))})</mtext></mrow>)
+        when "label", "notag", "nonumber"
+          raw_argument(name) if name == "label"
+          "<mrow></mrow>"
         when "phantom" then "<mphantom>#{argument(depth)}</mphantom>"
         when "hspace"
           width = raw_argument(name).strip
@@ -275,6 +293,14 @@ module Suada
       end
 
       def argument(depth) = atom(depth + 1, single: true)
+
+      # In LaTeX, a size does not depend on the size around it.
+      def scaled(size)
+        around, @scale = @scale, size
+        %(<mrow style="font-size:#{(size / around).round(3)}em">#{yield}</mrow>)
+      ensure
+        @scale = around || 1.0
+      end
 
       def colored
         color = raw_argument("color").strip
@@ -344,11 +370,13 @@ module Suada
           fail_at("unsupported math environment '#{name}'", Hint.near(name, ENVIRONMENTS.keys, "use one of: #{ENVIRONMENTS.keys.join(', ')}"))
         end
         if name == "array"
-          columns = @scanner[1].to_s if @scanner.scan(/\s*\{([lcr]+)\}/)
+          columns = @scanner[1].to_s.delete(" ") if @scanner.scan(/\s*\{([lcr| ]*[lcr][lcr| ]*)\}/)
           fail_at("array needs its column alignment", "write \\begin{array}{lcr} with one of l, c and r for each column") unless @scanner.matched?
         end
         rows = [[]] #: Array[Array[String]]
+        lines = [] #: Array[Integer]
         loop do
+          lines << (rows.size - 1) if rows.fetch(-1).empty? && @scanner.skip(/(?:\s*\\hline(?![a-zA-Z]))+/)
           rows.fetch(-1) << row(depth + 1, blank: true)
           if @scanner.skip(/&/) then next
           elsif @scanner.skip(/\\\\(?:\[[^\]]*\])?/) then rows << []
@@ -358,16 +386,22 @@ module Suada
         fail_at("missing '\\end{#{name}}' in math") unless @scanner.skip(/\\end\s*\{#{Regexp.escape(name)}\}/)
         rows.pop if rows.fetch(-1) == [""]
         fail_at("empty math expression") if rows.empty?
-        fence(opening, table(rows, columns, equations: columns == "rl" || name.start_with?("gather")), closing)
+        fence(opening, table(rows, columns, equations: columns == "rl" || name.start_with?("gather", "equation", "dcases"), lines:), closing)
       end
 
-      def table(rows, columns, equations: false)
-        body = rows.map do |cells|
+      # The lines above rows come from \hline, and the lines beside columns from | in the column alignment.
+      def table(rows, columns, equations: false, lines: [])
+        gaps = columns.split(/[lcr]/, -1)
+        columns = columns.delete("|")
+        body = rows.each_with_index.map do |cells, number|
           cells.each_with_index.map do |cell, index|
             # A relation after & keeps the space it would have between two terms.
             cell = cell.sub(/\A<mo>/, '<mo form="infix">') if equations && index.odd?
             align = ALIGN.fetch(columns[index % columns.size].to_s)
             padding = columns == "rl" ? ";padding-inline:#{index.positive? && index.even? ? '2em' : '0'} 0" : ""
+            sides = { "top" => lines.include?(number), "bottom" => number == rows.size - 1 && lines.include?(rows.size),
+                      "left" => gaps[index].to_s.include?("|"), "right" => index == columns.size - 1 && gaps.fetch(-1).include?("|") }.select { |_, line| line }.keys
+            padding += sides.map { |side| ";border-#{side}:.06em solid" }.join
             %(<mtd style="text-align:#{align}#{padding}"><mrow>#{cell}</mrow></mtd>)
           end.join
         end

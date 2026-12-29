@@ -453,6 +453,7 @@ module Suada
       ENVIRONMENTS: Hash[String, [String, String, String]]
       ALIGN: Hash[String, String]
       SIZES: Hash[String, Numeric]
+      SCALES: Hash[String, Float]
       OTHERS: Array[String]
       COMMANDS: Array[String]
       BOLD: Hash[String, String]
@@ -468,6 +469,7 @@ module Suada
       @scanner: StringScanner
       @file: String
       @line: Integer
+      @scale: Float
 
       def initialize: (String source, String file, Integer line) -> void
       def render: (String display) -> String
@@ -480,6 +482,7 @@ module Suada
       def command: (String name, Integer depth) -> String
       def arrow: (String value, Integer depth) -> String
       def argument: (Integer depth) -> String
+      def scaled: (Float size) { () -> String } -> String
       def colored: () { () -> String } -> String
       def raw_argument: (String name) -> String
       def operator: (String name, ?limits: bool) -> String
@@ -489,7 +492,7 @@ module Suada
       def fenced: (Integer depth) -> String
       def fence: (String opening, String content, String closing) -> String
       def environment: (Integer depth) -> String
-      def table: (Array[Array[String]] rows, String columns, ?equations: bool) -> String
+      def table: (Array[Array[String]] rows, String columns, ?equations: bool, ?lines: Array[Integer]) -> String
       def fail_at: (String message, ?String help) -> bot
     end
 

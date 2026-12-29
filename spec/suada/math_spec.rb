@@ -90,6 +90,26 @@ RSpec.describe "MathML" do
     expect(render('\\begin{matrix} a \\end{matrix}')).to include("<mtable><mtr>")
   end
 
+  it "reads the older fractions and leaves the labels of a paper out" do
+    parts = ->(source) { Nokogiri::HTML5.fragment(render(source)).at_css("mfrac").element_children.map(&:text) }
+    expect([parts.call('x + {a+b \\over c}'), parts.call('{n \\choose k}')]).to eq([%w[a+b c], %w[n k]])
+    expect(render('{n \\choose k}')).to include('<mfrac linethickness="0">')
+    text = Nokogiri::HTML5.fragment(render('\\begin{equation} \\label{eq:a} a = \\cancel{b} \\nonumber \\tag{1} \\end{equation}')).text
+    expect(text).to eq("a=b(1)")
+    expect { render('a \\over') }.to raise_error(Suada::BuildError, /empty math/)
+  end
+
+  it "draws the lines of an array" do
+    cells = Nokogiri::HTML5.fragment(render('\\begin{array}{|c|cr|} \\hline a & b & c \\\\ \\hline d & e & f \\\\ \\hline \\end{array}')).css("mtd")
+    expect(cells.map { |cell| cell["style"].scan(/border-(\w+)/).join(" ") }).to eq(["top left", "top left", "top right", "top bottom left", "top bottom left", "top bottom right"])
+    expect(render('\\begin{array}{cc} a & b \\end{array}')).not_to include("border")
+  end
+
+  it "keeps each size independent of the one before it" do
+    sizes = Nokogiri::HTML5.fragment(render('{\\large x \\small y} \\Large z')).css("mrow[style]").map { |node| node["style"] }
+    expect(sizes).to eq(["font-size:1.2em", "font-size:0.75em", "font-size:1.44em"])
+  end
+
   it "colors one term or the rest of a group" do
     colored = ->(source) { Nokogiri::HTML5.fragment(render(source)).css('mrow[style^="color:"]').map { |node| [node["style"], node.text] } }
     expect(colored.call('a \\textcolor{red}{x^2} b')).to eq([["color:red", "x2"]])
