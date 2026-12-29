@@ -58,6 +58,18 @@ RSpec.describe Suada::Migration::Images do
     end
   end
 
+  it "changes only the addresses in a chapter" do
+    File.write(File.join(@dir, "suada.yml"), "chapters: [parts/one.md]\n")
+    File.write(File.join(@dir, "deck.md"), "# A\n")
+    chapter = File.join(@dir, "parts", "one.md")
+    Dir.mkdir(File.dirname(chapter))
+    File.write(chapter, "# B\n\n![x](#{@url}/photo)\n")
+    expect(Suada.diagnostics(File.join(@dir, "deck.md")).map(&:file)).to eq([chapter])
+    expect { expect(Suada::CLI.start(["migrate", chapter, "--download"])).to eq(0) }.to output(/^1 image from the Web/).to_stdout
+    expect(File.read(chapter)).to match(%r{\A# B\n\n!\[x\]\(images/photo-\h{8}\.\w+\)\n\z})
+    expect(Suada.diagnostics(File.join(@dir, "deck.md"))).to be_empty
+  end
+
   it "downloads the images of a converted deck from the command line" do
     path = File.join(@dir, "slides.md")
     File.write(path, "# A\n\n<img src=\"#{@url}/photo\">\n\n---\n\n# B\n\n![](#{@url}/none.png)\n")

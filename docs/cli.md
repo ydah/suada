@@ -252,7 +252,7 @@ Set `syntax_version: 1` and convert legacy glyph marker columns to grapheme posi
 
 `--from marp` converts a [Marp deck](recipes.md#move-a-deck-from-marp), `--from slidev` a [Slidev deck](recipes.md#move-a-deck-from-slidev) and `--from quarto` a [Quarto presentation](recipes.md#move-a-deck-from-quarto) instead.
 
-`--download` saves the images and backgrounds that the deck shows from the Web in `images/` and changes their addresses in the deck. A second run uses the files that are already there. An image that cannot be downloaded keeps its address and gives a warning. Check that you may use the images before you share the deck.
+`--download` saves the images and backgrounds that the deck shows from the Web in `images/` and changes their addresses in the deck. A second run uses the files that are already there. An image that cannot be downloaded keeps its address and gives a warning. Without `--from` and `--notes`, nothing else in the file changes, so you can also use it on a chapter. Check that you may use the images before you share the deck.
 
 ## suada doctor
 

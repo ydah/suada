@@ -17,7 +17,8 @@ module Suada
              when "marp" then Marp.convert(source.text)
              when "slidev" then Slidev.convert(source)
              when "quarto" then Quarto.convert(source)
-             else update(source, notes)
+             # A chapter has images too, and it must not get the frontmatter of a deck.
+             else download && !notes ? source.text : update(source, notes)
              end
       return text if dry_run
 
