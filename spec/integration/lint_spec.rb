@@ -396,6 +396,8 @@ RSpec.describe Suada::Lint do
       ])
       File.write(path, "# A\n\nMore\n====\n\nLess\n-----\n\n2 ** 3, |x| and #tag\n\nAs in [1] (https://example.org)\n\n**bold**\n\n`** a **`\n\n- a\n---\n\n# B\n")
       expect(described_class.static(Suada.compile(path))).to eq([])
+      File.write(path, "# A\n\n**Note**: secret\n")
+      expect(described_class.static(Suada.compile(path)).map(&:code)).to eq(["SU0816"])
     end
   end
 

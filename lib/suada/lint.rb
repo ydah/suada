@@ -40,7 +40,7 @@ module Suada
     MARKUP = /\A[:：]{3}[^\n]*|\A(?:--|\. \. \.|::\w+::)\z|\A\[fit\]|\{\{<.*?>\}\}|\{[.#][\w-][^{}]*\}\z|\[\^[\w-]+\]|!\[[^\]]*\]\([^)]+\)|\{(?:width|height)=[^{}]*\}/
     # Markdown with a small mistake stays on the slide as it is.
     SLIP = /\A\|(?:[^\n|]*\|){2,}\s*?$|\A(?:\#{2,6}[^\s#]|\#{1,6}\u3000)[^\n]*|\*\*(?:[ \u3000][^*\n]*|[^*\n]*[ \u3000])\*\*|\[(?!\d+\])[^\]\n]+\] \(https?:[^)\s]+\)/
-    SUSPECT = /\{\{&lt;|&lt;!-|\{[.#]|\{(?:width|height)=|\[\^|!\[|\*\*|\] \(|>\s*(?:\||#|[:：]{3}|\[fit\]|--|\. \. \.|::\w+::|notes?:|\?\?\?|\^)/i
+    SUSPECT = /\{\{&lt;|&lt;!-|\{[.#]|\{(?:width|height)=|\[\^|!\[|\*\*|\] \(|<(?:p|h[1-6])\b[^>]*>(?:\s*<[^>]*>)*\s*(?:\||#|[:：]{3}|\[fit\]|--|\. \. \.|::\w+::|notes?(?:<[^>]*>)*:|\?\?\?|\^)/i
 
     # "[Note]: Free" is a link definition to Markdown. A web address, a file name or "#" shows that the author wanted one.
     DEFINITION = /^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(\[[^\]^\n][^\]\n]*\]):[ \t]*\n?[ \t]*(?!\w+:|\S*[\/#<]|\S*\.[a-z]\w*$)(\S+)[ \t]*$/i
