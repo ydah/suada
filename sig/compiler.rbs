@@ -342,6 +342,7 @@ module Suada
       @layouts: Array[Layout]
       @components: Components?
       @source_cache: SourceResolver::cache
+      @digests: ImageResolver::digests
       @edition: String?
       def initialize: (string, ?preview: bool, ?edition: String?) -> void
       attr_reader parsed_deck: Deck::Parsed?

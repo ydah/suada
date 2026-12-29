@@ -234,6 +234,7 @@ module Suada
           assets.merge!(plugins.assets)
         end
         layout_partials = checked.layouts.flat_map { |layout| layout.partials.keys }
+        context.digests.merge!(digests)
         inputs = (checked.resolver.inputs + layout_partials + components + assets.values + context.inputs).uniq
         deck = new(path, checked.settings, slides.freeze, css.freeze, assets.freeze, inputs.freeze, checked.layouts, checked.traces,
                    keys.freeze, checked.parsed.plugins, context.edition.selection, context.resolver.origins(checked.slides, path),
@@ -267,6 +268,7 @@ module Suada
       def initialize(path, preview: false, edition: nil)
         @edition = edition
         @source_cache = {}
+        @digests = {}
         @path = File.expand_path(path)
         @preview = preview
         @parsed = {}
@@ -283,7 +285,7 @@ module Suada
         text ||= unsaved[@path]
         source = text ? Source.from_text(@path, text) : Source.read(@path)
         settings = Frontmatter.parse(source)
-        context = CompilationContext.new(source, @edition, unsaved, @source_cache)
+        context = CompilationContext.new(source, @edition, unsaved, @source_cache, @digests)
         chapters = context.edition.chapters
         settings[:lang] = Frontmatter.language([source, *chapters].flat_map(&:lines).join) unless chapters.empty? || settings.fetch(:lines).key?(:lang)
         if settings != @settings || !settings.fetch(:plugins, []).empty?

@@ -240,6 +240,22 @@ RSpec.describe "incremental compilation" do
     expect(Suada.diagnostics(@path).map(&:slide_number)).to eq([2, 3])
   end
 
+  it "reads an image again only after it changes" do
+    write("a.png", "one")
+    write("b.png", "two")
+    original = compile("# A\n\n![A](a.png)\n\n---\n\n# B\n\n![B](b.png)")
+    read = []
+    allow(Digest::SHA256).to receive(:file).and_wrap_original do |digest, file|
+      read << File.basename(file)
+      digest.call(file)
+    end
+    write("b.png", "2nd")
+    changed = @session.compile
+    expect(read.grep(/png/).uniq).to eq(["b.png"])
+    expect(changed.input_digest).not_to eq(original.input_digest)
+    expect(changed).to eq(Suada.compile(@path))
+  end
+
   %w[motion steps].each do |fixture|
     it "matches the #{fixture} golden slide files on cold and warm compilation" do
       dir = File.expand_path("../fixtures/decks/#{fixture}", __dir__)

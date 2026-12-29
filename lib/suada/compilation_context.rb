@@ -5,9 +5,10 @@ require_relative "source_resolver"
 
 module Suada
   class CompilationContext
-    attr_reader :edition, :resolver
+    attr_reader :edition, :resolver, :digests
 
-    def initialize(source, name, unsaved, cache)
+    def initialize(source, name, unsaved, cache, digests = {})
+      @digests = digests
       @source = source
       @unsaved = unsaved
       @edition = Edition.new(source.dir, name, unsaved)
@@ -91,21 +92,26 @@ module Suada
     def input_digest(paths, stylesheets, versions)
       root = Pathname(@source.dir)
       files = paths.filter_map do |file|
-        bytes = if file == @source.path
-                  @source.text
-                elsif @unsaved.key?(file)
-                  @unsaved.fetch(file)
-                elsif stylesheets.key?(file)
-                  stylesheets.fetch(file)
-                elsif File.file?(file)
-                  File.binread(file)
-                end
-        next unless bytes
-        [Pathname(file).relative_path_from(root).to_s, Digest::SHA256.hexdigest(bytes)]
+        text = file == @source.path ? @source.text : @unsaved[file] || stylesheets[file]
+        digest = if text
+                   Digest::SHA256.hexdigest(text)
+                 elsif File.file?(file)
+                   file_digest(file)
+                 end
+        [Pathname(file).relative_path_from(root).to_s, digest] if digest
       end
       Digest::SHA256.hexdigest(JSON.generate(["suada.input/1", VERSION, edition.name, versions.sort, files.sort]))
     rescue SystemCallError => e
       raise BuildError.new(kind: :source, file: @source.path, message: Hint.system(e), help: "check dependencies and rebuild")
+    end
+
+    private
+
+    def file_digest(file)
+      stamp = ImageResolver.stamp(file)
+      return Digest::SHA256.file(file).hexdigest unless stamp
+
+      digests[stamp] ||= Digest::SHA256.file(file).hexdigest
     end
   end
 end
