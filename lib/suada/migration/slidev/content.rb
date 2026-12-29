@@ -12,7 +12,7 @@ module Suada
         FENCE = /^[ \t]*(?<ticks>`{3,})[^\n]*\n(?:.*?\n)??[ \t]*\k<ticks>`*[ \t]*$/m
         TOKEN = /#{FENCE}|<!--.*?-->|<(?<raw>style|script)\b.*?<\/\k<raw>\s*>|^<<<[ \t]+[^\n]+|^\$\$[ \t]*\{[^}\n]*\}|(?<code>(?<!`)`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)\k<code>(?!`)|#{TAG}/m
         NOTE = /<!--((?:(?!-->).)*)-->\s*((?:<(style|script)\b.*?<\/\3\s*>\s*)*)\z/m
-        PLAIN = %w[div span p section article header footer main center small font u button figure figcaption transform autofittext v-drag v-click v-after v-clicks].freeze
+        PLAIN = %w[div span p section article header footer main center small font u ins button figure figcaption transform autofittext v-drag v-click v-after v-clicks].freeze
         WRAPPED = { "b" => "**", "strong" => "**", "i" => "*", "em" => "*", "code" => "`", "mark" => "==", "s" => "~~", "del" => "~~", "strike" => "~~" }.freeze
         KEPT = %w[kbd sub sup ruby rt].freeze
         BLOCK = %w[div p section article header footer main center figure ul ol v-click v-after v-clicks].freeze
@@ -20,6 +20,7 @@ module Suada
         ICON = /\A<(?:(?!v-)\w+[-:]|(?:AntDesign|Bi|Bx|Carbon|Ci[bl]|Codicon|Devicon|Fa\d?|FileIcons|Fluent|Heroicons|Ic|Ion|Logos|Lucide|Mdi|Noto|Octicon|Ph|Ri|SimpleIcons|SkillIcons|Tabler|Twemoji|Ui[lm]|VscodeIcons)[A-Z])/
         # A tag inside a list item, quote or table row must not end it.
         INSIDE = /^[ \t]*(?:[-*+>|]|\d+\.)[^\n]*\z/
+        TEMPLATE = %r{<template\s+#(\d+)(?:(-)(\d+)?)?\s*>(.*?)</template\s*>}m
         # The default widths of a slide in Suada and in Slidev.
         SCALE = 1280.0 / 980
         Part = Data.define(:text, :from, :until, :list)
@@ -162,7 +163,8 @@ module Suada
           elsif %w[img video source].include?(name) && !attributes["src"].to_s.empty?
             media(name, attributes)
             scanner.scan_until(%r{</video\s*>}i) if name == "video" && !single
-          elsif name == "video" && scanner.check(/\s*<source\b/) then return true
+          elsif (name == "video" && scanner.check(/\s*<source\b/)) || (%w[v-switch vswitch].include?(name) && !attributes.key?("at") && switch(scanner))
+            return true
           elsif name == "youtube" && attributes["id"] then @text << "[YouTube](https://www.youtube.com/watch?v=#{attributes['id']})"
           elsif name == "iframe" && attributes["src"].to_s.match?(%r{\Ahttps?://}) then @text << "[#{attributes['title'].to_s.empty? ? attributes['src'] : attributes['title'].to_s.delete('[]')}](#{attributes['src']})"
           elsif name == "rp" then scanner.skip(%r{[^<\n]*</rp\s*>}i)
@@ -189,6 +191,30 @@ module Suada
             return true
           end
           scanner.scan(closing) unless single
+          true
+        end
+
+        # Shows each template from its click until the next one starts or its own range ends. Returns nil for other content.
+        def switch(scanner)
+          html = scanner.check_until(%r{</v-?switch\s*>}i).to_s
+          inner = html.sub(%r{</v-?switch\s*>\z}i, "")
+          return if INSIDE.match?(@text) || html.empty? || !inner.gsub(TEMPLATE, "").strip.empty? || inner.scan(/<template\b/).size != inner.scan(TEMPLATE).size
+
+          templates = inner.scan(TEMPLATE).map { |first, dash, last, body| [first.to_s.to_i, dash, last, body.to_s] } #: Array[[Integer, String?, String?, String]]
+          return if templates.empty?
+
+          flush
+          size = 0
+          templates = templates.sort_by { |first, _| first }
+          templates.each_with_index do |(first, dash, last, body), index|
+            finish = last ? last.to_i : templates.dig(index + 1, 0)
+            finish ||= first + 1 unless dash
+            size = [size, finish ? finish - 1 : first].max
+            text = Content.new(body, @dir, @base).steps.last.to_s
+            @parts << Part.new("\n\n#{text}\n\n", @count + first, finish && (@count + finish), false)
+          end
+          @count += size
+          scanner.pos += html.bytesize
           true
         end
 

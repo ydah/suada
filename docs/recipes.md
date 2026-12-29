@@ -122,6 +122,7 @@ The first command converts these parts:
 | `<v-click>` and `v-click` on a block | One step for each click |
 | `{2-3\|5\|all}`, `[app.ts]` and `{lines:true}` after the language of a code block | `focus`, `title` and `lines` |
 | `<<< @/snippets/app.ts` | A code block with `src` |
+| `<v-switch>` | One step for each click, with the template for that click |
 | `md magic-move` | One step for each code block, with a key that animates the change |
 | A Mermaid `graph` or `flowchart` with boxes, arrows and labels | A [flowchart](standard-components.md#flowchart) |
 | A Mermaid `sequenceDiagram` with messages and notes | A [sequence](standard-components.md#sequence), with the notes below it |
