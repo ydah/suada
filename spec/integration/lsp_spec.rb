@@ -158,6 +158,25 @@ RSpec.describe "suada lsp" do
     end
   end
 
+  it "offers a quick fix that corrects the reported line" do
+    File.write(File.join(@dir, "my chart.svg"), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"></svg>')
+    { "# A\n\ntext\n---\n\n# B\n" => "\n---", "#\u3000A\n" => "# A", "# A\n\n##B\n" => "## B", "# A\n\n😀 ** 太字 ** と\n" => "😀 **太字** と",
+      "# A\n\n[a] (https://example.org) b\n" => "[a](https://example.org) b", "# A\n\n![Chart](my chart.svg)\n" => "![Chart](my%20chart.svg)",
+      "# A\n\n::: bars\n| a | b |\n|---|---|\n| x | 1 |\n:::\n" => "::: {use=bars}", "# A\n\n~~~diff ruby:a.rb\n+x\n~~~\n" => '~~~ruby {diff title="a.rb"}',
+      "---\ntitle: Meetup #3\n---\n# A\n" => 'title: "Meetup #3"', "<!-- {key: intro} -->\n# A\n" => '<!-- {"key":"intro"} -->', "# A\n\n<!-- open\n" => nil }.each do |text, line|
+      deck = Suada::LSP::Deck.new(@uri, text, 0)
+      deck.compile({}, { @path => text })
+      found = deck.errors.first.diagnostic
+      fixed = deck.correction(found)
+      next expect(fixed).to(be_nil) unless line
+
+      expect(fixed.fixes.first.dig(:edits, 0, :text)).to eq(line)
+      lines = text.lines(chomp: true)
+      File.write(@path, [*lines.first(found.span.line - 1), line, *lines.drop(found.span.line), ""].join("\n"))
+      expect(Suada::Lint.static(Suada.compile(@path))).to eq([])
+    end
+  end
+
   it "follows excerpt definitions and source references with unsaved UTF-16 files" do
     source = File.join(@dir, "🙂.rb")
     File.write(source, "unused\n  puts 'disk'\n")

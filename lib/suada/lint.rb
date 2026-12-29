@@ -193,6 +193,7 @@ module Suada
       when /\A\*\*/ then "remove the spaces just inside the ** signs"
       when /\A\[[^\^\]][^\]]*\] / then "remove the space between ] and ("
       when /\A\{\{/ then "write what it stands for"
+      when /\A!\[.* =(\d+)x\d*\)\z/ then "write the size after the image, as in ![Chart](chart.png){width=#{$1}px}"
       when /\A!\[/ then "write %20 for each space in the file name, as in ![Chart](my%20chart.png)"
       when /\A\{(?:width|height)/ then "put it right after the image, without a space, as in ![Chart](chart.png){width=50%}"
       when /\A\{/ then 'remove it, or set a layout such as <!-- {"layout":"center"} -->'

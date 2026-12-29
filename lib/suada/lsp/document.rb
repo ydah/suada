@@ -90,6 +90,37 @@ module Suada
 
       # Turns the hint in a diagnostic into an edit when the misspelled name occurs once on the reported line.
       def correction(diagnostic)
+        rewritten(diagnostic) || renamed(diagnostic)
+      end
+
+      # Offers an edit of the reported line when the help leaves only one way to correct it.
+      def rewritten(diagnostic)
+        line = diagnostic.span.line
+        text = @lines.fetch(line - 1, "").chomp if line
+        return unless text
+
+        help = diagnostic.help
+        shown = diagnostic.message[/the audience can see '(.+)'\z/m, 1].to_s
+        form = help[/\A(?:write|put the value in quotes:) (.+)\z/, 1].to_s
+        changed = case help
+                  when /\Aleave a blank line above ---/ then "\n---" if text == "---"
+                  when /\Aput a normal space after the #/ then text.sub(/\A(#+)\u3000*(?=[^\s#])/, '\1 ')
+                  when /\Aremove the spaces just inside/ then text.sub(shown) { "**#{shown[2..-3].to_s.gsub(/\A[ \u3000]+|[ \u3000]+\z/, '')}**" }
+                  when /\Aremove the space between \]/ then text.sub(shown) { shown.sub("] (", "](") }
+                  when /\Awrite %20 for each space/ then text.sub(shown) { shown.sub(/\]\(.*/m) { |target| target.gsub(" ", "%20") } }
+                  when /\Aput the value in quotes: / then form
+                  when /\Awrite ::: \{use=[\w-]+\}\z/ then form if text.start_with?(":::")
+                  when /\Awrite <!-- \{.*\} -->\z/ then text.sub(/<!--.*-->/) { form }
+                  when /\Awrite [\w+#.-]+ \{diff.*\}\z/ then text.sub(/(?<=`|~)\s*diff\s.*/) { form }
+                  end
+        return if changed.nil? || changed == text
+
+        span = diagnostic.span.with(column: 1, end_line: line, end_column: text.size + 1)
+        title = changed.start_with?("\n") ? "Add a blank line above ---" : "Change to '#{changed.strip}'"
+        diagnostic.with(span:, fixes: [{ title:, edits: [{ span: span.to_h, text: changed }] }])
+      end
+
+      def renamed(diagnostic)
         name = diagnostic.help[/\Adid you mean '(.+?)'\?/, 1]
         typo = diagnostic.message[/'(.+?)'/, 1] || diagnostic.message[%r{#([^/]+)}, 1]
         line = diagnostic.span.line
