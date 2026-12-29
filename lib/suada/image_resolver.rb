@@ -51,7 +51,8 @@ module Suada
       actual = [File.extname(local).downcase, File.extname(path).downcase]
       unless path.start_with?(File.join(directory, "")) && File.file?(path) && !File.identical?(@path, path) &&
              actual.all? { |extension| extensions.include?(extension) }
-        fail_asset!(src, line, slide, "#{kind} must be a supported file inside the deck directory")
+        known = actual.all? { |extension| extensions.include?(extension) }
+        fail_asset!(src, line, slide, "#{kind} must be a supported file inside the deck directory", known ? LOCAL : "save it in one of these formats: #{extensions.join(', ')}")
       end
       if actual.include?(".vtt")
         text = File.binread(path).force_encoding(Encoding::UTF_8)
@@ -74,10 +75,20 @@ module Suada
       # The output filename is literal. HTML URLs must escape filename characters such as percent.
       destination.split("/").map { |part| URI.encode_uri_component(part) }.join("/")
     rescue SystemCallError => e
-      fail_asset!(src, line, slide, Hint.system(e))
+      fail_asset!(src, line, slide, Hint.system(e), near(src, local.to_s, extensions))
     end
 
     private
+
+    # Suggests a file next to the missing one, with the escapes that Markdown needs.
+    def near(src, local, extensions)
+      root = File.dirname(File.expand_path(@path))
+      folder = File.dirname(File.absolute_path(local, root))
+      return LOCAL unless File.join(folder, "").start_with?(File.join(root, "")) && File.directory?(folder)
+
+      names = Dir.children(folder).select { |name| extensions.include?(File.extname(name).downcase) }
+      Hint.near(File.basename(src), names.map { |name| name.gsub(/[ ()%#?]/) { |char| format("%%%02X", char.ord) } }, LOCAL)
+    end
 
     def validate_svg(bytes, src, line, slide)
       root = Nokogiri::XML(bytes) { |options| options.strict.nonet }.root

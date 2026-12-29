@@ -102,6 +102,7 @@ module Suada
     private
 
     def validate_svg: (String, String, Integer, Mapper::Frame) -> void
+    def near: (String, String, Array[String]) -> String
     def fail_asset!: (String, Integer, Mapper::Frame, String, ?String) -> bot
   end
 

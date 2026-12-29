@@ -30,6 +30,19 @@ RSpec.describe Suada::Pipeline do
     write("layouts/#{name}.html", %(<section class="custom">\n#{html.join("\n")}\n</section>))
   end
 
+  it "names the formats of images and a similar file next to a missing one" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "talk.md")
+      Dir.mkdir(File.join(dir, "pics"))
+      ["photo.heic", "chart.jpeg", "pics/my view.png", "pics/chart.txt"].each { |name| File.write(File.join(dir, name), "x") }
+      { "photo.heic" => "save it in one of these formats: .png,", "chart.jpg" => "did you mean 'chart.jpeg'?", "pics/my-view.png" => "did you mean 'my%20view.png'?",
+        "pics/chart.png" => "use a", "~nobody/chart.jpg" => "use a", "../chart.jpg" => "use a" }.each do |src, help|
+        File.write(path, "# A\n\n![x](#{src})\n")
+        expect { Suada.compile(path) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to start_with(help) }
+      end
+    end
+  end
+
   it "reports an image path with a null byte" do
     expect { compile("# A\n\n![x](a\0.png)\n") }.to raise_error(Suada::BuildError, /No such file/) { |error| expect(error.line).to eq(3) }
   end
