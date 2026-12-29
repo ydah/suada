@@ -6,6 +6,8 @@ module Suada
     NAMES = (%w[tree array linked-list map] + AUTOMATIC).freeze
     # The longest line of a tree that grows to the right, in its font size.
     LONGEST = 12.0
+    # A tree up to this width fits in one of three columns.
+    NARROW = 10.5
     module_function
 
     def expand(slide, path)
@@ -76,7 +78,18 @@ module Suada
         end
       end
       items.fetch(selected(part, path, items.size))["aria-current"] = "step" if part.active
+      widen(doc, part.name)
       doc.to_html
+    end
+
+    # Gives long labels more room than the short ones that the styles are made for. All boxes keep the same width.
+    def widen(doc, name)
+      return unless %w[array map].include?(name)
+
+      longest = doc.css("li, th, td").map { |cell| cell.children.reject { |node| node["class"] == "suada-index" }.sum { |node| LineChart.width(node.text.strip) } }.max.to_f
+      room = name == "map" ? ((longest + 0.9) * 2) + 6 : longest + 0.6
+      usual = name == "map" ? 15 : 2.6
+      (doc.at_css("table, ol, ul") || raise)["style"] = "--suada-room: #{[room, usual * 2].min.round(1)}em" if room > usual
     end
 
     def selected(part, path, count)
@@ -107,6 +120,10 @@ module Suada
         list = root.parent || raise
         list["data-grow"] = "right"
         list["style"] = "--suada-tree-width: #{width.round(1)}; --suada-tree-height: #{height.round(1)}"
+      elsif (width = spread(root)) > NARROW
+        list = root.parent || raise
+        list["data-grow"] = "down"
+        list["style"] = "--suada-tree-width: #{width.round(1)}"
       end
       return doc.to_html unless part.active
 
@@ -122,6 +139,14 @@ module Suada
       width = [rows.max.to_f, LONGEST].min + 1.2
       height = (rows.sum { |row| [(row / LONGEST).ceil, 1].max } * 1.3) + 0.5
       children.empty? ? [width, height] : [width + 0.9 + children.map(&:first).max.to_f, [height, children.sum(&:last)].max]
+    end
+
+    # The width that a tree needs to grow downwards if a label can take two lines, but no word breaks.
+    def spread(item)
+      label = (item.at_css(".suada-node") || raise).text.strip
+      whole = LineChart.width(label)
+      word = label.scan(/[[:ascii:]&&[^\s-]]+/).map { |part| LineChart.width(part.to_s) }.max.to_f
+      [[word, whole / 2, [whole, 4].min].max.to_f + 1.2, item.xpath("./*/li").sum(0.0) { |child| spread(child) }].max.to_f + 0.6
     end
 
     def visit(item, events, part, path)

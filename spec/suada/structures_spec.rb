@@ -61,6 +61,17 @@ RSpec.describe "data structures" do
     expect { frames("::: {use=tree variant=up}\n#{tree}\n:::") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include("variant=right") }
   end
 
+  it "gives long labels more room and leaves the size of short ones to the styles" do
+    style = ->(name, body, attrs = "") { frames("::: {use=#{name}#{attrs}}\n#{body}\n:::").first.at_css(".suada-#{name} > ul, .suada-#{name} > table")["style"] }
+    map = ->(cell) { "| Key | Value |\n| --- | --- |\n| A | #{cell} |" }
+    expect([style.call("array", "- 12\n- 18"), style.call("map", map.call("€3")), style.call("tree", tree)]).to eq([nil, nil, nil])
+    expect(style.call("array", "- 月\n- 月曜日", " active=2")).to eq("--suada-room: 3.6em")
+    expect(style.call("array", "- #{'月' * 20}")).to eq("--suada-room: 5.2em")
+    expect(style.call("map", map.call("残り十二本"))).to eq("--suada-room: 17.8em")
+    # The word stays whole, and the other label takes two lines.
+    expect(style.call("tree", "- A\n  - Authentication\n  - 東日本にある支店")).to eq("--suada-tree-width: 16.3")
+  end
+
   it "shares no class with a layout, whose slides its styles would change" do
     layouts = Dir[File.expand_path("../../lib/suada/defaults/named_layouts/*.html", __dir__)].flat_map { |path| File.read(path).scan(/suada-[\w-]+/) }
     %w[center columns stack].each do |name|

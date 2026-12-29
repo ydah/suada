@@ -56,6 +56,9 @@
 :is(.suada-tree, .suada-traversal):has(> [data-grow]) { container-type: inline-size; width: 100%; }
 /* The smallest size keeps the text of a slide readable. The height is the room below a title. */
 [data-grow="right"] { font-size: clamp(.56em, min(100cqi / var(--suada-tree-width), 11em / var(--suada-tree-height)), 1em); }
+[data-grow="down"] { font-size: min(100cqi / var(--suada-tree-width), 1em); }
+[data-grow="down"] li { min-width: min-content; }
+[data-grow="down"] .suada-node { overflow-wrap: normal; }
 [data-grow="right"] li { flex-direction: row; padding: .1em 0; }
 [data-grow="right"] .suada-node { max-width: 12em; overflow-wrap: break-word; line-height: 1.3; }
 .suada-slide [data-suada-style="structures"] [data-grow="right"] :is(ol, ul) { flex-direction: column; min-width: 0; }
@@ -106,7 +109,7 @@
 .suada-array :is(ul, ol) { gap: .08em; }
 .suada-array { padding-bottom: 1.2em; box-sizing: border-box; }
 .suada-array li {
-  flex: 0 1 2.6em;
+  flex: 0 1 var(--suada-room, 2.6em);
   padding: .42em .12em;
   border-radius: .1em;
   text-align: center;
@@ -120,6 +123,7 @@
 }
 
 .suada-columns .suada-linked-list { font-size: .95em; }
+.suada-columns:not(.suada-thirds) :is(.suada-map, .suada-array) > [style*="--suada-room"] { font-size: .8em; }
 .suada-linked-list :is(ol, ul) { flex-wrap: wrap; row-gap: .5em; }
 .suada-linked-list li:not(:last-child) { margin-inline-end: 2em; }
 .suada-linked-list li { padding: .38em 1.7em .38em .5em; text-align: center; }
@@ -148,8 +152,8 @@
 
 .suada-map table {
   /* Let the spacing outside the first and last column stick out where there is little room. */
-  width: min(15em, 100% + 4em);
-  margin-inline: max(-2em, 50% - 7.5em);
+  width: min(var(--suada-room, 15em), 100% + 4em);
+  margin-inline: max(-2em, 50% - var(--suada-room, 15em) / 2);
   border-collapse: separate;
   border-spacing: 2em .22em;
   table-layout: fixed;
