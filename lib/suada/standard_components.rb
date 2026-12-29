@@ -163,7 +163,7 @@ module Suada
       when "sequence"
         prefix = sequence(table, rows) { yield "give each message a different sender and recipient" }
       when "waterfall"
-        waterfall(rows) { yield "give a nonnegative start and positive duration with a finite end time" }
+        waterfall(rows) { |help| yield help }
       when "shortcuts"
         rows.each do |row|
           keys = row.css("td:first-child code")
@@ -196,12 +196,12 @@ module Suada
     end
 
     def self.waterfall(rows)
+      texts, = split_unit(rows.flat_map { |row| row.css("td").drop(1).map { |cell| cell.text.strip } }) { yield "give all numbers the same unit" }
+      help = "give a nonnegative start and positive duration with a finite end time"
       # @type var timings: Array[[Float, Float]]
-      timings = rows.map do |row|
-        cells = row.css("td").to_a
-        start = decimal(cells.fetch(1).text.strip) { yield }
-        duration = decimal(cells.fetch(2).text.strip) { yield }
-        yield unless duration.positive? && (start + duration).finite?
+      timings = rows.each_index.map do |index|
+        start, duration = [0, 1].map { |offset| decimal(texts.fetch((index * 2) + offset)) { yield help } } #: [Float, Float]
+        yield help unless duration.positive? && (start + duration).finite?
         [start, duration]
       end
       finish = timings.map { |start, duration| start + duration }.max || raise

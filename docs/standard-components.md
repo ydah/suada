@@ -479,7 +479,7 @@ Give each message a sender, a different recipient and a short description. Use p
 
 ## Waterfall
 
-List each task with its start time and duration in the same unit. Use numbers without units, including decimals. Start times can be zero or greater. Durations must be positive. Set `active` to the task number, starting at 1. Here, steaming starts five seconds into brewing.
+List each task with its start time and duration. Write all numbers with the same unit, such as `1.5 ms` or `30分`, or all without one. Start times can be zero or greater. Durations must be positive. Set `active` to the task number, starting at 1. Here, steaming starts five seconds into brewing.
 
 ```markdown
 # Make a latte

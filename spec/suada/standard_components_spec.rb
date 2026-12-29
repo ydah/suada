@@ -283,6 +283,12 @@ RSpec.describe "standard components" do
     expect(row.at_css("strong").text).to eq("OK")
   end
 
+  it "reads a unit that all times of a waterfall share" do
+    rows = [["| A | 0分 | 30分 |\n| B | 30分 | 1,470分 |"], ["| A | 0 | 30 |\n| B | 30 | 1470 |"]].map { |(body)| render("waterfall", triples + body).css("tbody tr").map { |row| row["style"] } }
+    expect(rows.first).to eq(rows.last)
+    expect { render("waterfall", triples + "| A | 0 | 30分 |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("give all numbers the same unit") }
+  end
+
   it "scales waterfall rows to the latest end time" do
     waterfall = render("waterfall active=2", triples + "| Parse | 0 | 1.5 |\n| Build | 1 | 3 |")
     row = waterfall.at_css('tbody tr[aria-current="step"]')
