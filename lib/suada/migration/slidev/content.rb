@@ -88,6 +88,8 @@ module Suada
 
         # Slidev serves public/ at the root of the site.
         def resolve(path)
+          # YAML reads a path that starts with a colon as a symbol.
+          path = path.to_s
           return path if path.match?(%r{\A(?:[a-z][a-z\d+.-]*:|//|#)}i)
           return path.delete_prefix("@/") if path.start_with?("@/")
           return Pathname(File.join(@base, path)).cleanpath.to_s.delete_prefix("/") unless path.start_with?("/")

@@ -162,6 +162,10 @@ RSpec.describe Suada::Migration::Slidev do
     expect(shown.call('v-click="0"', 'v-click.hide="0"', 'v-click="[0,1]"')).to eq(["P1P2", "P0"])
   end
 
+  it "reads an image path that starts with a colon" do
+    expect(slides("---\nlayout: image\nimage: :a/b.png\n---\n\n# A\n").join).to include("a/b.png")
+  end
+
   it "puts the lines of code in the order of the clicks" do
     code = ->(info) { "```js #{info}\na\nb\n```" }
     shown = ->(*parts) { slides("# A\n\n#{parts.join("\n\n")}\n").first.split("\n\n+++\n\n").map { |step| step.scan(/P\d|(?<=focus=)[^}]+/).join(" ") } }
