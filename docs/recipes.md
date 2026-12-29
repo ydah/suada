@@ -128,9 +128,10 @@ The first command converts these parts:
 | `<img>`, `<a>`, `<b>`, `<h1>`, `<li>` and similar tags | Markdown |
 | A `<table>` with a heading row and without merged cells | A Markdown table |
 | `<Youtube>` and `<Tweet>` | A link |
+| `<Toc />` | A list of the headings, without links |
 | The comment at the end of a slide | The speaker note |
 
-Other comments, `<div>` and `<span>` tags, icons, `class` and `<style>` are left out, and so are the settings that have no equivalent. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as your own Vue components, `<Toc />`, other Mermaid diagrams, tables with merged cells and images from the Web. Add `--download` to the first command to save those images next to the deck. For a table of contents, use the [agenda](standard-components.md#agenda). Look at each slide as well, because images can have another size. Slidev themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
+Other comments, `<div>` and `<span>` tags, icons, arrows, `class` and `<style>` are left out, and so are the settings that have no equivalent. Everything else stays as you wrote it. `suada check` shows the lines that need a change, such as your own Vue components, other Mermaid diagrams, tables with merged cells and images from the Web. Add `--download` to the first command to save those images next to the deck. For a table of contents that follows your changes, use the [agenda](standard-components.md#agenda). Look at each slide as well, because images can have another size. Slidev themes do not work in Suada. Put your colors and fonts in a [CSS file](syntax.md#css-selectors).
 
 ## Move a deck from Quarto
 

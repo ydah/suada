@@ -182,7 +182,7 @@ RSpec.describe Suada::Migration::Marp do
       source = File.join(dir, "talk.md")
       run = ->(text, from) { File.write(source, text) && Suada::CLI.start(["migrate", source, "--from", from]) }
       expect { run.call("---\ntheme: 'mine' # own\nstyle: |\n  h1 { color: red }\n---\n# A\n", "marp") }.to output(/^left out: CSS, theme 'mine'\. Put/).to_stdout
-      expect { run.call("---\ntheme: seriph\n---\n# A\n\n<style>\nh1 { color: red }\n</style>\n<script setup>\n</script>\n", "slidev") }.to output(/^left out: CSS, scripts, theme 'seriph'\./).to_stdout
+      expect { run.call("---\ntheme: seriph\n---\n# A\n\n<style>\nh1 { color: red }\n</style>\n<script setup>\n</script>\n<arrow x1=\"1\" />\n<v-drag-arrow />\n", "slidev") }.to output(/^left out: CSS, scripts, 2 arrows, theme 'seriph'\./).to_stdout
       expect { run.call("---\ntheme: gaia\n---\n# A\n\n```html\n<style>\n```\n", "marp") }.not_to output(/left out/).to_stdout
     end
   end

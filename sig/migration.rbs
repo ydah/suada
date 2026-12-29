@@ -155,7 +155,8 @@ module Suada
       def self.titled?: (String) -> bool
       private def self.import: (Array[[meta, String]], String, String, String, ?Array[String]) -> Array[[meta, String, String]]
       private def self.settings: (meta) -> Array[String]
-      private def self.slide: (meta, Content) -> String
+      private def self.titles: (Array[[meta, Content]]) -> Array[[Integer, String]]
+      private def self.slide: (meta, Content, Array[[Integer, String]]) -> String
       private def self.slots: (String) -> String
 
       module Mermaid

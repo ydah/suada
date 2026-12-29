@@ -195,6 +195,14 @@ RSpec.describe Suada::Migration::Slidev do
     expect(slides("# A\n\n![](a.png)\n\nText\n<Chart />").first).to end_with("::: {slot=below}\nText\n<Chart />\n\n:::")
   end
 
+  it "lists the headings in place of a table of contents" do
+    deck = "---\nhideInToc: true\n---\n\n# Cover\n\n---\n\n%s\n\n---\n\n# One <mdi-star />\n\n---\n\n## Two[^a]\n\n[^a]: B\n\n---\ntitle: <mdi-a /> Named\nlevel: 3\n---\n\nText\n\n---\nhide: true\n---\n\n# Hidden\n\n---\n\n# One\n"
+    list = ->(tag) { convert(format(deck, tag)).split("\n---\n\n")[2].strip.delete_prefix("<!-- {\"layout\":\"untitled\"} -->\n") }
+    expect(list["<Toc />"]).to eq("- One\n  - Two\n    - Named")
+    expect(list['<Toc text-sm minDepth="2" :maxDepth="2"></Toc>']).to eq("- Two")
+    expect(list["```html\n<Toc />\n```"]).to eq("```html\n<Toc />\n```")
+  end
+
   it "imports only the slides that src names and explains a missing file" do
     write("pages/a.md", "# One\n\n---\n\n# Two\n\n---\n\n# Three\n\n---\nsrc: a.md\n---\n")
     expect(convert("---\nsrc: ./pages/a.md#1,3\n---\n").scan(/^# .*/)).to eq(["# One", "# Three"])

@@ -20,9 +20,30 @@ module Suada
         head = root.first&.first || {}
         slides = import(root, source.dir, "", source.path)
         defaults = head["defaults"].is_a?(Hash) ? head["defaults"] : {} #: Hash[String, untyped]
-        slides = slides.map.with_index { |(meta, body, base), index| slide({ "layout" => ("cover" if index.zero?) }.compact.merge(defaults, meta), Content.new(body, source.dir, base)) }
-        "---\n#{settings(head).join}---\n\n#{slides.join("\n---\n\n")}"
+        slides = slides.map.with_index { |(meta, body, base), index| [{ "layout" => ("cover" if index.zero?) }.compact.merge(defaults, meta), Content.new(body, source.dir, base)] }
+        titles = titles(slides)
+        "---\n#{settings(head).join}---\n\n#{slides.map { |meta, content| slide(meta, content, titles) }.join("\n---\n\n")}"
       end
+
+      # Returns the depth and the title of each slide in the table of contents.
+      def self.titles(slides)
+        levels = [] #: Array[Integer]
+        found = slides.filter_map do |meta, content|
+          next if %w[hide disabled hideInToc].any? { |name| meta[name] }
+
+          marks, title = content.steps.last.to_s.gsub(Content::FENCE, "").match(/^(\#{1,6})[ \t]+(.+)$/)&.captures
+          title = Content.new(meta["title"], ".", "").steps.last if meta["title"].is_a?(String)
+          title = title.to_s.gsub(/!\[[^\]]*\]\([^)]*\)(?:\{[^}]*\})?|\[\^[^\]]+\]|<br>/, " ").split.join(" ")
+          next if title.empty?
+
+          level = (meta["level"] || marks.to_s.size).to_i.clamp(1, 6)
+          levels.pop while levels.any? && levels.fetch(-1) >= level
+          levels << level
+          [levels.size, title] #: [Integer, String]
+        end
+        found.uniq
+      end
+      private_class_method :titles
 
       # Slidev reads the lines after a separator as settings when the next line is not empty.
       def self.split(text)
@@ -104,11 +125,16 @@ module Suada
       end
       private_class_method :settings
 
-      def self.slide(meta, content)
+      def self.slide(meta, content, titles)
         layout = meta["layout"].to_s
         side = layout[/\bimage-(left|right)\b/, 1] if meta["image"].is_a?(String)
         columns = layout.match?(/\Atwo-cols/) || content.steps.first.to_s.match?(/^::(?:left|right)::/)
         steps = content.steps.map do |text|
+          text = text.gsub(/^<Toc (\d+) (\d+)>$/) do
+            first = [$1.to_i, 1].max
+            last = $2.to_i.zero? ? 6 : $2.to_i
+            titles.filter_map { |depth, title| "#{'  ' * (depth - first)}- #{title}" if depth.between?(first, last) }.join("\n")
+          end
           text = "#{text.rstrip}\n\n[#{meta['url']}](#{meta['url']})" if layout.start_with?("iframe") && meta["url"]
           next slots(text) if columns
 

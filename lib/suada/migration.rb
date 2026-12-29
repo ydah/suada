@@ -44,9 +44,11 @@ module Suada
       prose = text.gsub(Slidev::Content::FENCE, "")
       head = prose[/\A---\n(.*?)^---$/m, 1].to_s
       theme = head[/^[ \t]*theme:[ \t]*\[?[ \t]*(?:default[ \t]*,[ \t]*)?["']?([^\s"'#,\]]+)/, 1]
+      arrows = prose.scan(/<(?:v-?drag-?)?arrow\b/i).size
       cells = text.scan(Quarto::OUTPUT).size + prose.scan(Quarto::RESULT).size
       [("CSS" if prose.match?(/<style\b/i) || head.match?(/^[ \t]*(?:style|css):/)), ("scripts" if prose.match?(/<script\b/i)),
        ("the output of #{cells} code #{cells == 1 ? 'cell' : 'cells'}" if cells.positive?),
+       ("#{arrows} #{arrows == 1 ? 'arrow' : 'arrows'}" if arrows.positive?),
        ("theme '#{theme}'" if theme && !%w[default gaia uncover].include?(theme))].compact
     end
 
