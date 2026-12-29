@@ -157,7 +157,8 @@ The first command converts these parts:
 | `{.center}`, `{.smaller}`, `{#name}`, `{visibility="hidden"}` | The `center` layout, `font_size`, `key` and `draft` |
 | `{background-image="photo.jpg"}` and a `background-color` such as `#1e2761` or `navy` | The `background` setting |
 | `::: {.columns}` with two or three columns | The `columns` layout, with `widths` for sizes in percent |
-| `. . .` and `::: {.fragment}` | One step each |
+| `. . .`, `::: {.fragment}` and a paragraph such as `![](a.png){.fragment}` | One step each, in the order that `fragment-index` gives |
+| `.fade-out` and `.fade-in-then-out` on a fragment | A step without it |
 | `{auto-animate="true"}` on two slides in a row | `"transition":"morph"` on the second one |
 | `::: {.incremental}` and `incremental: true` | `"reveal":true` |
 | `::: {.notes}` | The speaker note |

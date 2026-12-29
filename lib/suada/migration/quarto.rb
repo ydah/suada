@@ -31,7 +31,9 @@ module Suada
       ALERTS = %w[note tip important warning caution].freeze
       DARK = %w[dark black night moon league blood dracula].freeze
       PIXELS = { "" => 1, "px" => 1, "in" => 96, "cm" => 37.8, "mm" => 3.78, "pt" => 1.33 }.freeze
-      Block = Data.define(:kind, :text, :attributes, :children, :from)
+      Block = Data.define(:kind, :text, :attributes, :children, :from, :until)
+      # An image or a span with this class in a paragraph of its own.
+      FRAGMENT = /(?:\A|(?<=\A\n)|(?<=\n\n))(!?\[[^\]\n]*\](?:\([^()\n]*\))?\{[^{}\n]*\.fragment\b[^{}\n]*\}[ \t]*)(?=\n[ \t]*\n|\n?\z)/
       Slide = Data.define(:level, :title, :attributes, :blocks)
 
       def self.convert(source)
@@ -93,15 +95,15 @@ module Suada
         open = [[nil, root]] #: Array[[Hash[String, untyped]?, Array[Block]]]
         close = lambda do
           attributes, children = open.pop || raise
-          open.fetch(-1)[1] << Block.new(:div, "", attributes || {}, children, 0)
+          open.fetch(-1)[1] << Block.new(:div, "", attributes || {}, children, 0, nil)
         end
         text.gsub(LINE).to_a.each do |token|
           blocks = open.fetch(-1)[1]
-          if token.match?(/\A[ \t]*`{3,}[^\n]*\n/) && token.match?(FENCE) then blocks << Block.new(:code, token.chomp, {}, [], 0)
+          if token.match?(/\A[ \t]*`{3,}[^\n]*\n/) && token.match?(FENCE) then blocks << Block.new(:code, token.chomp, {}, [], 0, nil)
           elsif (match = DIV.match(token)) then open << [match[1] ? attributes(match[1]) : { "classes" => [match[2].to_s] }, []]
           elsif CLOSE.match?(token) then close.call if open.size > 1
           elsif blocks.last&.kind == :text then blocks[-1] = blocks.fetch(-1).with(text: blocks.fetch(-1).text + token)
-          else blocks << Block.new(:text, token, {}, [], 0)
+          else blocks << Block.new(:text, token, {}, [], 0, nil)
           end
         end
         close.call while open.size > 1
@@ -183,8 +185,27 @@ module Suada
       end
       private_class_method :background
 
+      # Gives a paragraph that appears on its own the shape of a div.
+      def self.fragments(blocks)
+        blocks.flat_map do |block|
+          next [block.with(children: fragments(block.children))] unless block.kind == :text
+
+          block.text.split(FRAGMENT).map.with_index do |text, index|
+            part = block.with(text:)
+            index.odd? ? Block.new(:div, "", attributes(text[/\{([^{}]*)\}[ \t]*\z/, 1]), [part], 0, nil) : part
+          end
+        end
+      end
+      private_class_method :fragments
+
+      def self.places(blocks) = blocks.flat_map { |block| [block.attributes["fragment-index"].to_s[/\A\d+\z/]&.to_i, *places(block.children)] }.compact
+      private_class_method :places
+
       def self.slide(slide, options, keys, morph:)
-        count = 0
+        parts = fragments(slide.blocks)
+        # The fragments with a number come first, and those with the same number appear together.
+        order = places(parts).uniq.sort
+        count = order.size
         base = 0
         mark = lambda do |blocks|
           blocks.flat_map do |block|
@@ -196,15 +217,22 @@ module Suada
               end
             when :div
               next [] if notes?(block)
-              next block.with(from: base, children: mark.call(block.children)) unless block.attributes["classes"].include?("fragment")
+              names = block.attributes["classes"]
+              next block.with(from: base, children: mark.call(block.children)) unless names.include?("fragment")
 
-              around, base = base, (count += 1)
-              block.with(from: base, children: mark.call(block.children)).tap { base = around }
+              around = base
+              place = order.index(block.attributes["fragment-index"].to_s.to_i) if block.attributes["fragment-index"]
+              step = place ? place + 1 : (count += 1)
+              next block.with(from: base, until: step, children: mark.call(block.children)) if names.include?("fade-out")
+
+              base = [base, step].max
+              finish = step + 1 if names.intersect?(%w[fade-in-then-out current-visible])
+              block.with(from: base, until: finish, children: mark.call(block.children)).tap { base = around }
             else block.with(from: base)
             end
           end
         end
-        blocks = mark.call(slide.blocks)
+        blocks = mark.call(parts)
         classes = slide.attributes["classes"]
         settings = {} #: settings
         key = slide.attributes["id"].to_s
@@ -235,6 +263,9 @@ module Suada
         [("<!-- #{JSON.generate(settings)} -->\n" unless settings.empty?), [[first, note(slide.blocks, options)].reject { |part| part.to_s.empty? }.join("\n\n"), *rest].join("\n\n+++\n\n"), "\n"].join
       end
       private_class_method :slide
+
+      def self.shown?(block, step) = block.from <= step && (block.until || (step + 1)) > step
+      private_class_method :shown?
 
       def self.notes?(block) = block.kind == :div && block.attributes["classes"].include?("notes")
       private_class_method :notes?
@@ -283,7 +314,7 @@ module Suada
       # Text above the columns starts the left one, and text below them ends the right one.
       def self.slots(blocks, row, columns, step, options)
         before, after = [blocks.take(row), blocks.drop(row + 1)].map { |part| body(part, step, options) }
-        texts = columns.map { |column| column.from <= step ? body(column.children, step, options) : "" }
+        texts = columns.map { |column| shown?(column, step) ? body(column.children, step, options) : "" }
         texts[0] = [before.to_s, texts.fetch(0)].reject(&:empty?).join("\n\n")
         texts[-1] = [texts.fetch(-1), after.to_s].reject(&:empty?).join("\n\n")
         names = texts.size == 3 ? %w[left middle right] : %w[left right]
@@ -295,7 +326,7 @@ module Suada
       private_class_method :body
 
       def self.render(blocks, step, options)
-        blocks.select { |block| block.from <= step }.map do |block|
+        blocks.select { |block| shown?(block, step) }.map do |block|
           case block.kind
           when :text then prose(block.text, options)
           when :code then "#{code(block.text, options)}\n"

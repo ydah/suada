@@ -103,6 +103,7 @@ module Suada
       ALERTS: Array[String]
       DARK: Array[String]
       PIXELS: Hash[String, Numeric]
+      FRAGMENT: Regexp
 
       class Block < Data
         attr_reader kind: Symbol
@@ -110,8 +111,9 @@ module Suada
         attr_reader attributes: attributes
         attr_reader children: Array[Block]
         attr_reader from: Integer
-        def self.new: (Symbol, String, attributes, Array[Block], Integer) -> instance
-        def with: (?text: String, ?children: Array[Block], ?from: Integer) -> Block
+        attr_reader until: Integer?
+        def self.new: (Symbol, String, attributes, Array[Block], Integer, Integer?) -> instance
+        def with: (?text: String, ?children: Array[Block], ?from: Integer, ?until: Integer?) -> Block
       end
 
       class Slide < Data
@@ -134,6 +136,9 @@ module Suada
       private def self.opening: (attributes) -> String?
       private def self.background: (attributes) -> settings
       private def self.slide: (Slide, attributes, Array[String], morph: bool) -> String?
+      private def self.fragments: (Array[Block]) -> Array[Block]
+      private def self.places: (Array[Block]) -> Array[Integer]
+      private def self.shown?: (Block, Integer) -> bool
       private def self.notes?: (Block) -> bool
       private def self.note: (Array[Block], attributes) -> String
       private def self.incremental?: (Array[Block], bool) -> bool

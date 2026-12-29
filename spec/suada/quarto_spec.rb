@@ -131,6 +131,17 @@ RSpec.describe Suada::Migration::Quarto do
     expect(steps).to eq([%w[one], %w[one two four], %w[one two three four]])
   end
 
+  it "follows the order of fragments and hides those that fade out" do
+    shown = lambda do |*names|
+      text = names.each_with_index.map { |name, i| "::: {.fragment #{name}}\np#{i}\n:::" }.join("\n\n")
+      slides("## A\n\n#{text}\n").fetch(0).split("\n\n+++\n\n").map { |step| step.scan(/p\d/).join }
+    end
+    expect(shown.call("fragment-index=20", 'fragment-index="3"', "", "fragment-index=3")).to eq(["", "p1p3", "p0p1p3", "p0p1p2p3"])
+    expect(shown.call(".fade-out", ".fade-in-then-out", "")).to eq(["p0", "", "p1", "p2"])
+    text = "## A\n\n::: {.x}\none\n:::\n\n![](a.png){.fragment width=50%}\n\n[two]{.fragment}\n\nthree [four]{.fragment}\n"
+    expect(slides(text).fetch(0).split("\n\n+++\n\n").map { |step| step.scan(/one|a\.png|two|four/) }).to eq([%w[one four], %w[one a.png four], %w[one a.png two four]])
+  end
+
   it "shows the code of a cell only if Quarto does" do
     cell = ->(options, head = "") { slides("#{head}## A\n\nText\n\n```{r}\n#{options}x <- 1\n```\n").fetch(0).include?("```r\nx <- 1\n```") }
     expect([cell.call(""), cell.call("#| echo: true\n"), cell.call("", "---\nexecute:\n  echo: true\n---\n"), cell.call("#| include: false\n", "---\nexecute:\n  echo: true\n---\n")]).to eq([false, true, true, false])
