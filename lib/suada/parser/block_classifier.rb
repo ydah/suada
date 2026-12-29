@@ -205,6 +205,7 @@ module Suada
       end
 
       def raw_html(source, line)
+        error(line, "the comment is not closed", "end the comment with -->", code: "SU0210") if source.match?(/\A\s*<!--(?!.*-->)/m)
         tag, name = source.match(%r{\A\s*(</?([a-z][a-z0-9-]*))}i)&.captures
         help = source.start_with?("<!--") ? "put each comment on its own line" : TAG_HELP.fetch(name.to_s.downcase, RAW_HELP)
         error(line, "raw HTML is not allowed#{": #{tag}>" if tag}", help, code: "SU0210")

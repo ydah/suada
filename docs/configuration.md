@@ -91,14 +91,14 @@ suada export handout deck.md --edition web --steps keyframes -o selected.pdf
 | `font-not-loaded` | `warning` | The first requested font family has a failed font face and no loaded face. |
 | `unused-layout` | `warning` | No step in the selected deck uses a layout from the deck's own directory. |
 | `heavy-motion` | `warning` | A step contains more than 500 motion glyphs. |
-| `lost-text` | `warning` | Some text does not appear on the slide: a table cell beyond the last column, a footnote that no text on its slide refers to, a second footnote with the same name, a line such as `[Note]: Free` that Markdown reads as a link definition, the end of a setting such as `title: Meetup #3`, which YAML reads as a comment, or the caption of an image in the middle of text. |
+| `lost-text` | `warning` | Some text does not appear on the slide: a table cell beyond the last column, a footnote that no text on its slide refers to, a second footnote with the same name, a line such as `[Note]: Free` that Markdown reads as a link definition, the end of a setting such as `title: Meetup #3`, which YAML reads as a comment, the caption of an image in the middle of text, or everything between a comment without its `-->` and the end of the next comment. |
 | `moved-text` | `warning` | Text after a code block or an image appears above it on the slide. Put the text into [`::: {slot=below}`](syntax.md#layout-contracts) to show it below, or name the `stack` layout to keep the order. |
 | `broken-style` | `warning` | A CSS file in the deck's directory has a mistake that makes browsers skip a declaration or a rule: a missing colon, semicolon, bracket or quotation mark, or a note that starts with `//`. |
 | `heavy-image` | `warning` | An image file is larger than 2 MB. The first step that shows the image reports it. |
 | `reserved-area` | `warning` | Content overlaps a reserved screen area. |
 | `broken-link` | `warning` | A link such as `[Details](#details)` names a slide that is not in the deck, or a link such as `[Handout](handout.pdf)` names a file next to the deck. Suada does not publish that file. |
 | `numbered-link` | `warning` | A link such as `[Plan](#slide-3)` uses the number of a slide, because its heading has no letters `a` to `z` or digits. The link names another slide after you add or move slides. Set `key` on the slide. |
-| `visible-note` | `warning` | A paragraph starts with `Note:`, `Notes:`, `???` or `^`. Other tools hide such text as speaker notes, but Suada shows it. |
+| `visible-note` | `warning` | A paragraph starts with `Note:`, `Notes:`, `???` or `^`. Other tools hide such text as speaker notes, but Suada shows it. A comment inside a sentence without its `-->` also stays visible. |
 | `visible-markup` | `warning` | The slide shows syntax for another tool, such as `--`, `. . .` or `::right::` on its own line, `[fit]`, `{.center}` or `{{< video a.mp4 >}}`, or an image that Markdown does not read, such as `![Chart](my chart.png)` or `![Chart](chart.png) {width=50%}`. |
 | `ignored-directive` | `warning` | A comment holds a setting for another tool, such as `<!-- _class: lead -->` or `<!-- .slide: ... -->`. Suada treats it as a speaker note. |
 | `replaced-styles` | `warning` | The deck uses a built-in layout, but its own CSS replaces the built-in styles and has no rule for `.suada-slide`. |

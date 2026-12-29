@@ -35,9 +35,10 @@ module Suada
     BARE_SETTING = /\A["'“](#{Parser::PageSettings::KEYS.join('|')})["'”]\s*:/
 
     VISIBLE_NOTE = /\A\s*(notes?:|\?\?\?|\^(?=\s))/i
+    BROKEN_COMMENT = /<!-[^\n]{0,40}/
     # The syntax of other tools, and a pattern that finds slides worth parsing in the HTML.
     MARKUP = /\A[:：]{3}[^\n]*|\A(?:--|\. \. \.|::\w+::)\z|\A\[fit\]|\{\{<.*?>\}\}|\{[.#][\w-][^{}]*\}\z|\[\^[\w-]+\]|!\[[^\]]*\]\([^)]+\)|\{(?:width|height)=[^{}]*\}/
-    SUSPECT = /\{\{&lt;|\{[.#]|\{(?:width|height)=|\[\^|!\[|>\s*(?:[:：]{3}|\[fit\]|--|\. \. \.|::\w+::|notes?:|\?\?\?|\^)/i
+    SUSPECT = /\{\{&lt;|&lt;!-|\{[.#]|\{(?:width|height)=|\[\^|!\[|>\s*(?:[:：]{3}|\[fit\]|--|\. \. \.|::\w+::|notes?:|\?\?\?|\^)/i
 
     # "[Note]: Free" is a link definition to Markdown. A web address, a file name or "#" shows that the author wanted one.
     DEFINITION = /^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(\[[^\]^\n][^\]\n]*\]):[ \t]*\n?[ \t]*(?!\w+:|\S*[\/#<]|\S*\.[a-z]\w*$)(\S+)[ \t]*$/i
@@ -124,6 +125,10 @@ module Suada
       rows = [] #: Array[row]
       deck.slides.each do |slide|
         slide.speaker_notes.each do |note|
+          if note.text.include?("<!--")
+            rows << { "rule" => "lost-text", "message" => "the comment hides everything up to the end of the next comment", "help" => "end the comment with -->",
+                      "line" => note.line, "key" => slide.key, "slide" => slide.number, "step" => note.step }
+          end
           next unless (name = note.text[DIRECTIVE, 1] || note.text[BARE_SETTING, 1])
 
           rows << { "rule" => "ignored-directive", "message" => "'#{name}' has no effect and becomes a speaker note", "line" => note.line,
@@ -159,7 +164,7 @@ module Suada
             line = found ? found + 1 : first
             next if rows.any? { |row| row["key"] == slide.key && row["rule"] == rule && row["line"] == line }
 
-            note = rule == "visible-note"
+            note = rule == "visible-note" && !shown.start_with?("<!-")
             rows << { "rule" => rule, "message" => "the audience can see #{'the text after ' if note}'#{shown}'", "help" => note ? RULES.fetch(rule).fetch(2) : markup_help(shown),
                       "line" => line, "key" => slide.key, "slide" => slide.number, "step" => number }
           end
@@ -173,11 +178,14 @@ module Suada
       note = text[VISIBLE_NOTE, 1]
       return ["visible-note", note] if note && node.name == "p" && node.ancestors.to_a.none? { |parent| %w[li blockquote dd].include?(parent.name) }
 
-      ["visible-markup", text[MARKUP]] unless node.at_css("code")
+      return if node.at_css("code")
+
+      (comment = text[BROKEN_COMMENT]) ? ["visible-note", comment] : ["visible-markup", text[MARKUP]]
     end
 
     def self.markup_help(shown)
       case shown
+      when /\A<!-/ then "put the comment on its own line, between <!-- and -->"
       when /\A\{\{/ then "write what it stands for"
       when /\A!\[/ then "write %20 for each space in the file name, as in ![Chart](my%20chart.png)"
       when /\A\{(?:width|height)/ then "put it right after the image, without a space, as in ![Chart](chart.png){width=50%}"

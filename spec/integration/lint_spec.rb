@@ -384,6 +384,18 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "reports a comment without its end that hides a slide or shows on one" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "talk.md")
+      File.write(path, "# A\n\n<!-- first\n\n---\n\n# Hidden\n\n<!-- second -->\n\n---\n\n# B\n\n<!-- fine -->\n\nText <!-- shown\n\n---\n\n# C\n\n<!- shown -->\n\nUse `<!--` here\n\n<!--\n---\n\n# Put aside\n-->\n")
+      expect(described_class.static(Suada.compile(path)).map { |row| [row.code, row.line, row.message, row.help] }).to eq([
+        ["SU0822", 3, "the comment hides everything up to the end of the next comment", "end the comment with -->"],
+        ["SU0816", 17, "the audience can see '<!-- shown'", "put the comment on its own line, between <!-- and -->"],
+        ["SU0816", 23, "the audience can see '<!- shown -->'", "put the comment on its own line, between <!-- and -->"]
+      ])
+    end
+  end
+
   it "reports page settings that lack their braces" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "talk.md")

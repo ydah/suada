@@ -93,6 +93,7 @@ RSpec.describe Suada::Parser do
     # The advice for each tag leads to a slide that compiles.
     ["**text**", "*text*", "~~text~~", "`text`", "[text]{mark=a}", "- [ ] a", "```csv\na,b\n1,2\n```", "> a"].each { |text| expect(help.call(text)).not_to be_a(String), text }
     expect(help.call("A <!-- note -->")).to eq("put each comment on its own line")
+    ["<!-- note", "<!-- note\n\n---\n\n# B", "<!-- note ->\n\ntext"].each { |text| expect(help.call(text)).to eq("end the comment with -->") }
   end
 
   it "highlights code inside lists and quotes like a code block of its own" do

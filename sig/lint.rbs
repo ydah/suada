@@ -19,6 +19,7 @@ module Suada
     DEFINITION: Regexp
     BARE_SETTING: Regexp
     VISIBLE_NOTE: Regexp
+    BROKEN_COMMENT: Regexp
     MARKUP: Regexp
     SUSPECT: Regexp
     COMMENT: Regexp
