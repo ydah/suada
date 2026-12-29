@@ -27,6 +27,7 @@ module Suada
       SIZE: Regexp
       SIDE: Regexp
       CODE: Regexp
+      CODE_OR_IMAGE: Regexp
       COMMENT: Regexp
       DIRECTIVE: Regexp
       CLASSES: Array[String]
@@ -43,6 +44,7 @@ module Suada
       private def self.plain: (String) -> String
       private def self.split_slides: (Array[String]) -> Array[[Array[String], Array[bool], bool]]
       private def self.slide: (Array[String], Array[bool], bool, Hash[String, String]) -> [settings, String, bool]
+      private def self.images: (String, MatchData?) -> String
       private def self.font_size: (String, settings) -> String
       def self.below: (String) -> String
       def self.unescape: (String) -> String

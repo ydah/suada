@@ -81,7 +81,8 @@ RSpec.describe Suada::Migration::Marp do
   it "leaves out classes that belong to the CSS of the old deck" do
     text = described_class.convert("---\nmarp: true\nclass: lead\n---\n# A\n\n---\n\n<!-- _class: wide -->\n# B\n\n---\n\n<!--\nclass: wide\nSay hello\n-->\n# C\n\n---\n\n# D\n")
     expect(text.split("---\n\n").drop(1).map(&:strip)).to eq(["<!-- {\"layout\":\"center\"} -->\n# A", "# B", "<!--Say hello\n-->\n# C", "# D"])
-    expect(described_class.convert("# A\n\nWrite `<!-- _class: wide -->` or `<!-- fit -->`.\n")).to end_with("Write `<!-- _class: wide -->` or `<!-- fit -->`.\n")
+    codes = "Write `<!-- _class: wide -->`, `<!-- fit -->`, `![bg](a.png)` or `![w:9 A](a.png)`.\n"
+    expect(described_class.convert("# A\n\n#{codes}")).to end_with("---\n\n# A\n\n#{codes}")
   end
 
   it "keeps background colors until another one replaces them" do
