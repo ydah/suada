@@ -191,7 +191,7 @@ RSpec.describe Suada::Migration::Slidev do
     expect(slides("Text only").first).to start_with('<!-- {"layout":"untitled"} -->')
     columns = convert("# Cover\n\n---\nlayout: two-cols-header\n---\n\n# A\n\n::left::\n\nL\n\n::right::\n\n<Chart />")
     expect(columns).to end_with("# A\n\n::: {slot=left}\nL\n:::\n\n::: {slot=right}\n<Chart />\n\n:::\n")
-    expect(Suada.diagnostics(write("deck.md", columns)).map(&:message)).to eq(["raw HTML is not allowed"])
+    expect(Suada.diagnostics(write("deck.md", columns)).map(&:message)).to eq(["raw HTML is not allowed: <Chart>"])
     expect(slides("# A\n\n![](a.png)\n\nText\n<Chart />").first).to end_with("::: {slot=below}\nText\n<Chart />\n\n:::")
   end
 

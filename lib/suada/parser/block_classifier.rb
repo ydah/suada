@@ -19,14 +19,19 @@ module Suada
       TAG_HELP = {
         "img" => "write ![Description](image.png), with a size such as {width=50%} after it",
         "div" => 'for columns, write <!-- {"layout":"columns"} --> and put the content in ::: {slot=left} and ::: {slot=right}',
-        "center" => 'write <!-- {"layout":"center"} --> to center the slide',
-        "span" => "write [text]{mark=a} to highlight text",
+        "p center" => 'remove the tag; to center the slide, write <!-- {"layout":"center"} -->',
+        "span u font" => "write [text]{mark=a} to highlight text",
+        "b strong" => "write **text**", "i em" => "write *text*", "s del strike" => "write ~~text~~", "code" => "write `text`",
+        "h1 h2 h3 h4 h5 h6" => "write one # for each level and a space before the heading", "blockquote" => "write > before each line",
+        "ul ol li" => "write - or 1. before each item", "input" => "write - [ ] or - [x] before a task", "pre" => "write ``` on the lines before and after the code",
+        "table thead tbody tr th td" => "write a Markdown table, or put the values in a csv code block",
+        "svg" => "save the drawing as a file and write ![Description](drawing.svg)", "toc" => "for a table of contents, write ::: {use=agenda}",
         "style" => "put the rules in css/local.css next to the deck, and set a theme such as theme: light to keep the other styles",
         "a" => "write [text](https://example.com)", "iframe" => "slides cannot embed a web page; write a link such as [Demo](https://example.com)",
         "video" => "write ![Description](demo.mp4)", "audio" => "write ![Description](talk.mp3)",
         "v-click" => "write +++ {carry} on its own line to show what follows in a new step",
         "v-clicks" => 'write <!-- {"reveal":true} --> to show list items one at a time'
-      }.freeze
+      }.flat_map { |tags, help| tags.split.map { |tag| [tag, help] } }.to_h.freeze
       # The default titles in a Japanese deck.
       ALERTS = { "Note" => "補足", "Tip" => "ヒント", "Important" => "重要", "Warning" => "警告", "Caution" => "注意" }.freeze
       ALERT_TITLE = %r{(?<=<p class="markdown-alert-title">)(?:#{ALERTS.keys.join('|')})(?=</p>)}
@@ -186,8 +191,9 @@ module Suada
       end
 
       def raw_html(source, line)
-        help = source.start_with?("<!--") ? "put each comment on its own line" : TAG_HELP.fetch(source[/\A\s*<([a-z-]+)/i, 1].to_s.downcase, RAW_HELP)
-        error(line, "raw HTML is not allowed", help, code: "SU0210")
+        tag, name = source.match(%r{\A\s*(</?([a-z][a-z0-9-]*))}i)&.captures
+        help = source.start_with?("<!--") ? "put each comment on its own line" : TAG_HELP.fetch(name.to_s.downcase, RAW_HELP)
+        error(line, "raw HTML is not allowed#{": #{tag}>" if tag}", help, code: "SU0210")
       end
 
       def error(line, message, help, **diagnostic)

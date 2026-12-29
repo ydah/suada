@@ -70,7 +70,10 @@ RSpec.describe Suada::Parser do
     expect(help.call('A <img src="a.png"> B')).to include("![Description](image.png)")
     expect(help.call("<STYLE scoped>\nh1 {}\n</STYLE>")).to include("css/local.css", "theme: light")
     expect(help.call("<v-clicks>\n\n- a\n\n</v-clicks>")).to include('{"reveal":true}')
-    expect(help.call("<i>A</i>")).to start_with("rewrite the content")
+    expect(help.call("<h2>A</h2>")).to start_with("write one # for each level")
+    expect(help.call("<Counter />")).to start_with("rewrite the content")
+    # The advice for each tag leads to a slide that compiles.
+    ["**text**", "*text*", "~~text~~", "`text`", "[text]{mark=a}", "- [ ] a", "```csv\na,b\n1,2\n```", "> a"].each { |text| expect(help.call(text)).not_to be_a(String), text }
     expect(help.call("A <!-- note -->")).to eq("put each comment on its own line")
   end
 
