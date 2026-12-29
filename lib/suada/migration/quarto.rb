@@ -234,7 +234,16 @@ module Suada
               children = mark.call(block.children)
               base = around
               block.with(from:, until: finish && [finish, latest(children, from) + 1].max, children:)
-            else block.with(from: base)
+            else
+              text = code(block.text, options)
+              first, *rest = text[Slidev::Content::FOCUS, 2].to_s.split("|")
+              next block.with(from: base) if rest.empty?
+
+              # Each range of lines after the first takes a step.
+              places = [base, *rest.map { count += 1 }]
+              [first, *rest].zip(places, places.drop(1)).map do |range, from, finish|
+                Block.new(:ready, text.sub(Slidev::Content::FOCUS) { "#{Regexp.last_match(1)}#{range}" }, {}, [], from.to_i, finish)
+              end
             end
           end
         end
@@ -248,6 +257,7 @@ module Suada
         end
         row, columns = columns(blocks)
         steps = (0..count).map { |step| row && columns ? slots(blocks, row, columns, step, options) : body(blocks, step, options) }.chunk_while { |a, b| a == b }.map(&:first)
+        steps = Slidev::Content.together(steps)
         steps = steps.drop_while(&:empty?) if slide.title.to_s.empty? && steps.any? { |step| !step.empty? }
         title = prose(slide.title.to_s, options).strip
         if columns
@@ -340,6 +350,7 @@ module Suada
           case block.kind
           when :text then prose(block.text, options)
           when :code then "#{code(block.text, options)}\n"
+          when :ready then "#{block.text}\n"
           else
             alert = block.attributes["classes"].filter_map { |name| name[/\Acallout-(\w+)\z/, 1] }.first
             text = render(block.children, step, options)

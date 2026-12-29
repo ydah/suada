@@ -131,6 +131,15 @@ RSpec.describe Suada::Migration::Quarto do
     expect(steps).to eq([%w[one], %w[one two four], %w[one two three four]])
   end
 
+  it "puts the lines of code in the order of the fragments" do
+    code = "```{.js code-line-numbers=\"1|2|1-2\"}\na\nb\n```"
+    shown = ->(*parts) { slides("## A\n\n#{parts.join("\n\n")}\n").fetch(0).split("\n\n+++\n\n").map { |step| step.scan(/P\d|(?<=focus=)[^}]+/).join(" ") } }
+    first, last = %w[P1 P2].map { |text| "::: {.fragment}\n#{text}\n:::" }
+    expect(shown.call(code)).to eq(["1|2|1-2"])
+    expect(shown.call(first, code, last)).to eq(["1", "P1 1|2|1-2", "P1 1-2 P2"])
+    expect(slides("## A\n\n::: {.incremental}\n- a\n- b\n:::\n\n#{code}\n").fetch(0)).to include('"reveal":true', "focus=1|2|1-2")
+  end
+
   it "follows the order of fragments and hides those that fade out" do
     shown = lambda do |*names|
       text = names.each_with_index.map { |name, i| "::: {.fragment #{name}}\np#{i}\n:::" }.join("\n\n")

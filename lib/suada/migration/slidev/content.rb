@@ -39,6 +39,17 @@ module Suada
           end.join(",")
         end
 
+        # Steps that differ only in the lines of code that they show are one step in Suada.
+        def self.together(steps)
+          steps.chunk_while { |a, b| a.gsub(FOCUS, '\1') == b.gsub(FOCUS, '\1') }.map do |texts|
+            ranges = texts.map { |text| text.to_enum(:gsub, FOCUS).map { Regexp.last_match(2).to_s } }.transpose
+            texts.fetch(0).gsub(FOCUS) do
+              all = ranges.shift.to_a
+              "#{Regexp.last_match(1)}#{all.uniq.size == 1 ? all.first : all.join('|')}"
+            end
+          end
+        end
+
         def initialize(body, dir, base)
           @dir = dir
           @base = base
@@ -71,7 +82,7 @@ module Suada
             texts = last.map { |step| tidy(@parts.select { |part| part.from <= step && (part.until.nil? || step < part.until) }.map(&:text).join) }
             texts = texts.chunk_while { |a, b| a == b }.map(&:first)
             texts.shift while texts.size > 1 && texts.first.to_s.empty?
-            texts.chunk_while { |a, b| a.gsub(FOCUS, '\1') == b.gsub(FOCUS, '\1') }.map { |same| together(same) }
+            Content.together(texts)
           end
         end
 
@@ -86,15 +97,6 @@ module Suada
         end
 
         private
-
-        # Steps that differ only in the lines of code that they show are one step in Suada.
-        def together(texts)
-          ranges = texts.map { |text| text.to_enum(:gsub, FOCUS).map { Regexp.last_match(2).to_s } }.transpose
-          texts.fetch(0).gsub(FOCUS) do
-            all = ranges.shift.to_a
-            "#{Regexp.last_match(1)}#{all.uniq.size == 1 ? all.first : all.join('|')}"
-          end
-        end
 
         def nodes(text) = Commonmarker.parse(text.encode("UTF-8"), options: { extension: Parser::EXTENSIONS }).to_a
 

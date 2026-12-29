@@ -228,6 +228,7 @@ module Suada
         end
 
         def self.within: (String, Integer) -> String
+        def self.together: (Array[String]) -> Array[String]
         @dir: String
         @base: String
         @parts: Array[Part]
@@ -270,7 +271,6 @@ module Suada
         def math: (String) -> void
         def scale: () -> Numeric
         def fence: (String) -> void
-        def together: (Array[String]) -> String
         def walk: (String, ?Integer?) { (String?) -> String } -> void
         def frames: (Array[String], Integer) { (String) -> String } -> void
         def options: (String, ?String?) -> String
