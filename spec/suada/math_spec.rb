@@ -77,6 +77,12 @@ RSpec.describe "MathML" do
     expect { render('\\hspace{1em;color:red}') }.to raise_error(Suada::BuildError, /unsupported math space/)
   end
 
+  it "gives each script, accent and fraction one element for a part that holds several" do
+    count = ->(source, tag) { Nokogiri::HTML5.fragment(render(source)).at_css(tag).element_children.size }
+    expect(["\\hat\\bf xy", "\\hat\\rm", "\\hat{x}\\limits", "\\hat\\pmod n"].map { |source| count.call(source, "mover") }).to all(eq(2))
+    expect(["\\frac{a}\\mod", "\\frac{a}\\it xy"].map { |source| count.call(source, "mfrac") }).to all(eq(2))
+  end
+
   it "breaks a display formula into centered lines at full size" do
     formula = Nokogiri::HTML5.fragment(Suada::Parser::MathML.new('\\frac{a}{b} \\\\ c \\\\', "deck.md", 3).render("block"))
     expect(formula.css('mtable[displaystyle="true"] mtr').map(&:text)).to eq(%w[ab c])

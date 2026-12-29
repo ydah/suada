@@ -143,7 +143,7 @@ module Suada
         below = base.start_with?('<mo movablelimits="true"', "<munder>", "<mover>")
         if @scanner.skip(/\s*\\(no)?limits(?![a-zA-Z])/)
           below = !@scanner[1]
-          base = base.sub(/\A<mo(?: movablelimits="true")?/, '<mo movablelimits="false"')
+          base = base.sub(/\A<mo(?: movablelimits="true")?(?=[ >])/, '<mo movablelimits="false"')
         end
         while (script = @scanner.scan(/\s*(?:[_^]|'+)/)&.strip)
           kind = script.start_with?("'") ? "^" : script
@@ -217,9 +217,9 @@ module Suada
 
           %(<mi mathvariant="normal">#{CGI.escapeHTML(raw_argument(name))}</mi>)
         when "boldsymbol", "bm" then argument(depth).gsub(TOKEN) { BOLD.fetch($&.to_s) { |text| text.gsub(/\d/, BOLD) } }
-        when "rm" then row(depth + 1, blank: true).gsub("<mi>", '<mi mathvariant="normal">')
-        when "bf" then row(depth + 1, blank: true).gsub(TOKEN) { letters($&.to_s, ALPHABETS.fetch("mathbf")) }
-        when "it" then row(depth + 1, blank: true)
+        when "rm" then "<mrow>#{row(depth + 1, blank: true).gsub('<mi>', '<mi mathvariant="normal">')}</mrow>"
+        when "bf" then "<mrow>#{row(depth + 1, blank: true).gsub(TOKEN) { letters($&.to_s, ALPHABETS.fetch('mathbf')) }}</mrow>"
+        when "it" then "<mrow>#{row(depth + 1, blank: true)}</mrow>"
         when "mathit" then argument(depth)
         when "not"
           # A symbol such as ∉ has a character of its own, and the others get a stroke.
@@ -243,9 +243,9 @@ module Suada
         when "operatorname"
           limits = !@scanner.skip(/\*/).nil?
           operator(raw_argument(name).gsub("\\,", "\u2009"), limits:)
-        when "mod" then %(<mspace width="1em"></mspace>#{operator(name)})
+        when "mod" then %(<mrow><mspace width="1em"></mspace>#{operator(name)}</mrow>)
         when "bmod" then "<mo>mod</mo>"
-        when "pmod" then %(<mspace width="1em"></mspace><mrow><mo>(</mo>#{operator('mod')}#{argument(depth)}<mo>)</mo></mrow>)
+        when "pmod" then %(<mrow><mspace width="1em"></mspace><mo>(</mo>#{operator('mod')}#{argument(depth)}<mo>)</mo></mrow>)
         when "overline", "underline"
           side = name == "overline" ? "top" : "bottom"
           %(<mrow style="border-#{side}:.06em solid;padding-#{side}:.1em">#{argument(depth)}</mrow>)
