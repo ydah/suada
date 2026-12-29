@@ -26,7 +26,7 @@ RSpec.describe "suada lsp" do
         Timeout.timeout(10) { example.run }
       ensure
         input.close
-        thread.join(1) || Process.kill("TERM", thread.pid)
+        thread.join(5) || Process.kill("KILL", thread.pid)
       end
     end
   end
