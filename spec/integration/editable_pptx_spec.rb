@@ -31,7 +31,7 @@ RSpec.describe "editable PowerPoint export" do
 
     Dir.mktmpdir do |dir|
       deck = File.join(dir, "deck.md")
-      File.write(deck, "---\nfooter: Internal\npage_numbers: true\n---\n\n# Lists<br>and more\n\n- one **bold**\n  - nested\n\n9. nine\n10. ten\n\n#{"long words " * 30}\n\n\nH<sub>2</sub>O x<sup>3</sup>\n\n```\na\nb\n```\n")
+      File.write(deck, "---\nfooter: Internal\npage_numbers: true\nprogress: true\n---\n\n# Lists<br>and more\n\n- one **bold**\n  - nested\n\n9. nine\n10. ten\n\n#{"long words " * 30}\n\n\nH<sub>2</sub>O x<sup>3</sup>\n\n```\na\nb\n```\n")
       target = File.join(dir, "edit.pptx")
       expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
       slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
@@ -53,6 +53,7 @@ RSpec.describe "editable PowerPoint export" do
       expect(fonts).to eq("nested" => "Arial", "a" => "Courier New")
       shifted = slide.xpath("//a:r[a:rPr/@baseline]").map { |run| [run.at_xpath("a:t").text, run.at_xpath("a:rPr")["baseline"].to_i] }
       expect(shifted).to eq([["2", -25_000], ["3", 30_000]])
+      expect(slide.xpath("//p:sp[not(.//a:t)]//a:ext").map { |size| [size["cx"].to_i, size["cy"].to_i] }).to include([be_within(9525).of(12_192_000), be_within(4763).of(38_100)])
     end
   end
 
