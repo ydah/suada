@@ -8,6 +8,10 @@ module Suada
     NAMES = %w[compare metric timeline references hero transform pipeline steps chain exclusions code-wall
                layers checklist code-result quote bars line matrix branch shortcuts anatomy sequence waterfall breakdown agenda flowchart].freeze
     SELECTABLE = %w[pipeline steps chain layers branch matrix anatomy bars line breakdown sequence waterfall flowchart].freeze
+    COLUMNS = {
+      "sequence" => %w[from to message], "waterfall" => %w[task start duration], "breakdown" => %w[label number],
+      "shortcuts" => %w[keys action], "anatomy" => %w[part caption]
+    }.freeze
 
     def self.render(part, frame, path, rendered)
       invalid = lambda do |help|
@@ -118,11 +122,10 @@ module Suada
       end
 
       unless name == "matrix"
-        expected = %w[sequence waterfall].include?(name) ? 3 : 2
         if name == "bars"
           yield "use 2 to #{LineChart::SERIES + 1} columns: labels, then up to #{LineChart::SERIES} numbers" if columns > LineChart::SERIES + 1
-        elsif columns != expected
-          yield "use #{expected} columns"
+        elsif columns != (names = COLUMNS.fetch(name)).size
+          yield "use #{names.size} columns: #{names[0..-2].to_a.join(', ')} and #{names.last}"
         end
         yield "fill in each cell" if table.css("tbody td").any? { |cell| cell.text.strip.empty? }
       end

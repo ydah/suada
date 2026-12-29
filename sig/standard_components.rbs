@@ -72,6 +72,7 @@ module Suada
   module StandardComponents
     NAMES: Array[String]
     SELECTABLE: Array[String]
+    COLUMNS: Hash[String, Array[String]]
     def self.render: (Fragment::Component, Mapper::Frame, String, Array[String]) -> String
     def self.split_unit: (Array[String]) { () -> bot } -> [Array[String], String, String]
     def self.ungroup: (String) -> String

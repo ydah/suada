@@ -106,7 +106,7 @@ module Suada
         doc = Nokogiri::HTML5.fragment(list.html)
         return doc if doc.xpath("./*/li").one?
       end
-      invalid(path, part.line, "expected a tree with one root", "write one nested Markdown list")
+      invalid(path, part.line, "expected a tree with one root", "write one Markdown list with a single item at the top level and the others nested below it")
     end
 
     def render_tree(part, path)

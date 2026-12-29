@@ -156,6 +156,8 @@ RSpec.describe "standard components" do
     expect(render("bars", table + "| A | 1 |").at_css("table")["class"]).to be_nil
     wide = "| #{%w[Shop A B C D E].join(' | ')} |\n|#{'---|' * 6}\n| X#{' | 1' * 5} |"
     expect { render("bars", wide) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include("use 2 to 5 columns") }
+    expect { render("sequence", "| A | B |\n| --- | --- |\n| 1 | 2 |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("use 3 columns: from, to and message") }
+    expect { render("breakdown", wide) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("use 2 columns: label and number") }
   end
 
   it "reads numbers with thousands separators and keeps them as written" do
