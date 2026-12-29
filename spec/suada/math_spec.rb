@@ -130,12 +130,12 @@ RSpec.describe "MathML" do
     end
   end
 
-  it "accepts a math fence and rejects display math with a blank line" do
+  it "accepts a math fence and rejects display math that does not end" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
       File.write(path, "# A\n\n```math\na\n+ b\n```\n")
       expect(Nokogiri::HTML5.fragment(Suada.compile(path).slides.first.html).at_css('p > math[display="block"]').text).to eq("a+b")
-      File.write(path, "# A\n\n$$\na\n\n+ b\n$$\n")
+      File.write(path, "# A\n\n$$\na\n\n+ b\n")
       expect { Suada.compile(path) }.to raise_error(Suada::BuildError, /display math is cut off/) { |error| expect(error.line).to eq(3) }
       File.write(path, "# A\n\n```math\na\n\\oops\n```\n")
       expect { Suada.compile(path) }.to raise_error(Suada::BuildError) { |error| expect(error.line).to eq(5) }
@@ -146,10 +146,11 @@ RSpec.describe "MathML" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
       formulas = ->(text) { File.write(path, "# A\n\n#{text}\n") && Suada.compile(path).slides.map { |slide| Nokogiri::HTML5.fragment(slide.html).css('p > math[display="block"]').map(&:text) } }
-      ["- b", "+ b", "* b", "> b", "=\nb"].each { |line| expect(formulas.call("Text\n$$\na\n#{line}\n$$")).to eq([["a#{line.tr('-', '−').delete(" \n")}"]]) }
+      ["- b", "+ b", "* b", "> b", "=\nb", "\nb"].each { |line| expect(formulas.call("Text\n$$\na\n#{line}\n$$")).to eq([["a#{line.tr('-', '−').delete(" \n")}"]]) }
       expect(formulas.call("::: {slot=body}\n$$\n- a\n$$\n:::")).to eq([["−a"]])
       expect(formulas.call("```text\n$$\n- a\n$$\n```\n\n<!--\n$$\n- a\n$$\n-->\n\n$$\n- c\n$$")).to eq([["−c"]])
       expect(formulas.call("$$\n- a\n$$\n\n---\n\n# B\n\n$$\nb\n$$")).to eq([["−a"], ["b"]])
+      expect(formulas.call("$$\na $$\n\n- Text\n\n$$\nb\n$$")).to eq([%w[a b]])
       expect { formulas.call("$$\n- a\n\\oops\n$$") }.to raise_error(Suada::BuildError) { |error| expect(error.line).to eq(5) }
       expect { formulas.call("$$\n- a\n---\n$$\nb\n$$") }.to raise_error(Suada::BuildError, /display math is cut off/)
     end

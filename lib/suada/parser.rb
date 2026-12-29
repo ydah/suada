@@ -28,10 +28,10 @@ module Suada
     EXTENSIONS = { header_ids: nil, table: true, autolink: true, strikethrough: true, footnotes: true, math_dollars: true, alerts: true, highlight: true,
                    cjk_friendly_emphasis: true, description_lists: true, tasklist: true, shortcodes: true }.freeze
 
-    # Code and comments come first, because their dollars start no formula. A formula ends before the next blank line or separator.
-    FORMULA = /^[ \t>]*(?<fence>`{3,}|~{3,}).*?(?:^[ \t>]*\k<fence>|\z)|<!--.*?(?:-->|\z)|^\$\$[ \t]*\n(?<body>(?:(?![ \t]*$|\$\$|-{3}|\+{3}|:{3}|`{3}|~{3})[^\n]*\n)+)\$\$[ \t]*$/m
-    # Markdown reads these lines as a list, a quote or a heading, also inside a formula.
-    CUTS = /^ {0,3}(?:(?:[-+*]|\#{1,6}|\d{1,9}[.)])(?:[ \t]|$)|>|=+[ \t]*$|-+[ \t]*$)/
+    # Code and comments come first, because their dollars start no formula. A formula ends before the next dollars or separator.
+    FORMULA = /^[ \t>]*(?<fence>`{3,}|~{3,}).*?(?:^[ \t>]*\k<fence>|\z)|<!--.*?(?:-->|\z)|^\$\$[ \t]*\n(?<body>(?:(?!-{3}|\+{3}|:{3}|`{3}|~{3})(?:(?!\$\$)[^\n])*\n)+)\$\$[ \t]*$/m
+    # Markdown reads these lines as a list, a quote, a heading or the end of a paragraph, also inside a formula.
+    CUTS = /^ {0,3}(?:(?:[-+*]|\#{1,6}|\d{1,9}[.)])(?:[ \t]|$)|>|=+[ \t]*$|-+[ \t]*$)|^[ \t]*$/
 
     attr_reader :plugins, :moved
 

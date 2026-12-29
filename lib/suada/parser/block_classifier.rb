@@ -88,7 +88,7 @@ module Suada
           Fragment::Code.new(line, language, node.string_content, attrs)
         else
           if node.type == :paragraph && @source.lines.fetch(line - 1).strip == "$$" && node.none? { |child| child.type == :math }
-            error(line, "display math is cut off by other Markdown", "use a ```math fence, or remove the blank lines")
+            error(line, "display math is cut off by other Markdown", "use a ```math fence, or put $$ on the lines before and after the formula")
           end
           klass = BLOCKS[node.type]
           error(line, "unsupported Markdown construct '#{node.type}'", RAW_HELP) unless klass
