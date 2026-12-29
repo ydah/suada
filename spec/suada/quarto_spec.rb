@@ -142,6 +142,11 @@ RSpec.describe Suada::Migration::Quarto do
     expect(slides(text).fetch(0)).to include("> [!WARNING] Stop\n> Read\n>\n> this", "red ==m== `[x]{.y}` [l](https://a.test)", "[Video](https://a.test/v)", "[Page](https://a.test/p)")
   end
 
+  it "keeps the color of a slide by its name" do
+    found = slides("## A {background-color=\"aquamarine\"}\n\n## B {data-background=\"silver\"}\n\n## C {background-color=\"var(--x)\"}\n")
+    expect(found.map { |slide| slide[/"background":"([^"]*)"/, 1] }).to eq(["#7fffd4", "#c0c0c0", nil])
+  end
+
   it "converts letters below and above the line only where Quarto does" do
     text = "## CO~2~\n\nH~2~O, 10^-3^ mol, ~~gone~~, `a~b~c ^x^`, $x^2 y^2$, A ^ B ^ C, \\~2~, [^1] and [^2]\n\nhttps://a.test/~b/~c ~/d,~/e\n"
     expect(slides(text).fetch(0)).to eq("## CO<sub>2</sub>\n\nH<sub>2</sub>O, 10<sup>-3</sup> mol, ~~gone~~, `a~b~c ^x^`, $x^2 y^2$, A ^ B ^ C, \\~2~, [^1] and [^2]\n\nhttps://a.test/~b/~c ~/d,~/e")

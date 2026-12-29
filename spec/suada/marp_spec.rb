@@ -79,10 +79,11 @@ RSpec.describe Suada::Migration::Marp do
   end
 
   it "keeps background colors until another one replaces them" do
-    deck = %(---\nmarp: true\nbackgroundColor: "#1e2761"\n---\n# A\n\n---\n\n<!-- _backgroundColor: '#fff' -->\n# B\n\n---\n\n# C\n\n---\n\n<!-- backgroundColor: navy -->\n# D\n\n---\n\n# E\n)
+    deck = %(---\nmarp: true\nbackgroundColor: "#1e2761"\n---\n# A\n\n---\n\n<!-- _backgroundColor: '#fff' -->\n# B\n\n---\n\n# C\n\n---\n\n<!-- backgroundColor: var(--x) -->\n# D\n\n---\n\n# E\n)
     text = described_class.convert(deck)
     expect(text.scan(/"background":"([^"]*)"/).flatten).to eq(%w[#1e2761 #fff #1e2761])
     expect(text.scan("backgroundColor")).to eq(["backgroundColor"])
+    expect(described_class.convert("---\nmarp: true\nbackgroundColor: Navy\n---\n# A\n\n---\n\n<!-- _backgroundColor: white -->\n# B\n").scan(/"background":"([^"]*)"/).flatten).to eq(%w[#000080 #ffffff])
   end
 
   it "keeps the inverted colors of a deck and of single slides" do

@@ -84,7 +84,7 @@ The first command converts these parts:
 | `class: lead` | The `center` layout |
 | `class: invert` | `theme: dark` for the deck, or a dark `background` for one slide |
 | `<style scoped>` that sets the `font-size` of `section` in pixels | The `font_size` setting |
-| `![bg](photo.jpg)`, `backgroundImage` and a `backgroundColor` such as `#1e2761` | The `background` setting |
+| `![bg](photo.jpg)`, `backgroundImage` and a `backgroundColor` such as `#1e2761` or `navy` | The `background` setting |
 | `![bg brightness:.5](photo.jpg)`, or any value below 1 | `"dim":true` next to `background` |
 | `![bg left](photo.jpg)` and `![bg right:40%](photo.jpg)` | The `columns` layout, with `widths` for a size in percent |
 | `![w:300 Chart](chart.png)` | `![Chart](chart.png){width=300px}` |
@@ -153,7 +153,7 @@ The first command converts these parts:
 | `footer`, `logo`, `slide-number`, `lang`, `transition: fade` and dark themes such as `moon` | `footer`, `logo`, `page_numbers`, `lang`, `transition` and `theme: dark` |
 | `#` and `##` headings, `---` and `slide-level` | One slide each, with a `#` heading alone in the `center` layout |
 | `{.center}`, `{.smaller}`, `{#name}`, `{visibility="hidden"}` | The `center` layout, `font_size`, `key` and `draft` |
-| `{background-image="photo.jpg"}` and a `background-color` such as `#1e2761` | The `background` setting |
+| `{background-image="photo.jpg"}` and a `background-color` such as `#1e2761` or `navy` | The `background` setting |
 | `::: {.columns}` with two or three columns | The `columns` layout, with `widths` for sizes in percent |
 | `. . .` and `::: {.fragment}` | One step each |
 | `::: {.incremental}` and `incremental: true` | `"reveal":true` |

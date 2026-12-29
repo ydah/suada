@@ -96,7 +96,6 @@ module Suada
       RESULT: Regexp
       ALERTS: Array[String]
       DARK: Array[String]
-      NAMED: Hash[String, String]
       PIXELS: Hash[String, Numeric]
 
       class Block < Data

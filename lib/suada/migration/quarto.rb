@@ -30,7 +30,6 @@ module Suada
       RESULT = /`r [^`\n]+`/
       ALERTS = %w[note tip important warning caution].freeze
       DARK = %w[dark black night moon league blood dracula].freeze
-      NAMED = { "black" => "#000000", "white" => "#ffffff" }.freeze
       PIXELS = { "" => 1, "px" => 1, "in" => 96, "cm" => 37.8, "mm" => 3.78, "pt" => 1.33 }.freeze
       Block = Data.define(:kind, :text, :attributes, :children, :from)
       Slide = Data.define(:level, :title, :attributes, :blocks)
@@ -175,9 +174,9 @@ module Suada
       private_class_method :opening
 
       def self.background(attributes)
-        color = attributes["background-color"].to_s
+        color = (attributes["background-color"] || attributes["data-background"]).to_s
         value = attributes["background-image"].to_s.sub(%r{\A/(?!/)}, "")
-        value = NAMED.fetch(color, color)[Parser::PageSettings::COLOR].to_s if value.empty?
+        value = Colors.hex(color).to_s if value.empty?
         value.empty? ? {} : { background: value }
       end
       private_class_method :background

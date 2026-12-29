@@ -30,7 +30,7 @@ module Suada
         classes = head["class"].to_s.split & CLASSES
         image = head["backgroundImage"].to_s.delete(%q("'))[URL, 1]
         state = { "class" => classes.join(" "), "paginate" => head["paginate"], "backgroundImage" => image,
-                  "backgroundColor" => head["backgroundColor"].to_s[Parser::PageSettings::COLOR], "dark" => ("true" if classes.include?("invert")) }.compact
+                  "backgroundColor" => Colors.hex(head["backgroundColor"].to_s), "dark" => ("true" if classes.include?("invert")) }.compact
         # One setting hides both the footer and the number, so a deck with a footer keeps the number.
         state["footer"] = "true" unless head.values_at("header", "footer").join.empty?
         slides = split_slides(body).map { |lines, code, stars| slide(lines, code, stars, state) }
@@ -241,7 +241,8 @@ module Suada
             known = value.to_s.split & CLASSES
             value = known.join(" ") if name == "class" && !known.empty?
             next false unless value && (name != "class" || (value.split - CLASSES).empty?)
-            if name == "backgroundColor" && !Parser::PageSettings::COLOR.match?(value)
+            value = Colors.hex(value) if name == "backgroundColor"
+            unless value
               state.delete(name) if match[1] == ""
               next false
             end

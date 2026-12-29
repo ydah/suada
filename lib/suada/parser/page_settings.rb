@@ -2,19 +2,20 @@
 
 require "json"
 require_relative "../attributes"
+require_relative "../colors"
 require_relative "../planned_time"
 
 module Suada
   class Parser
     module PageSettings
       KEYS = %w[key first_step layout section time skip draft transition variant background dim footer reveal widths font_size].freeze
-      COLOR = /\A#(?:\h{3}|\h{6})\z/
+      COLOR = Colors::HEX
       HELP = "write one JSON object in a standalone HTML comment"
       SWITCH = "write true or false without quotes"
       VALUES = {
         "first_step" => "use lowercase letters, digits and hyphens, starting with a letter", "key" => "use lowercase letters, digits and hyphens, such as my-slide",
         "variant" => "use lowercase letters, digits and hyphens", "section" => "write some text in quotes", "layout" => "write the name of a layout in quotes, such as \"center\"",
-        "background" => "write the path of an image or a color such as #1e2761 in quotes", "dim" => SWITCH, "skip" => SWITCH, "draft" => SWITCH, "footer" => SWITCH, "reveal" => SWITCH,
+        "background" => "write the path of an image or a color such as #1e2761 or navy in quotes", "dim" => SWITCH, "skip" => SWITCH, "draft" => SWITCH, "footer" => SWITCH, "reveal" => SWITCH,
         "font_size" => "write a number of pixels from 12 to 200 without quotes, such as 26",
         "widths" => "write the share of each column, such as \"2:1\"",
         "time" => "write minutes such as 5, or a duration in quotes such as \"1m30s\""
@@ -22,6 +23,7 @@ module Suada
 
       def self.parse(comment, file, line, transitions = Attributes::TRANSITIONS)
         fields = JSON.parse(comment)
+        fields = fields.merge("background" => Colors.hex(fields["background"]) || fields["background"]) if fields["background"].is_a?(String)
         invalid = fields.keys - KEYS
         error(file, line, "unknown page setting '#{invalid.first}'", Hint.near(invalid.fetch(0), KEYS, "use one of: #{KEYS.join(', ')}")) unless invalid.empty?
         fields.each do |name, value|
@@ -38,6 +40,7 @@ module Suada
                   else raise ArgumentError, "unhandled setting #{name}"
                   end
           help = name == "transition" ? "use one of: #{transitions.join(', ')}" : VALUES.fetch(name)
+          help = Hint.near(value, Colors::NAMES.keys, help) if name == "background" && !valid
           error(file, line, "invalid value for '#{name}'", help) unless valid
         end
         if fields.key?("time") && !fields.key?("section")

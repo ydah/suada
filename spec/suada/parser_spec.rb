@@ -59,6 +59,8 @@ RSpec.describe Suada::Parser do
     { "::: flowchart" => "write ::: {use=flowchart}", ":::left" => /\{slot=left\}/, "::: notes" => "write <!-- Text --> for a speaker note" }.each do |fence, help|
       expect { parse("# T\n\n#{fence}\nText\n:::\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(help) }
     end
+    expect(["Navy", "#123"].map { |color| parse(%(<!-- {"background":"#{color}"} -->\n# T\n)).slides.first.settings[:background] }).to eq(["#000080", "#123"])
+    expect { parse(%(<!-- {"background":"navyblu"} -->\n# T\n)) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to start_with("did you mean 'navy'? write the path") }
     ["navyblue", "rgb(0, 0, 0)", "#12"].each { |color| expect { parse(%(<!-- {"background":"#{color}"} -->\n# T\n)) }.to raise_error(Suada::BuildError, /invalid value for 'background'/) }
     expect { parse("---\ntransition: slide\n---\n# T\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("use one of: cut, fade, morph") }
     expect(parse("# T\n\n---\n\nnext: steps\n---\n").slides.last.fragments.first.text).to eq("next: steps")

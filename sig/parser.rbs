@@ -1,4 +1,10 @@
 module Suada
+  module Colors
+    HEX: Regexp
+    NAMES: Hash[String, String]
+    def self.hex: (String) -> String?
+  end
+
   module Language
     ALIASES: Hash[String, String]
     def self.find: (String) -> singleton(Rouge::Lexer)?

@@ -150,7 +150,7 @@ module Suada
         end
         steps = Marp.arrange(steps, settings)
         background = layout == "image" ? meta["image"] : meta["background"]
-        if Parser::PageSettings::COLOR.match?(background.to_s) then settings[:background] = background
+        if (color = Colors.hex(background.to_s)) then settings[:background] = color
         elsif background.to_s.match?(%r{\A[^\s()#]*[./][^\s()]*\z})
           settings[:background] = content.resolve(background)
           # Slidev darkens the photo of a cover.
