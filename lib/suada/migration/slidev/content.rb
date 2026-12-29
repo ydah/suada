@@ -21,6 +21,7 @@ module Suada
         # A tag inside a list item, quote or table row must not end it.
         INSIDE = /^[ \t]*(?:[-*+>|]|\d+\.)[^\n]*\z/
         TEMPLATE = %r{<template\s+#(\d+)(?:(-)(\d+)?)?\s*>(.*?)</template\s*>}m
+        FOCUS = /^([ \t]*`{3,}[^\n]*?[{ ]focus=)([^\s}]+)/
         # The default widths of a slide in Suada and in Slidev.
         SCALE = 1280.0 / 980
         Part = Data.define(:text, :from, :until, :list)
@@ -34,7 +35,7 @@ module Suada
             first, last = part.split("-", 2).map(&:to_i)
             next if first.to_i > count
 
-            last.to_i > count ? "#{first}-#{count}" : part
+            last.to_i > count || last == 0 ? "#{first}-#{count}" : part
           end.join(",")
         end
 
@@ -70,7 +71,7 @@ module Suada
             texts = last.map { |step| tidy(@parts.select { |part| part.from <= step && (part.until.nil? || step < part.until) }.map(&:text).join) }
             texts = texts.chunk_while { |a, b| a == b }.map(&:first)
             texts.shift while texts.size > 1 && texts.first.to_s.empty?
-            texts
+            texts.chunk_while { |a, b| a.gsub(FOCUS, '\1') == b.gsub(FOCUS, '\1') }.map { |same| together(same) }
           end
         end
 
@@ -85,6 +86,15 @@ module Suada
         end
 
         private
+
+        # Steps that differ only in the lines of code that they show are one step in Suada.
+        def together(texts)
+          ranges = texts.map { |text| text.to_enum(:gsub, FOCUS).map { Regexp.last_match(2).to_s } }.transpose
+          texts.fetch(0).gsub(FOCUS) do
+            all = ranges.shift.to_a
+            "#{Regexp.last_match(1)}#{all.uniq.size == 1 ? all.first : all.join('|')}"
+          end
+        end
 
         def nodes(text) = Commonmarker.parse(text.encode("UTF-8"), options: { extension: Parser::EXTENSIONS }).to_a
 
@@ -344,8 +354,15 @@ module Suada
           starts = starts.reject { |start| within[start] || lines[start] == ":::\n" || lines[start] == ":::" }
           [*starts, lines.size].each_cons(2) do |first, last|
             @from = (@count += 1)
-            @text << lines[first.to_i...last].to_a.join
-            flush(list:)
+            text = lines[first.to_i...last].to_a.join
+            ranges = text[FOCUS, 2].to_s.split("|")
+            if ranges.size > 1
+              frames(ranges, @count + 1) { |range| text.sub(FOCUS) { "#{Regexp.last_match(1)}#{range}" } }
+              @count += ranges.size - 1
+            else
+              @text << text
+              flush(list:)
+            end
           end
           @last = [@last, @count].max
           @count = before if at.match?(/\A\d+\z/)
@@ -360,26 +377,51 @@ module Suada
           chart = Mermaid.convert(token.lines[1..-2].to_a.join) if info.match?(/\A`+[ \t]*mermaid\b/)
           return @text << chart if chart
 
-          @text << "#{options(info, token.lines.size - 2)}\n#{token.lines.drop(1).join}"
+          walk(info, token.lines.size - 2) { |range| "#{options(info, range)}\n#{token.lines.drop(1).join}" }
         end
 
-        def options(info, count = nil)
+        # Each range of lines after the first takes a click.
+        def walk(info, count = nil)
+          ranges = focus(info, count)
+          return @text << yield(ranges.first) if ranges.size < 2
+          # The items of v-clicks get their clicks later.
+          return @text << yield((ranges - ["hide"]).join("|")) if @open.any?(&:clicks)
+
+          flush
+          quoted, at = info.match(/\bat:\s*(['"]?)([+-]?\d+)/)&.captures
+          at = at.to_s.delete("+") if quoted == ""
+          start = click(at, @count)
+          start = [start, 1].max if at.to_s.match?(/\A\d/)
+          @count = start + ranges.size - 2 unless at.to_s.match?(/\A\d/)
+          frames(ranges, start) { |range| yield(range) }
+        end
+
+        def frames(ranges, start)
+          @last = [@last, start + ranges.size - 2].max
+          finish = [@until, @from + 1].max if @until
+          ranges.each_with_index do |range, index|
+            from = index.zero? ? @from : [@from, start + index - 1].max
+            to = index == ranges.size - 1 ? finish : [start + index, finish].compact.min
+            @parts << Part.new(yield(range), from, to, false) unless range == "hide" || (to && to <= from)
+          end
+        end
+
+        def options(info, range = nil)
           open, language, rest = info.match(/\A([ \t]*`{3,})[ \t]*([\w+#.-]*)(.*)/)&.captures
           attributes = [] #: Array[String]
           title = rest.to_s[/\[([^\]]+)\]/, 1]
           attributes << %(title="#{title.delete('"')}") if title
-          attributes.concat(focus(rest.to_s, count))
+          attributes << "focus=#{range}" if range
           attributes << "lines" if rest.to_s.match?(/\blines:\s*true/)
           attributes.clear if %w[mermaid plantuml].include?(language)
           "#{open}#{language}#{" {#{attributes.join(' ')}}" unless attributes.empty?}"
         end
 
         def focus(text, count = nil)
-          ranges = text[/\{((?:\d[\d,\s-]*|\*|all|none|hide)(?:\|(?:\d[\d,\s-]*|\*|all|none|hide))*)\}/, 1].to_s.split("|").map { |range| range.delete(" ") }
-          ranges -= ["hide"]
-          ranges = ranges.map { |range| Content.within(range, count) } if count
-          ranges = ranges.map { |range| range.match?(/[1-9]/) ? range : "all" }
-          ranges.any? { |range| range != "all" } ? ["focus=#{ranges.join('|')}"] : []
+          ranges = text[/\{((?:\d[\d,\s-]*|\*|all|none|hide)?(?:\|(?:\d[\d,\s-]*|\*|all|none|hide)?)*)\}/, 1].to_s.split("|", -1).map { |range| range.delete(" ") }
+          ranges = ranges.map { |range| range == "hide" ? range : Content.within(range, count) } if count
+          ranges = ranges.map { |range| range == "hide" || range.match?(/[1-9]/) ? range : "all" }
+          ranges.any? { |range| range != "all" } && ranges != ["hide"] ? ranges : []
         end
 
         # Each code block of a magic move replaces the one before it, and Suada animates code with the same key.
@@ -399,8 +441,8 @@ module Suada
         def import(token)
           path, rest = token.delete_prefix("<<<").strip.split(/\s+/, 2)
           file, region = path.to_s.split("#", 2)
-          attributes = ["src=#{resolve(file.to_s)}", region ? "region=#{region}" : "range=all", *focus(rest.to_s)]
-          @text << "```#{File.extname(file.to_s).delete_prefix('.')} {#{attributes.join(' ')}}\n```"
+          attributes = ["src=#{resolve(file.to_s)}", region ? "region=#{region}" : "range=all"]
+          walk(rest.to_s) { |range| "```#{File.extname(file.to_s).delete_prefix('.')} {#{[*attributes, *("focus=#{range}" if range)].join(' ')}}\n```" }
         end
       end
     end

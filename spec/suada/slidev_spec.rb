@@ -162,6 +162,17 @@ RSpec.describe Suada::Migration::Slidev do
     expect(shown.call('v-click="0"', 'v-click.hide="0"', 'v-click="[0,1]"')).to eq(["P1P2", "P0"])
   end
 
+  it "puts the lines of code in the order of the clicks" do
+    code = ->(info) { "```js #{info}\na\nb\n```" }
+    shown = ->(*parts) { slides("# A\n\n#{parts.join("\n\n")}\n").first.split("\n\n+++\n\n").map { |step| step.scan(/P\d|(?<=focus=)[^}]+/).join(" ") } }
+    first, last = %w[P1 P2].map { |text| "<div v-click>#{text}</div>" }
+    expect(shown.call(code.call("{1|2|all}"))).to eq(["1|2|all"])
+    expect(shown.call(first, code.call("{1|2|all}"), last)).to eq(["1", "P1 1|2|all", "P1 all P2"])
+    expect(shown.call(first, code.call("{hide|1|2}{at:'+2'}"), last)).to eq(["", "P1", "P1 1|2", "P1 2 P2"])
+    expect(shown.call(first, code.call("{1|2}{at:1}"), last)).to eq(["1", "P1 2", "P1 2 P2"])
+    expect(shown.call("<v-clicks>\n\n- P1\n\n#{code.call('{|2-}')}\n\n- P2\n\n</v-clicks>")).to eq(["", "P1", "P1 all|2-2", "P1 2-2 P2"])
+  end
+
   it "shows the template of v-switch that belongs to each click" do
     switch = ->(*names) { "<v-switch>\n#{names.map { |name| "<template ##{name}>\n\nShow #{name}\n\n</template>" }.join("\n\n")}\n</v-switch>" }
     shown = ->(text) { slides("# A\n\n#{text}\n").first.split("\n\n+++\n\n").map { |step| step.scan(/Show [\d-]+|End/).join(",") } }
