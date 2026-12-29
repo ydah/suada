@@ -61,6 +61,15 @@ RSpec.describe "data structures" do
     expect { frames("::: {use=tree variant=up}\n#{tree}\n:::") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include("variant=right") }
   end
 
+  it "shares no class with a layout, whose slides its styles would change" do
+    layouts = Dir[File.expand_path("../../lib/suada/defaults/named_layouts/*.html", __dir__)].flat_map { |path| File.read(path).scan(/suada-[\w-]+/) }
+    %w[center columns stack].each do |name|
+      page, css = %w[defaults/named_layouts/%s.html styles/%s.css].map { |path| File.read(File.expand_path("../../lib/suada/#{format(path, name)}", __dir__)) }
+      expect(css.scan(/^:where\(\.(suada-[\w-]+)/).flatten).to include(page[/suada-slide .*?(suada-[\w-]+)"/, 1])
+    end
+    expect(layouts & Suada::Components::STYLES.values.flatten.map { |name| "suada-#{name}" }).to be_empty
+  end
+
   it "visits each node on entry and exit in depth-first order on real slide steps" do
     pages = frames("::: {use=traversal}\n#{tree}\n:::")
     expect(pages.map { |page| page.at_css("section")["data-step"].to_i }).to eq((1..10).to_a)
