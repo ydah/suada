@@ -107,6 +107,8 @@ RSpec.describe Suada::Pipeline do
     html = compile("# A\n\n#{text}[^1]\n\n- #{text}\n\n[^1]: #{text}\n").slides.first.html
     parts = Nokogiri::HTML5.fragment(html).css("p, li").reject { |node| node.at_css("p") }
     expect(parts.map { |node| [node.text[/\A.*6分/], node.css("del").map(&:text)] }).to eq([["10~20分、30~40分と5~6分", ["5~6分"]]] * 3)
+    bold = Nokogiri::HTML5.fragment(compile("# A\n\n10~20分、**30~40人** a==1 **b==2**\n").slides.first.html).at_css("p")
+    expect([bold.text, bold.css("strong").map(&:text)]).to eq(["10~20分、30~40人 a==1 b==2", %w[30~40人 b==2]])
     expect(Suada::Manifest.note_markup(compile("# A\n\n<!-- 1~2 3~4 -->\n").slides.first.speaker_notes)).to include("1~2 3~4")
   end
 

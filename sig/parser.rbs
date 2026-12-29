@@ -307,7 +307,7 @@ module Suada
     FORMULA: Regexp
     CUTS: Regexp
     def self.markdown: (String, Commonmarker::options) -> Commonmarker::Node
-    private def self.sign: (Commonmarker::Node) -> String?
+    private def self.signs: (Commonmarker::Node, String, Array[Integer]) -> Array[[Integer, Integer]]
     @source: Source
     @components: Components
     @settings: settings

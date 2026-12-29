@@ -34,30 +34,40 @@ module Suada
     CUTS = /^ {0,3}(?:(?:[-+*]|\#{1,6}|\d{1,9}[.)])(?:[ \t]|$)|>|=+[ \t]*$|-+[ \t]*$)|^[ \t]*$/
 
     # Some signs look like markup to the parser: a single tilde, as in 10~20, and == between words, as in a==1.
+    # Control characters of the same width stand for them while the parser reads the text again.
     def self.markdown(text, options)
       document = Commonmarker.parse(text, options:)
       return document unless text.match?(/(?<!~)~(?!~)|\w==\w/)
 
-      document.walk.to_a.each do |node|
-        next unless (sign = sign(node))
-
-        node.insert_before(Commonmarker::Node.new(:text, content: sign))
-        node.each { |child| node.insert_before(child) }
-        node.insert_before(Commonmarker::Node.new(:text, content: sign))
-        node.delete
+      source = text.b
+      starts = source.each_line.reduce([0]) { |list, line| list << (list.last.to_i + line.bytesize) }
+      until (signs = signs(document, source, starts)).empty?
+        signs.each { |place, size| source[place, size] = source.byteslice(place, size).to_s.tr("~=", "\x1A\x1C") }
+        document = Commonmarker.parse(source.dup.force_encoding(text.encoding), options:)
+      end
+      document.walk do |node|
+        node.string_content = node.string_content.tr("\x1A\x1C", "~=") if node.type == :text && node.string_content.match?(/[\x1A\x1C]/)
       end
       document
     end
 
-    def self.sign(node)
-      case node.type
-      when :strikethrough then "~" if node.first&.source_position&.fetch(:start_column) == node.source_position[:start_column] + 1
-      when :highlight
-        sides = [[node.previous_sibling, node.first], [node.to_a.last, node.next_sibling]]
-        "==" if sides.all? { |pair| pair.map { |part| part.string_content if part && part.type == :text }.join("\n").match?(/\w\n\w/) }
+    def self.signs(document, source, starts)
+      found = [] #: Array[[Integer, Integer]]
+      document.walk do |node|
+        next unless %i[strikethrough highlight].include?(node.type)
+
+        position = node.source_position
+        first = starts.fetch(position[:start_line] - 1) + position[:start_column] - 1
+        last = starts.fetch(position[:end_line] - 1) + position[:end_column] - 1
+        if node.type == :strikethrough
+          found.push([first, 1], [last, 1]) if source[first, 2]&.match?(/~[^~]/) && source[last] == "~"
+        elsif [first, last - 1].all? { |place| place.positive? && source[place - 1, 4]&.match?(/\w==\w/) }
+          found.push([first, 2], [last - 1, 2])
+        end
       end
+      found
     end
-    private_class_method :sign
+    private_class_method :signs
 
     attr_reader :plugins, :moved
 
