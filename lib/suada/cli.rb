@@ -297,6 +297,7 @@ module Suada
         require_relative "migration"
         raise UsageError, "choose --dry-run or --download" if opts[:dry_run] && opts[:download]
 
+        left_out = Migration.left_out(Source.read(path).text) if opts[:from]
         text = Migration.run(path, dry_run: !!opts[:dry_run], notes: opts[:notes_mode], from: opts[:from], out: opts[:out], download: !!opts[:download]) do |saved, failed|
           failed.each { |url, reason| warn "warning: could not download #{url}: #{reason}" }
           puts "#{saved.size} #{saved.size == 1 ? 'image' : 'images'} from the Web in images/"
@@ -306,6 +307,7 @@ module Suada
         else
           target = opts[:out] || path
           puts "migrated #{opts[:out] ? "#{path} → #{target}" : path}"
+          puts "left out: #{left_out.join(', ')}. Put your own styles in css/local.css" if left_out&.any?
           puts "next: suada check #{shell(target)}, then suada lint #{shell(target)}" if opts[:from]
         end
       when "build" then return build(path, opts)

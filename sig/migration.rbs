@@ -1,6 +1,7 @@
 module Suada
   module Migration
     def self.run: (String, ?dry_run: bool, ?notes: String?, ?from: String?, ?out: String?, ?download: bool) ?{ (Array[String], Hash[String, String]) -> void } -> String
+    def self.left_out: (String) -> Array[String]
     def self.update: (Source, String?) -> String
     def self.replace: (Source, String) -> void
     private def self.migrate_marker_line: (String, settings, Array[String], String, Integer) -> String

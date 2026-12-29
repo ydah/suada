@@ -37,6 +37,15 @@ module Suada
       raise BuildError.new(kind: :asset, message: Hint.system(e), file: out || path, help: "check that you can write to this folder")
     end
 
+    # Names the parts of a Marp or Slidev deck that decide how it looks and that the new deck does not have.
+    def self.left_out(text)
+      prose = text.gsub(Slidev::Content::FENCE, "")
+      head = prose[/\A---\n(.*?)^---$/m, 1].to_s
+      theme = head[/^theme:[ \t]*["']?([^\s"'#]+)/, 1]
+      [("CSS" if prose.match?(/<style\b/i) || head.match?(/^style:/)), ("scripts" if prose.match?(/<script\b/i)),
+       ("theme '#{theme}'" if theme && !%w[default gaia uncover].include?(theme))].compact
+    end
+
     def self.update(source, notes)
       settings = Frontmatter.parse(source)
       lines = source.lines.dup
