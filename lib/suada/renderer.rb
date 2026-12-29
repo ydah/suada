@@ -18,7 +18,7 @@ module Suada
     module_function
 
     def deck_bindings(checked)
-      return unless checked.settings[:page_numbers] == "total" || checked.slides.any?(&:binds_values?)
+      return unless checked.settings[:page_numbers] == "total" || checked.settings[:progress] || checked.slides.any?(&:binds_values?)
 
       first = checked.slides.first
       items = first&.assigned&.fetch("title", []).to_a
@@ -71,6 +71,7 @@ module Suada
     end
 
     def add_footer(root, index, settings, images, frame, bindings)
+      root.add_child(%(<div class="suada-progress" style="width:#{(100.0 * (index + 1) / bindings.total).round(2)}%"></div>)) if settings[:progress] && bindings
       page = %(<span class="suada-page-number">#{index + 1}#{" / #{bindings&.total}" if settings[:page_numbers] == "total"}</span>) if settings[:page_numbers]
       logo = %(<img class="suada-logo" alt="" src="#{images.resolve(settings[:logo], settings.dig(:lines, :logo), frame)}">) if settings[:logo]
       return unless page || logo || settings[:footer]

@@ -71,6 +71,7 @@ RSpec.describe Suada::Migration::Quarto do
       theme: dark
       footer: "Team X"
       page_numbers: true
+      progress: true
       ---
 
       <!-- {"layout":"center"} -->

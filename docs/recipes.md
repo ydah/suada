@@ -152,7 +152,7 @@ The first command converts these parts:
 | Quarto | Suada |
 | --- | --- |
 | `title`, `subtitle`, `author` and `date` | A first slide in the `center` layout, and the `title` and `author` settings |
-| `footer`, `logo`, `slide-number`, `lang`, `transition: fade` and dark themes such as `moon` | `footer`, `logo`, `page_numbers`, `lang`, `transition` and `theme: dark` |
+| `footer`, `logo`, `slide-number`, `progress`, `lang`, `transition: fade` and dark themes such as `moon` | `footer`, `logo`, `page_numbers`, `progress`, `lang`, `transition` and `theme: dark` |
 | `#` and `##` headings, `---` and `slide-level` | One slide each, with a `#` heading alone in the `center` layout |
 | `{.center}`, `{.smaller}`, `{#name}`, `{visibility="hidden"}` | The `center` layout, `font_size`, `key` and `draft` |
 | `{background-image="photo.jpg"}` and a `background-color` such as `#1e2761` or `navy` | The `background` setting |

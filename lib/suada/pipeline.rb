@@ -176,7 +176,7 @@ module Suada
           incomplete = morph && missing
           prior = morph && !missing ? previous : nil
           incoming = prior&.continuity if cache
-          slide_bindings = bindings if bindings && (checked.settings[:page_numbers] == "total" || group.any?(&:binds_values?))
+          slide_bindings = bindings if bindings && (checked.settings[:page_numbers] == "total" || checked.settings[:progress] || group.any?(&:binds_values?))
           entry = nil
           if cache && !incomplete
             entry = cache[source.number]&.reuse(source, index, incoming, moved[source.number], preview, slide_bindings)
@@ -207,7 +207,7 @@ module Suada
         css += "\n#{CodeComparison::STYLE}" if slides.any? { |slide| slide.include?(' data-compare="') }
         css += "\n" + File.read(File.join(__dir__ || raise, "styles", "alerts.css")) if slides.any? { |slide| slide.include?('class="markdown-alert ') }
         css += "\n" + File.read(File.join(__dir__ || raise, "styles", "tasks.css")) if slides.any? { |slide| slide.include?('<input type="checkbox"') }
-        css += "\n" + File.read(File.join(__dir__ || raise, "styles", "footer.css")) if slides.any? { |slide| slide.include?('class="suada-footer"') }
+        css += "\n" + File.read(File.join(__dir__ || raise, "styles", "footer.css")) if slides.any? { |slide| slide.include?('class="suada-footer"') || slide.include?('class="suada-progress"') }
         css += "\n" + File.read(File.join(__dir__ || raise, "styles", "dim.css")) if slides.any? { |slide| slide.include?(" data-dim-background") || slide.include?(' data-backdrop="dark"') }
         css += "\n" + File.read(File.join(__dir__ || raise, "styles", "light.css")) if slides.any? { |slide| slide.include?(' data-backdrop="light"') }
         %w[columns center stack].each do |name|

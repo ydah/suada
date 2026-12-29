@@ -18,6 +18,7 @@ Frontmatter starts and ends with a line containing `---`. The opening delimiter 
 | `footer` | Text at the bottom left of every slide. Style it with `.suada-footer`. | Empty. |
 | `logo` | The path of an image to show at the bottom left of every slide, before the footer text. To change its size, set `height` on `.suada-logo`. | Empty. |
 | `page_numbers` | `true` shows the page number at the bottom right of every slide. `total` adds the number of slides, as in `3 / 20`. Style it with `.suada-page-number`. | `false`. |
+| `progress` | `true` shows a line at the bottom of every slide that grows with the page number. Style it with `.suada-progress`. | `false`. |
 | `layouts` | An HTML file or a directory of HTML files, inside the deck or selected theme. | The `layouts/` directory next to the deck, or the built-in layout when the directory is absent. |
 | `css` | A CSS file or a directory of CSS files, inside the deck or selected theme. | The `css/` directory next to the deck, or the built-in stylesheet when the directory is absent. To add rules to the built-in look, also set `theme: light`. |
 | `theme` | A bundled theme (`light`, `dark`, `talk`) or the suffix of an installed `suada-theme-NAME` gem. | The built-in layout and CSS when the deck supplies none. |
@@ -51,7 +52,7 @@ Use one standalone HTML comment containing a JSON object to configure a slide. P
 | `skip` | `true` skips the slide during presentation. The slide stays in the build. |
 | `draft` | `true` omits the slide from the build. A draft cannot start a section or also have `skip: true`. |
 | `reveal` | `true` shows list items [one at a time](#lists-one-item-at-a-time). |
-| `footer` | `false` hides the footer, logo and page number on this slide, such as a title slide. |
+| `footer` | `false` hides the footer, logo, page number and progress line on this slide, such as a title slide. |
 | `font_size` | The size of the text on the slide in pixels, such as `26`. Tables and code shrink with it. The heading keeps its size. The default is 32, or 44 with the `talk` theme. |
 | `widths` | The shares of the columns in the `columns` layout, such as `2:1`. |
 | `variant` | A name that styles a particular slide variant. Matches `data-variant` on the slide section. |

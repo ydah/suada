@@ -65,6 +65,9 @@ RSpec.describe "incremental compilation" do
     text = "---\npage_numbers: total\n---\n# One\n\n---\n\n# Two\n"
     numbers = [text, "#{text}\n---\n\n# Three\n"].map { |deck| compile(deck).slides.map { |slide| slide.html[%r{\d / \d}] } }
     expect(numbers).to eq([["1 / 2", "2 / 2"], ["1 / 3", "2 / 3", "3 / 3"]])
+    text = text.sub("page_numbers: total", "progress: true")
+    widths = [text, "#{text}\n---\n\n# Three\n"].map { |deck| compile(deck).slides.map { |slide| slide.html[/width:([\d.]+)%/, 1] } }
+    expect(widths).to eq([%w[50.0 100.0], %w[33.33 66.67 100.0]])
   end
 
   it "moves the lines inside footnotes" do

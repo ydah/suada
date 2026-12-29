@@ -148,6 +148,7 @@ module Suada
                  theme: theme.intersect?(DARK) ? "dark" : "light", footer: plain(options["footer"]) }
         rows = rows.merge(logo: options["logo"]) if options["logo"].is_a?(String)
         rows = rows.merge(page_numbers: "true") if options["slide-number"] && options["slide-number"] != "false"
+        rows = rows.merge(progress: "true") unless options["progress"].to_s == "false"
         rows = rows.merge(aspect_ratio: "4:3") if options["width"].to_i.positive? && options["width"].to_i * 3 == options["height"].to_i * 4
         rows = rows.merge(transition: "fade") if options["transition"] == "fade"
         rows.reject { |_, value| value.to_s.empty? }.map { |name, value| "#{name}: #{value.to_s.match?(%r{\A[\w./-]+\z}) ? value : JSON.generate(value)}\n" }

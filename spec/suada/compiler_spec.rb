@@ -503,6 +503,14 @@ RSpec.describe Suada::Pipeline do
     expect { compile("---\npage_numbers: 3\n---\n# One\n") }.to raise_error(Suada::BuildError, /invalid value for 'page_numbers'/)
   end
 
+  it "shows how much of the deck is done" do
+    deck = ->(settings) { compile("---\n#{settings}\n---\n# One\n\n---\n\n# Two\n\n+++\n\n# More\n\n---\n\n<!-- {\"footer\":false} -->\n# End\n") }
+    widths = deck.call("progress: true").slides.map { |slide| slide.html.scan(/class="suada-progress" style="width:([\d.]+)%"/).flatten }
+    expect(widths).to eq([%w[33.33], %w[66.67 66.67], []])
+    expect(deck.call("progress: true").css).to include(".suada-progress")
+    expect(deck.call("progress: false").slides.map(&:html).join).not_to include("suada-progress")
+  end
+
   it "reports every wrong setting in one run" do
     expect { compile("---\nmarp: true\ntitle: T\nstyle: x\npage_numbers: 3\n---\n# One\n") }.to raise_error(Suada::BuildErrors) do |error|
       expect(error.errors.map { |item| [item.line, item.message[/'\w+'/]] }).to eq([[2, "'marp'"], [4, "'style'"], [5, "'page_numbers'"]])

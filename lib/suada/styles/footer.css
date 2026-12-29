@@ -1,5 +1,7 @@
 /* :where lets any deck rule override this. The inherited padding aligns the footer with the slide text. */
-:where(.suada-slide:has(> .suada-footer)) { position: relative; }
+:where(.suada-slide:has(> .suada-footer, > .suada-progress)) { position: relative; }
+:where(.suada-progress) { position: absolute; inset: auto auto 0 0; height: 4px; background: currentColor; opacity: .5; }
+:where(.suada-progress:dir(rtl)) { inset: auto 0 0 auto; }
 :where(.suada-footer) { position: absolute; inset: auto 0 12px; display: flex; justify-content: space-between; gap: 1em; padding: inherit; padding-block: 0; font-size: max(24px, .6em); line-height: 1.4; opacity: .75; }
 :where(.suada-logo) { height: 40px; }
 :where(.suada-footer:has(> .suada-logo)) { align-items: center; opacity: 1; }
