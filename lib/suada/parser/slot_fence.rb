@@ -41,7 +41,7 @@ module Suada
             parent.children << group
             stack << group
           else
-            fail_at(file, number, "unsupported fence '#{text}'", text.match?(/\bcol/) ? COLUMNS_HELP : HELP)
+            fail_at(file, number, "unsupported fence '#{text}'", help(text))
           end
           start = number + 1
         end
@@ -68,6 +68,15 @@ module Suada
           fail_at(file, number, "expected one slot, component, or call group")
         end
         attrs
+      end
+
+      # The help for a word after the colons, as other tools write it.
+      def self.help(text)
+        name = text[/\A:+\s*\{?\s*\.?([\w-]+)/, 1].to_s
+        return "write ::: {use=#{name}}" if Components::STYLES.values.flatten.include?(name)
+        return "write <!-- Text --> for a speaker note" if name.match?(/\Anotes?\z/)
+
+        text.match?(/\b(?:col|left\b|right\b)/) ? COLUMNS_HELP : HELP
       end
 
       def self.fail_at(file, line, message, help = HELP)

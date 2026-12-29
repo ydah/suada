@@ -56,6 +56,10 @@ RSpec.describe Suada::Parser do
     }.each do |settings, help|
       expect { parse("<!-- #{settings} -->\n# T\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq(help) }
     end
+    { "::: flowchart" => "write ::: {use=flowchart}", ":::left" => /\{slot=left\}/, "::: notes" => "write <!-- Text --> for a speaker note" }.each do |fence, help|
+      expect { parse("# T\n\n#{fence}\nText\n:::\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(help) }
+    end
+    ["navyblue", "rgb(0, 0, 0)", "#12"].each { |color| expect { parse(%(<!-- {"background":"#{color}"} -->\n# T\n)) }.to raise_error(Suada::BuildError, /invalid value for 'background'/) }
     expect { parse("---\ntransition: slide\n---\n# T\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("use one of: cut, fade, morph") }
     expect(parse("# T\n\n---\n\nnext: steps\n---\n").slides.last.fragments.first.text).to eq("next: steps")
     expect(Suada::Parser::PageSettings::KEYS - Suada::Parser::PageSettings::VALUES.keys).to eq(["transition"])

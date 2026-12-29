@@ -30,7 +30,7 @@ module Suada
                   when "key", "variant" then value.is_a?(String) && Attributes::KEY.match?(value)
                   when "transition" then transitions.include?(value)
                   when "section", "layout" then value.is_a?(String) && !value.strip.empty?
-                  when "background" then value.is_a?(String) && !value.strip.empty? && (!value.start_with?("#") || COLOR.match?(value))
+                  when "background" then value.is_a?(String) && !value.strip.empty? && (COLOR.match?(value) || !value.match?(/\A(?:#|\w+(?:\(.*\))?\z)/))
                   when "dim", "skip", "draft", "footer", "reveal" then [true, false].include?(value)
                   when "font_size" then value.is_a?(Integer) && value.between?(12, 200)
                   when "widths" then value.is_a?(String) && /\A[1-9]\d?(?::[1-9]\d?){1,2}\z/.match?(value)

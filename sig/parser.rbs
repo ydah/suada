@@ -574,6 +574,7 @@ module Suada
 
       private
 
+      def self.help: (String) -> String
       def self.fail_at: (String, Integer, String, ?String) -> bot
     end
 
