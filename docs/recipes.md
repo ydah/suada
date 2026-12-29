@@ -115,7 +115,7 @@ The first command converts these parts:
 | `title`, `author`, `colorSchema: dark`, `aspectRatio` and `transition: fade` | The same settings of the deck, with `theme: dark` or `theme: light` |
 | `cover`, `center`, `section`, `statement`, `fact`, `quote` and `end` layouts | The `center` layout |
 | `two-cols` and `::right::`, `image-left` and `image-right` | The `columns` layout |
-| `layout: image` and `background` | The `background` setting, with `"dim":true` on a cover |
+| `layout: image`, layouts of a theme such as `intro-image`, and `background` | The `background` setting, with `"dim":true` on a cover |
 | `hide: true` and `routeAlias` | `"draft":true` and `key` |
 | `src: ./pages/intro.md#2-4` | The slides of that file |
 | `<v-clicks>` around a list | `"reveal":true` |

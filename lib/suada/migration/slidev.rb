@@ -128,7 +128,9 @@ module Suada
 
       def self.slide(meta, content, titles)
         layout = meta["layout"].to_s
-        side = layout[/\bimage-(left|right)\b/, 1] if meta["image"].is_a?(String)
+        # Themes have more layouts with a photo, such as intro-image and one-half-img.
+        photo = meta["image"].is_a?(String) && layout.match?(/image|img/)
+        side = layout[/\bimage-(left|right)\b/, 1] || ("right" if layout.include?("half")) if photo
         columns = layout.match?(/\Atwo-cols/) || content.steps.first.to_s.match?(/^::(?:left|right)::/)
         steps = content.steps.map do |text|
           text = text.gsub(/^<Toc (\d+) (\d+)>$/) do
@@ -149,7 +151,7 @@ module Suada
         elsif steps.none? { |text| titled?(text) } then settings[:layout] = "untitled"
         end
         steps = Marp.arrange(steps, settings)
-        background = layout == "image" ? meta["image"] : meta["background"]
+        background = layout == "image" ? meta["image"] : meta["background"] || (meta["image"] if photo && !side)
         if (color = Colors.hex(background.to_s)) then settings[:background] = color
         elsif background.to_s.match?(%r{\A[^\s()#]*[./][^\s()]*\z})
           settings[:background] = content.resolve(background)

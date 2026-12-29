@@ -140,6 +140,13 @@ RSpec.describe Suada::Migration::Slidev do
     expect(slides(text).first).to end_with("- one\n\nThis sentence is longer than the title.")
   end
 
+  it "keeps the photo of a layout from a theme" do
+    slide = ->(settings) { slides("# A\n\n---\n#{settings}\nimage: a/b.png\n---\n\n# B\n\nText\n").last }
+    expect(slide.call("layout: intro-image")).to start_with('<!-- {"background":"a/b.png"} -->')
+    expect(slide.call("layout: intro-image\nbackground: a/c.png")).to start_with('<!-- {"background":"a/c.png"} -->')
+    expect(slide.call("layout: one-half-img")).to match(/"layout":"columns".*\{slot=left\}\nText.*\{slot=right\}\n!\[\]\(a\/b.png\)/m)
+  end
+
   it "keeps text in one place while code appears around it" do
     steps = slides("# A\n\n```rb\n1\n```\n\nText\n\n<v-click>\n\n```rb\n2\n```\n\n</v-click>").first
     expect(steps).not_to include("slot=below")
