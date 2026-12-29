@@ -88,6 +88,7 @@ module Suada
       ATTRIBUTE: Regexp
       CELL: Regexp
       OUTPUT: Regexp
+      RESULT: Regexp
       ALERTS: Array[String]
       DARK: Array[String]
       NAMED: Hash[String, String]

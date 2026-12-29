@@ -141,6 +141,11 @@ RSpec.describe Suada::Migration::Quarto do
     expect(slides(text).fetch(0)).to include("> [!WARNING] Stop\n> Read\n>\n> this", "red ==m== `[x]{.y}` [l](https://a.test)", "[Video](https://a.test/v)", "[Page](https://a.test/p)")
   end
 
+  it "writes what a shortcode stands for and keeps those of extensions for lint" do
+    text = "---\ninfo:\n  repo: a/b\n---\n## A\n\n{{< video https://a.test/v\n  title=\"Talk\"\n>}} {{< video a.mp4 >}} {{< youtube abc >}} {{< meta info.repo >}} {{< own 1 >}}\n\n```md\n{{{< fa x >}}}\n```\n"
+    expect(slides(text).fetch(0)).to include("[Talk](https://a.test/v) ![Video](a.mp4) [YouTube](https://www.youtube.com/watch?v=abc) a/b {{< own 1 >}}", "```md\n{{< fa x >}}\n```")
+  end
+
   it "keeps two equal columns and gives more than three no columns" do
     column = "::: {.column}\nSame\n:::\n"
     expect(slides("## A\n\n:::: {.columns}\n#{column * 2}::::\n").fetch(0).scan("Same").size).to eq(2)
@@ -166,7 +171,7 @@ RSpec.describe Suada::Migration::Quarto do
 
   it "says how many cells had output" do
     path = File.join(@dir, "slides.qmd")
-    File.write(path, "---\nformat:\n  revealjs:\n    theme: [default, own.scss]\n---\n## A\n\n```{r}\nplot(1)\n```\n\n```{r}\n#| include: false\nx\n```\n\n```{python}\n1\n```\n")
-    expect { Suada::CLI.start(["migrate", path, "--from", "quarto", "-o", File.join(@dir, "deck.md")]) }.to output(/^left out: the output of 2 code cells, theme 'own\.scss'\./).to_stdout
+    File.write(path, "---\nformat:\n  revealjs:\n    theme: [default, own.scss]\n---\n## A\n\n```{r}\nplot(1)\n```\n\n```{r}\n#| include: false\nx\n```\n\n```{python}\n1\n```\n\nIt is `r Sys.Date()`.\n")
+    expect { Suada::CLI.start(["migrate", path, "--from", "quarto", "-o", File.join(@dir, "deck.md")]) }.to output(/^left out: the output of 3 code cells, theme 'own\.scss'\./).to_stdout
   end
 end

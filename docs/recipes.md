@@ -161,7 +161,7 @@ The first command converts these parts:
 | A Mermaid flowchart or sequence diagram | A [flowchart](standard-components.md#flowchart) or [sequence](standard-components.md#sequence) |
 | `{{< include part.qmd >}}` and `child: part.qmd` | The slides of that file |
 
-Suada runs no code. Render the deck with Quarto, save the charts that you need as images and add them. Cells without `echo: true` are left out, as Quarto hides them in a presentation. The command prints how many cells had output. Comments, SCSS themes and other attributes are left out too. Everything else stays as you wrote it, and `suada check` shows the lines that need a change, such as an `<iframe>` with a local page. Add `--download` to the first command to save images from the Web next to the deck.
+Suada runs no code. Render the deck with Quarto, save the charts that you need as images and add them. Cells without `echo: true` are left out, as Quarto hides them in a presentation. The command prints how many cells had output, and `suada lint` shows shortcodes of extensions. Text between two code blocks or images moves above them. Comments, SCSS themes and other attributes are left out too. Everything else stays as you wrote it, and `suada check` shows the lines that need a change, such as an `<iframe>` with a local page. Add `--download` to the first command to save images from the Web next to the deck.
 
 ## Upgrade an older deck
 

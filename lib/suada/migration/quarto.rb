@@ -19,11 +19,12 @@ module Suada
       PAUSE = /^\. \. \.[ \t]*(?:\n|\z)/
       INCLUDE = /^[ \t]*\{\{<\s*include\s+["']?([^\s"'>]+)["']?\s*>\}\}[ \t]*$/
       CHILD = /\A[ \t]*`{3,}[ \t]*\{r\b[^\n]*?(?:\bchild\s*=\s*|\}[ \t]*\n(?:\#\|[^\n]*\n)*?\#\|[ \t]*child:[ \t]*)["']([^"'\n]+)["']/
-      INLINE = /(?<code>`+)(?!`).*?(?<!`)\k<code>(?!`)|\{\{<\s*(?<short>[\w-]+)\s*(?<value>.*?)\s*>\}\}|(?<image>!)?\[(?<text>(?:[^\[\]\n]|\[[^\[\]\n]*\])*)\](?:\((?<src>[^()\s]+)(?<title>\s+"[^"\n]*")?\s*\))?(?<braces>\{[^{}\n]*\})?/
+      INLINE = /(?<code>`+)(?!`).*?(?<!`)\k<code>(?!`)|\{\{<\s*(?<short>[\w-]+)\s*(?<value>[^{}]*?)\s*>\}\}|(?<image>!)?\[(?<text>(?:[^\[\]\n]|\[[^\[\]\n]*\])*)\](?:\((?<src>[^()\s]+)(?<title>\s+"[^"\n]*")?\s*\))?(?<braces>\{[^{}\n]*\})?/
       ATTRIBUTE = /#([\w:.-]+)|\.([\w-]+)|([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'}]+))/
       CELL = /\A(\{?)\{([A-Za-z][\w-]*)([^}]*)\}/
       # A cell that runs, without the options that hide what it shows.
       OUTPUT = /^[ \t]*`{3,}[ \t]*\{(?:r|python|julia|ojs)\b(?![^\n]*\b(?:include|eval)\s*=\s*F)(?![^\n]*\n(?:\s*(?:\#|\/\/)\|[^\n]*\n)*?\s*(?:\#|\/\/)\|\s*(?:(?:include|eval):\s*false|child:))/
+      RESULT = /`r [^`\n]+`/
       ALERTS = %w[note tip important warning caution].freeze
       DARK = %w[dark black night moon league blood dracula].freeze
       NAMED = { "black" => "#000000", "white" => "#ffffff" }.freeze
@@ -322,10 +323,14 @@ module Suada
       def self.shortcode(name, value, found, options)
         case name
         when "fa", "bi", "iconify", "pagebreak" then ""
-        when "meta" then options[value].is_a?(String) ? options[value] : found
+        when "meta"
+          *parents, key = value.split(".")
+          result = parents.reduce(options) { |part, name| part[name].is_a?(Hash) ? part[name] : {} }[key.to_s]
+          result.is_a?(String) ? result : found
+        when "youtube" then "[YouTube](https://www.youtube.com/watch?v=#{value[/\A\S+/]})"
         when "video"
           url = value[/\A["']?([^\s"']+)/, 1]
-          url&.match?(%r{\Ahttps?://}) ? "[Video](#{url})" : "![Video](#{url})"
+          "#{'!' unless url&.match?(%r{\Ahttps?://})}[#{value[/\btitle="([^"\[\]]+)"/, 1] || 'Video'}](#{url})"
         else found
         end
       end
@@ -344,7 +349,8 @@ module Suada
       private_class_method :image
 
       def self.code(text, options)
-        first, *lines = text.lines
+        # Three braces show a shortcode instead of running it.
+        first, *lines = text.gsub(/\{(\{\{<[^{}\n]*>\}\})\}/, '\1').lines
         ticks, info = first.to_s.match(/\A([ \t]*`{3,})[ \t]*(.*?)[ \t]*\n?\z/)&.captures
         last = lines.pop.to_s
         info = info.to_s
