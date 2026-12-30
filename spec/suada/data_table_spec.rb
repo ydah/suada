@@ -33,6 +33,7 @@ RSpec.describe "tables from CSV" do
 
   it "aligns only columns of numbers and works like a Markdown table in components" do
     expect(table("```csv\nDay,Cups,Note\nMon,\"1,200\",3 left\nTue,-4.5%,2\n```").css("th").map { |cell| cell["align"] }).to eq([nil, "right", nil])
+    expect(table("```csv\nDay,Cups,Gain\nMon,１２０,▲5\nTue,80,3\n```").css("th").map { |cell| cell["align"] }).to eq([nil, "right", "right"])
     mixed = "```csv\nMonth,Price,Left,Empty,Size,Time\n1月,\"1,200円\",5,,3px,5分\n2月,900円,,,4em,30秒\n```"
     expect(table(mixed).css("th").map { |cell| cell["align"] }).to eq([nil, "right", "right", nil, nil, nil])
     drawn = ["```csv\nDrink,Cups\nLatte,32\nTea,12\n```", "| Drink | Cups |\n| --- | --: |\n| Latte | 32 |\n| Tea | 12 |"].map do |source|

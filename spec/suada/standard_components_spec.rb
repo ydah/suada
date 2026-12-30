@@ -295,7 +295,18 @@ RSpec.describe "standard components" do
   it "reads a unit that all times of a waterfall share" do
     rows = [["| A | 0分 | 30分 |\n| B | 30分 | 1,470分 |"], ["| A | 0 | 30 |\n| B | 30 | 1470 |"]].map { |(body)| render("waterfall", triples + body).css("tbody tr").map { |row| row["style"] } }
     expect(rows.first).to eq(rows.last)
-    expect { render("waterfall", triples + "| A | 0 | 30分 |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("give all numbers the same unit") }
+    expect { render("waterfall", triples + "| A | 0 | 30分 |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("give all numbers the same unit, unlike '0' and '30分'") }
+  end
+
+  it "reads full-width numbers and names the cell that is not a number" do
+    bars = ["| A | １，２００円 |\n| B | ６００円 |", "| A | 1,200円 |\n| B | 600円 |"].map { |body| render("bars", table + body).css("tbody td[style]").map { |cell| cell["style"] } }
+    expect(bars.first).to eq(bars.last)
+    lines = ["| A | －５ |\n| B | ＋３ |", "| A | -5 |\n| B | 3 |"].map { |body| render("line", table + body).css("path").map { |path| path["d"] } }
+    expect(lines.first).to eq(lines.last)
+    { "▲5" => /instead of '▲5'\z/, "約5" => /instead of '約5'\z/, "－5" => "use ::: {use=line} for negative numbers such as －5" }.each do |cell, help|
+      expect { render("bars", table + "| A | 3 |\n| B | #{cell} |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(help) }
+    end
+    expect { render("line", table + "| A | 3 |\n| B | ▲5 |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to end_with("instead of '▲5'") }
   end
 
   it "scales waterfall rows to the latest end time" do

@@ -141,8 +141,11 @@ module Suada
       case name
       when "bars", "breakdown"
         cells = table.css("tbody td:not(:first-child)").to_a
-        texts, = split_unit(cells.map { |cell| cell.text.strip }) { yield "give all numbers the same unit" }
-        values = texts.map { |text| decimal(text) { yield "use nonnegative decimal values, such as 12, 1,200, 4.5 or 30%" } }
+        shown = cells.map { |cell| cell.text.strip }
+        texts, = split_unit(shown) { |help| yield help }
+        values = texts.zip(shown).map do |text, cell|
+          decimal(text, cell.to_s) { |help| yield name == "bars" && text.match?(/\A-\d/) ? "use ::: {use=line} for negative numbers such as #{cell}" : help }
+        end
         if name == "bars"
           maximum = values.max || raise
           cells.each_with_index do |cell, index|
@@ -181,28 +184,34 @@ module Suada
     end
 
     # Spreadsheets write 1,200 for 1200. A comma in any other place, as in 1,5, stays and is refused.
-    def self.ungroup(text) = text.match?(/\A[-−]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?\z/) ? text.delete(",") : text
+    def self.ungroup(text) = text.match?(/\A-?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?\z/) ? text.delete(",") : text
+
+    # Japanese input methods write full-width digits and signs.
+    def self.halfwidth(text) = text.tr("０-９．，－−＋", "0-9.,\\-\\-+").delete_prefix("+")
 
     # Returns the numbers without the unit that they share, and the unit, as in ¥1,200, 30% or 120円.
-    def self.split_unit(texts)
-      units = texts.map { |text| [text[/\A[-−]?([¥￥$€£])/, 1].to_s, text[UNIT].to_s] }.uniq
-      yield if units.size > 1
+    def self.split_unit(shown)
+      texts = shown.map { |text| halfwidth(text) }
+      units = texts.map { |text| [text[/\A-?([¥￥$€£])/, 1].to_s, text[UNIT].to_s] }
+      other = units.index { |unit| unit != units.first }
+      yield "give all numbers the same unit, unlike '#{shown.first.to_s[0, 30]}' and '#{shown.fetch(other)[0, 30]}'" if other
       before, after = units.fetch(0) #: [String, String]
       [texts.map { |text| text.sub(before, "").delete_suffix(after) }, before, after]
     end
 
-    def self.decimal(text)
+    def self.decimal(text, shown)
       text = ungroup(text)
-      yield unless /\A\d+(?:\.\d+)?\z/.match?(text) && text.to_f.finite?
+      yield "use nonnegative decimal values, such as 12, 1,200, 4.5 or 30%, instead of '#{shown[0, 30]}'" unless /\A\d+(?:\.\d+)?\z/.match?(text) && text.to_f.finite?
       text.to_f
     end
 
     def self.waterfall(rows)
-      texts, = split_unit(rows.flat_map { |row| row.css("td").drop(1).map { |cell| cell.text.strip } }) { yield "give all numbers the same unit" }
+      shown = rows.flat_map { |row| row.css("td").drop(1).map { |cell| cell.text.strip } }
+      texts, = split_unit(shown) { |message| yield message }
       help = "give a nonnegative start and positive duration with a finite end time"
       # @type var timings: Array[[Float, Float]]
       timings = rows.each_index.map do |index|
-        start, duration = [0, 1].map { |offset| decimal(texts.fetch((index * 2) + offset)) { yield help } } #: [Float, Float]
+        start, duration = [0, 1].map { |offset| decimal(texts.fetch((index * 2) + offset), shown.fetch((index * 2) + offset)) { |message| yield message } } #: [Float, Float]
         yield help unless duration.positive? && (start + duration).finite?
         [start, duration]
       end

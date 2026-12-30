@@ -7,7 +7,7 @@ module Suada
   # Turns CSV, or cells pasted from a spreadsheet, into the table that Markdown would write.
   module DataTable
     SEPARATORS = { "csv" => ",", "tsv" => "\t" }.freeze
-    NUMBER = /\A[-−+]?[¥￥$€£]?[-−]?\d[\d,.]*\s?[%％]?\z/
+    NUMBER = /\A[-+▲△]?[¥￥$€£]?-?\d[\d,.]*\s?[%％]?\z/
     module_function
 
     # Yields the index of the line at fault, or nil for the fence itself, a message and a hint.
@@ -34,6 +34,8 @@ module Suada
     # The first column often names dates, such as 1月 or 2026年, so a unit does not make it a column of numbers.
     def numbers?(texts, column)
       return false if texts.empty?
+
+      texts = texts.map { |text| StandardComponents.halfwidth(text) }
       return true if texts.all?(NUMBER)
 
       units = texts.map { |text| text[StandardComponents::UNIT] }.uniq

@@ -19,8 +19,11 @@ module Suada
       yield "give each row a label and each line a name" if [*heads, *rows.map { |row| row.fetch(0) }].any?(&:empty?)
       cells = rows.flat_map { |row| row.drop(1) }
       yield "give each line at least one number" if cells.each_slice(heads.size).to_a.transpose.any? { |column| column.all?(&:empty?) }
-      texts, before, after = StandardComponents.split_unit(cells.reject(&:empty?)) { yield "give all numbers the same unit" }
-      numbers = texts.map { |text| number(text) { yield "use decimal values such as 12, 1,200, 0.5, -3 or 30%, or leave a cell empty" } }
+      shown = cells.reject(&:empty?)
+      texts, before, after = StandardComponents.split_unit(shown) { |help| yield help }
+      numbers = texts.zip(shown).map do |text, cell|
+        number(text) { yield "use decimal values such as 12, 1,200, 0.5, -3 or 30%, or leave a cell empty, instead of '#{cell.to_s[0, 30]}'" }
+      end
       ticks = scale(numbers.min.to_f, numbers.max.to_f)
       low, high = ticks.first.to_f, ticks.last.to_f
       left = numbers.map { |value| share(value - low, high - low) }.each
@@ -32,7 +35,7 @@ module Suada
     end
 
     def number(text)
-      plain = StandardComponents.ungroup(text).tr("−", "-")
+      plain = StandardComponents.ungroup(text)
       yield unless /\A-?\d{1,15}(?:\.\d{1,9})?\z/.match?(plain)
       plain.to_f
     end

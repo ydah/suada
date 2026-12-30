@@ -295,7 +295,7 @@ The morning barista
 
 ## Bars
 
-Use a table with a header and at least one data row. Give each bar a label and a nonnegative number, such as `32`, `4.5` or `1,200`. All numbers can share a unit, such as `$32`, `45%`, `120 ms` or `30分`. The largest value fills the available width. If all values are zero, only the labels and numbers appear.
+Use a table with a header and at least one data row. Give each bar a label and a nonnegative number, such as `32`, `4.5` or `1,200`. All numbers can share a unit, such as `$32`, `45%`, `120 ms` or `30分`. Full-width digits, as in `１２０`, also work. The largest value fills the available width. If all values are zero, only the labels and numbers appear.
 
 ```markdown
 # First hour
