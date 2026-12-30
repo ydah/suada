@@ -281,7 +281,21 @@ RSpec.describe "suada CLI" do
   it "shows an output path to use when export has none" do
     expect(Suada::CLI::PATHS.keys).to match_array(Suada::CLI::EXPORTS)
     expect(cli("export", "pdf")[1]).to start_with("export pdf requires -o PATH, such as -o talk.pdf\nUsage:")
-    expect(cli("export", "pfd")[1]).to start_with("export pfd requires -o PATH\npfd is not a built-in format. They are bundle, pdf,")
+    expect(cli("export", "handuot")[1]).to start_with("export handuot requires -o PATH\ndid you mean 'handout'? The built-in formats are bundle, pdf,")
+  end
+
+  it "understands the names that other tools use for commands and formats" do
+    commands = Suada::CLI::SYNONYMS.keys.map { |command| command.split.first }
+    expect(commands - Suada::CLI::COMMANDS.keys).to eq([])
+    expect(Suada::CLI::SYNONYMS.values.flatten).to match_array((Suada::CLI::SYNONYMS.values.flatten - Suada::CLI::COMMANDS.keys).uniq)
+    File.write(File.join(@dir, "talk.md"), "# Talk\n")
+    { %w[serve talk.md] => "unknown command: serve\ndid you mean 'suada preview'?\n", %w[pdf talk.md] => "unknown command: pdf\ndid you mean 'suada export pdf'?\n",
+      %w[export ppt talk.md] => "export ppt requires -o PATH\ndid you mean 'suada export pptx'? The built-in formats are",
+      %w[export html talk.md -o a.html] => "unknown export format: html\ndid you mean 'suada build --single-file talk.html'?\n",
+      %w[export Talk.md pdf] => "write the format first, as in suada export pdf Talk.md\n", %w[export PDF talk.md] => "export pdf requires -o PATH, such as",
+      %w[export pdf talk.md out.pdf] => "too many arguments for export\nwrite the output after -o, as in -o out.pdf\n",
+      %w[check talk.md out] => "too many arguments for check\nUsage" }.each { |args, message| expect(cli(*args)[1]).to start_with(message) }
+    expect(cli("build", "talk.md", "--output", "site")[2].exitstatus).to eq(0)
   end
 
   it "suggests a deck, a command or an output path after a likely mistake" do

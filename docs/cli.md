@@ -8,7 +8,7 @@ Run `suada help` for the installed command list. In a Bundler project, prefix co
 | --- | --- | --- |
 | `--edition NAME` | `build`, `check`, `layouts`, `preview`, `present`, `rehearse`, `export`, `lint`, `preflight`, `publish`, `model`, `snippets`, `plugin-test` | Compile the named edition. Without it, compilation includes all non-draft slides, even skipped slides. |
 | `--format FORMAT` | The edition commands above except `preview`, plus `trace`, `translations`, `migrate` | Choose `human` (default), `json`, `sarif` or `github` for diagnostics on stderr. |
-| `-o PATH`, `--out PATH` | `build`, `trace`, `export` | Set the output path relative to the working directory or use an absolute path. |
+| `-o PATH`, `--out PATH`, `--output PATH` | `build`, `trace`, `export` | Set the output path relative to the working directory or use an absolute path. |
 | `--port N`, `--no-open` | `preview`, `present`, `rehearse` | Select port 0–65535. The default 0 selects an available port. The server prints its URL and opens the browser unless you pass `--no-open`. |
 | `--no-color` | All commands | Disable diagnostic colors. Setting `NO_COLOR` has the same effect. |
 

@@ -42,6 +42,12 @@ module Suada
     EXPORTS = %w[bundle pdf png webp pptx handout video].freeze
     PATHS = { "bundle" => "delivery", "pdf" => "talk.pdf", "png" => "images", "webp" => "images", "pptx" => "talk.pptx", "handout" => "handout.pdf", "video" => "talk.mp4" }.freeze
     EXTENSIONS = { ".pdf" => "pdf", ".html" => "handout", ".pptx" => "pptx", ".mp4" => "video", ".webm" => "video", ".gif" => "video", ".png" => "png", ".webp" => "webp" }.freeze
+    # What other tools call these commands and formats.
+    SYNONYMS = {
+      "preview" => %w[serve server start dev watch open view show run], "new" => %w[init create generate], "check" => %w[validate verify test], "migrate" => %w[convert import],
+      "build" => %w[site web], "build --single-file talk.html" => %w[html], "present" => %w[presenter speaker], "export pdf" => %w[pdf print], "export png" => %w[png jpg jpeg image images],
+      "export webp" => %w[webp], "export pptx" => %w[pptx ppt powerpoint], "export video" => %w[video mp4 webm gif], "export handout" => %w[handout handouts], "export" => %w[render]
+    }.freeze
     EDITION_COMMANDS = %w[plugin-test build check layouts preview present rehearse export lint preflight publish model snippets].freeze
     DIAGNOSTIC_COMMANDS = %w[translations plugin-test trace snippets rehearse build check layouts present export lint preflight publish model migrate].freeze
 
@@ -65,15 +71,21 @@ module Suada
 
       options = { theme: "light", dir: "dist", port: 0, open: true } #: options
       if cmd == "export"
-        format = args.shift
-        unless format && Plugins::NAME.match?(format)
+        first = args.shift.to_s
+        raise UsageError, "write the format first, as in suada export #{args.first} #{shell(first)}" if first.end_with?(".md") && EXPORTS.include?(args.first)
+
+        format = first.downcase
+        unless Plugins::NAME.match?(format)
           raise UsageError, "choose an export format: #{EXPORTS.join(', ')}"
         end
         options[:export] = format
       end
 
       parser(cmd, options).parse!(args)
-      raise UsageError, "too many arguments for #{cmd}" if args.size > 1
+      if args.size > 1
+        output = "\nwrite the output after -o, as in -o #{shell(args.fetch(1))}" if %w[build export migrate].include?(cmd) && !options.key?(:out)
+        raise UsageError, "too many arguments for #{cmd}#{output}"
+      end
       raise UsageError, "trace requires INPUT" if cmd == "trace" && args.empty?
       raise UsageError, "new requires NAME" if cmd == "new" && args.empty?
       raise UsageError, "explain requires a diagnostic code" if cmd == "explain" && args.empty?
@@ -119,7 +131,12 @@ module Suada
     # Shellwords also escapes Japanese letters, which shells accept as they are.
     def self.shell(path) = Shellwords.escape(path).gsub(/\\([^[:ascii:]])/, '\1')
 
-    def self.unknown(kind, name, choices) = "unknown #{kind}: #{name}\n#{Hint.near(name, choices, "")}".strip
+    def self.unknown(kind, name, choices) = "unknown #{kind}: #{name}\n#{synonym(name) || Hint.near(name, choices, "")}".strip
+
+    def self.synonym(name)
+      command = SYNONYMS.find { |_, names| names.include?(name) }&.first
+      "did you mean 'suada #{command}'?" if command
+    end
 
     def self.usage(cmd)
       if COMMANDS.key?(cmd)
@@ -141,7 +158,7 @@ module Suada
 
     def self.parser(cmd, opts)
       OptionParser.new do |p|
-        p.on("-o PATH", "--out PATH") { |v| opts[:out] = v } if %w[build export trace migrate].include?(cmd)
+        p.on("-o PATH", "--out PATH", "--output PATH") { |v| opts[:out] = v } if %w[build export trace migrate].include?(cmd)
         p.on("--edition NAME") { |v| opts[:edition] = v } if EDITION_COMMANDS.include?(cmd)
         if cmd == "compare"
           p.on("--left NAME") { |v| opts[:left] = v }
@@ -378,7 +395,7 @@ module Suada
 
     def self.export(path, opts)
       kind = opts.fetch(:export)
-      out = opts.fetch(:out) { raise UsageError, "export #{kind} requires -o PATH#{", such as -o #{PATHS.fetch(kind)}" if PATHS.key?(kind)}#{"\n#{kind} is not a built-in format. They are #{EXPORTS.join(', ')}" unless EXPORTS.include?(kind)}" }
+      out = opts.fetch(:out) { raise UsageError, "export #{kind} requires -o PATH#{", such as -o #{PATHS.fetch(kind)}" if PATHS.key?(kind)}#{"\n#{[synonym(kind) || Hint.near(kind, EXPORTS, '').strip, "The built-in formats are #{EXPORTS.join(', ')}"].reject(&:empty?).join(' ')}" unless EXPORTS.include?(kind)}" }
       reject_extension(kind, out)
       deck = Suada.compile(path, edition: opts[:edition])
       warn_unselected(deck)

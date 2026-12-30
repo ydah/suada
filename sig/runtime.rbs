@@ -157,6 +157,7 @@ module Suada
     PATHS: Hash[String, String]
     EXTENSIONS: Hash[String, String]
     EXPORTS: Array[String]
+    SYNONYMS: Hash[String, Array[String]]
     EDITION_COMMANDS: Array[String]
     DIAGNOSTIC_COMMANDS: Array[String]
 
@@ -169,6 +170,7 @@ module Suada
     private
 
     def self.unknown: (String, String, Array[String]) -> String
+    def self.synonym: (String) -> String?
     def self.build: (String, options) -> Integer
     def self.layouts: (String, options) -> Integer
     def self.export: (String, options) -> Integer
