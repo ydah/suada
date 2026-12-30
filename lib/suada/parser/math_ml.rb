@@ -97,11 +97,12 @@ module Suada
       TALL = /<m(?:frac|under|over>|table|sqrt|root)|(?:stretchy|movablelimits)="true"|[∫∬∭∮]/
       ROW_END = /[}\])&]|\\\\|\\(?:end|right)(?![a-zA-Z])/
       NAMED = /\A<mo(?: movablelimits="true")? lspace/
+      THIN = '<mspace width="0.17em"></mspace>'
       SIGN = %r{\A<mo>[+−±∓]</mo>\z}
       # An escaped < or > also ends in a semicolon.
       BEFORE_SIGN = %r{[=≤≥≠≈≡∼∝∈→⇒⟹⇔⟺,;:+−±×⋅∗/]</mo>\z}
       ORDINARY = "∞∅∇∂∠△⊤⊥%$&#_℘∁□■✓°♯♭♮♣♡♠♢§¶©£\\"
-      private_constant :COMMANDS, :PLAIN, :TOKEN, :TALL, :ROW_END, :NAMED, :SIGN, :BEFORE_SIGN, :ORDINARY
+      private_constant :COMMANDS, :PLAIN, :TOKEN, :TALL, :ROW_END, :NAMED, :THIN, :SIGN, :BEFORE_SIGN, :ORDINARY
 
       def initialize(source, file, line)
         @scanner = StringScanner.new(source)
@@ -131,6 +132,7 @@ module Suada
 
       def row(depth, blank: false)
         result = +""
+        spaced = false
         loop do
           @scanner.skip(/\s+/)
           break if @scanner.eos? || @scanner.check(ROW_END)
@@ -142,9 +144,14 @@ module Suada
           # As in TeX, a script needs no base.
           base = @scanner.check(/[_^]/) ? "<mrow></mrow>" : atom(depth)
           # As in TeX, a function name keeps a thin space from a preceding term and a sign after an operator stays with its operand.
-          result << '<mspace width="0.17em"></mspace>' if base.match?(NAMED) && !result.empty? && !result.end_with?("</mo>")
+          named = base.match?(NAMED)
+          result << THIN if named && !spaced && !result.empty? && !result.end_with?("</mo>")
           base = base.sub("<mo>", '<mo form="prefix">') if base.match?(SIGN) && result.match?(BEFORE_SIGN)
-          result << scripts(base, depth)
+          scripted = scripts(base, depth)
+          # WebKit drops the space of a function name that carries scripts.
+          spaced = named && scripted != base && !@scanner.check(/\s*(?:[(\[)\]}&]|\\\\|\z)/)
+          result << (named && scripted != base ? scripted.sub('rspace="0.17em"', 'rspace="0"') : scripted)
+          result << THIN if spaced
         end
         fail_at("empty math expression") if result.empty? && !blank
         result

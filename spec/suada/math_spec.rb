@@ -46,6 +46,8 @@ RSpec.describe "MathML" do
   it "maps letter styles to Unicode and spaces function names and signs as TeX does" do
     expect(Nokogiri::HTML5.fragment(render('\\mathbb{RA}\\mathbf{x1}\\mathcal{LA}')).text).to eq("ℝ𝔸𝐱𝟏ℒ𝒜")
     expect(render('n \\log n')).to include(%(<mi>n</mi><mspace width="0.17em"></mspace><mo lspace="0"))
+    gap = '<mspace width="0.17em"></mspace>'
+    { '\\log_2 n' => "</msub>#{gap}<mi>n", '\\sin^2 \\log x' => "</msup>#{gap}<mo", '\\log_2(n)' => "</msub><mrow>", '{\\max_i} x' => "</munder></mrow><mi>" }.each { |code, part| expect(render(code)).to(include(part).and(include('rspace="0"')), code) }
     expect(render('a = -b')).to include('<mo form="prefix">−</mo>')
     expect(render('[0, 1)')).to include('<mo stretchy="false">[</mo>').and include('<mo stretchy="false">)</mo>')
     expect(render('(\\frac{a}{b}) (\\sum x) (\\int f)').scan("<mo>(</mo>").size).to eq(3)

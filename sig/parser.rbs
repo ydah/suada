@@ -481,6 +481,7 @@ module Suada
       TALL: Regexp
       ROW_END: Regexp
       NAMED: Regexp
+      THIN: String
       SIGN: Regexp
       BEFORE_SIGN: Regexp
       ORDINARY: String
