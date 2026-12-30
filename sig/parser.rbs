@@ -482,6 +482,7 @@ module Suada
       ROW_END: Regexp
       NAMED: Regexp
       THIN: String
+      FENCED: Regexp
       SIGN: Regexp
       BEFORE_SIGN: Regexp
       ORDINARY: String

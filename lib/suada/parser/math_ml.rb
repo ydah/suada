@@ -95,6 +95,7 @@ module Suada
       # The text of a letter or a number.
       TOKEN = /(?<=<mi>|<mn>)[^<&]+/
       TALL = /<m(?:frac|under|over>|table|sqrt|root)|(?:stretchy|movablelimits)="true"|[∫∬∭∮]/
+      FENCED = %r{<mo>([⌊⌈⟨\{])</mo>((?:(?!<mo>[⌊⌈⟨\{⌋⌉⟩\}]</mo>).)*)<mo>([⌋⌉⟩\}])</mo>}m
       ROW_END = /[}\])&]|\\\\|\\(?:end|right)(?![a-zA-Z])/
       NAMED = /\A<mo(?: movablelimits="true")? lspace/
       THIN = '<mspace width="0.17em"></mspace>'
@@ -102,7 +103,7 @@ module Suada
       # An escaped < or > also ends in a semicolon.
       BEFORE_SIGN = %r{[=≤≥≠≈≡∼∝∈→⇒⟹⇔⟺,;:+−±×⋅∗/]</mo>\z}
       ORDINARY = "∞∅∇∂∠△⊤⊥%$&#_℘∁□■✓°♯♭♮♣♡♠♢§¶©£\\"
-      private_constant :COMMANDS, :PLAIN, :TOKEN, :TALL, :ROW_END, :NAMED, :THIN, :SIGN, :BEFORE_SIGN, :ORDINARY
+      private_constant :COMMANDS, :PLAIN, :TOKEN, :TALL, :FENCED, :ROW_END, :NAMED, :THIN, :SIGN, :BEFORE_SIGN, :ORDINARY
 
       def initialize(source, file, line)
         @scanner = StringScanner.new(source)
@@ -125,6 +126,7 @@ module Suada
           end
           fail_at("unexpected '#{@scanner.scan(/\\[a-zA-Z]+|./m)}' in math")
         end
+        body = body.gsub(FENCED) { $2.to_s.match?(TALL) ? $&.to_s : %(<mo stretchy="false">#{$1}</mo>#{$2}<mo stretchy="false">#{$3}</mo>) }
         %(<math display="#{display}"><mrow>#{body}</mrow></math>)
       end
 
@@ -271,7 +273,7 @@ module Suada
           operator(raw_argument(name).gsub("\\,", "\u2009"), limits:)
         when "mod" then %(<mrow><mspace width="1em"></mspace>#{operator(name)}</mrow>)
         when "bmod" then "<mo>mod</mo>"
-        when "pmod" then %(<mrow><mspace width="1em"></mspace><mo>(</mo>#{operator('mod')}#{argument(depth)}<mo>)</mo></mrow>)
+        when "pmod" then %(<mrow><mspace width="1em"></mspace><mo stretchy="false">(</mo>#{operator('mod')}#{argument(depth)}<mo stretchy="false">)</mo></mrow>)
         when "overline", "underline"
           side = name == "overline" ? "top" : "bottom"
           %(<mrow style="border-#{side}:.06em solid;padding-#{side}:.1em">#{argument(depth)}</mrow>)
@@ -368,7 +370,7 @@ module Suada
       end
 
       def fence(opening, content, closing)
-        opening, closing = [opening, closing].map { |mark| %(<mo stretchy="true">#{mark}</mo>) unless mark.empty? }
+        opening, closing = [opening, closing].map { |mark| %(<mo stretchy="#{content.match?(TALL)}">#{mark}</mo>) unless mark.empty? }
         "<mrow>#{opening}#{content}#{closing}</mrow>"
       end
 
