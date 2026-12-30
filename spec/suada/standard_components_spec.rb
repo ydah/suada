@@ -445,6 +445,35 @@ RSpec.describe "standard components" do
       expect(chart(rows).css('[data-k="order"]').size).to eq(1)
     end
 
+    it "draws frames that contain the boxes of their group and no other box" do
+      random = Random.new(1)
+      40.times do |turn|
+        pairs = Array.new(12) { [random.rand(10), random.rand(10)] }.reject { |from, to| from == to }.uniq
+        boxes = pairs.flatten.uniq.shuffle(random:)
+        groups = [boxes.shift(3), boxes.shift(2)]
+        list = groups.each_with_index.map { |items, index| "- Group #{index}\n#{items.map { |item| "  - Box #{item}\n" }.join}" }.join
+        html = render("flowchart#{" variant=#{%w[right down][turn % 2]}"}", "| A | B |\n|---|---|\n#{pairs.map { |from, to| "| Box #{from} | Box #{to} |\n" }.join}\n#{list}")
+        size = html.at_css(".suada-flow")["style"].scan(/--suada-(?:box|row): ([\d.]+)%/).flatten.map(&:to_f)
+        numbers = ->(node) { node["style"].scan(/([\d.]+)%/).flatten.map(&:to_f) }
+        places = html.css(".suada-box").to_h { |box| [box.text, numbers.call(box) + size] }
+        frames = html.css(".suada-frame").map(&numbers)
+        apart = ->(one, two) { [0, 1].any? { |side| one[side] + one[side + 2] <= two[side] + 0.05 || two[side] + two[side + 2] <= one[side] + 0.05 } }
+        expect(apart.call(*frames) && places.values.combination(2).all? { |one, two| apart.call(one, two) }).to be(true)
+        frames.zip(groups).each do |frame, items|
+          inside, outside = places.partition { |label, _| items.include?(label[/\d+/].to_i) }
+          expect(outside.all? { |_, box| apart.call(frame, box) }).to be(true)
+          expect(inside.all? { |_, box| [0, 1].all? { |side| box[side] >= frame[side] - 0.05 && box[side] + box[side + 2] <= frame[side] + frame[side + 2] + 0.05 } }).to be(true)
+        end
+      end
+    end
+
+    it "explains lists that name no groups of boxes" do
+      { "- G\n  - C" => "unlike 'C'", "- G\n  - A\n- H\n  - A" => "put 'A' in one group", "- A" => "nested list", "Text" => "optional list of groups" }.each do |list, help|
+        expect { render("flowchart", "| A | B |\n|---|---|\n| A | B |\n\n#{list}") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include(help) }
+      end
+      expect(render("flowchart", "| A | B |\n|---|---|\n| A | B |\n\n- **G** x\n  - A").at_css(".suada-frame-title").inner_html).to eq("<strong>G</strong> x")
+    end
+
     it "explains rows that it cannot draw" do
       { [%w[A B], %w[A A]] => /two different boxes in row 2/, [%w[A B], %w[B C], %w[A B]] => /remove row 3, .* in row 1/, [%w[A B], ["A", ""]] => /both ends .* row 2/,
         (1..31).each_cons(2).to_a => /at most 30/ }.each do |rows, help|

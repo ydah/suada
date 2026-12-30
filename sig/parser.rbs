@@ -618,6 +618,7 @@ end
 module Suada
   module Mermaid
     HEAD: Regexp
+    GROUP: Regexp
     STYLE: Regexp
     NODE: Regexp
     LINK: Regexp
@@ -633,11 +634,12 @@ module Suada
 
     def self.convert: (String) ?{ (String) -> void } -> String?
     private def self.sequence: (Array[String]) ?{ (String) -> void } -> String?
-    private def self.flowchart: (Hash[String, String], Array[[String, String, String]], bool?) -> String?
+    private def self.flowchart: (Hash[String, String], Array[[String, String, String]], bool?, ?Hash[String, Array[String]]) -> String?
     private def self.states: (Array[String]) ?{ (String) -> void } -> String?
     private def self.pie: (Array[String]) ?{ (String) -> void } -> String?
     private def self.refuse: (String) ?{ (String) -> void } -> nil
     private def self.mindmap: (Array[String]) -> String?
+    private def self.item: (String) -> String
     private def self.statement: (String, Hash[String, String], Array[[String, String, String]]) -> bool?
     private def self.group: (StringScanner, Hash[String, String]) -> Array[String]?
     private def self.text: (String?) -> String

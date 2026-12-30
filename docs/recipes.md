@@ -124,7 +124,7 @@ The first command converts these parts:
 | `<<< @/snippets/app.ts` | A code block with `src` |
 | `<v-switch>` | One step for each click, with the template for that click |
 | `md magic-move` | One step for each code block, with a key that animates the change |
-| A Mermaid `graph` or `flowchart` with boxes, arrows and labels | A [flowchart](standard-components.md#flowchart) |
+| A Mermaid `graph` or `flowchart` with boxes, arrows, labels and subgraphs | A [flowchart](standard-components.md#flowchart) |
 | A Mermaid `sequenceDiagram` with messages and notes | A [sequence](standard-components.md#sequence), with the notes below it |
 | A Mermaid `mindmap` | A [tree](structures.md#tree) |
 | A Mermaid `stateDiagram` or `pie` | A [flowchart](standard-components.md#flowchart) or [breakdown](standard-components.md#breakdown) |

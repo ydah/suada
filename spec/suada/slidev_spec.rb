@@ -205,9 +205,11 @@ RSpec.describe Suada::Migration::Slidev do
     {
       "graph LR;\nA[Text] --> B{Is it?}; B -->|One| C((Go))\nB -- two words --> D([End])" => "| Text | Is it? |  |\n| Is it? | Go | One |\n| Is it? | End | two words |",
       "flowchart\n%% note\nA[\"a | b<br/>c\"]:::x -.-> B & C\nclassDef x fill:#fff\nstyle B fill:#fff" => "| a \\| b<br>c | B |  |\n| a \\| b<br>c | C |  |",
-      "graph TB\nA ==> B <--> C" => "| A | B |  |\n| B | C |  |\n| C | B |  |"
+      "graph TB\nA ==> B <--> C" => "| A | B |  |\n| B | C |  |\n| C | B |  |",
+      "graph LR\nsubgraph one [\"First, part\"]\ndirection TB\nA[1. Go]\nend\nsubgraph Second part\nA --> B\nend" =>
+        "| 1. Go | B |  |\n\n- First, part\n  - 1\\. Go\n- Second part\n  - B"
     }.each { |code, table| expect(rows.call(code)).to eq(table), code }
-    ["graph LR\nsubgraph S\nA --> B\nend", "graph LR\nA --- B", "graph LR\nA[x] --> B[x]", "graph LR\nA --> A", "graph LR\nA --> B\nC",
+    ["graph LR\nsubgraph S\nA --> B\nsubgraph T\nB --> C\nend\nend", "graph LR\nsubgraph S [ ]\nA --> B\nend", "graph LR\nsubgraph S\nA --> B\nend\nC --> S", "graph LR\nsubgraph S\nA --> B", "graph LR\nA --- B", "graph LR\nA[x] --> B[x]", "graph LR\nA --> A", "graph LR\nA --> B\nC",
      "graph LR\nA --> B[<b>x</b>]", "graph RL\nA --> B"].each { |code| expect(slides("## T\n\n```mermaid\n#{code}\n```").first).to eq("## T\n\n```mermaid\n#{code}\n```"), code }
     steps = slides("## T\n\n<v-clicks>\n\n- a\n\n```mermaid\ngraph LR\nA --> B\n```\n\nText\n\n</v-clicks>").first.split("\n\n+++\n\n")
     expect(steps.map { |step| step.scan(/^:::/).size }).to eq([0, 0, 2, 2])

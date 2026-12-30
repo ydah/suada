@@ -391,7 +391,7 @@ RSpec.describe Suada::Pipeline do
     {
       "# A\n\n---\nlayout: center\nskip: true\nclass: x\n---\n\n# B\n" => [4, '<!-- {"layout":"center","skip":true} -->'],
       "# A\n\n```mermaid\ngraph TD\n```\n" => [3, "plugins: mermaid"],
-      "# A\n\n```mermaid\ngraph TD\nA --> B\nsubgraph S\nend\n```\n" => [6, "plugins: mermaid"],
+      "# A\n\n```mermaid\ngraph TD\nA --> B\nA --- B\n```\n" => [6, "plugins: mermaid"],
       "# A\n\n```qr\nx\n```\n" => [3, "add plugins: qr to the frontmatter"],
       "# A\n\n```ruby {2,3-4}\nputs 1\n```\n" => [3, "{focus=2,3-4}"]
     }.each do |markdown, (line, help)|

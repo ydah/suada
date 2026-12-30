@@ -52,12 +52,13 @@ module Suada
         invalid.call("use variant=stacked, or remove variant to draw a bar for each number") unless [nil, "stacked"].include?(part.variant)
         body = render_table(part.name, active, body, stacked: !part.variant.nil?, &invalid)
       when "flowchart"
-        invalid.call("write one Markdown table") unless kinds == [:table]
-        table = Nokogiri::HTML5.fragment(body).at_css("table") || raise
-        chart = Flowchart.render(table, part.variant, active, Flowchart::WIDTH * frame.share(part), &invalid)
+        invalid.call("write one Markdown table, followed by an optional list of groups") unless [[:table], %i[table list]].include?(kinds)
+        table = Nokogiri::HTML5.fragment(rendered.fetch(0)).at_css("table") || raise
+        groups = Nokogiri::HTML5.fragment(rendered.fetch(1)) if rendered.size > 1
+        chart = Flowchart.render(table, part.variant, active, Flowchart::WIDTH * frame.share(part), groups, &invalid)
         # The boxes have the motion keys, and the table is there for screen readers.
         table.css("[data-k]").each { |node| node.remove_attribute("data-k") }
-        body = chart + table.to_html
+        body = chart + table.to_html + groups.to_s
       when "quote"
         unless kinds == [:blockquote] || kinds == %i[blockquote paragraph]
           invalid.call("write one block quote followed by an optional attribution paragraph")

@@ -17,6 +17,28 @@ module Suada
     def self?.width: (String) -> Float
   end
 
+  module Flowchart
+    module Groups
+      PAD: Float
+      class Block < Data
+        attr_reader title: String?
+        attr_reader items: Array[Integer]
+        def self.new: (String?, Array[Integer]) -> instance
+      end
+      type sizes = ^(Integer) -> Float
+      type centers = Hash[Integer, Float]
+
+      def self?.title: (Integer | Float) -> Float
+      def self?.arrange: (ranks, Array[Array[Integer]], Array[Block]) -> [ranks, Array[Block]]
+      def self?.share: (ranks, Integer) -> Float
+      def self?.apply: (ranks, Array[Block]) -> ranks
+      def self?.sorted: (ranks, Array[Block]) -> Array[Block]
+      def self?.sweep: (ranks, Array[Block], sizes, Float, Float, Float, centers) -> [centers, Float]
+      def self?.extent: (ranks, Array[Block], sizes, Float, Float) -> Float
+      def self?.place: (ranks, Array[Block], Array[Array[Integer]], sizes, Float, Float, Float) -> centers
+    end
+  end
+
   module StackedBars
     ROOM: Array[Integer]
     def self?.render: (Nokogiri::XML::Node, Array[[String, Float]], String, String) -> String
@@ -51,15 +73,17 @@ module Suada
       attr_reader gap: Float
       attr_reader space: Float
       attr_reader lanes: Hash[Integer, Float]
+      attr_reader start: Float
       attr_reader width: Float
       attr_reader total: Float
-      def self.new: (down: bool, size: Integer | Float, box: Float, height: Float, gap: Float, space: Float, lanes: Hash[Integer, Float], width: Float, total: Float) -> instance
+      def self.new: (down: bool, size: Integer | Float, box: Float, height: Float, gap: Float, space: Float, lanes: Hash[Integer, Float], start: Float, width: Float, total: Float) -> instance
     end
 
     # The numbers of the boxes and lanes in each rank.
     type ranks = Array[Array[Integer]]
 
-    def self?.render: (Nokogiri::XML::Node, String?, String?, ?Float) { (String) -> bot } -> String
+    def self?.render: (Nokogiri::XML::Node, String?, String?, ?Float, ?Nokogiri::XML::Node?) { (String) -> bot } -> String
+    def self?.groups: (Nokogiri::XML::Node, Hash[String, Integer]) { (String) -> bot } -> Array[Groups::Block]
     def self?.name: (Nokogiri::XML::Node) -> String
     def self?.lanes: (Integer, Array[Arrow]) -> [ranks, Array[Array[Integer]]]
     def self?.backward: (Integer, Array[Arrow]) -> Array[Arrow]
@@ -69,11 +93,11 @@ module Suada
     def self?.crossings: (ranks, Array[[Integer, Integer]]) -> Integer
     def self?.length: (Arrow, Integer | Float) -> Float
     def self?.small: (Integer | Float) -> Float
-    def self?.choose: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, String?, Float) -> Plan
-    def self?.plan: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, bool, Integer | Float, Float, Float) -> Plan
-    def self?.place: (ranks, Array[Array[Integer]], Integer, Plan) -> Hash[Integer, Float]
+    def self?.choose: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, String?, Float, ?Array[Groups::Block]?) -> Plan
+    def self?.plan: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, bool, Integer | Float, Float, Float, ?Array[Groups::Block]?) -> Plan
+    def self?.place: (ranks, Array[Array[Integer]], Integer, Plan, ?Array[Groups::Block]?) -> Hash[Integer, Float]
     def self?.settle: (Array[Integer], Array[Float], ^(Integer) -> Float, Float, Float) -> Array[[Integer, Float]]
-    def self?.draw: (Array[Nokogiri::XML::Node], Array[Arrow], Array[Array[Integer]], ranks, Hash[Integer, Float], Plan, Integer?, Float) -> String
+    def self?.draw: (Array[Nokogiri::XML::Node], Array[Arrow], Array[Array[Integer]], ranks, Hash[Integer, Float], Plan, Integer?, Float, ?Array[Groups::Block]) -> String
   end
 
   module StandardComponents

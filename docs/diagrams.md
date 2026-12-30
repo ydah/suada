@@ -83,4 +83,4 @@ flowchart LR
 ```
 ````
 
-Arrows must point from box to box, and each box needs its own label. Colors and classes have no effect. For subgraphs, loops, other kinds of diagrams and Mermaid's own look, use the [Mermaid plugin](api.md#experimental-plugins).
+Arrows must point from box to box, and each box needs its own label. A subgraph becomes a [frame](standard-components.md#flowchart-frames) (Suada 1.38 or later). It needs a title and cannot contain another one. Colors and classes have no effect. For loops, other kinds of diagrams and Mermaid's own look, use the [Mermaid plugin](api.md#experimental-plugins).

@@ -7,6 +7,7 @@ module Suada
   # Turns a Mermaid diagram into the table of a component, and a mind map into a tree. The result is Markdown.
   module Mermaid
     HEAD = /\A\s*(?:graph|flowchart)(?:[ \t]+(TD|TB|LR))?[ \t]*(?:;|\n)/
+    GROUP = /\Asubgraph\s+(?:([\p{L}\p{N}_-]+)\s*\[\s*(.+?)\s*\]|(.+))\z/
     STYLE = /\A(?:style|classDef|class|linkStyle|click)\s/
     NODE = /([\p{L}\p{N}_]+)(?:\[\[(.+?)\]\]|\[\((.+?)\)\]|\(\[(.+?)\]\)|\(\((.+?)\)\)|\{\{(.+?)\}\}|\[(.+?)\]|\((.+?)\)|\{(.+?)\}|>(.+?)\])?(?::::\w+)?\s*/m
     LINK = /(<)?(?:--+|==+|-\.+-?)(?:>\s*\|([^|]*)\||>|(?!>)\s*([^\s>|-][^>|]*?)\s*(?:--+|==+|\.+-)>)\s*/m
@@ -28,7 +29,6 @@ module Suada
       code = code.gsub(/%%[^\n]*/, "")
       return sequence(code.lines.map(&:strip).reject(&:empty?).drop(1), &unknown) if code.match?(/\A\s*sequenceDiagram[ \t]*\n/)
       return mindmap(code.lines.drop_while { |line| line.strip.empty? }.drop(1)) if code.match?(/\A\s*mindmap[ \t]*\n/)
-
       return states(code.lines.map(&:strip).reject(&:empty?).drop(1), &unknown) if code.match?(/\A\s*stateDiagram(?:-v2)?[ \t]*\n/)
       return pie(code.strip.lines.map(&:strip).reject(&:empty?), &unknown) if code.match?(/\A\s*pie\b/)
 
@@ -37,22 +37,47 @@ module Suada
       arrows = [] #: Array[[String, String, String]]
       # A line break or a semicolon inside a label does not end the statement.
       lines = head.post_match.scan(/(?:#{LABEL}|[^;\n])+/).map { |line| line.to_s.strip }
-      return unless lines.all? { |line| line.empty? || STYLE.match?(line) || statement(line, names, arrows) || refuse(line, &unknown) }
+      groups = {} #: Hash[String, Array[String]]
+      ids = [] #: Array[String]
+      open = nil #: String?
+      known = lines.all? do |line|
+        next true if line.empty? || STYLE.match?(line)
+        if open && line.match?(/\A(?:end|direction\s+\w+)\z/)
+          open = nil if line == "end"
+          next true
+        end
 
-      flowchart(names, arrows, head[1]&.start_with?("T"))
+        if !open && (match = GROUP.match(line))
+          title = open = text(unquote(match[2] || match[3]))
+          ids << (match[1] || unquote(match[3])).to_s
+          next refuse(line, &unknown) if title.empty? || groups.key?(title)
+
+          next groups[title] = []
+        end
+        found = {} #: Hash[String, String]
+        next refuse(line, &unknown) if line.start_with?("subgraph") || !statement(line, found, arrows)
+
+        found.each { |id, label| names[id] = label if label != id || !names.key?(id) }
+        # A box belongs to the first group that mentions it.
+        groups.fetch(open).concat(found.keys - groups.values.flatten) if open
+        true
+      end
+      return if !known || open || names.keys.intersect?(ids) || groups.values.any?(&:empty?)
+
+      flowchart(names, arrows, head[1]&.start_with?("T"), groups)
     end
 
-    def self.flowchart(names, arrows, down)
+    def self.flowchart(names, arrows, down, groups = {})
       used = arrows.flat_map { |from, to, _| [from, to] }.uniq
       texts = names.slice(*used).values
       pairs = arrows.map { |from, to, _| [from, to] }
       return if arrows.empty? || used.size < names.size || texts.map { |text| text.gsub("<br>", " ") }.uniq.size < texts.size || texts.size > Flowchart::BOXES
-      return if pairs.uniq.size < pairs.size || pairs.any? { |from, to| from == to } || [*texts, *arrows.map(&:last)].any? { |text| text.gsub("<br>", "").match?(/<\w/) }
+      return if pairs.uniq.size < pairs.size || pairs.any? { |from, to| from == to } || [*texts, *arrows.map(&:last), *groups.keys].any? { |text| text.gsub("<br>", "").match?(/<\w/) }
 
       rows = arrows.map { |from, to, label| "| #{names.fetch(from)} | #{names.fetch(to)} | #{label} |\n" }
-      "::: {use=flowchart#{' variant=down' if down}}\n| From | To | Label |\n| --- | --- | --- |\n#{rows.join}:::"
+      list = groups.map { |title, ids| "- #{item(title)}\n#{ids.map { |id| "  - #{item(names.fetch(id))}\n" }.join}" }
+      "::: {use=flowchart#{' variant=down' if down}}\n| From | To | Label |\n| --- | --- | --- |\n#{rows.join}#{"\n" if groups.any?}#{list.join}:::"
     end
-
     private_class_method :flowchart
 
     # A filled circle stands for the start, and one in a ring for the end.
@@ -127,9 +152,7 @@ module Suada
         indent = line[/\A\s*/].to_s.size
         indents.pop while indents.any? && indents.fetch(-1) >= indent
         label = text(unquote(TOPIC.match(topic)&.captures&.compact&.first || topic).to_s.delete_prefix("`").delete_suffix("`"))
-        # Markdown would read these as a list, heading or quote in the item.
-        label = label.sub(/\A(\d+)(?=[.)](?:\s|\z))/, "\\1\\\\").sub(/\A(?=[-+*#>]+(?:\s|\z))/, "\\")
-        row = [indents.size, label] #: [Integer, String]
+        row = [indents.size, item(label)] #: [Integer, String]
         indents << indent
         row
       end
@@ -138,6 +161,10 @@ module Suada
       "::: {use=tree variant=right}\n#{rows.map { |depth, label| "#{'  ' * depth}- #{label}\n" }.join}:::"
     end
     private_class_method :mindmap
+
+    # Markdown would read these as a list, heading or quote in the item of a list.
+    def self.item(label) = label.sub(/\A(\d+)(?=[.)](?:\s|\z))/, "\\1\\\\").sub(/\A(?=[-+*#>]+(?:\s|\z))/, "\\")
+    private_class_method :item
 
     def self.statement(line, names, arrows)
       scanner = StringScanner.new(line)

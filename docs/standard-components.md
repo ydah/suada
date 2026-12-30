@@ -2,7 +2,7 @@
 
 These components work with the default slide layout. Copy an example into `deck.md` and run `suada preview deck.md`. `suada explain bars` prints the section about `bars` in the terminal. To match the previews, save the [demo stylesheet](https://ydah.github.io/suada/reference/slides.css) as `css/slides.css` in a new project. A local template in `components/` takes precedence over a built-in component with the same name.
 
-Branch, Shortcuts, Anatomy, Sequence, Waterfall and Breakdown require Suada 1.2 or later. Agenda requires Suada 1.14 or later. Line requires Suada 1.21 or later. Grouped bars, and `active` for Bars, Line and Breakdown, require Suada 1.22 or later. Stacked bars require Suada 1.37 or later.
+Branch, Shortcuts, Anatomy, Sequence, Waterfall and Breakdown require Suada 1.2 or later. Agenda requires Suada 1.14 or later. Line requires Suada 1.21 or later. Grouped bars, and `active` for Bars, Line and Breakdown, require Suada 1.22 or later. Stacked bars require Suada 1.37 or later. Frames in a flowchart require Suada 1.38 or later.
 
 ## Compare
 
@@ -433,6 +433,27 @@ Set `active` to the label of a box or to its number in the order of the table. A
 | Pay     | Order   | declined |
 | Brew    | Counter | here     |
 | Brew    | Rider   | to go    |
+:::
+```
+
+## Flowchart frames
+
+To draw a frame around some of the boxes of a flowchart, add a list below the table. Each item is the title of a frame, and the items under it are the labels of its boxes.
+
+```markdown
+# Who does what
+
+::: {use=flowchart}
+| From  | To    | Label  |
+| ----- | ----- | ------ |
+| Guest | Till  | orders |
+| Till  | Brew  |        |
+| Brew  | Serve |        |
+
+- Behind the counter
+  - Till
+  - Brew
+  - Serve
 :::
 ```
 

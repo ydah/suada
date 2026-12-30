@@ -18,11 +18,11 @@ module Suada
     LANE = 0.7
     TIP = 0.3
     Arrow = Data.define(:from, :to, :label)
-    Plan = Data.define(:down, :size, :box, :height, :gap, :space, :lanes, :width, :total)
+    Plan = Data.define(:down, :size, :box, :height, :gap, :space, :lanes, :start, :width, :total)
 
     module_function
 
-    def render(table, variant, active, room = WIDTH)
+    def render(table, variant, active, room = WIDTH, list = nil)
       rows = table.css("tbody tr").map { |row| row.css("td").to_a }
       yield "use two or three columns: from, to and an optional label" unless table.css("thead th").count.between?(2, 3)
       ends = rows.map { |cells| cells.take(2).map { |cell| name(cell) } }
@@ -45,9 +45,29 @@ module Suada
 
       ranks, chains = lanes(names.size, arrows)
       ranks = sort(ranks, chains)
+      groups = list ? groups(list, numbers) { |help| yield help } : [] #: Array[Groups::Block]
+      ranks, blocks = Groups.arrange(ranks, chains, groups) if groups.any?
       lanes = arrows.zip(chains).to_h { |arrow, chain| [chain.to_a.fetch(chain.to_a.first == arrow.from ? 1 : -2), arrow] }.reject { |box, _| box < names.size }
-      plan = choose(numbers.keys, arrows, lanes, ranks, variant, room)
-      draw(names, arrows, chains, ranks, place(ranks, chains, names.size, plan), plan, current, room)
+      plan = choose(numbers.keys, arrows, lanes, ranks, variant, room, blocks)
+      draw(names, arrows, chains, ranks, place(ranks, chains, names.size, plan, blocks), plan, current, room, groups)
+    end
+
+    # Reads a nested list with the names of the groups and of their boxes.
+    def groups(list, numbers)
+      known = numbers.transform_keys { |label| label.tr("\n", " ") }
+      used = [] #: Array[Integer]
+      list.xpath("./*/li").map do |item|
+        title = item.xpath("./node()[not(self::ul or self::ol)]").map(&:to_s).join.strip.gsub(%r{\A<p>|</p>\z}, "")
+        boxes = item.xpath("./*[self::ul or self::ol]/li").map do |box|
+          label = name(box).tr("\n", " ")
+          number = known[label] || yield("name boxes of the table in the groups, unlike '#{label[0, 30]}'")
+          yield "put '#{label}' in one group" if used.include?(number)
+          used << number
+          number
+        end
+        yield "below the table, write a list with a name for each group and a nested list of its boxes" if title.empty? || boxes.empty?
+        Groups::Block.new(title, boxes)
+      end
     end
 
     # The text of a cell, with its line breaks.
@@ -138,17 +158,22 @@ module Suada
     end
 
     # The largest text at which all boxes fit. From left to right looks best on a wide slide.
-    def choose(names, arrows, lanes, ranks, variant, room)
+    def choose(names, arrows, lanes, ranks, variant, room, blocks = nil)
       word = names.map { |name| name.scan(/[[:ascii:]&&[^\s-]]+/).map { |part| LineChart.width(part.to_s) }.max.to_f }.max.to_f + PADDING
-      plans = SIZES.lazy.flat_map { |size| (variant ? [variant] : VARIANTS).map { |name| plan(names, arrows, lanes, ranks, name == "down", size, word.clamp(BOX, LONGEST), room / size) } }
+      plans = SIZES.lazy.flat_map { |size| (variant ? [variant] : VARIANTS).map { |name| plan(names, arrows, lanes, ranks, name == "down", size, word.clamp(BOX, LONGEST), room / size, blocks) } }
       plans.find { |item| item.box >= [word, 4].max && item.total <= HEIGHT / item.size } || plans.max_by { |item| [item.box * item.size, 5].min - (item.total * item.size / HEIGHT) } || raise
     end
 
-    def plan(names, arrows, lanes, ranks, down, size, most, room)
+    def plan(names, arrows, lanes, ranks, down, size, most, room, blocks = nil)
       label = arrows.map { |arrow| length(arrow, size) }.max.to_f
       gap = if label.zero? then down ? 1.6 : 2.2
             else down ? 2.4 : [label + 1.8, 10.0].min
             end
+      title = blocks ? Groups.title(size) : 0.0
+      gap += (Groups::PAD + (down ? title : 0.0)).to_f if blocks
+      # The frames also need room before the first and after the last boxes.
+      start = blocks ? Groups::PAD + (down ? title : 0.0) : 0.0
+      margin = blocks ? start + Groups::PAD : 0.0
       lanes = ranks.flatten.reject { |box| box < names.size }.to_h do |lane|
         [lane, down ? [lanes[lane]&.then { |arrow| length(arrow, size) }.to_f, LANE].max.to_f : (label.zero? ? LANE : 1.2)]
       end
@@ -156,24 +181,29 @@ module Suada
       taken = ranks.map { |rank| rank.sum(0.0) { |box| lanes.fetch(box, 0.0) } }
       fit = ->(space) { ranks.each_index.map { |index| (room - taken.fetch(index) - ((ranks.fetch(index).size - 1) * space)) / [counts.fetch(index), 1].max }.min.to_f.clamp(1.0, most) } #: ^(Float) -> Float
       space = SPACE
-      box = down ? fit.call(space) : ((room - (gap * (ranks.size - 1))) / ranks.size).clamp(1.0, most)
+      box = down ? fit.call(space) : ((room - margin - (gap * (ranks.size - 1))) / ranks.size).clamp(1.0, most)
       # Labels stand half as far apart as the boxes that they lead to.
       if down && arrows.group_by(&:from).any? { |_, list| list.count { |arrow| length(arrow, size).positive? } > 1 }
         space = ((label * 2) - box).clamp(SPACE, 6.0)
         box = fit.call(space)
       end
+      extent = ->(width) { Groups.extent(ranks, blocks || [], ->(item) { lanes.fetch(item, width) }, space, Groups::PAD + (down ? 0.0 : title)) } #: ^(Float) -> Float
+      box = (1..20).map { |part| (box * part / 20).to_f }.reverse.find { |width| extent.call(width) <= room } || 1.0 if blocks && down
       lines = names.map { |name| name.split("\n").sum { |line| (LineChart.width(line) / [box - PADDING, 1].max).ceil } }.max.to_i
       height = (lines * 1.25) + 0.9
       across = ranks.each_index.map { |index| (counts.fetch(index) * (down ? box : height)) + taken.fetch(index) + ((ranks.fetch(index).size - 1) * space) }.max.to_f
-      along = (ranks.size * (down ? height : box)) + (gap * (ranks.size - 1))
-      Plan.new(down:, size:, box:, height:, gap:, space:, lanes:, width: down ? across : along, total: down ? along : across)
+      across = extent.call(down ? box : height) if blocks
+      along = (ranks.size * (down ? height : box)) + (gap * (ranks.size - 1)) + margin
+      Plan.new(down:, size:, box:, height:, gap:, space:, lanes:, start:, width: down ? across : along, total: down ? along : across)
     end
 
     # Returns the center of each box and lane across the direction of the arrows. Connected boxes line up where there is room.
-    def place(ranks, chains, count, plan)
+    def place(ranks, chains, count, plan, blocks = nil)
       pairs = links(chains)
       size = ->(box) { box < count ? (plan.down ? plan.box : plan.height) : plan.lanes.fetch(box) } #: ^(Integer) -> Float
       all = plan.down ? plan.width : plan.total
+      return Groups.place(ranks, blocks, chains, size, plan.space, all, Groups::PAD + (plan.down ? 0.0 : Groups.title(plan.size))) if blocks
+
       centers = {} #: Hash[Integer, Float]
       ranks.each do |rank|
         start = (all - rank.sum(0.0) { |box| size.call(box) } - ((rank.size - 1) * plan.space)).to_f / 2
@@ -212,10 +242,10 @@ module Suada
       rank.each_with_index.map { |box, index| [box, ((low.fetch(index) + high.fetch(index)) / 2).clamp(first, [first, last].max) + packed.fetch(index)] }
     end
 
-    def draw(names, arrows, chains, ranks, centers, plan, current, room)
+    def draw(names, arrows, chains, ranks, centers, plan, current, room, groups = [])
       long, wide = plan.down ? [plan.total, plan.width] : [plan.width, plan.total]
       depth = plan.down ? plan.height : plan.box
-      starts = ranks.each_with_index.flat_map { |rank, index| rank.map { |box| [box, index * (depth + plan.gap)] } }.to_h
+      starts = ranks.each_with_index.flat_map { |rank, index| rank.map { |box| [box, plan.start + (index * (depth + plan.gap))] } }.to_h
       # A point along and across the direction of the arrows, as percentages from the left and the top.
       point = lambda do |along, across|
         spot = [(along * 100 / long).round(2), (across * 100 / wide).round(2)]
@@ -224,6 +254,15 @@ module Suada
       boxes = names.each_with_index.map do |cell, box|
         left, top = point.call(starts.fetch(box), centers.fetch(box) - ((plan.down ? plan.box : plan.height) / 2))
         %(<div class="suada-box" style="left: #{left}%; top: #{top}%"#{' aria-current="step"' if box == current}><span>#{cell.children.to_s.strip}</span></div>)
+      end
+      half = (plan.down ? plan.box : plan.height) / 2
+      frames = groups.map do |group|
+        title = Groups.title(plan.size)
+        above = plan.down ? [title, 0.0] : [0.0, title]
+        near = [starts, centers.transform_values { |center| center - half }].zip(above).map { |places, extra| places.values_at(*group.items).compact.min.to_f - Groups::PAD - extra }
+        far = [starts.transform_values { |start| start + depth }, centers.transform_values { |center| center + half }].map { |places| places.values_at(*group.items).compact.max.to_f + Groups::PAD }
+        (left, top), (right, bottom) = [near, far].map { |along, across| point.call(along.to_f, across.to_f) }
+        [%(<div class="suada-frame" style="left: #{left}%; top: #{top}%; width: #{(right - left).round(2)}%; height: #{(bottom - top).round(2)}%"></div>), %(<span class="suada-frame-title" style="left: #{left}%; top: #{top}%">#{group.title}</span>)]
       end
       marks = arrows.zip(chains).map do |arrow, chain|
         chain ||= [] #: Array[Integer]
@@ -234,16 +273,18 @@ module Suada
           # The line ends inside the arrowhead, which is narrower than the line at its tip.
           a += TIP if (back || twin) && from == chain.first
           b -= TIP if (!back || twin) && to == chain.last
-          middle = (a + b) / 2
-          start, first, second, finish = [[a, from], [middle, from], [middle, to], [b, to]].map { |along, box| point.call(along, centers.fetch(box)).join(" ") }
-          "#{from == chain.first ? 'M' : 'L'}#{start}C#{first} #{second} #{finish}"
+          # The line is straight where it enters a frame, below the title.
+          turn = b - plan.start
+          middle = (a + turn) / 2
+          start, first, second, finish = [[a, from], [middle, from], [middle, to], [turn, to]].map { |along, box| point.call(along, centers.fetch(box)).join(" ") }
+          "#{from == chain.first ? 'M' : 'L'}#{start}C#{first} #{second} #{finish}#{"L#{point.call(b, centers.fetch(to)).join(' ')}" if turn < b}"
         end.join
         tip = back ? point.call(starts.fetch(arrow.to) + depth, centers.fetch(arrow.to)) : point.call(starts.fetch(arrow.to), centers.fetch(arrow.to))
         name = arrow.label&.children.to_s.strip
         unless name.empty?
           near = chain.fetch(back ? -2 : 1)
           spot = if chain.size > 2 then point.call(starts.fetch(near) + (depth / 2), centers.fetch(near))
-                 else point.call(starts.fetch(chain.fetch(0)) + depth + (plan.gap / 2), (centers.fetch(arrow.from) + centers.fetch(arrow.to)) / 2)
+                 else point.call(starts.fetch(chain.fetch(0)) + depth + ((plan.gap - plan.start) / 2), (centers.fetch(arrow.from) + centers.fetch(arrow.to)) / 2)
                  end
           text = %(<span class="suada-label"#{%( data-side="#{back ? 'after' : 'before'}") if twin && chain.size == 2} style="left: #{spot[0]}%; top: #{spot[1]}%">#{name}</span>)
         end
@@ -256,10 +297,12 @@ module Suada
               "--suada-box: #{(plan.box * 100 / plan.width).round(2)}%; --suada-row: #{(plan.height * 100 / plan.total).round(2)}%"
       <<~HTML.delete("\n")
         <div class="suada-flow" aria-hidden="true" data-direction="#{plan.down ? 'down' : 'right'}" style="#{style}">
-        <svg class="suada-arrows" viewBox="0 0 100 100" preserveAspectRatio="none">#{marks.map(&:first).join}</svg>
-        #{marks.map(&:last).join}#{boxes.join}
+        #{frames.map(&:first).join}<svg class="suada-arrows" viewBox="0 0 100 100" preserveAspectRatio="none">#{marks.map(&:first).join}</svg>
+        #{frames.map(&:last).join}#{marks.map(&:last).join}#{boxes.join}
         </div>
       HTML
     end
   end
 end
+
+require_relative "flowchart_groups"
