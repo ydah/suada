@@ -14,6 +14,20 @@ module Suada
       # The height of a title.
       def title(size) = (Flowchart.small(size) * 1.5) + 0.1
 
+      # The narrowest box with which each title fits above the boxes of its frame.
+      def least(ranks, blocks, down)
+        blocks.filter_map do |block|
+          next unless block.title
+
+          counts = ranks.map { |rank| (rank & block.items).size }
+          spots = counts.each_index.select { |index| counts.fetch(index).positive? }
+          across = down ? counts.max.to_i : spots.max.to_i - spots.min.to_i + 1
+          # The smallest gaps between the boxes also hold a part of the title.
+          gaps = (across - 1) * (down ? SPACE : 2.2)
+          ((LineChart.width(Nokogiri::HTML5.fragment(block.title).text) + 0.2 - gaps) / across).clamp(0.0, LONGEST)
+        end.max.to_f
+      end
+
       # Sorts the blocks by the places of their neighbors, and keeps the order with the fewest crossings.
       def arrange(ranks, chains, groups)
         grouped = groups.flat_map(&:items)

@@ -29,6 +29,7 @@ module Suada
       type centers = Hash[Integer, Float]
 
       def self?.title: (Integer | Float) -> Float
+      def self?.least: (ranks, Array[Block], bool) -> Float
       def self?.arrange: (ranks, Array[Array[Integer]], Array[Block]) -> [ranks, Array[Block]]
       def self?.share: (ranks, Integer) -> Float
       def self?.apply: (ranks, Array[Block]) -> ranks

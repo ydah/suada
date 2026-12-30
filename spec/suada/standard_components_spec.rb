@@ -485,6 +485,17 @@ RSpec.describe "standard components" do
       end
     end
 
+    it "makes a frame as wide as its title" do
+      title = "Managed by the platform team"
+      { "right" => ["B"], "down" => ["B"], nil => %w[B C] }.each do |variant, boxes|
+        list = "- #{title}\n#{boxes.map { |box| "  - #{box}\n" }.join}"
+        html = render("flowchart#{" variant=#{variant}" if variant}", "| X | Y |\n|---|---|\n| A | B |\n| B | C |\n\n#{list}")
+        flow = html.at_css(".suada-flow")["style"]
+        width = html.at_css(".suada-group")["style"][/width: ([\d.]+)%/, 1].to_f * flow[/--suada-width: ([\d.]+)em/, 1].to_f / 100
+        expect(width).to be >= Suada::LineChart.width(title) * flow[/--suada-small: ([\d.]+)em/, 1].to_f
+      end
+    end
+
     it "leaves the container of the slide in the viewer without a style" do
       names = File.read("lib/suada/assets/viewer.js").scan(/className = "([^"]+)"/).flatten
       expect(names).to include("suada-frame")

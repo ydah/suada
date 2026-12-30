@@ -164,8 +164,9 @@ module Suada
     def choose(names, arrows, lanes, ranks, variant, room, blocks = nil)
       word = word(names)
       between = between(arrows, lanes, ranks)
-      plans = SIZES.lazy.flat_map { |size| (variant ? [variant] : VARIANTS).map { |name| plan(names, arrows, lanes, ranks, between, name == "down", size, word.clamp(BOX, LONGEST), room / size, blocks) } }
-      plans.find { |item| item.box >= [word, 4].max && item.total <= HEIGHT / item.size } || plans.max_by { |item| [item.box * item.size, 5].min - (item.total * item.size / HEIGHT) } || raise
+      least = VARIANTS.to_h { |name| [name == "down", [word, 4.0, Groups.least(ranks, blocks || [], name == "down")].max.to_f] }
+      plans = SIZES.lazy.flat_map { |size| (variant ? [variant] : VARIANTS).map { |name| plan(names, arrows, lanes, ranks, between, name == "down", size, least.fetch(name == "down").clamp(BOX, LONGEST), room / size, blocks) } }
+      plans.find { |item| item.box >= least.fetch(item.down) && item.total <= HEIGHT / item.size } || plans.max_by { |item| [item.box * item.size, 5].min - (item.total * item.size / HEIGHT) } || raise
     end
 
     # Returns the arrows whose labels need room in each gap between two ranks. A label in a lane can reach into the gaps on both sides.
