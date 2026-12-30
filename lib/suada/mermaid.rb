@@ -126,7 +126,7 @@ module Suada
         end
       end
       order = rows.flat_map { |row| row.take(2) }.uniq
-      return if !known || rows.empty? || rows.any? { |from, to, _| from == to } || (names.keys - order).any?
+      return if !known || order.size < 2 || (names.keys - order).any?
 
       rows = rows.map { |from, to, message| [names.fetch(from.to_s, from), names.fetch(to.to_s, to), message] }
       return if rows.flat_map { |row| row.take(2) }.uniq.size < order.size || [*rows.flatten, *notes].any? { |text| text.to_s.gsub("<br>", "").match?(/<\w/) }

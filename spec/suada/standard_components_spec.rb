@@ -296,6 +296,13 @@ RSpec.describe "standard components" do
     expect(rows.last["style"]).to include("--suada-start: 1", "--suada-span: 3")
   end
 
+  it "places a message to its own sender next to the line of the sender" do
+    sequence = render("sequence", triples + "| A | A | Check |\n| A | B | Send |\n| B | B | Store |")
+    rows = sequence.css("tbody tr")
+    expect(rows.map { |row| [row["data-self"], row["data-direction"], row["style"]] }).to eq([["", "right", "--suada-start: 1; --suada-span: 2"], [nil, "right", "--suada-start: 1; --suada-span: 2"], ["", "left", "--suada-start: 1; --suada-span: 2"]])
+    expect { render("sequence", triples + "| A | A | Check |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("include at least two participants") }
+  end
+
   it "limits the text of a sequence only when its messages do not fit" do
     sizes = [1, 3].map do |count|
       sequence = render("sequence", triples + ("| A | B | A message |\n| B | C | An answer that needs two lines on a slide |\n" * count))

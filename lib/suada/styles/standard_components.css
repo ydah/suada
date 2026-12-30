@@ -543,6 +543,18 @@
     calc(100% - .38em) 100%, calc(100% - .38em) 57%, 0 57%);
 }
 .suada-sequence [data-direction="left"] td:last-child::after { transform: scaleX(-1); }
+.suada-sequence [data-self] td:last-child { position: relative; padding: .1em .3em .82em 2em; background: none; text-align: left; }
+.suada-sequence [data-self][data-direction="left"] td:last-child { padding-inline: .3em 2em; text-align: right; }
+.suada-sequence [data-self] td:last-child::after {
+  position: absolute;
+  top: calc(50% - .8em);
+  left: 0;
+  width: 1.6em;
+  height: .9em;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - .16em), .38em calc(100% - .16em), .38em 100%, 0 calc(100% - .2em),
+    .38em calc(100% - .4em), .38em calc(100% - .23em), calc(100% - .07em) calc(100% - .23em), calc(100% - .07em) .07em, 0 .07em);
+}
+.suada-sequence [data-self][data-direction="left"] td:last-child::after { right: 0; left: auto; }
 .suada-sequence tr[aria-current] { color: var(--accent, color-mix(in srgb, currentColor 45%, #099)); font-weight: 700; }
 
 :is(.suada-waterfall, .suada-breakdown) table { width: 100%; font-variant-numeric: tabular-nums; }

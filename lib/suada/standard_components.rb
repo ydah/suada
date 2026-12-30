@@ -172,7 +172,7 @@ module Suada
           prefix = %(<div class="suada-strip" aria-hidden="true">#{segments.join}</div>)
         end
       when "sequence"
-        prefix = sequence(table, rows) { yield "give each message a different sender and recipient" }
+        prefix = sequence(table, rows) { yield "include at least two participants" }
       when "waterfall"
         waterfall(rows) { |help| yield help }
       when "shortcuts"
@@ -231,10 +231,12 @@ module Suada
     def self.sequence(table, rows)
       # @type var actors: Hash[String, Integer]
       actors = {}
-      rows.each do |row|
-        positions = row.css("td").take(2).map { |cell| actors[cell.text.strip] ||= actors.size + 1 }
-        from, to = positions.fetch(0), positions.fetch(1)
-        yield if from == to
+      ends = rows.map { |row| row.css("td").take(2).map { |cell| actors[cell.text.strip] ||= actors.size + 1 } }
+      yield if actors.size < 2
+      rows.zip(ends) do |row, positions|
+        from, to = positions.to_a.fetch(0), positions.to_a.fetch(1)
+        # A message to its own sender stands next to the line of the sender, on the side of a neighbor.
+        row["data-self"], to = "", from < actors.size ? from + 1 : from - 1 if from == to
         row["data-direction"] = from < to ? "right" : "left"
         row["style"] = "--suada-start: #{[from, to].min}; --suada-span: #{(from - to).abs + 1}"
       end
@@ -253,7 +255,8 @@ module Suada
         lines = ->(text, room) { (LineChart.width(text.strip) * 0.85 / room).ceil } #: ^(String, Float) -> Integer
         messages = rows.sum(0.0) do |row|
           from, to, message = row.css("td").map(&:text)
-          (lines.call(message.to_s, column * (actors.fetch(from.to_s.strip) - actors.fetch(to.to_s.strip)).abs) * 1.4) + 0.92
+          span = (actors.fetch(from.to_s.strip) - actors.fetch(to.to_s.strip)).abs
+          (lines.call(message.to_s, span.zero? ? [column - 2.3, 0.5].max.to_f : column * span) * 1.4) + 0.92
         end
         (messages + (actors.keys.map { |name| lines.call(name, column) }.max.to_i * 1.4)) * pixels <= 480
       end

@@ -246,6 +246,7 @@ RSpec.describe Suada::Migration::Slidev do
       "Alice->John: Hello, how are you?\n  Note over Alice,John: A typical interaction" => "| Alice | John | Hello, how are you? |\n:::\n\nA typical interaction",
       "autonumber\nactor U as User\nparticipant A as API<br/>(v2)\nU->>+A: Get: a | b\nNote right of A: Slow\nA-->>-U: OK\nNote over U: Done" =>
         "| User | API (v2) | Get: a \\| b |\n| API (v2) | User | OK |\n:::\n\n- Slow\n- Done",
+      "A->>A: x\nA->>B: y" => "| A | A | x |\n| A | B | y |\n:::",
       "participant B as Two\nA->>B: x" => "| A | Two | x |\n:::",
       "web-app-)db: Save: \"a\"\nactivate db\ndb--xweb-app: Failed" => "| web-app | db | Save: \"a\" |\n| db | web-app | Failed |\n:::"
     }.each { |code, table| expect(slides("## T\n\n```mermaid\nsequenceDiagram\n#{code}\n```").first).to eq("## T\n\n#{head}#{table}"), code }
