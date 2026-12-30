@@ -39,8 +39,14 @@ module Suada
     # The syntax of other tools, and a pattern that finds slides worth parsing in the HTML.
     MARKUP = /\A[:：]{3}[^\n]*|\A(?:--|\. \. \.|::\w+::)\z|\A\[fit\]|\{\{<.*?>\}\}|\{[.#][\w-][^{}]*\}\z|\[\^[\w-]+\]|!\[[^\]]*\]\([^)]+\)|(?<!\))\{(?:width|height)=[^{}]*\}/
     # Markdown with a small mistake stays on the slide as it is.
-    SLIP = /\A\|(?:[^\n|]*\|){2,}\s*?$|\A(?:\#{2,6}[^\s#]|\#{1,6}\u3000)[^\n]*|\*\*(?:[ \u3000][^*\n]*|[^*\n]*[ \u3000])\*\*|\[(?!\d+\])[^\]\n]+\] \(https?:[^)\s]+\)/
-    SUSPECT = /\{\{&lt;|&lt;!-|\{[.#]|\{(?:width|height)=|\[\^|!\[|\*\*|\] \(|<(?:p|h[1-6])\b[^>]*>(?:\s*<[^>]*>)*\s*(?:\||#|[:：]{3}|\[fit\]|--|\. \. \.|::\w+::|notes?(?:<[^>]*>)*:|\?\?\?|\^)/i
+    SLIP = /!\[\[[^\]\n]+\]\]|\A＃+[ \u3000][^\n]*|\A\|(?:[^\n|]*\|){2,}\s*?$|\A(?:\#{2,6}[^\s#]|\#{1,6}\u3000)[^\n]*|\*\*(?:[ \u3000][^*\n]*|[^*\n]*[ \u3000])\*\*|\[(?!\d+\])[^\]\n]+\] \(https?:[^)\s]+\)/
+    SUSPECT = /\{\{&lt;|&lt;!-|\{[.#]|\{(?:width|height)=|\[\^|!\[|\*\*|\] \(|<(?:p|h[1-6])\b[^>]*>(?:\s*<[^>]*>)*\s*(?:\||[#＃]|[:：]{3}|\[fit\]|--|\. \. \.|::\w+::|notes?(?:<[^>]*>)*:|\?\?\?|\^)/i
+
+    # Lines that look like a list but are not one to Markdown. It puts them into one line.
+    BULLET = /\A([ \t\u3000]*)(?:[・•●◦]|-(?=[^\s\d>-])|(\d+|[０-９]+)(?:[．、]|[.)）](?=[^\s\d])))[ \u3000]*/
+    HARD_BREAK = /(?: {2}|\\|<br ?\/?>)$/i
+    # The LaTeX signs for formulas. The brackets lose their backslashes on the slide.
+    LATEX = /\\\[(?:(?!\\\]|\n\s*\n).)*\\\]|\\\((?:(?!\\\)|\n).)*\\\)/m
 
     # "[Note]: Free" is a link definition to Markdown. A web address, a file name or "#" shows that the author wanted one.
     DEFINITION = /^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(\[[^\]^\n][^\]\n]*\]):[ \t]*\n?[ \t]*(?!\w+:|\S*[\/#<]|\S*\.[a-z]\w*$)(\S+)[ \t]*$/i
@@ -143,7 +149,7 @@ module Suada
         rows << { "rule" => error.code == "SU0820" ? "numbered-link" : "broken-link", "message" => error.message, "help" => error.help, "file" => error.file || deck.path,
                   "line" => error.line, "key" => slide.key, "slide" => slide.number, "step" => error.step_number || 1 }
       end
-      rows.concat(moved_text(deck), heavy_images(deck), [deck.path, *deck.files.values].uniq.flat_map { |file| lost_text(file, unsaved[file]) })
+      rows.concat(moved_text(deck), heavy_images(deck), [deck.path, *deck.files.values].uniq.flat_map { |file| lost_text(file, unsaved[file], deck.settings[:breaks]) })
     end
 
     # Notes and markup of other tools that the audience can see.
@@ -191,6 +197,8 @@ module Suada
       when /\A<!-/ then "put the comment on its own line, between <!-- and -->"
       when /\A\|/ then "write a row such as | --- | --- | below the heading row, with as many columns"
       when /\A#/ then "put a normal space after the # signs"
+      when /\A＃/ then "write # with a normal space after it"
+      when /\A!\[\[(.+?)(?:\|.*)?\]\]/ then "write ![](#{$1.to_s.gsub(' ', '%20')})"
       when /\A\*\*/ then "remove the spaces just inside the ** signs"
       when /\A\[[^\^\]][^\]]*\] / then "remove the space between ] and ("
       when /\A\{\{/ then "write what it stands for"
@@ -209,7 +217,7 @@ module Suada
 
     # Markdown drops the cells beyond the last column, and the footnotes and link definitions that no text refers to.
     # Suada shows the title of an image as its caption, but not in the middle of text.
-    def self.lost_text(file, unsaved = nil)
+    def self.lost_text(file, unsaved = nil, breaks = false)
       lines = (unsaved ? Source.from_text(file, unsaved) : Source.read(file)).lines
       rows = [] #: Array[row]
       code = Set.new #: Set[Integer]
@@ -251,9 +259,10 @@ module Suada
         end
       end
       text = lines.each_with_index.map { |line, index| code.include?(index + 1) ? "\n" : line }
-      breaks = document.select { |node| node.type == :thematic_break }.to_set { |node| node.source_position[:start_line] }
+      rows.concat(source_slips(file, text.each_with_index.map { |line, index| index < settings ? "\n" : line }.join, breaks))
+      separators = document.select { |node| node.type == :thematic_break }.to_set { |node| node.source_position[:start_line] }
       # Every slide has its own footnotes.
-      text.each_with_index.slice_before { |_, index| breaks.include?(index + 1) }.each do |slide|
+      text.each_with_index.slice_before { |_, index| separators.include?(index + 1) }.each do |slide|
         labels = slide.map { |line, _| line[/\A {0,3}\[\^([^\]\s]+)\]:/, 1] }
         names = labels.map { |label| label&.downcase }
         content = slide.map(&:first).join.downcase
@@ -283,6 +292,31 @@ module Suada
       end
       rows
     end
+
+    # Lists and formulas that Markdown reads as plain text.
+    def self.source_slips(file, source, breaks)
+      source = source.gsub(/\$\$.*?\$\$/m) { |formula| "\n" * formula.count("\n") }
+      rows = [] #: Array[row]
+      source.lines.each_with_index.chunk_while { |(line, _), (other, _)| line.match?(BULLET) && other.match?(BULLET) && !line.chomp.match?(HARD_BREAK) }.each do |run|
+        next if breaks || run.one?
+
+        line, index = run.fetch(0)
+        number = line[BULLET, 2]
+        rows << { "rule" => "visible-markup", "message" => "the lines from '#{line.strip}' become one line", "file" => file, "line" => index + 1,
+                  "help" => "start each line with #{number ? '1.' : '-'} and a normal space" }
+      end
+      source.scan(LATEX) do |formula|
+        shown = formula.to_s
+        before = Regexp.last_match&.pre_match.to_s
+        next unless shown[2..-3].to_s.match?(/[\\^_=]/) && before[/[^\n]*\z/].to_s.count("`").even?
+
+        sign = shown.start_with?("\\[") ? "$$" : "$"
+        rows << { "rule" => "visible-markup", "message" => "the audience can see '#{shown.lines.fetch(0).strip}' instead of a formula", "file" => file,
+                  "line" => before.count("\n") + 1, "help" => "put the formula between #{sign} and #{sign}" }
+      end
+      rows
+    end
+    private_class_method :source_slips
 
     # Visiting each word and table cell is slow, and only images need it.
     def self.visit(node, inline, &block)

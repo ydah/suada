@@ -163,7 +163,9 @@ RSpec.describe "suada lsp" do
     { "# A\n\ntext\n---\n\n# B\n" => "\n---", "#\u3000A\n" => "# A", "# A\n\n##B\n" => "## B", "# A\n\n😀 ** 太字 ** と\n" => "😀 **太字** と",
       "# A\n\n[a] (https://example.org) b\n" => "[a](https://example.org) b", "# A\n\n![Chart](my chart.svg)\n" => "![Chart](my%20chart.svg)",
       "# A\n\n::: bars\n| a | b |\n|---|---|\n| x | 1 |\n:::\n" => "::: {use=bars}", "# A\n\n~~~diff ruby:a.rb\n+x\n~~~\n" => '~~~ruby {diff title="a.rb"}',
-      "---\ntitle: Meetup #3\n---\n# A\n" => 'title: "Meetup #3"', "<!-- {key: intro} -->\n# A\n" => '<!-- {"key":"intro"} -->', "# A\n\n<!-- open\n" => nil }.each do |text, line|
+      "---\ntitle: Meetup #3\n---\n# A\n" => 'title: "Meetup #3"', "<!-- {key: intro} -->\n# A\n" => '<!-- {"key":"intro"} -->', "# A\n\n<!-- open\n" => nil,
+      "# A\n\n・a\n\u3000・b\n\nc\n" => "- a\n  - b", "# A\n\n１．a\n2.b\n" => "1. a\n2. b", "# A\n\n＃＃ B\n" => "## B",
+      "# A\n\n\\[\nx^2\n\\]\n" => "$$\nx^2\n$$", "# A\n\nso \\( x^2 \\) is\n" => "so $x^2$ is", "# A\n\n![[my chart.svg|300]]\n" => "![](my%20chart.svg)" }.each do |text, line|
       deck = Suada::LSP::Deck.new(@uri, text, 0)
       deck.compile({}, { @path => text })
       found = deck.errors.first.diagnostic
@@ -172,7 +174,7 @@ RSpec.describe "suada lsp" do
 
       expect(fixed.fixes.first.dig(:edits, 0, :text)).to eq(line)
       lines = text.lines(chomp: true)
-      File.write(@path, [*lines.first(found.span.line - 1), line, *lines.drop(found.span.line), ""].join("\n"))
+      File.write(@path, [*lines.first(found.span.line - 1), line, *lines.drop(found.span.line - 1 + [1, line.count("\n") + (line.start_with?("\n") ? 0 : 1)].max), ""].join("\n"))
       expect(Suada::Lint.static(Suada.compile(@path))).to eq([])
     end
   end

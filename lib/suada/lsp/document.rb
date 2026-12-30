@@ -97,14 +97,20 @@ module Suada
       def rewritten(diagnostic)
         line = diagnostic.span.line
         text = @lines.fetch(line - 1, "").chomp if line
-        return unless text
+        return unless line && text
 
         help = diagnostic.help
+        text = affected(help, @lines.drop(line - 1).map(&:chomp), text)
         shown = diagnostic.message[/the audience can see '(.+)'\z/m, 1].to_s
         form = help[/\A(?:write|put the value in quotes:) (.+)\z/, 1].to_s
+        sign = help[/ between (\$+) and /, 1]
         changed = case help
                   when /\Aleave a blank line above ---/ then "\n---" if text == "---"
                   when /\Aput a normal space after the #/ then text.sub(/\A(#+)\u3000*(?=[^\s#])/, '\1 ')
+                  when /\Awrite # with a normal space/ then text.sub(/\A[#＃]+[ \u3000]*/) { |signs| "#{'#' * signs.count('#＃')} " }
+                  when /\Astart each line with/ then text.split("\n").map { |item| listed(item) }.join("\n")
+                  when /\Aput the formula between/ then text.sub(Lint::LATEX) { |formula| sign == "$" ? "$#{formula[2..-3].to_s.strip}$" : "$$#{formula[2..-3]}$$" }
+                  when /\Awrite !\[\]\(/ then text.sub(shown) { form }
                   when /\Aremove the spaces just inside/ then text.sub(shown) { "**#{shown[2..-3].to_s.gsub(/\A[ \u3000]+|[ \u3000]+\z/, '')}**" }
                   when /\Aremove the space between \]/ then text.sub(shown) { shown.sub("] (", "](") }
                   when /\Awrite %20 for each space/ then text.sub(shown) { shown.sub(/\]\(.*/m) { |target| target.gsub(" ", "%20") } }
@@ -115,9 +121,25 @@ module Suada
                   end
         return if changed.nil? || changed == text
 
-        span = diagnostic.span.with(column: 1, end_line: line, end_column: text.size + 1)
-        title = changed.start_with?("\n") ? "Add a blank line above ---" : "Change to '#{changed.strip}'"
+        more = text.count("\n")
+        span = diagnostic.span.with(column: 1, end_line: line + more, end_column: text[/[^\n]*\z/].to_s.size + 1)
+        title = if changed.start_with?("\n") then "Add a blank line above ---"
+                else more.zero? ? "Change to '#{changed.strip}'" : "Change #{more + 1} lines"
+                end
         diagnostic.with(span:, fixes: [{ title:, edits: [{ span: span.to_h, text: changed }] }])
+      end
+
+      def listed(line)
+        space, number = line.match(Lint::BULLET)&.captures
+        "#{space.to_s.gsub("\u3000", '  ')}#{number ? "#{number.tr('０-９', '0-9')}." : '-'} #{line.sub(Lint::BULLET, '')}"
+      end
+
+      # A list or a formula can take more lines than the reported one.
+      def affected(help, lines, text)
+        if help.start_with?("start each line with") then lines.take_while { |line| line.match?(Lint::BULLET) }.join("\n")
+        elsif help.start_with?("put the formula between $$") && (size = lines.index { |line| line.include?("\\]") }) then lines.first(size + 1).join("\n")
+        else text
+        end
       end
 
       def renamed(diagnostic)

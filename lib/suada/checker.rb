@@ -19,9 +19,9 @@ module Suada
         next if slot.arity.allows?(items.size)
 
         excess = slot.arity.max && items[slot.arity.max]
-        slip = slot.name == "title" && slide.assigned.values.flatten.any? { |part| part.is_a?(Fragment::Paragraph) && part.html.match?(/\A(?:<p>)?#/) }
+        slip = slot.name == "title" && slide.assigned.values.flatten.any? { |part| part.is_a?(Fragment::Paragraph) && part.html.match?(/\A(?:<p>)?[#＃]/) }
         help = if items.empty? && slip
-                 "put a normal space after the # of the heading"
+                 "write # with a normal space after it"
                elsif items.empty?
                  slot.name == "title" ? 'add a heading for the title slot or hide the title with <!-- {"layout":"untitled"} -->' : "add content for the #{slot.name} slot"
                elsif slot.accepts == :code

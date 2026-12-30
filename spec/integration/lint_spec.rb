@@ -405,6 +405,23 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "reports lists and formulas that Markdown reads as text" do
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "talk.md")
+      File.write(path, "# A\n\n・a\n・b\n\n-c\n-d\n\n\\[\nx^2\n\\]\n\nso \\(y_1\\) is\n")
+      expect(described_class.static(Suada.compile(path)).sort_by(&:line).map { |row| [row.code, row.line, row.message, row.help] }).to eq([
+        ["SU0819", 3, "the lines from '・a' become one line", "start each line with - and a normal space"],
+        ["SU0819", 6, "the lines from '-c' become one line", "start each line with - and a normal space"],
+        ["SU0819", 9, "the audience can see '\\[' instead of a formula", "put the formula between $$ and $$"],
+        ["SU0819", 13, "the audience can see '\\(y_1\\)' instead of a formula", "put the formula between $ and $"]
+      ])
+      File.write(path, "# A\n\n・a<br>\n・b\n\n・c\n\n-5\n-3\n\n1.5\n2.5\n\n- d\n- e\n\n$$\n-x\n-y\n$$\n\n\\[link\\] and `\\(x_1\\)`\n\n＃tag\n\n```\n・f\n・g\n```\n")
+      expect(described_class.static(Suada.compile(path))).to eq([])
+      File.write(path, "---\nbreaks: true\n---\n\n# A\n\n・a\n・b\n")
+      expect(described_class.static(Suada.compile(path))).to eq([])
+    end
+  end
+
   it "reports a comment without its end that hides a slide or shows on one" do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "talk.md")

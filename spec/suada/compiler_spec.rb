@@ -31,7 +31,7 @@ RSpec.describe Suada::Pipeline do
   end
 
   it "explains a heading without a normal space after its sign" do
-    { "#A\n" => "put a normal space after the # of the heading", "#\u3000A\n" => "put a normal space after the # of the heading", "A\n" => "add a heading for the title slot" }.each do |text, help|
+    { "#A\n" => "write # with a normal space after it", "＃ A\n" => "write # with a normal space after it", "#\u3000A\n" => "write # with a normal space after it", "A\n" => "add a heading for the title slot" }.each do |text, help|
       expect { compile(text) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to start_with(help) }
     end
   end

@@ -13,7 +13,8 @@ module Suada
     private def self.visible_syntax: (Deck::Rendered, Hash[String, String]) -> Array[row]
     private def self.visible_text: (Nokogiri::XML::Node) -> [String, Array[String]]
     private def self.markup_help: (String) -> String
-    private def self.lost_text: (String, ?String?) -> Array[row]
+    private def self.lost_text: (String, ?String?, ?bool) -> Array[row]
+    private def self.source_slips: (String, String, bool) -> Array[row]
     private def self.visit: (untyped, bool) { (untyped) -> void } -> void
     private def self.inline?: (untyped) -> bool
     DEFINITION: Regexp
@@ -22,6 +23,9 @@ module Suada
     BROKEN_COMMENT: Regexp
     MARKUP: Regexp
     SLIP: Regexp
+    BULLET: Regexp
+    HARD_BREAK: Regexp
+    LATEX: Regexp
     SUSPECT: Regexp
     COMMENT: Regexp
     private def self.broken_styles: (Deck::Rendered, String, ?Hash[String, String]) -> Array[row]
