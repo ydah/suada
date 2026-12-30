@@ -15,7 +15,7 @@
 }
 .suada-slide h1 { font-size: 64px; line-height: 1.08; margin: 0 0 40px; }
 /* Browsers that support it break the lines of a Japanese heading between phrases and not inside a word. */
-:where(.suada-slide :is(h1, h2, h3)) { word-break: auto-phrase; }
+:where(.suada-slide :is(h1, h2, h3)) { text-wrap: balance; word-break: auto-phrase; }
 .suada-slide figure { margin: 0; }
 /* In a Japanese browser, monospace alone sets letters in a narrow Japanese font. Lines that fit there can overflow elsewhere. */
 :where(.suada-slide :is(pre, code, kbd, samp)) { font-family: ui-monospace, Menlo, Consolas, monospace; }
