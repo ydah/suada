@@ -246,6 +246,10 @@ module Suada
         keyed = %( data-k="#{CGI.escapeHTML(part.key)}" data-suada-line="#{part.line}") if part.key
         html.sub(">") { %( data-component="#{part.name}" data-suada-style="#{style}"#{keyed}>) }
       end
+    rescue BuildError => e
+      raise unless style && e.line == part.line && e.help.start_with?("write ")
+
+      raise BuildError.for_frame(slide, path, e.kind, part.line, e.message, "#{e.help}, as in the example that suada explain #{part.name} shows")
     end
 
     def scope_footnotes(section, index, step)

@@ -284,6 +284,17 @@ RSpec.describe "suada CLI" do
     expect(cli("export", "handuot")[1]).to start_with("export handuot requires -o PATH\ndid you mean 'handout'? The built-in formats are bundle, pdf,")
   end
 
+  it "shows how to write a component and names that command in its errors" do
+    Suada::Components::STYLES.values.flatten.each do |name|
+      expect { expect(Suada::CLI.start(["explain", name])).to eq(0) }.to output(/\A## .*^::: \{use=#{name}[ }]/m).to_stdout
+    end
+    expect(cli("explain", "brs")[1]).to start_with("unknown code, rule or component: brs\ndid you mean 'bars'?\n")
+    { "bars" => "write one Markdown table, as in the example that suada explain bars shows\n", "map" => "as in the example that suada explain map shows\n" }.each do |name, help|
+      File.write(File.join(@dir, "deck.md"), "# A\n\n::: {use=#{name}}\n- a\n:::\n")
+      expect(cli("check")[1]).to include(help)
+    end
+  end
+
   it "understands the names that other tools use for commands and formats" do
     commands = Suada::CLI::SYNONYMS.keys.map { |command| command.split.first }
     expect(commands - Suada::CLI::COMMANDS.keys).to eq([])

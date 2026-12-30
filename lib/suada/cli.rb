@@ -25,7 +25,7 @@ module Suada
       "new" => "NAME [--theme light|dark|talk]", "preview" => "[DECK] [--port N] [--no-open] [--editor NAME]",
       "present" => "[DECK] [--port N] [--no-open] [--remote] [--team] [--follow-edition NAME] [--route NAME] [--recoverable] [--resume ID] [--record-run] [--limit TIME]", "export" => "bundle|pdf|png|webp|pptx|handout|video [DECK] -o PATH [--steps last|all|keyframes] [--slides LIST] [--scale N] [--notes] [--editable] [--mixed] [--report FILE] [--fps N] [--hold 1.5s] [--run ID] [--audio FILE] [--captions FILE] [--chapters] [--formats LIST] [--licenses FILE]",
       "lint" => "[DECK]", "preflight" => "[DECK] [--screen WIDTHxHEIGHT] [--offline] [--report FILE] [--reserve-bottom PX]", "publish" => "[DECK] [--dir DIR] -- COMMAND [ARG...]",
-      "lsp" => "", "mcp" => "[--root DIRECTORY]", "doctor" => "", "explain" => "CODE", "model" => "[DECK]",
+      "lsp" => "", "mcp" => "[--root DIRECTORY]", "doctor" => "", "explain" => "CODE|RULE|COMPONENT", "model" => "[DECK]",
       "migrate" => "[DECK] [--from marp|slidev|quarto] [--dry-run | -o FILE] [--download] [--notes legacy|step]", "version" => "", "help" => "[COMMAND]"
     }.freeze
     SUMMARIES = {
@@ -33,7 +33,7 @@ module Suada
       "lint" => "find text that overflows, is too small or is hard to read", "present" => "open the presenter and audience windows",
       "build" => "write a website or a single HTML file", "export" => "write PDF, PowerPoint, images, video or handouts",
       "doctor" => "check for Chrome and the other optional tools", "preflight" => "check the deck against the venue's screen", "rehearse" => "present and record your timing",
-      "layouts" => "list layouts and explain which one a slide uses", "explain" => "explain an error code", "publish" => "verify a build, then run your deploy command",
+      "layouts" => "list layouts and explain which one a slide uses", "explain" => "explain an error code or show how to write a component", "publish" => "verify a build, then run your deploy command",
       "compare" => "compare two editions", "translations" => "compare a deck with its translation", "snippets" => "check quoted code for changes",
       "trace" => "make slides from a recording or benchmark data", "model" => "print the deck as JSON", "migrate" => "update old syntax",
       "plugin-test" => "check a plugin", "lsp" => "start the language server for editors", "mcp" => "start the MCP server for AI tools",
@@ -88,7 +88,7 @@ module Suada
       end
       raise UsageError, "trace requires INPUT" if cmd == "trace" && args.empty?
       raise UsageError, "new requires NAME" if cmd == "new" && args.empty?
-      raise UsageError, "explain requires a diagnostic code" if cmd == "explain" && args.empty?
+      raise UsageError, "explain requires a code, a lint rule or a component, such as SU0404, overflow or bars" if cmd == "explain" && args.empty?
       raise UsageError, "mcp takes --root DIRECTORY" if cmd == "mcp" && !args.empty?
       raise UsageError, "#{cmd} takes no arguments" if %w[doctor lsp].include?(cmd) && !args.empty?
 
@@ -299,8 +299,12 @@ module Suada
         $stderr.puts Diagnostics.report(errors, format:) if !errors.empty? || %w[json sarif].include?(format)
         return errors.any? { |error| error.severity == "error" } ? 1 : 0
       when "explain"
+        if Components::STYLES.values.flatten.include?(path.downcase)
+          puts Components.help(path.downcase).to_s.strip
+          return 0
+        end
         code = Lint::RULES.dig(path, 0) || path.upcase.sub(/\A(?=\d)/, "SU")
-        explanation = Diagnostics::EXPLANATIONS.fetch(code) { raise UsageError, unknown("diagnostic code", path, Diagnostics::EXPLANATIONS.keys + Lint::RULES.keys) }
+        explanation = Diagnostics::EXPLANATIONS.fetch(code) { raise UsageError, unknown("code, rule or component", path, Diagnostics::EXPLANATIONS.keys + Lint::RULES.keys + Components::STYLES.values.flatten) }
         puts "#{code}\n#{explanation}"
       when "mcp"
         require_relative "mcp"
