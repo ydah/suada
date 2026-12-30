@@ -92,6 +92,7 @@ module Suada
     def self?.neighbors: (Array[[Integer, Integer]], Integer) -> Array[Integer]
     def self?.crossings: (ranks, Array[[Integer, Integer]]) -> Integer
     def self?.length: (Arrow, Integer | Float) -> Float
+    def self?.word: (Array[String]) -> Float
     def self?.small: (Integer | Float) -> Float
     def self?.choose: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, String?, Float, ?Array[Groups::Block]?) -> Plan
     def self?.between: (Array[Arrow], Hash[Integer, Arrow], ranks) -> Array[Array[Arrow]]
