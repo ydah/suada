@@ -496,6 +496,23 @@ RSpec.describe "standard components" do
       end
     end
 
+    it "breaks a title that is longer than its frame and keeps room for its lines" do
+      rows = %w[A B C D E F G H].each_cons(2).map { |from, to| "| #{from} | #{to} |\n" }.join
+      room = lambda do |variant, title|
+        html = render("flowchart variant=#{variant}", "| X | Y |\n|---|---|\n#{rows}\n- #{title}\n  - B")
+        flow, name = %w[.suada-flow .suada-group-title].map { |selector| html.at_css(selector)["style"] }
+        box = html.css(".suada-box").find { |node| node.text == "B" }["style"]
+        gap = box[/top: ([\d.]+)/, 1].to_f - name[/top: ([\d.]+)/, 1].to_f
+        [name[/white-space: normal/], gap * flow[/--suada-height: ([\d.]+)em/, 1].to_f / 100, flow[/--suada-small: ([\d.]+)em/, 1].to_f]
+      end
+      expect(%w[right down].map { |variant| room.call(variant, "Short").first }).to eq([nil, nil])
+      wrapped, height, small = room.call("right", "Runs in the data center of the customer")
+      expect(wrapped).to eq("white-space: normal")
+      expect(height).to be > small * 1.2 * 3
+      expect(Suada::Flowchart::Groups.wrap("決済サービスの担当", 5.0)).to eq(3)
+      expect(Suada::Flowchart::Groups.wrap("Managed by us", 7.0)).to eq(2)
+    end
+
     it "leaves the container of the slide in the viewer without a style" do
       names = File.read("lib/suada/assets/viewer.js").scan(/className = "([^"]+)"/).flatten
       expect(names).to include("suada-frame")

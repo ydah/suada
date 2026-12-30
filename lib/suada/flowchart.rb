@@ -18,7 +18,7 @@ module Suada
     LANE = 0.7
     TIP = 0.3
     Arrow = Data.define(:from, :to, :label)
-    Plan = Data.define(:down, :size, :box, :height, :gaps, :space, :lanes, :start, :width, :total)
+    Plan = Data.define(:down, :size, :box, :height, :gaps, :space, :lanes, :start, :title, :width, :total)
 
     module_function
 
@@ -181,16 +181,15 @@ module Suada
 
     def plan(names, arrows, lanes, ranks, between, down, size, most, room, blocks = nil)
       label = arrows.map { |arrow| length(arrow, size) }.max.to_f
-      title = blocks ? Groups.title(size) : 0.0
       gaps = between.map do |list|
         longest = list.map { |arrow| length(arrow, size) }.max.to_f
         gap = if longest.zero? then down ? 1.6 : 2.2
               else down ? 2.4 : [longest + 1.8, 10.0].min.to_f
               end
-        blocks ? gap + Groups::PAD + (down ? title : 0.0) : gap
+        blocks ? gap + Groups::PAD : gap
       end #: Array[Float]
       # The frames also need room before the first and after the last boxes.
-      start = blocks ? Groups::PAD + (down ? title : 0.0) : 0.0
+      start = blocks ? Groups::PAD : 0.0
       fixed = gaps.sum(blocks ? start + Groups::PAD : 0.0) #: Float
       lanes = ranks.flatten.reject { |box| box < names.size }.to_h do |lane|
         [lane, down ? [lanes[lane]&.then { |arrow| length(arrow, size) }.to_f, LANE].max.to_f : (label.zero? ? LANE : 1.2)]
@@ -205,14 +204,20 @@ module Suada
         space = ((label * 2) - box).clamp(SPACE, 6.0)
         box = fit.call(space)
       end
-      extent = ->(width) { Groups.extent(ranks, blocks || [], ->(item) { lanes.fetch(item, width) }, space, Groups::PAD + (down ? 0.0 : title)) } #: ^(Float) -> Float
-      box = (1..20).map { |part| (box * part / 20).to_f }.reverse.find { |width| extent.call(width) <= room } || 1.0 if blocks && down
+      extent = ->(width, before) { Groups.extent(ranks, blocks || [], ->(item) { lanes.fetch(item, width) }, space, Groups::PAD + before) } #: ^(Float, Float) -> Float
+      box = (1..20).map { |part| (box * part / 20).to_f }.reverse.find { |width| extent.call(width, 0.0) <= room } || 1.0 if blocks && down
+      title = blocks ? Groups.title(size, Groups.lines(ranks, blocks, down, size, box, space, gaps)) : 0.0
+      if down
+        gaps = gaps.map { |gap| gap + title }
+        start += title
+        fixed += title * ranks.size
+      end
       lines = names.map { |name| name.split("\n").sum { |line| (LineChart.width(line) / [box - PADDING, 1].max).ceil } }.max.to_i
       height = (lines * 1.25) + 0.9
       across = ranks.each_index.map { |index| (counts.fetch(index) * (down ? box : height)) + taken.fetch(index) + ((ranks.fetch(index).size - 1) * space) }.max.to_f
-      across = extent.call(down ? box : height) if blocks
+      across = down ? extent.call(box, 0.0) : extent.call(height, title) if blocks
       along = (ranks.size * (down ? height : box)) + fixed
-      Plan.new(down:, size:, box:, height:, gaps:, space:, lanes:, start:, width: down ? across : along, total: down ? along : across)
+      Plan.new(down:, size:, box:, height:, gaps:, space:, lanes:, start:, title:, width: down ? across : along, total: down ? along : across)
     end
 
     # Returns the center of each box and lane across the direction of the arrows. Connected boxes line up where there is room.
@@ -220,7 +225,7 @@ module Suada
       pairs = links(chains)
       size = ->(box) { box < count ? (plan.down ? plan.box : plan.height) : plan.lanes.fetch(box) } #: ^(Integer) -> Float
       all = plan.down ? plan.width : plan.total
-      return Groups.place(ranks, blocks, chains, size, plan.space, all, Groups::PAD + (plan.down ? 0.0 : Groups.title(plan.size))) if blocks
+      return Groups.place(ranks, blocks, chains, size, plan.space, all, Groups::PAD + (plan.down ? 0.0 : plan.title)) if blocks
 
       centers = {} #: Hash[Integer, Float]
       ranks.each do |rank|
@@ -275,12 +280,12 @@ module Suada
       end
       half = (plan.down ? plan.box : plan.height) / 2
       frames = groups.map do |group|
-        title = Groups.title(plan.size)
-        above = plan.down ? [title, 0.0] : [0.0, title]
+        above = plan.down ? [plan.title, 0.0] : [0.0, plan.title]
         near = [starts, centers.transform_values { |center| center - half }].zip(above).map { |places, extra| places.values_at(*group.items).compact.min.to_f - Groups::PAD - extra }
         far = [starts.transform_values { |start| start + depth }, centers.transform_values { |center| center + half }].map { |places| places.values_at(*group.items).compact.max.to_f + Groups::PAD }
         (left, top), (right, bottom) = [near, far].map { |along, across| point.call(along.to_f, across.to_f) }
-        [%(<div class="suada-group" style="left: #{left}%; top: #{top}%; width: #{(right - left).round(2)}%; height: #{(bottom - top).round(2)}%"></div>), %(<span class="suada-group-title" style="left: #{left}%; top: #{top}%">#{group.title}</span>)]
+        wrap = "; max-width: calc(#{(right - left).round(2)}% - 1.2em); white-space: normal" if plan.title > Groups.title(plan.size)
+        [%(<div class="suada-group" style="left: #{left}%; top: #{top}%; width: #{(right - left).round(2)}%; height: #{(bottom - top).round(2)}%"></div>), %(<span class="suada-group-title" style="left: #{left}%; top: #{top}%#{wrap}">#{group.title}</span>)]
       end
       marks = arrows.zip(chains).map do |arrow, chain|
         chain ||= [] #: Array[Integer]

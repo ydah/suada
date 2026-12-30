@@ -490,7 +490,7 @@
   word-break: auto-phrase;
 }
 .suada-group { box-sizing: border-box; border: .06em dashed color-mix(in srgb, currentColor 55%, transparent); border-radius: .5em; }
-.suada-group-title { margin: .3em .4em; padding: 0 .2em; background: var(--suada-behind, var(--suada-background, #faf9f5)); font-size: var(--suada-small); white-space: nowrap; }
+.suada-group-title { margin: .3em .4em; padding: 0 .2em; background: var(--suada-behind, var(--suada-background, #faf9f5)); font-size: var(--suada-small); text-align: start; white-space: nowrap; overflow-wrap: anywhere; }
 .suada-box[aria-current] { border-color: var(--accent, #119789); box-shadow: inset 0 0 0 .06em var(--accent, #119789); font-weight: 700; }
 .suada-label { width: max-content; max-width: 11em; padding: 0 .3em; background: var(--suada-behind, var(--suada-background, #faf9f5)); font-size: var(--suada-small); transform: translate(-50%, -50%); }
 .suada-label[data-side="before"] { transform: translate(-50%, -105%); }

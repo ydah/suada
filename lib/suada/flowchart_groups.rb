@@ -11,20 +11,52 @@ module Suada
 
       module_function
 
-      # The height of a title.
-      def title(size) = (Flowchart.small(size) * 1.5) + 0.1
+      # The height of the titles, which all have the room of the longest one.
+      def title(size, lines = 1) = (Flowchart.small(size) * ((lines * 1.2) + 0.3)) + 0.1
+
+      # The most lines that a title needs in its frame.
+      def lines(ranks, blocks, down, size, box, space, gaps)
+        blocks.filter_map do |block|
+          next unless block.title
+
+          counts, spots = spread(ranks, block)
+          frame = (2 * PAD) + (down ? (counts.max.to_i * (box + space)) - space : (spots.count * box) + gaps[spots.min.to_i...spots.max.to_i].to_a.sum(0.0))
+          wrap(text(block), (frame / Flowchart.small(size)) - 1.2)
+        end.max.to_i
+      end
+
+      # A title that fits only by a small margin can break sooner in the font of a theme.
+      def wrap(text, room)
+        return 1 if LineChart.width(text) <= room
+
+        lines, used = 1, 0.0
+        text.scan(/[[:ascii:]&&[^ ]]+ *|[^[:ascii:]]| +/).each do |part|
+          width = LineChart.width(part.to_s.rstrip) * 1.1
+          lines, used = lines + 1, 0.0 if used.positive? && used + width > room
+          lines += (width / room).ceil - 1 if width > room
+          used += LineChart.width(part.to_s) * 1.1
+        end
+        lines
+      end
+
+      def text(block) = Nokogiri::HTML5.fragment(block.title.to_s).text
+
+      # The number of boxes of a block in each rank, and the ranks from its first to its last box.
+      def spread(ranks, block)
+        counts = ranks.map { |rank| (rank & block.items).size }
+        [counts, (counts.index(&:positive?).to_i..counts.rindex(&:positive?).to_i)]
+      end
 
       # The narrowest box with which each title fits above the boxes of its frame.
       def least(ranks, blocks, down)
         blocks.filter_map do |block|
           next unless block.title
 
-          counts = ranks.map { |rank| (rank & block.items).size }
-          spots = counts.each_index.select { |index| counts.fetch(index).positive? }
-          across = down ? counts.max.to_i : spots.max.to_i - spots.min.to_i + 1
+          counts, spots = spread(ranks, block)
+          across = down ? counts.max.to_i : spots.count
           # The smallest gaps between the boxes also hold a part of the title.
           gaps = (across - 1) * (down ? SPACE : 2.2)
-          ((LineChart.width(Nokogiri::HTML5.fragment(block.title).text) + 0.2 - gaps) / across).clamp(0.0, LONGEST)
+          ((LineChart.width(text(block)) + 0.2 - gaps) / across).clamp(0.0, LONGEST)
         end.max.to_f
       end
 

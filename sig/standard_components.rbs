@@ -28,7 +28,11 @@ module Suada
       type sizes = ^(Integer) -> Float
       type centers = Hash[Integer, Float]
 
-      def self?.title: (Integer | Float) -> Float
+      def self?.title: (Integer | Float, ?Integer) -> Float
+      def self?.lines: (ranks, Array[Block], bool, Integer | Float, Float, Float, Array[Float]) -> Integer
+      def self?.wrap: (String, Float) -> Integer
+      def self?.text: (Block) -> String
+      def self?.spread: (ranks, Block) -> [Array[Integer], Range[Integer]]
       def self?.least: (ranks, Array[Block], bool) -> Float
       def self?.arrange: (ranks, Array[Array[Integer]], Array[Block]) -> [ranks, Array[Block]]
       def self?.share: (ranks, Integer) -> Float
@@ -75,9 +79,10 @@ module Suada
       attr_reader space: Float
       attr_reader lanes: Hash[Integer, Float]
       attr_reader start: Float
+      attr_reader title: Float
       attr_reader width: Float
       attr_reader total: Float
-      def self.new: (down: bool, size: Integer | Float, box: Float, height: Float, gaps: Array[Float], space: Float, lanes: Hash[Integer, Float], start: Float, width: Float, total: Float) -> instance
+      def self.new: (down: bool, size: Integer | Float, box: Float, height: Float, gaps: Array[Float], space: Float, lanes: Hash[Integer, Float], start: Float, title: Float, width: Float, total: Float) -> instance
     end
 
     # The numbers of the boxes and lanes in each rank.
