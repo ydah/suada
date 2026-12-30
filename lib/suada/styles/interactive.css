@@ -46,7 +46,7 @@
   overflow-wrap: anywhere;
 }
 .suada-reveal > p, .suada-picker li p { margin: 0; }
-.suada-reveal > p:first-child { grid-column: 1 / -1; font-size: 1.5em; font-weight: 650; }
+.suada-reveal > p:first-child { grid-column: 1 / -1; font-size: 1.5em; font-weight: 650; text-wrap: balance; word-break: auto-phrase; }
 .suada-reveal > button[hidden] + p { grid-column: 1 / -1; }
 .suada-reveal > button { min-width: 8.5em; }
 .suada-reveal > p:last-child { color: var(--accent, currentColor); }

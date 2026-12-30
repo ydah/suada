@@ -498,7 +498,7 @@
 .suada-label[data-side="before"] { transform: translate(-50%, -105%); }
 .suada-label[data-side="after"] { transform: translate(-50%, 5%); }
 .suada-slide[data-backdrop] .suada-flowchart { --suada-behind: var(--suada-plate, #ebeef0); }
-.suada-sequence { display: grid; text-align: center; overflow-wrap: anywhere; }
+.suada-sequence { display: grid; text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
 .suada-actors {
   display: grid;
   grid-area: 1 / 1 / 3 / 2;
