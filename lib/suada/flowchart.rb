@@ -262,7 +262,7 @@ module Suada
         near = [starts, centers.transform_values { |center| center - half }].zip(above).map { |places, extra| places.values_at(*group.items).compact.min.to_f - Groups::PAD - extra }
         far = [starts.transform_values { |start| start + depth }, centers.transform_values { |center| center + half }].map { |places| places.values_at(*group.items).compact.max.to_f + Groups::PAD }
         (left, top), (right, bottom) = [near, far].map { |along, across| point.call(along.to_f, across.to_f) }
-        [%(<div class="suada-frame" style="left: #{left}%; top: #{top}%; width: #{(right - left).round(2)}%; height: #{(bottom - top).round(2)}%"></div>), %(<span class="suada-frame-title" style="left: #{left}%; top: #{top}%">#{group.title}</span>)]
+        [%(<div class="suada-group" style="left: #{left}%; top: #{top}%; width: #{(right - left).round(2)}%; height: #{(bottom - top).round(2)}%"></div>), %(<span class="suada-group-title" style="left: #{left}%; top: #{top}%">#{group.title}</span>)]
       end
       marks = arrows.zip(chains).map do |arrow, chain|
         chain ||= [] #: Array[Integer]

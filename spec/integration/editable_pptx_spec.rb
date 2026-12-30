@@ -354,10 +354,10 @@ RSpec.describe "editable PowerPoint export" do
     Dir.mktmpdir do |dir|
       deck = File.join(dir, "deck.md")
       target = File.join(dir, "edit.pptx")
-      File.write(deck, "# A\n\n::: {use=flowchart}\n| From | To | Label |\n|---|---|---|\n| Order | Pay | now |\n:::\n")
+      File.write(deck, "# A\n\n::: {use=flowchart}\n| From | To | Label |\n|---|---|---|\n| Order | Pay | now |\n\n- Shop\n  - Pay\n:::\n")
       expect(Suada::CLI.start(%W[export pptx --editable #{deck} -o #{target}])).to eq(0)
       slide = Zip::File.open(target) { |zip| Nokogiri::XML(zip.read("ppt/slides/slide1.xml"), &:strict) }
-      expect(slide.xpath("//a:t").map(&:text)).to contain_exactly("A", "Order", "Pay", "now")
+      expect(slide.xpath("//a:t").map(&:text)).to contain_exactly("A", "Order", "Pay", "now", "Shop")
       expect(slide.xpath("//a:tbl")).to be_empty
     end
   end

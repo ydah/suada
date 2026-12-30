@@ -456,7 +456,7 @@ RSpec.describe "standard components" do
         size = html.at_css(".suada-flow")["style"].scan(/--suada-(?:box|row): ([\d.]+)%/).flatten.map(&:to_f)
         numbers = ->(node) { node["style"].scan(/([\d.]+)%/).flatten.map(&:to_f) }
         places = html.css(".suada-box").to_h { |box| [box.text, numbers.call(box) + size] }
-        frames = html.css(".suada-frame").map(&numbers)
+        frames = html.css(".suada-group").map(&numbers)
         apart = ->(one, two) { [0, 1].any? { |side| one[side] + one[side + 2] <= two[side] + 0.05 || two[side] + two[side + 2] <= one[side] + 0.05 } }
         expect(apart.call(*frames) && places.values.combination(2).all? { |one, two| apart.call(one, two) }).to be(true)
         frames.zip(groups).each do |frame, items|
@@ -467,11 +467,17 @@ RSpec.describe "standard components" do
       end
     end
 
+    it "leaves the container of the slide in the viewer without a style" do
+      names = File.read("lib/suada/assets/viewer.js").scan(/className = "([^"]+)"/).flatten
+      expect(names).to include("suada-frame")
+      expect(Dir["lib/suada/styles/*.css"].select { |file| File.read(file).match?(/\.(?:#{names.join("|")})(?![\w-])/) }).to eq([])
+    end
+
     it "explains lists that name no groups of boxes" do
       { "- G\n  - C" => "unlike 'C'", "- G\n  - A\n- H\n  - A" => "put 'A' in one group", "- A" => "nested list", "Text" => "optional list of groups" }.each do |list, help|
         expect { render("flowchart", "| A | B |\n|---|---|\n| A | B |\n\n#{list}") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include(help) }
       end
-      expect(render("flowchart", "| A | B |\n|---|---|\n| A | B |\n\n- **G** x\n  - A").at_css(".suada-frame-title").inner_html).to eq("<strong>G</strong> x")
+      expect(render("flowchart", "| A | B |\n|---|---|\n| A | B |\n\n- **G** x\n  - A").at_css(".suada-group-title").inner_html).to eq("<strong>G</strong> x")
     end
 
     it "explains rows that it cannot draw" do
