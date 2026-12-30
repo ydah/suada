@@ -70,7 +70,7 @@ Ready
 
 ## Mermaid
 
-Paste a flowchart, sequence diagram or mind map in the language of Mermaid into a `mermaid` code block. Suada draws it as a [flowchart](standard-components.md#flowchart), [sequence](standard-components.md#sequence) or [tree](structures.md#tree) in the colors of the theme. Set `active` as on those components to highlight a part. This requires Suada 1.37 or later.
+Paste a diagram in the language of Mermaid into a `mermaid` code block. Suada draws flowcharts and state diagrams as a [flowchart](standard-components.md#flowchart), sequence diagrams as a [sequence](standard-components.md#sequence), mind maps as a [tree](structures.md#tree) and pie charts as a [breakdown](standard-components.md#breakdown), all in the colors of the theme. Set `active` as on those components to highlight a part. This requires Suada 1.37 or later.
 
 ````markdown
 # From order to counter

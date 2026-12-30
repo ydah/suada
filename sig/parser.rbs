@@ -625,10 +625,17 @@ module Suada
     PERSON: Regexp
     MESSAGE: Regexp
     NOTE: Regexp
+    STATE: Regexp
+    ABOUT: Regexp
+    CHANGE: Regexp
+    SHARE: Regexp
     TOPIC: Regexp
 
     def self.convert: (String) ?{ (String) -> void } -> String?
     private def self.sequence: (Array[String]) ?{ (String) -> void } -> String?
+    private def self.flowchart: (Hash[String, String], Array[[String, String, String]], bool?) -> String?
+    private def self.states: (Array[String]) ?{ (String) -> void } -> String?
+    private def self.pie: (Array[String]) ?{ (String) -> void } -> String?
     private def self.refuse: (String) ?{ (String) -> void } -> nil
     private def self.mindmap: (Array[String]) -> String?
     private def self.statement: (String, Hash[String, String], Array[[String, String, String]]) -> bool?

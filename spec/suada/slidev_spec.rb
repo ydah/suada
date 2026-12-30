@@ -213,6 +213,22 @@ RSpec.describe Suada::Migration::Slidev do
     expect(steps.map { |step| step.scan(/^:::/).size }).to eq([0, 0, 2, 2])
   end
 
+  it "turns Mermaid state diagrams and pie charts into components and keeps the others" do
+    {
+      "stateDiagram-v2\ndirection TB\nstate \"Long<br/>name\" as L\nW : Waits | here\n[*] --> L\nL --> W : a: b\nW --> [*]\nclassDef x fill:#fff" =>
+        "::: {use=flowchart variant=down}\n| From | To | Label |\n| --- | --- | --- |\n| ● | Long<br>name |  |\n| Long<br>name | Waits \\| here | a: b |\n| Waits \\| here | ◉ |  |\n:::",
+      "stateDiagram\nA --> B" => "::: {use=flowchart}\n| From | To | Label |\n| --- | --- | --- |\n| A | B |  |\n:::",
+      "pie showData title Pets\n\"Dogs\" : 3\n\"Cats\": 1.5" => "::: {use=breakdown}\n| Pets | |\n| --- | --- |\n| Dogs | 3 |\n| Cats | 1.5 |\n:::",
+      "pie\ntitle Pets\n\"Dogs\" : 3" => "::: {use=breakdown}\n| Pets | |\n| --- | --- |\n| Dogs | 3 |\n:::"
+    }.each do |code, component|
+      expect(slides("## T\n\n```mermaid\n#{code}\n```").first).to eq("## T\n\n#{component}"), code
+      expect(Suada.diagnostics(write("deck.md", "# T\n\n#{component}\n"))).to be_empty
+    end
+    ["stateDiagram-v2\nstate A {\nB --> C\n}", "stateDiagram-v2\nA --> A", "stateDiagram-v2\n", "pie\nDogs : 3", "pie title X"].each do |code|
+      expect(slides("## T\n\n```mermaid\n#{code}\n```").first).to eq("## T\n\n```mermaid\n#{code}\n```"), code
+    end
+  end
+
   it "turns Mermaid mind maps into trees" do
     code = "mindmap\n  root((Map))\n    Origins\n      Long<br/>history\n      ::icon(fa fa-book)\n          id[1. Deep]\n    b)Cloud(\n    :::urgent\n    \"`# Quoted`\"\n"
     tree = slides("## T\n\n```mermaid\n#{code}```").first

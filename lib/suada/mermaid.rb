@@ -4,7 +4,7 @@ require "strscan"
 require_relative "flowchart"
 
 module Suada
-  # Turns a Mermaid flowchart or sequence diagram into the table of a component, and a mind map into a tree. The result is Markdown.
+  # Turns a Mermaid diagram into the table of a component, and a mind map into a tree. The result is Markdown.
   module Mermaid
     HEAD = /\A\s*(?:graph|flowchart)(?:[ \t]+(TD|TB|LR))?[ \t]*(?:;|\n)/
     STYLE = /\A(?:style|classDef|class|linkStyle|click)\s/
@@ -16,6 +16,11 @@ module Suada
     MESSAGE = /\A([^:<>]+?)\s*--?(?:>>?|[x)])\s*[+-]?\s*([^:<>]+?)\s*:\s*(.+)\z/
     NOTE = /\Anote\s+(?:over|left\s+of|right\s+of)\s+[^:]+:\s*(.+)\z/i
 
+    STATE = /\Astate\s+"([^"]+)"\s+as\s+([\p{L}\p{N}_]+)\z/
+    ABOUT = /\A([\p{L}\p{N}_]+)\s*:\s*(.+)\z/
+    CHANGE = /\A(\[\*\]|[\p{L}\p{N}_]+)\s*-->\s*(\[\*\]|[\p{L}\p{N}_]+)\s*(?::\s*(.+))?\z/
+    SHARE = /\A"([^"]+)"\s*:\s*(\d+(?:\.\d+)?)\z/
+
     TOPIC = /\A[^()\[\]{}]*(?:\(\((.+)\)\)|\)\)(.+)\(\(|\{\{(.+)\}\}|\((.+)\)|\)(.+)\(|\[(.+)\])\z/
 
     # Returns nil for a chart that the component cannot show in the same way, and yields the first statement at fault, if there is one.
@@ -24,6 +29,9 @@ module Suada
       return sequence(code.lines.map(&:strip).reject(&:empty?).drop(1), &unknown) if code.match?(/\A\s*sequenceDiagram[ \t]*\n/)
       return mindmap(code.lines.drop_while { |line| line.strip.empty? }.drop(1)) if code.match?(/\A\s*mindmap[ \t]*\n/)
 
+      return states(code.lines.map(&:strip).reject(&:empty?).drop(1), &unknown) if code.match?(/\A\s*stateDiagram(?:-v2)?[ \t]*\n/)
+      return pie(code.strip.lines.map(&:strip).reject(&:empty?), &unknown) if code.match?(/\A\s*pie\b/)
+
       head = HEAD.match(code) || (return refuse(code.strip, &unknown))
       names = {} #: Hash[String, String]
       arrows = [] #: Array[[String, String, String]]
@@ -31,6 +39,10 @@ module Suada
       lines = head.post_match.scan(/(?:#{LABEL}|[^;\n])+/).map { |line| line.to_s.strip }
       return unless lines.all? { |line| line.empty? || STYLE.match?(line) || statement(line, names, arrows) || refuse(line, &unknown) }
 
+      flowchart(names, arrows, head[1]&.start_with?("T"))
+    end
+
+    def self.flowchart(names, arrows, down)
       used = arrows.flat_map { |from, to, _| [from, to] }.uniq
       texts = names.slice(*used).values
       pairs = arrows.map { |from, to, _| [from, to] }
@@ -38,8 +50,41 @@ module Suada
       return if pairs.uniq.size < pairs.size || pairs.any? { |from, to| from == to } || [*texts, *arrows.map(&:last)].any? { |text| text.gsub("<br>", "").match?(/<\w/) }
 
       rows = arrows.map { |from, to, label| "| #{names.fetch(from)} | #{names.fetch(to)} | #{label} |\n" }
-      "::: {use=flowchart#{' variant=down' if head[1]&.start_with?('T')}}\n| From | To | Label |\n| --- | --- | --- |\n#{rows.join}:::"
+      "::: {use=flowchart#{' variant=down' if down}}\n| From | To | Label |\n| --- | --- | --- |\n#{rows.join}:::"
     end
+
+    private_class_method :flowchart
+
+    # A filled circle stands for the start, and one in a ring for the end.
+    def self.states(lines, &unknown)
+      names = {} #: Hash[String, String]
+      arrows = [] #: Array[[String, String, String]]
+      down = nil #: bool?
+      known = lines.all? do |line|
+        case line
+        when /\Adirection\s+(TB|TD|LR)\z/ then [down = $1 != "LR"]
+        when STATE then names[$2.to_s] = text($1)
+        when CHANGE
+          from, to, label = $1 == "[*]" ? "●" : $1.to_s, $2 == "[*]" ? "◉" : $2.to_s, text($3)
+          [from, to].each { |name| names[name] ||= name }
+          arrows << [from, to, label]
+        when ABOUT then names[$1.to_s] = text($2)
+        when STYLE then true
+        else refuse(line, &unknown)
+        end
+      end
+      flowchart(names, arrows, down) if known
+    end
+    private_class_method :states
+
+    def self.pie(lines, &unknown)
+      title = lines.first.to_s.delete_prefix("pie").strip.delete_prefix("showData").strip
+      lines = lines.drop(1)
+      title = lines.shift.to_s if title.empty? && lines.first&.start_with?("title ")
+      rows = lines.map { |line| (match = SHARE.match(line)) ? "| #{text(match[1])} | #{match[2]} |\n" : (return refuse(line, &unknown)) }
+      "::: {use=breakdown}\n| #{text(title.delete_prefix('title '))} | |\n| --- | --- |\n#{rows.join}:::" if rows.any?
+    end
+    private_class_method :pie
 
     # The component has no place for notes, so they stand below it.
     def self.sequence(lines, &unknown)

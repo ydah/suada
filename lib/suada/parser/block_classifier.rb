@@ -119,7 +119,7 @@ module Suada
         unless text
           row = code.lines.index { |item| item.include?(fault) } if fault
           error(line + (row ? row + 1 : 0), fault ? "unsupported '#{fault[0, 40]}' in a Mermaid diagram" : "unsupported Mermaid diagram",
-                "use a flowchart with differently named boxes that arrows connect, a sequence diagram or a mind map, or add plugins: mermaid to the frontmatter")
+                "use a flowchart or state diagram with differently named boxes that arrows connect, a sequence diagram, a mind map or a pie chart, or add plugins: mermaid to the frontmatter")
         end
         name, variant, body, rest = text.match(/\A::: \{use=(\w+)(?: variant=(\w+))?\}\n(.*?)^:::(.*)\z/m).to_a.drop(1)
         blocks = lambda do |markdown|

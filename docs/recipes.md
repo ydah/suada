@@ -127,6 +127,7 @@ The first command converts these parts:
 | A Mermaid `graph` or `flowchart` with boxes, arrows and labels | A [flowchart](standard-components.md#flowchart) |
 | A Mermaid `sequenceDiagram` with messages and notes | A [sequence](standard-components.md#sequence), with the notes below it |
 | A Mermaid `mindmap` | A [tree](structures.md#tree) |
+| A Mermaid `stateDiagram` or `pie` | A [flowchart](standard-components.md#flowchart) or [breakdown](standard-components.md#breakdown) |
 | `<QRCode data="https://example.com">` | A `qr` code block, and the [plugin](api.md#experimental-plugins) for it |
 | `/photo.png` | `public/photo.png` |
 | `<img>`, `<a>`, `<b>`, `<h1>`, `<li>` and similar tags | Markdown |
@@ -166,7 +167,7 @@ The first command converts these parts:
 | `![Caption](chart.png){width=50% fig-alt="Text"}` | `![Text](chart.png "Caption"){width=50%}` |
 | `code-line-numbers="1\|2-3"` and `filename` | `focus` and `title` |
 | A code cell with `echo: true`, and a cell for `webr` or `pyodide` | A code block without its output |
-| A Mermaid flowchart, sequence diagram or mind map | A [flowchart](standard-components.md#flowchart), [sequence](standard-components.md#sequence) or [tree](structures.md#tree) |
+| A Mermaid flowchart, state diagram, sequence diagram, mind map or pie chart | The [component](diagrams.md#mermaid) that draws it |
 | `H~2~O` and `x^2^` | `H<sub>2</sub>O` and `x<sup>2</sup>` |
 | `{{< include part.qmd >}}` and `child: part.qmd` | The slides of that file |
 
