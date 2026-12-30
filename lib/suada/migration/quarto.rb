@@ -440,7 +440,7 @@ module Suada
             [name.to_s, value.to_s.delete(%q("'))]
           end
           found = found.merge(written)
-          chart = Slidev::Mermaid.convert(lines.join) if cell[2] == "mermaid"
+          chart = Mermaid.convert(lines.join) if cell[2] == "mermaid"
           return chart if chart
 
           # The audience edits and runs these cells, so they always show their code.

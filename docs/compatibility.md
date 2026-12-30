@@ -8,7 +8,7 @@ Suada requires Ruby 3.4 or later. Run `suada doctor` on the authoring computer t
 | Lint, visual checks, PDF, images and handouts | Chrome or Chromium and the `ferrum` gem |
 | PowerPoint | Chrome, Ferrum and `rubyzip` |
 | Video | Chrome, Ferrum and FFmpeg. Audio validation also uses ffprobe. |
-| [Plugins](api.md#experimental-plugins) | Mermaid needs a local standalone script and Chrome. Ruby demos need a local WASI reactor. |
+| [Plugins](api.md#experimental-plugins) | The Mermaid plugin needs a local standalone script and Chrome. Ruby demos need a local WASI reactor. |
 
 ## What to verify before a talk
 

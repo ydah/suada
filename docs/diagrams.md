@@ -1,6 +1,6 @@
 # Arrows and shapes
 
-To connect several boxes with arrows, use a [flowchart](standard-components.md#flowchart). Use a diagram on its own or put it inside another component. Both components accept an optional short paragraph as a label. Leave the group empty to draw just the symbol.
+To connect several boxes with arrows, use a [flowchart](standard-components.md#flowchart) or [Mermaid](#mermaid). Use a diagram on its own or put it inside another component. Both components accept an optional short paragraph as a label. Leave the group empty to draw just the symbol.
 
 ## Arrow
 
@@ -67,3 +67,20 @@ Yes
 Ready
 :::
 ```
+
+## Mermaid
+
+Paste a flowchart, sequence diagram or mind map in the language of Mermaid into a `mermaid` code block. Suada draws it as a [flowchart](standard-components.md#flowchart), [sequence](standard-components.md#sequence) or [tree](structures.md#tree) in the colors of the theme. Set `active` as on those components to highlight a part. This requires Suada 1.37 or later.
+
+````markdown
+# From order to counter
+
+```mermaid {active=Pay}
+flowchart LR
+  A[Order] --> B[Pay]
+  B -->|accepted| C[Brew]
+  B -->|declined| A
+```
+````
+
+Arrows must point from box to box, and each box needs its own label. Colors and classes have no effect. For subgraphs, loops, other kinds of diagrams and Mermaid's own look, use the [Mermaid plugin](api.md#experimental-plugins).

@@ -391,11 +391,24 @@ RSpec.describe Suada::Pipeline do
     {
       "# A\n\n---\nlayout: center\nskip: true\nclass: x\n---\n\n# B\n" => [4, '<!-- {"layout":"center","skip":true} -->'],
       "# A\n\n```mermaid\ngraph TD\n```\n" => [3, "plugins: mermaid"],
+      "# A\n\n```mermaid\ngraph TD\nA --> B\nsubgraph S\nend\n```\n" => [6, "plugins: mermaid"],
+      "# A\n\n```qr\nx\n```\n" => [3, "add plugins: qr to the frontmatter"],
       "# A\n\n```ruby {2,3-4}\nputs 1\n```\n" => [3, "{focus=2,3-4}"]
     }.each do |markdown, (line, help)|
       expect { compile(markdown) }.to raise_error(Suada::BuildError) { |error| expect([error.line, error.help]).to match([line, include(help)]) }
     end
     expect(compile("Note: kept\n---\n\nText\n").slides.map(&:title)).to eq(["Note: kept"])
+  end
+
+  it "draws Mermaid diagrams with the built-in components" do
+    html = lambda do |code, options = ""|
+      Nokogiri::HTML5.fragment(compile("# A\n\n```mermaid#{options}\n#{code}\n```\n").slides.first.html)
+    end
+    flow = html.call("graph TD\nA[R&D] --> B{\"a|b\"}", " {active=2 k=flow}")
+    expect([flow.css(".suada-flow .suada-box").map(&:text), flow.at_css("[aria-current]").text, flow.at_css(".suada-flow")["data-direction"], flow.css("[data-k=flow]").size]).to eq([%w[R&D a|b], "a|b", "down", 1])
+    calls = html.call("sequenceDiagram\nA->>B: x\nNote over A: One\nNote over B: Two")
+    expect([calls.css(".suada-sequence td").map(&:text), calls.css("li").map(&:text)]).to eq([%w[A B x], %w[One Two]])
+    expect(html.call("mindmap\n  A\n    B").css(".suada-tree li").size).to eq(2)
   end
 
   it "highlights code that steps repeat once, and never mixes up languages" do

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "strscan"
-require_relative "mermaid"
+require_relative "../../mermaid"
 
 module Suada
   module Migration

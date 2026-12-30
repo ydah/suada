@@ -10,6 +10,7 @@ module Suada
       OPTIONS = { title: :string, src: :string, range: :string, region: :key, dedent: :flag, cite: :string, compare: %w[before after],
                   glyphs: :flag, k: :key, from: :key, flow: :flag, wipe: :string,
                   focus: :string, lines: :flag, diff: :flag, out: %w[fade sink none], in: %w[fade rise draw none], delay: 0..5000 }.freeze
+      DIAGRAM_OPTIONS = { k: :key, active: :string }.freeze
       DATA_OPTIONS = { src: :string, range: :string, region: :key, columns: :string }.freeze
       # Slidev writes {1|2-3} and reveal.js writes [1|2-3].
       LINE_STEPS = /\A[^\s{}\[]*\s*[\[{]((?:all|\*|\d[\d,-]*)(?:\|(?:all|\*|\d[\d,-]*))*)[\]}]/
@@ -33,7 +34,8 @@ module Suada
         return [language, name ? { title: name } : {}] unless body
 
         data = DataTable::SEPARATORS.key?(language) && !fences.include?(language)
-        allowed = (data ? DATA_OPTIONS : OPTIONS).dup
+        diagram = language == "mermaid" && !fences.include?(language)
+        allowed = (if data then DATA_OPTIONS else diagram ? DIAGRAM_OPTIONS : OPTIONS end).dup
         if language && fences.include?(language)
           allowed[:alt] = :string
           allowed.merge!(run: :flag, recorded: :string) if language == "ruby"

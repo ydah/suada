@@ -425,10 +425,11 @@ module Suada
       @japanese: bool
       def initialize: (Source, Commonmarker::options, Plugins, String) -> void
       def footnote: (Commonmarker::Node, Integer) -> [String, [Integer, String]]
-      def classify: (Commonmarker::Node, Integer) -> (Fragment::block | Note | settings | Array[Fragment::Image | Fragment::Media])
+      def classify: (Commonmarker::Node, Integer) -> (Fragment::block | Note | settings | Array[Fragment::Image | Fragment::Media] | Array[Fragment::Component | Fragment::block])
 
       private
 
+      def diagram: (String, settings, Integer) -> Array[Fragment::Component | Fragment::block]
       def standalone: (Array[Commonmarker::Node], Integer) -> Array[[Commonmarker::Node, Commonmarker::Node?, String?, Integer]]?
       def embed: (Commonmarker::Node, Commonmarker::Node?, String?, Integer, Integer) -> (Fragment::Image | Fragment::Media)
       def highlight: (String, Array[Integer]) -> String
@@ -441,6 +442,7 @@ module Suada
 
     module CodeAttributes
       OPTIONS: Hash[Symbol, Attributes::rule]
+      DIAGRAM_OPTIONS: Hash[Symbol, Attributes::rule]
       DATA_OPTIONS: Hash[Symbol, Attributes::rule]
       LINE_STEPS: Regexp
 
@@ -614,6 +616,27 @@ module Suada
 end
 
 module Suada
+  module Mermaid
+    HEAD: Regexp
+    STYLE: Regexp
+    NODE: Regexp
+    LINK: Regexp
+    LABEL: Regexp
+    PERSON: Regexp
+    MESSAGE: Regexp
+    NOTE: Regexp
+    TOPIC: Regexp
+
+    def self.convert: (String) ?{ (String) -> void } -> String?
+    private def self.sequence: (Array[String]) ?{ (String) -> void } -> String?
+    private def self.refuse: (String) ?{ (String) -> void } -> nil
+    private def self.mindmap: (Array[String]) -> String?
+    private def self.statement: (String, Hash[String, String], Array[[String, String, String]]) -> bool?
+    private def self.group: (StringScanner, Hash[String, String]) -> Array[String]?
+    private def self.text: (String?) -> String
+    private def self.unquote: (String?) -> String?
+  end
+
   module DataTable
     SEPARATORS: Hash[String, String]
     NUMBER: Regexp

@@ -88,7 +88,7 @@ Wrap a table in a component to draw it. This one becomes a line chart, and the s
 :::
 ```
 
-The [standard components](docs/standard-components.md) also include bars, timelines, flowcharts, sequence diagrams, agendas and comparisons. Tables can come from [CSV files or spreadsheet cells](docs/sources.md#make-a-table-from-csv).
+The [standard components](docs/standard-components.md) also include bars, timelines, flowcharts, sequence diagrams, agendas and comparisons. Diagrams can come from [Mermaid](docs/diagrams.md#mermaid), and tables from [CSV files or spreadsheet cells](docs/sources.md#make-a-table-from-csv).
 
 ## Check a layout
 

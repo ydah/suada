@@ -3,6 +3,7 @@
 require "commonmarker"
 require_relative "../fragment"
 require_relative "../language"
+require_relative "../mermaid"
 require_relative "page_settings"
 require_relative "inline_spans"
 require_relative "code_attributes"
@@ -79,10 +80,10 @@ module Suada
             html = DataTable.html(node.string_content, language, attrs[:columns]) { |index, message, help| error(index ? line + 1 + index : line, message, help) }
             return Fragment::Table.new(line, html)
           end
+          return diagram(node.string_content, attrs, line) if language == "mermaid"
+
           if language && !DataTable::SEPARATORS.key?(language) && !Language.find(language)
-            if Plugins::OFFICIAL.include?(language)
-              error(line, "code language '#{language}' needs its plugin", "add plugins: #{language} to the frontmatter#{', or draw the chart with use=flowchart or use=sequence' if language == 'mermaid'}")
-            end
+            error(line, "code language '#{language}' needs its plugin", "add plugins: #{language} to the frontmatter") if Plugins::OFFICIAL.include?(language)
             names = [*DataTable::SEPARATORS.keys, "math", *Language.names]
             error(line, "unknown code language '#{language}'", Hint.near(language, names, "use a Rouge language name or omit it"))
           end
@@ -110,6 +111,26 @@ module Suada
       end
 
       private
+
+      # Without the plugin, the built-in components draw what they can.
+      def diagram(code, attrs, line)
+        fault = nil #: String?
+        text = Mermaid.convert(code) { |statement| fault ||= statement[/\S.*/] }
+        unless text
+          row = code.lines.index { |item| item.include?(fault) } if fault
+          error(line + (row ? row + 1 : 0), fault ? "unsupported '#{fault[0, 40]}' in a Mermaid diagram" : "unsupported Mermaid diagram",
+                "use a flowchart with differently named boxes that arrows connect, a sequence diagram or a mind map, or add plugins: mermaid to the frontmatter")
+        end
+        name, variant, body, rest = text.match(/\A::: \{use=(\w+)(?: variant=(\w+))?\}\n(.*?)^:::(.*)\z/m).to_a.drop(1)
+        blocks = lambda do |markdown|
+          Parser.markdown(markdown, @options).map do |node|
+            offset = line - node.source_position[:start_line]
+            validate_tree(node, offset)
+            BLOCKS.fetch(node.type).new(line, InlineSpans.new(node, @path, offset).html(node.to_html(options: @options, plugins: NO_HIGHLIGHTER)))
+          end
+        end #: ^(String) -> Array[Fragment::block]
+        [Fragment::Component.new(line:, name: name.to_s, key: attrs[:k], children: blocks.call(body.to_s), active: attrs[:active], variant:), *blocks.call(rest.to_s)]
+      end
 
       # Code inside a list or quote gets the same classes as a code block of its own. A formula starts on the next of the lines.
       def highlight(html, lines)
