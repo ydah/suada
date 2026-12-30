@@ -145,6 +145,7 @@ module Suada
     DOUBLE: Regexp
     SINGLE: Regexp
     BARE: Regexp
+    WORDS: Regexp
     HELP: String
 
     def self.parse: (String text, allowed: Hash[Symbol, rule], file: String, line: Integer) -> settings

@@ -20,6 +20,17 @@ RSpec.describe Suada::Attributes do
     )
   end
 
+  it "suggests quotes for a value with spaces" do
+    help = lambda do |text|
+      read(text)
+    rescue Suada::BuildError => e
+      e.help
+    end
+    expect(["label=決済 API", "label=Pay now or later count=1", "label=Pay cuont", 'label="Pay" api', "label=Pay keep count=1 API", "count=1 API"].map(&help)).to eq(
+      ['put quotes around a value with spaces, as in label="決済 API"', 'put quotes around a value with spaces, as in label="Pay now or later"', %(did you mean 'count'? put quotes around a value with spaces, as in label="Pay cuont"), "use one of: label, count, keep", described_class::HELP, described_class::HELP]
+    )
+  end
+
   it "decodes only quoted escapes and preserves single-quoted backslashes" do
     expect(read(%q{label="A\"B\\C\D" count=03 keep})).to eq(label: "A\"B\\C\\D", count: 3, keep: true)
     expect(read(%q{label='a \+ b'})).to eq(label: "a \\+ b")
