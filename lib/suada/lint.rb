@@ -37,10 +37,10 @@ module Suada
     VISIBLE_NOTE = /\A\s*(notes?:|\?\?\?|\^(?=\s))/i
     BROKEN_COMMENT = /<!-[^\n]{0,40}/
     # The syntax of other tools, and a pattern that finds slides worth parsing in the HTML.
-    MARKUP = /\A[:：]{3}[^\n]*|\A(?:--|\. \. \.|::\w+::)\z|\A\[fit\]|\{\{<.*?>\}\}|\{[.#][\w-][^{}]*\}\z|\[\^[\w-]+\]|!\[[^\]]*\]\([^)]+\)|(?<!\))\{(?:width|height)=[^{}]*\}/
+    MARKUP = /\A[:：]{3}[^\n]*|\A(?:--|[－ー―—–]{3,}|(?:\+\+|＋{2,})(?:\s*[{｛][^\n]*)?|\. \. \.|::\w+::)\z|\A\[fit\]|\{\{<.*?>\}\}|\{[.#][\w-][^{}]*\}\z|\[\^[\w-]+\]|!\[[^\]]*\]\([^)]+\)|(?<!\))\{(?:width|height)=[^{}]*\}/
     # Markdown with a small mistake stays on the slide as it is.
-    SLIP = /!\[\[[^\]\n]+\]\]|\A＃+[ \u3000][^\n]*|\A\|(?:[^\n|]*\|){2,}\s*?$|\A(?:\#{2,6}[^\s#]|\#{1,6}\u3000)[^\n]*|\*\*(?:[ \u3000][^*\n]*|[^*\n]*[ \u3000])\*\*|\[(?!\d+\])[^\]\n]+\] \(https?:[^)\s]+\)/
-    SUSPECT = /\{\{&lt;|&lt;!-|\{[.#]|\{(?:width|height)=|\[\^|!\[|\*\*|\] \(|<(?:p|h[1-6])\b[^>]*>(?:\s*<[^>]*>)*\s*(?:\||[#＃]|[:：]{3}|\[fit\]|--|\. \. \.|::\w+::|notes?(?:<[^>]*>)*:|\?\?\?|\^)/i
+    SLIP = /!\[\[[^\]\n]+\]\]|\A＃+[ \u3000][^\n]*|\A\|(?:[^\n|]*\|){2,}\s*?$|\A(?:\#{2,6}[^\s#]|\#{1,6}\u3000)[^\n]*|\*\*(?:[ \u3000][^*\n]*|[^*\n]*[ \u3000])\*\*|\[(?!\d+\])[^\]\n]+\] (?:\(https?:[^)\s]+\)|\{[a-z]+=[^{}\n]*\})/
+    SUSPECT = /\{\{&lt;|&lt;!-|\{[.#]|\{(?:width|height)=|\[\^|!\[|\*\*|\] [({]|<(?:p|h[1-6])\b[^>]*>(?:\s*<[^>]*>)*\s*(?:\||[#＃]|[:：]{3}|\[fit\]|--|[－ー―—–]{3}|\+\+|＋|\. \. \.|::\w+::|notes?(?:<[^>]*>)*:|\?\?\?|\^)/i
 
     # Lines that look like a list but are not one to Markdown. It puts them into one line.
     BULLET = /\A([ \t\u3000]*)(?:[・•●◦]|-(?=[^\s\d>-])|(\d+|[０-９]+)(?:[．、]|[.)）](?=[^\s\d])))[ \u3000]*/
@@ -200,7 +200,7 @@ module Suada
       when /\A＃/ then "write # with a normal space after it"
       when /\A!\[\[(.+?)(?:\|.*)?\]\]/ then "write ![](#{$1.to_s.gsub(' ', '%20')})"
       when /\A\*\*/ then "remove the spaces just inside the ** signs"
-      when /\A\[[^\^\]][^\]]*\] / then "remove the space between ] and ("
+      when /\A\[[^\^\]][^\]]*\] / then "remove the space between ] and #{shown[/\] (.)/, 1]}"
       when /\A\{\{/ then "write what it stands for"
       when /\A!\[.* =(\d+)x\d*\)\z/ then "write the size after the image, as in ![Chart](chart.png){width=#{$1}px}"
       when /\A!\[/ then "write %20 for each space in the file name, as in ![Chart](my%20chart.png)"

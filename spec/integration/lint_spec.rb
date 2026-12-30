@@ -394,6 +394,12 @@ RSpec.describe Suada::Lint do
         ["SU0819", 16, "remove the spaces just inside the ** signs"], ["SU0819", 18, "remove the space between ] and ("],
         ["SU0819", 20, "write +++ {carry} for a new step or --- for a new slide"]
       ])
+      File.write(path, "# A\n\n++\n\n＋＋＋ {carry}\n\nーーー\n\n———\n\n[site] {k=a}\n")
+      expect(described_class.static(Suada.compile(path)).map { |row| [row.line, row.help] }).to eq([
+        *[3, 5, 7, 9].map { |line| [line, "write +++ {carry} for a new step or --- for a new slide"] }, [11, "remove the space between ] and {"]
+      ])
+      File.write(path, "# A\n\nC++ and i++\n\n— a dash\n\n++i\n\nスーーー\n\n[1] {k} and x_{k=1}\n")
+      expect(described_class.static(Suada.compile(path))).to eq([])
       File.write(path, "# A\n\nMore\n====\n\nLess\n-----\n\n2 ** 3, |x| and #tag\n\nAs in [1] (https://example.org)\n\n**bold**\n\n`** a **`\n\n- a\n---\n\n# B\n")
       expect(described_class.static(Suada.compile(path))).to eq([])
       File.write(path, "# A\n\n**Note**: secret\n")
