@@ -445,6 +445,14 @@ RSpec.describe "standard components" do
       expect(chart(rows).css('[data-k="order"]').size).to eq(1)
     end
 
+    it "widens only the gaps that hold a label" do
+      lefts = ->(rows) { chart(rows, "variant=right").css(".suada-box").map { |box| box["style"][/left: ([\d.]+)/, 1].to_f }.each_cons(2).map { |one, two| two - one } }
+      first, second, third = lefts.call([["A", "B"], ["B", "C", "requests"], ["C", "D"]])
+      expect(second).to be > first + 5
+      expect(third).to be_within(0.1).of(first)
+      expect(lefts.call([%w[A B], %w[B C], %w[C D]]).uniq { |gap| gap.round(1) }.size).to eq(1)
+    end
+
     it "draws frames that contain the boxes of their group and no other box" do
       random = Random.new(1)
       40.times do |turn|

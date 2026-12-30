@@ -70,13 +70,13 @@ module Suada
       attr_reader size: Integer | Float
       attr_reader box: Float
       attr_reader height: Float
-      attr_reader gap: Float
+      attr_reader gaps: Array[Float]
       attr_reader space: Float
       attr_reader lanes: Hash[Integer, Float]
       attr_reader start: Float
       attr_reader width: Float
       attr_reader total: Float
-      def self.new: (down: bool, size: Integer | Float, box: Float, height: Float, gap: Float, space: Float, lanes: Hash[Integer, Float], start: Float, width: Float, total: Float) -> instance
+      def self.new: (down: bool, size: Integer | Float, box: Float, height: Float, gaps: Array[Float], space: Float, lanes: Hash[Integer, Float], start: Float, width: Float, total: Float) -> instance
     end
 
     # The numbers of the boxes and lanes in each rank.
@@ -94,7 +94,8 @@ module Suada
     def self?.length: (Arrow, Integer | Float) -> Float
     def self?.small: (Integer | Float) -> Float
     def self?.choose: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, String?, Float, ?Array[Groups::Block]?) -> Plan
-    def self?.plan: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, bool, Integer | Float, Float, Float, ?Array[Groups::Block]?) -> Plan
+    def self?.between: (Array[Arrow], Hash[Integer, Arrow], ranks) -> Array[Array[Arrow]]
+    def self?.plan: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, Array[Array[Arrow]], bool, Integer | Float, Float, Float, ?Array[Groups::Block]?) -> Plan
     def self?.place: (ranks, Array[Array[Integer]], Integer, Plan, ?Array[Groups::Block]?) -> Hash[Integer, Float]
     def self?.settle: (Array[Integer], Array[Float], ^(Integer) -> Float, Float, Float) -> Array[[Integer, Float]]
     def self?.draw: (Array[Nokogiri::XML::Node], Array[Arrow], Array[Array[Integer]], ranks, Hash[Integer, Float], Plan, Integer?, Float, ?Array[Groups::Block]) -> String
