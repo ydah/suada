@@ -209,7 +209,7 @@ RSpec.describe Suada::Migration::Slidev do
       "graph LR\nsubgraph one [\"First, part\"]\ndirection TB\nA[1. Go]\nend\nsubgraph Second part\nA --> B\nend" =>
         "| 1. Go | B |  |\n\n- First, part\n  - 1\\. Go\n- Second part\n  - B"
     }.each { |code, table| expect(rows.call(code)).to eq(table), code }
-    ["graph LR\nsubgraph S\nA --> B\nsubgraph T\nB --> C\nend\nend", "graph LR\nsubgraph S [ ]\nA --> B\nend", "graph LR\nsubgraph S\nA --> B\nend\nC --> S", "graph LR\nsubgraph S\nA --> B", "graph LR\nA --- B", "graph LR\nA[x] --> B[x]", "graph LR\nA --> A", "graph LR\nA --> B\nC",
+    ["graph LR\nsubgraph S\nA --> B\nsubgraph T\nB --> C\nend\nend", "graph LR\nsubgraph S [ ]\nA --> B\nend", "graph LR\nsubgraph S\nA --> B\nend\nC --> S", "graph LR\nsubgraph S\nA --> B", "graph LR\nA --- B", "graph LR\nA[x] --> B[x]", "graph LR\nA --> B\nC",
      "graph LR\nA --> B[<b>x</b>]", "graph RL\nA --> B"].each { |code| expect(slides("## T\n\n```mermaid\n#{code}\n```").first).to eq("## T\n\n```mermaid\n#{code}\n```"), code }
     steps = slides("## T\n\n<v-clicks>\n\n- a\n\n```mermaid\ngraph LR\nA --> B\n```\n\nText\n\n</v-clicks>").first.split("\n\n+++\n\n")
     expect(steps.map { |step| step.scan(/^:::/).size }).to eq([0, 0, 2, 2])
@@ -219,6 +219,7 @@ RSpec.describe Suada::Migration::Slidev do
     {
       "stateDiagram-v2\ndirection TB\nstate \"Long<br/>name\" as L\nW : Waits | here\n[*] --> L\nL --> W : a: b\nW --> [*]\nclassDef x fill:#fff" =>
         "::: {use=flowchart variant=down}\n| From | To | Label |\n| --- | --- | --- |\n| ● | Long<br>name |  |\n| Long<br>name | Waits \\| here | a: b |\n| Waits \\| here | ◉ |  |\n:::",
+      "stateDiagram\nA --> A : retry" => "::: {use=flowchart}\n| From | To | Label |\n| --- | --- | --- |\n| A | A | retry |\n:::",
       "stateDiagram\nA --> B" => "::: {use=flowchart}\n| From | To | Label |\n| --- | --- | --- |\n| A | B |  |\n:::",
       "pie showData title Pets\n\"Dogs\" : 3\n\"Cats\": 1.5" => "::: {use=breakdown}\n| Pets | |\n| --- | --- |\n| Dogs | 3 |\n| Cats | 1.5 |\n:::",
       "pie\ntitle Pets\n\"Dogs\" : 3" => "::: {use=breakdown}\n| Pets | |\n| --- | --- |\n| Dogs | 3 |\n:::"
@@ -226,7 +227,7 @@ RSpec.describe Suada::Migration::Slidev do
       expect(slides("## T\n\n```mermaid\n#{code}\n```").first).to eq("## T\n\n#{component}"), code
       expect(Suada.diagnostics(write("deck.md", "# T\n\n#{component}\n"))).to be_empty
     end
-    ["stateDiagram-v2\nstate A {\nB --> C\n}", "stateDiagram-v2\nA --> A", "stateDiagram-v2\n", "pie\nDogs : 3", "pie title X"].each do |code|
+    ["stateDiagram-v2\nstate A {\nB --> C\n}", "stateDiagram-v2\n", "pie\nDogs : 3", "pie title X"].each do |code|
       expect(slides("## T\n\n```mermaid\n#{code}\n```").first).to eq("## T\n\n```mermaid\n#{code}\n```"), code
     end
   end

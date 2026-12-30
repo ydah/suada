@@ -72,7 +72,7 @@ module Suada
       texts = names.slice(*used).values
       pairs = arrows.map { |from, to, _| [from, to] }
       return if arrows.empty? || used.size < names.size || texts.map { |text| text.gsub("<br>", " ") }.uniq.size < texts.size || texts.size > Flowchart::BOXES
-      return if pairs.uniq.size < pairs.size || pairs.any? { |from, to| from == to } || [*texts, *arrows.map(&:last), *groups.keys].any? { |text| text.gsub("<br>", "").match?(/<\w/) }
+      return if pairs.uniq.size < pairs.size || [*texts, *arrows.map(&:last), *groups.keys].any? { |text| text.gsub("<br>", "").match?(/<\w/) }
 
       rows = arrows.map { |from, to, label| "| #{names.fetch(from)} | #{names.fetch(to)} | #{label} |\n" }
       list = groups.map { |title, ids| "- #{item(title)}\n#{ids.map { |id| "  - #{item(names.fetch(id))}\n" }.join}" }

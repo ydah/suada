@@ -479,6 +479,22 @@ RSpec.describe "standard components" do
       expect(chart([["A", "B", "<br>"]]).css(".suada-label").size).to eq(1)
     end
 
+    it "draws an arrow from a box to itself in its own room next to the box" do
+      rows = [%w[A B], %w[A C], %w[A D], %w[B B again], ["C", "C", ""]]
+      { "right" => %w[top row], "down" => %w[left box] }.each do |variant, (side, size)|
+        html = chart(rows, "variant=#{variant}")
+        depth = html.at_css(".suada-flow")["style"][/--suada-#{size}: ([\d.]+)%/, 1].to_f
+        at = ->(node) { node["style"][/#{side}: ([\d.]+)/, 1].to_f }
+        places = html.css(".suada-box").to_h { |box| [box.text, at.call(box)] }
+        label, box = at.call(html.at_css(".suada-label")), places.fetch("B")
+        others = places.except("A", "B").values
+        expect(html.css(".suada-tip[data-loop]").size).to eq(2)
+        expect(variant == "right" ? label < box : label > box + depth).to be(true)
+        expect(others.none? { |other| other < label && label < other + depth }).to be(true)
+      end
+      expect(chart([%w[A A]]).css(".suada-box").size).to eq(1)
+    end
+
     it "draws frames that contain the boxes of their group and no other box" do
       random = Random.new(1)
       40.times do |turn|
@@ -543,7 +559,7 @@ RSpec.describe "standard components" do
     end
 
     it "explains rows that it cannot draw" do
-      { [%w[A B], %w[A A]] => /two different boxes in row 2/, [%w[A B], %w[B C], %w[A B]] => /remove row 3, .* in row 1/, [%w[A B], ["A", ""]] => /both ends .* row 2/,
+      { [%w[A A], %w[A A]] => /remove row 2, .* in row 1/, [%w[A B], %w[B C], %w[A B]] => /remove row 3, .* in row 1/, [%w[A B], ["A", ""]] => /both ends .* row 2/,
         (1..31).each_cons(2).to_a => /at most 30/ }.each do |rows, help|
         expect { chart(rows) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(help) }
       end

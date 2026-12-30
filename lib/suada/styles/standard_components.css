@@ -475,6 +475,8 @@
 .suada-tip[data-back="true"] { transform: translateY(-50%) rotate(180deg); }
 [data-direction="down"] > .suada-tip { transform: translate(-50%, -100%) rotate(90deg); }
 [data-direction="down"] > .suada-tip[data-back="true"] { transform: translateX(-50%) rotate(-90deg); }
+.suada-tip[data-loop] { transform: translate(-50%, -100%) rotate(90deg); }
+[data-direction="down"] > .suada-tip[data-loop] { transform: translateY(-50%) rotate(180deg); }
 .suada-box {
   display: grid;
   place-content: center;
