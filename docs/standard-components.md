@@ -491,7 +491,7 @@ Split an expression into at least two parts. Pair each part with a short caption
 
 ## Sequence
 
-Give each message a sender, a recipient and a short description. A participant can also send a message to itself (Suada 1.39 or later). Use plain text for names. Participants appear in the order you first mention them. Set `active` to the message number, starting at 1. Advance to follow the reply.
+Give each message a sender, a recipient and a short description. A participant can also send a message to itself (Suada 1.39 or later). Use plain text for names. Participants appear in the order you first mention them. To draw a dashed arrow, add a fourth column and write `reply` in the row of the message (Suada 1.40 or later). Leave the other cells of that column empty. Set `active` to the message number, starting at 1. Advance to follow the reply.
 
 ```markdown
 # Place an order

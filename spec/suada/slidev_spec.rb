@@ -241,15 +241,17 @@ RSpec.describe Suada::Migration::Slidev do
   end
 
   it "turns simple Mermaid sequence diagrams into the component and keeps the others" do
+    lines = "::: {use=sequence}\n| From | To | Message | Line |\n| --- | --- | --- | --- |\n"
     head = "::: {use=sequence}\n| From | To | Message |\n| --- | --- | --- |\n"
     {
       "Alice->John: Hello, how are you?\n  Note over Alice,John: A typical interaction" => "| Alice | John | Hello, how are you? |\n:::\n\nA typical interaction",
       "autonumber\nactor U as User\nparticipant A as API<br/>(v2)\nU->>+A: Get: a | b\nNote right of A: Slow\nA-->>-U: OK\nNote over U: Done" =>
-        "| User | API (v2) | Get: a \\| b |\n| API (v2) | User | OK |\n:::\n\n- Slow\n- Done",
+        "| User | API (v2) | Get: a \\| b |  |\n| API (v2) | User | OK | reply |\n:::\n\n- Slow\n- Done",
       "A->>A: x\nA->>B: y" => "| A | A | x |\n| A | B | y |\n:::",
       "participant B as Two\nA->>B: x" => "| A | Two | x |\n:::",
-      "web-app-)db: Save: \"a\"\nactivate db\ndb--xweb-app: Failed" => "| web-app | db | Save: \"a\" |\n| db | web-app | Failed |\n:::"
-    }.each { |code, table| expect(slides("## T\n\n```mermaid\nsequenceDiagram\n#{code}\n```").first).to eq("## T\n\n#{head}#{table}"), code }
+      "web-app-)db: Save: \"a\"\nactivate db\ndb--xweb-app: Failed" => "| web-app | db | Save: \"a\" |  |\n| db | web-app | Failed | reply |\n:::",
+      "A->>B: x\nB-->>B: y" => "| A | B | x |\n| B | B | y |\n:::"
+    }.each { |code, table| expect(slides("## T\n\n```mermaid\nsequenceDiagram\n#{code}\n```").first).to eq("## T\n\n#{table.include?('reply') ? lines : head}#{table}"), code }
     ["A->>A: x", "loop Daily\nA->>B: x\nend", "participant C\nA->>B: x", "A->>B: <b>x</b>", "A<<->>B: x", "A->>B:"].each do |code|
       expect(slides("## T\n\n```mermaid\nsequenceDiagram\n#{code}\n```").first).to eq("## T\n\n```mermaid\nsequenceDiagram\n#{code}\n```"), code
     end

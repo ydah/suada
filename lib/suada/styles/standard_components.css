@@ -542,6 +542,9 @@
   clip-path: polygon(0 43%, calc(100% - .38em) 43%, calc(100% - .38em) 0, 100% 50%,
     calc(100% - .38em) 100%, calc(100% - .38em) 57%, 0 57%);
 }
+.suada-sequence [data-reply]:not([data-self]) td:last-child::after {
+  background: linear-gradient(currentColor 0 0) right / .38em 100% no-repeat, repeating-linear-gradient(90deg, currentColor 0 .3em, transparent .3em .5em);
+}
 .suada-sequence [data-direction="left"] td:last-child::after { transform: scaleX(-1); }
 .suada-sequence [data-self] td:last-child { position: relative; padding: .1em .3em .82em 2em; background: none; text-align: left; }
 .suada-sequence [data-self][data-direction="left"] td:last-child { padding-inline: .3em 2em; text-align: right; }

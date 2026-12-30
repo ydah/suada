@@ -126,6 +126,10 @@ module Suada
         return chart + table.to_html
       end
 
+      if name == "sequence" && columns == 4
+        mark_replies(table, rows) { |help| yield help }
+        columns = 3
+      end
       unless name == "matrix"
         if name == "bars"
           yield "use 2 to #{LineChart::SERIES + 1} columns: labels, then up to #{LineChart::SERIES} numbers" if columns > LineChart::SERIES + 1
@@ -228,6 +232,17 @@ module Suada
       end
     end
 
+    def self.mark_replies(table, rows)
+      rows.each do |row|
+        cell = row.at_css("td:last-child") || raise
+        kind = cell.text.strip
+        yield "write reply in the fourth column for a dashed arrow, or leave it empty" unless kind.empty? || kind.casecmp?("reply")
+        row["data-reply"] = "" unless kind.empty?
+        cell.remove
+      end
+      table.at_css("thead th:last-child")&.remove
+    end
+
     def self.sequence(table, rows)
       # @type var actors: Hash[String, Integer]
       actors = {}
@@ -285,6 +300,6 @@ module Suada
       end
       matches.first if matches.one?
     end
-    private_class_method :render_table, :decimal, :waterfall, :sequence, :current_line, :current_item
+    private_class_method :render_table, :decimal, :waterfall, :mark_replies, :sequence, :current_line, :current_item
   end
 end

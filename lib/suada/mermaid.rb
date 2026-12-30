@@ -14,7 +14,7 @@ module Suada
     LABEL = /"[^"]*"|\[[^\[\]]*\]|\([^()]*\)|\{[^{}]*\}|\|[^|]*\|/m
 
     PERSON = /\A(?:participant|actor)\s+(.+?)(?:\s+as\s+(.+))?\z/
-    MESSAGE = /\A([^:<>]+?)\s*--?(?:>>?|[x)])\s*[+-]?\s*([^:<>]+?)\s*:\s*(.+)\z/
+    MESSAGE = /\A([^:<>]+?)\s*(--?)(?:>>?|[x)])\s*[+-]?\s*([^:<>]+?)\s*:\s*(.+)\z/
     NOTE = /\Anote\s+(?:over|left\s+of|right\s+of)\s+[^:]+:\s*(.+)\z/i
 
     STATE = /\Astate\s+"([^"]+)"\s+as\s+([\p{L}\p{N}_]+)\z/
@@ -120,7 +120,7 @@ module Suada
         case line
         when PERSON then names[$1.to_s] = text($2 || $1).gsub("<br>", " ")
         when NOTE then notes << text($1)
-        when MESSAGE then rows << [$1.to_s, $2.to_s, text($3)]
+        when MESSAGE then rows << [$1.to_s, $3.to_s, text($4), $2 == "--" && $1 != $3 ? "reply" : ""]
         when /\A(?:autonumber|(?:de)?activate\s.+)\z/ then true
         else refuse(line, &unknown)
         end
@@ -128,11 +128,13 @@ module Suada
       order = rows.flat_map { |row| row.take(2) }.uniq
       return if !known || order.size < 2 || (names.keys - order).any?
 
-      rows = rows.map { |from, to, message| [names.fetch(from.to_s, from), names.fetch(to.to_s, to), message] }
+      rows = rows.map { |from, to, *rest| [names.fetch(from.to_s, from), names.fetch(to.to_s, to), *rest] }
+      head = ["From", "To", "Message", "Line"]
+      rows, head = rows.map { |row| row.take(3) }, head.take(3) if rows.all? { |row| row.last.to_s.empty? }
       return if rows.flat_map { |row| row.take(2) }.uniq.size < order.size || [*rows.flatten, *notes].any? { |text| text.to_s.gsub("<br>", "").match?(/<\w/) }
 
       notes = notes.map { |note| "- #{note}" } if notes.size > 1
-      "::: {use=sequence}\n| From | To | Message |\n| --- | --- | --- |\n#{rows.map { |row| "| #{row.join(' | ')} |\n" }.join}:::#{"\n\n#{notes.join("\n")}" if notes.any?}"
+      "::: {use=sequence}\n| #{head.join(' | ')} |\n#{'| --- ' * head.size}|\n#{rows.map { |row| "| #{row.join(' | ')} |\n" }.join}:::#{"\n\n#{notes.join("\n")}" if notes.any?}"
     end
     private_class_method :sequence
 

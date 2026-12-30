@@ -303,6 +303,14 @@ RSpec.describe "standard components" do
     expect { render("sequence", triples + "| A | A | Check |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("include at least two participants") }
   end
 
+  it "draws the arrow of a reply as a dashed line" do
+    table = "| From | To | Message | Line |\n| --- | --- | --- | --- |\n| A | B | Send | |\n| B | A | Done | %s |"
+    sequence = render("sequence active=2", format(table, "reply"))
+    expect(sequence.css("tbody tr").map { |row| [row["data-reply"], row.css("td").map(&:text), row["aria-current"]] }).to eq([[nil, %w[A B Send], nil], ["", %w[B A Done], "step"]])
+    expect(sequence.css("thead th").map(&:text)).to eq(%w[From To Message])
+    expect { render("sequence", format(table, "dotted")) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to start_with("write reply in the fourth column") }
+  end
+
   it "limits the text of a sequence only when its messages do not fit" do
     sizes = [1, 3].map do |count|
       sequence = render("sequence", triples + ("| A | B | A message |\n| B | C | An answer that needs two lines on a slide |\n" * count))

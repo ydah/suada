@@ -126,6 +126,7 @@ module Suada
     def self.render_table: (String, String?, String, ?stacked: bool) { (String) -> bot } -> String
     def self.decimal: (String, String) { (String) -> bot } -> Float
     def self.waterfall: (Array[Nokogiri::XML::Node]) { (String) -> bot } -> void
+    def self.mark_replies: (Nokogiri::XML::Node, Array[Nokogiri::XML::Node]) { (String) -> bot } -> void
     def self.sequence: (Nokogiri::XML::Node, Array[Nokogiri::XML::Node]) { () -> bot } -> String
     private def self.sequence_size: (Array[Nokogiri::XML::Node], Hash[String, Integer]) -> Integer?
     def self.current_line: (Nokogiri::XML::Node, String, String) { (String) -> bot } -> String
