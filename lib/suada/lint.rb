@@ -101,6 +101,9 @@ module Suada
       if shared.any? { |layout| used.include?(layout.name) } && !deck.css.include?(".suada-slide")
         rows << { "rule" => "replaced-styles", "message" => "the deck's CSS replaces the styles of the built-in layouts" }
       end
+      if File.file?("#{root}suada.yaml") && !File.file?("#{root}suada.yml")
+        rows << { "rule" => "ignored-directive", "message" => "suada.yaml has no effect", "help" => "rename it to suada.yml" }
+      end
       # A deck cannot remove a layout that comes from Suada or a theme gem.
       own.each do |layout|
         next if used.include?(layout.name)

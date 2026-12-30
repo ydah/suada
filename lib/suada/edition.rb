@@ -13,6 +13,8 @@ module Suada
     EMPTY.freeze
     NAME = /\A[a-z][a-z0-9-]*\z/
     HELP = "check suada.yml and list explicit, non-draft slide keys in source order"
+    LIST = "write chapters: on one line and each path below it, as in - intro.md"
+    YAML_HELP = "indent with spaces instead of tabs, and check the colons, brackets and quotes near this line"
     attr_reader :path, :name, :options, :files, :inputs
 
     def initialize(root, name, unsaved)
@@ -23,7 +25,7 @@ module Suada
       @inputs = [@path]
       config = configuration
       @chapters = config.fetch("chapters", [])
-      invalid("chapters must be a list", "chapters") unless @chapters.is_a?(Array)
+      invalid("chapters must be a list", "chapters", help: LIST) unless @chapters.is_a?(Array)
       editions = config.fetch("editions", EMPTY) #: Hash[String, untyped]
       invalid("editions must be a mapping") unless editions.is_a?(Hash)
       @configured = !editions.empty?
@@ -103,11 +105,13 @@ module Suada
       root = document.root if document.is_a?(Psych::Nodes::Document)
       locate(root, []) if root
       config = Psych.safe_load(text, freeze: true)
-      invalid("suada.yml must be a mapping") unless config.is_a?(Hash)
+      invalid("suada.yml must be a mapping", help: LIST) unless config.is_a?(Hash)
       check_fields(config, %w[lint chapters editions])
       config
+    rescue Psych::SyntaxError => e
+      invalid("invalid YAML: #{e.problem}", "editions", e.line, help: YAML_HELP)
     rescue Psych::Exception => e
-      invalid("invalid YAML: #{e.message}", "editions", e.is_a?(Psych::SyntaxError) ? e.line : 1)
+      invalid("invalid YAML: #{e.message}", "editions", 1)
     end
 
     def locate(node, scope)
@@ -128,15 +132,15 @@ module Suada
     end
 
     def read_chapter(name)
-      invalid("expected a relative chapter path", "chapters") unless name.is_a?(String) && !name.start_with?("/") && !name.include?("\0")
+      invalid("expected a relative chapter path", "chapters", help: LIST) unless name.is_a?(String) && !name.start_with?("/") && !name.include?("\0")
       file = File.absolute_path(name, @root)
       real = File.exist?(file) ? File.realpath(file) : File.join(File.realpath(File.dirname(file)), File.basename(file))
       unless real.start_with?(File.join(File.realpath(@root), "")) && (@unsaved.key?(file) || File.file?(file))
-        invalid("chapter must be a file inside the deck: #{name}", "chapters")
+        invalid("chapter must be a file inside the deck: #{name}", "chapters", help: "write the path from the folder of suada.yml")
       end
       inputs << file
       source = @unsaved.key?(file) ? Source.from_text(file, @unsaved.fetch(file)) : Source.read(file)
-      invalid("remove frontmatter from #{name}", "chapters") if source.lines.first&.chomp == "---"
+      invalid("remove frontmatter from #{name}", "chapters", help: "keep the settings in the main Markdown file") if source.lines.first&.chomp == "---"
       source
     rescue SystemCallError => e
       invalid(e.message, "chapters")

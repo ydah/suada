@@ -13,6 +13,8 @@ module Suada
     NO_NOTES: Array[Parser::Note]
     EMPTY: Hash[String, untyped]
     NAME: Regexp
+    LIST: String
+    YAML_HELP: String
     HELP: String
     @root: String
     @chapters: Array[String]

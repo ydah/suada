@@ -287,6 +287,18 @@ RSpec.describe "Edition settings" do
     expect_error("chapters: settings.md", "chapters must be a list", 1)
   end
 
+  it "shows how to list chapters and warns about suada.yaml" do
+    { "chapters: a.md" => "- intro.md", "- a.md" => "- intro.md", "chapters: [gone.md]" => "from the folder of suada.yml", "chapters:\n\t- a.md" => "spaces instead of tabs" }.each do |yaml, help|
+      File.write(@config, yaml)
+      expect(Suada.diagnostics(@path).first.help).to include(help), yaml
+    end
+    File.rename(@config, @config.sub(/yml\z/, "yaml"))
+    ignored = -> { Suada::Lint.static(Suada.compile(@path)).select { |row| row.message.include?("suada.yaml") }.map(&:help) }
+    expect(ignored.call).to eq(["rename it to suada.yml"])
+    File.write(@config, "chapters: []")
+    expect(ignored.call).to eq([])
+  end
+
   it "explains a malformed suada.yml" do
     expect_error("- a", "suada.yml must be a mapping", 1)
     expect_error("lint: {}\nroutes: {}", "unknown setting 'routes'", 2)
