@@ -54,7 +54,11 @@ module Suada
       end
       help = case type
              when :flag then "write #{name} without a value"
-             when :key then "use lowercase ASCII letters, digits and hyphens, as in #{name}=first-part"
+             when :key
+               if value == true then "write #{name}=NAME"
+               elsif value.to_s.match?(/[,、，\u3000]/) then "put an ordinary space and no comma between two attributes"
+               else "use lowercase ASCII letters, digits and hyphens, as in #{name}=first-part"
+               end
              when Array then "use one of: #{type.join(', ')}"
              when Range then "use a whole number from #{type.begin} to #{type.end}"
              else %(give it a value, as in #{name}="value")

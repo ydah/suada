@@ -9,6 +9,8 @@ module Suada
       COLUMNS_HELP = 'name the "columns" layout and put the content in ::: {slot=left} and ::: {slot=right}'
       # The boxes of other tools and the block quotes that stand for them.
       ALERTS = { "note" => "NOTE", "info" => "NOTE", "message" => "NOTE", "tip" => "TIP", "important" => "IMPORTANT", "warning" => "WARNING", "caution" => "CAUTION", "danger" => "CAUTION" }.freeze
+      # Two colons before a group would show the line as text.
+      FENCE = /\A(?::::|::?\s*\{\s*(?:slot|use|call)=)/
       Segment = Data.define(:attrs, :line, :text, :children)
       OPTIONS = { slot: :key, call: :string, tone: :key, below: :flag, use: :key, k: :key, active: :string, variant: :key, style: :key }.freeze
 
@@ -20,7 +22,7 @@ module Suada
         lines.each_with_index do |raw, i|
           number = first + i
           text = raw.chomp
-          unless text.start_with?(":::") && !protected_lines.include?(number)
+          if protected_lines.include?(number) || !text.match?(FENCE)
             buffer << raw
             next
           end
@@ -74,11 +76,11 @@ module Suada
 
       # The help for a word after the colons, as other tools write it.
       def self.help(text)
-        name = text[/\A:+\s*\{?\s*\.?([\w-]+)/, 1].to_s
+        name = text[/\buse[=:]\s*["']?([\w-]+)/, 1] || text[/\A:+\s*\{?\s*\.?([\w-]+)/, 1].to_s
+        return "start a fence with three colons, as in ::: {use=steps}" unless text.match?(/\A:::(?!:)/)
         return "write ::: {use=#{name}}" if Components::STYLES.values.flatten.include?(name)
         return "write <!-- Text --> for a speaker note" if name.match?(/\Anotes?\z/)
         return "start the first line with > [!#{ALERTS.fetch(name.delete_prefix('callout-'))}] and the others with >" if ALERTS.key?(name.delete_prefix("callout-"))
-        return "start a fence with three colons, as in ::: {use=steps}" if text.start_with?("::::")
 
         text.match?(/\b(?:col|left\b|right\b)/) ? COLUMNS_HELP : HELP
       end

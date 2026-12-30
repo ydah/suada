@@ -572,6 +572,7 @@ module Suada
     class SlotFence
       HELP: String
       COLUMNS_HELP: String
+      FENCE: Regexp
       ALERTS: Hash[String, String]
       OPTIONS: Hash[Symbol, Attributes::rule]
 

@@ -259,6 +259,13 @@ RSpec.describe Suada::Parser do
     [12, 200].each { |size| expect(parse("<!-- {\"font_size\":#{size}} -->\n# A").slides.first.settings).to include(font_size: size) }
   end
 
+  it "explains a fence with other colons or braces" do
+    { "::: use=bars" => "write ::: {use=bars}", "::: ｛use=bars｝" => "write ::: {use=bars}", ":: {use=bars}" => "three colons", "::{slot=left}" => "three colons" }.each do |fence, help|
+      expect { parse("# A\n\n#{fence}\nText\n:::") }.to raise_error(Suada::BuildError, "unsupported fence '#{fence}'") { |error| expect(error.help).to include(help) }
+    end
+    expect(parse("# A\n\n:: Text\n\n```\n:: {use=bars}\n```").slides.size).to eq(1)
+  end
+
   it "names the kind of a group that is not closed" do
     { "slot=a" => "slot", "use=box" => "component", "call=a" => "callout" }.each do |attributes, kind|
       expect { parse("# A\n\n::: {#{attributes}}\nText") }.to raise_error(Suada::BuildError, "unclosed #{kind} group") { |error| expect(error.line).to eq(3) }

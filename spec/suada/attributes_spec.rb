@@ -14,6 +14,7 @@ RSpec.describe Suada::Attributes do
     rescue Suada::BuildError => e
       e.help
     end
+    expect(["id", "id=a, count=1", "id=a　count=1"].map(&help)).to eq(["write id=NAME", *["put an ordinary space and no comma between two attributes"] * 2])
     expect(%w[keep=true id=A_b fit=big count=11 label w=1].map(&help)).to eq(
       ["write keep without a value", "use lowercase ASCII letters, digits and hyphens, as in id=first-part", "use one of: fill, none",
        "use a whole number from 0 to 10", 'give it a value, as in label="value"', "use one of: keep, id, fit, count, label"]
