@@ -145,7 +145,9 @@ RSpec.describe "suada lsp" do
       ["---\ntransitoin: fade\n---\n# A\n", 1, "transitoin", "transition"],
       ["---\npaginate: true\n---\n# A\n", 1, "paginate", "page_numbers"], ["# 😀\n\n+++ {carryy}\n\nx\n", 2, "carryy", "carry"],
       ["# A\n\n```rubyy\nx\n```\n", 2, "rubyy", "ruby"], ["# Alpha\n\nSee 😀 [b](#btea).\n\n---\n\n# Beta\n", 2, "btea", "beta"],
-      ["# Alpha\n\nSee [b](#Beta).\n\n---\n\n# Beta\n", 2, "Beta", "beta"]
+      ["# Alpha\n\nSee [b](#Beta).\n\n---\n\n# Beta\n", 2, "Beta", "beta"], [%(<!-- {"background":"nvay"} -->\n# A\n), 0, "nvay", "navy"],
+      [%(<!-- {"hidden":true} -->\n# A\n), 0, "hidden", "skip"], ["---\ntransition: none\n---\n# A\n", 1, "none", "cut"],
+      ["---\ndate: 2026/1/5\n---\n# A\n", 1, "2026/1/5", "2026-01-05"]
     ].each.with_index(1) do |(text, line, typo, name), version|
       if version == 1 then open_document(@uri, text)
       else send_message("textDocument/didChange", { textDocument: { uri: @uri, version: }, contentChanges: [{ text: }] })

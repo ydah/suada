@@ -17,6 +17,7 @@ module Suada
       end.to_h,
       "paginate" => "did you mean 'page_numbers'?", "size" => "did you mean 'aspect_ratio'?",
       "style" => "put the rules in css/local.css next to the deck, and set a theme such as theme: light to keep the other styles",
+      **%w[font fontFamily font-family mainfont].to_h { |name| [name, "set font-family in a CSS file next to the deck, such as css/local.css, and set a theme such as theme: light to keep the other styles"] },
       "header" => "use footer; there is no setting for text at the top", "math" => "remove this line; $x^2$ and $$x^2$$ need no setting",
       "headingDivider" => "remove this line and write --- between slides", "layout" => 'write <!-- {"layout":"center"} --> at the start of the slide',
       "background" => 'write <!-- {"background":"photo.jpg"} --> at the start of the slide', "subtitle" => "write it below the heading of the first slide"
@@ -89,7 +90,7 @@ module Suada
 
       if settings.fetch(:plugins, []).empty? && !Attributes::TRANSITIONS.include?(settings.fetch(:transition))
         fail_at(source, setting_lines.fetch(:transition), "invalid value for 'transition': #{settings.fetch(:transition)}",
-                "use one of: #{Attributes::TRANSITIONS.join(', ')}")
+                Hint.transition(settings.fetch(:transition), Attributes::TRANSITIONS))
       end
       settings
     rescue Psych::SyntaxError => e
@@ -145,6 +146,9 @@ module Suada
         return raw if /\A[a-z0-9][a-z0-9-]*\z/.match?(raw)
       when :date
         return raw if /\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/.match?(raw)
+
+        year, month, day = /\A(\d{4})[\/.年-](\d{1,2})[\/.月-](\d{1,2})日?\z/.match(raw)&.captures
+        fail_at(source, line, "invalid value for 'date': #{raw}", format("did you mean '%s-%02d-%02d'?", year, month.to_i, day.to_i)) if year
       when :lang
         # jp is the country. No language has this code.
         return raw.sub(/\Ajp(?=-|\z)/i, "ja") if LANGUAGE_TAG.match?(raw)

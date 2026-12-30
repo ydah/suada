@@ -51,6 +51,7 @@ module Suada
   module Hint
     def self.near: (String | Symbol, Array[String], String) -> String
     def self.system: (SystemCallError) -> String
+    def self.transition: (untyped, Array[String]) -> String
   end
 
   class BuildError < Error
@@ -73,8 +74,9 @@ module Suada
   end
 
   class UnknownLayout < BuildError
+    SYNONYMS: Hash[String, Array[String]]
     @name: String
-    @choices: Array[String]
+    @near: Array[String]
     @step_override: bool
     def initialize: (String, Array[String], String, Parser::Slide, Parser::Step) -> void
     def locate: (Array[String]) -> void
@@ -549,6 +551,7 @@ module Suada
     end
 
     module PageSettings
+      OTHER_TOOLS: Hash[String, String]
       KEYS: Array[String]
       COLOR: Regexp
       HELP: String

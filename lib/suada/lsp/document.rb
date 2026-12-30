@@ -144,7 +144,7 @@ module Suada
 
       def renamed(diagnostic)
         name = diagnostic.help[/\Adid you mean '(.+?)'\?/, 1]
-        typo = diagnostic.message[/'(.+?)'/, 1] || diagnostic.message[%r{#([^/]+)}, 1]
+        typo = diagnostic.message[/\Ainvalid value for '.+?': (.+)\z/, 1] || diagnostic.message[/'(.+?)'/, 1] || diagnostic.message[%r{#([^/]+)}, 1]
         line = diagnostic.span.line
         return unless name && typo && line
 

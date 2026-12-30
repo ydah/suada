@@ -30,6 +30,13 @@ RSpec.describe Suada::Pipeline do
     write("layouts/#{name}.html", %(<section class="custom">\n#{html.join("\n")}\n</section>))
   end
 
+  it "suggests the layout or setting that another name stands for" do
+    { '{"layout":"two-columns"}' => "did you mean 'columns'? choose one of: default", '{"layout":"Center"}' => "did you mean 'center'? choose", '{"layout":"grid"}' => "choose one of: default",
+      '{"class":"lead"}' => 'set a layout, such as "layout":"center"', '{"id":"a"}' => "did you mean 'key'?" }.each do |settings, help|
+      expect { compile("<!-- #{settings} -->\n# T\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to start_with(help) }
+    end
+  end
+
   it "explains a heading without a normal space after its sign" do
     { "#A\n" => "write # with a normal space after it", "＃ A\n" => "write # with a normal space after it", "#\u3000A\n" => "write # with a normal space after it", "A\n" => "add a heading for the title slot" }.each do |text, help|
       expect { compile(text) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to start_with(help) }

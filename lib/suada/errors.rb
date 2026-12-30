@@ -17,6 +17,8 @@ module Suada
       match ? "did you mean '#{match}'? #{help}" : help
     end
 
+    def self.transition(name, choices) = name == "none" ? "did you mean 'cut'? use one of: #{choices.join(', ')}" : near(name, choices, "use one of: #{choices.join(', ')}")
+
     # Ruby appends its C function and an absolute path. A diagnostic already names the file.
     def self.system(error) = SystemCallError.new(nil, error.errno).message
   end
@@ -68,13 +70,18 @@ module Suada
   end
 
   class UnknownLayout < BuildError
+    # What other tools call these layouts.
+    SYNONYMS = { "columns" => %w[two-columns two-cols two-column 2-columns split], "center" => %w[title cover section lead intro end], "untitled" => %w[blank empty none full], "default" => %w[normal content] }.freeze
+
     def initialize(name, choices, path, slide, step)
       @name = name
-      @choices = choices
+      known = SYNONYMS.find { |choice, names| choices.include?(choice) && names.include?(name) }&.first
+      @near = known ? [known] : DidYouMean::SpellChecker.new(dictionary: choices).correct(name)
+      @near = choices if @near.empty? && choices.one?
       @step_override = !!step.attrs[:layout]
       super(kind: :dispatch, code: "SU0401", file: path, line: @step_override ? step.line : slide.settings.fetch(:line),
             slide_number: slide.number, slide_key: slide.key, step_number: step.number, message: "unknown layout '#{name}'",
-            help: "choose one of: #{choices.join(', ')}")
+            help: "#{"did you mean '#{@near.first}'? " unless @near.empty?}choose one of: #{choices.join(', ')}")
     end
 
     def locate(lines)
@@ -88,8 +95,7 @@ module Suada
       match = pattern.match(lines.fetch(index, ""))
       return unless match
       span = Span.new(file:, line: index + 1, column: (match.begin(1) || raise) + 1, end_line: index + 1, end_column: (match.end(1) || raise) + 1)
-      choices = @choices.one? ? @choices : DidYouMean::SpellChecker.new(dictionary: @choices).correct(@name)
-      fixes = choices.take(3).map { |name| { title: "Use layout '#{name}'", edits: [{ span: span.to_h, text: name }] } }
+      fixes = @near.take(3).map { |name| { title: "Use layout '#{name}'", edits: [{ span: span.to_h, text: name }] } }
       @diagnostic = diagnostic.with(span:, fixes:)
     end
   end

@@ -21,11 +21,20 @@ module Suada
         "time" => "write minutes such as 5, or a duration in quotes such as \"1m30s\""
       }.freeze
 
+      # What other tools call these settings, and settings that belong elsewhere.
+      OTHER_TOOLS = {
+        **{ "skip" => %w[hide hidden], "background" => %w[bg image backgroundImage backgroundColor], "key" => %w[id name slug routeAlias], "font_size" => %w[size] }.flat_map do |setting, names|
+          names.map { |name| [name, "did you mean '#{setting}'?"] }
+        end.to_h,
+        "title" => "write the title as a heading, such as # Title", "class" => 'set a layout, such as "layout":"center"',
+        "notes" => "write speaker notes in a comment of their own, such as <!-- Mention the date. -->"
+      }.freeze
+
       def self.parse(comment, file, line, transitions = Attributes::TRANSITIONS)
         fields = JSON.parse(comment)
         fields = fields.merge("background" => Colors.hex(fields["background"]) || fields["background"]) if fields["background"].is_a?(String)
         invalid = fields.keys - KEYS
-        error(file, line, "unknown page setting '#{invalid.first}'", Hint.near(invalid.fetch(0), KEYS, "use one of: #{KEYS.join(', ')}")) unless invalid.empty?
+        error(file, line, "unknown page setting '#{invalid.first}'", OTHER_TOOLS.fetch(invalid.fetch(0)) { |name| Hint.near(name, KEYS, "use one of: #{KEYS.join(', ')}") }) unless invalid.empty?
         fields.each do |name, value|
           valid = case name
                   when "first_step" then value.is_a?(String) && /\A[a-z][a-z0-9-]*\z/.match?(value)
@@ -39,9 +48,9 @@ module Suada
                   when "time" then !PlannedTime.parse(value).nil?
                   else raise ArgumentError, "unhandled setting #{name}"
                   end
-          help = name == "transition" ? "use one of: #{transitions.join(', ')}" : VALUES.fetch(name)
+          help = name == "transition" ? Hint.transition(value, transitions) : VALUES.fetch(name)
           help = Hint.near(value, Colors::NAMES.keys, help) if name == "background" && !valid
-          error(file, line, "invalid value for '#{name}'", help) unless valid
+          error(file, line, "invalid value for '#{name}': #{value.is_a?(String) ? value : JSON.generate(value)}", help) unless valid
         end
         if fields.key?("time") && !fields.key?("section")
           error(file, line, "time belongs to a section", 'add the name of the section, such as "section":"Introduction"')
