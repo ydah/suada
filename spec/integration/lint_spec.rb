@@ -398,6 +398,10 @@ RSpec.describe Suada::Lint do
       expect(described_class.static(Suada.compile(path))).to eq([])
       File.write(path, "# A\n\n**Note**: secret\n")
       expect(described_class.static(Suada.compile(path)).map(&:code)).to eq(["SU0816"])
+      File.write(path, "# A\n\n** a ** and [b] (https://example.org)\nthen ** c **\n\n![D](my d.png){width=50%}\n")
+      expect(described_class.static(Suada.compile(path)).map { |row| [row.line, row.message[/'(.+)'/, 1]] }).to eq([
+        [3, "** a **"], [3, "[b] (https://example.org)"], [4, "** c **"], [6, "![D](my d.png)"]
+      ])
     end
   end
 

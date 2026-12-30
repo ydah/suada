@@ -37,7 +37,7 @@ module Suada
     VISIBLE_NOTE = /\A\s*(notes?:|\?\?\?|\^(?=\s))/i
     BROKEN_COMMENT = /<!-[^\n]{0,40}/
     # The syntax of other tools, and a pattern that finds slides worth parsing in the HTML.
-    MARKUP = /\A[:：]{3}[^\n]*|\A(?:--|\. \. \.|::\w+::)\z|\A\[fit\]|\{\{<.*?>\}\}|\{[.#][\w-][^{}]*\}\z|\[\^[\w-]+\]|!\[[^\]]*\]\([^)]+\)|\{(?:width|height)=[^{}]*\}/
+    MARKUP = /\A[:：]{3}[^\n]*|\A(?:--|\. \. \.|::\w+::)\z|\A\[fit\]|\{\{<.*?>\}\}|\{[.#][\w-][^{}]*\}\z|\[\^[\w-]+\]|!\[[^\]]*\]\([^)]+\)|(?<!\))\{(?:width|height)=[^{}]*\}/
     # Markdown with a small mistake stays on the slide as it is.
     SLIP = /\A\|(?:[^\n|]*\|){2,}\s*?$|\A(?:\#{2,6}[^\s#]|\#{1,6}\u3000)[^\n]*|\*\*(?:[ \u3000][^*\n]*|[^*\n]*[ \u3000])\*\*|\[(?!\d+\])[^\]\n]+\] \(https?:[^)\s]+\)/
     SUSPECT = /\{\{&lt;|&lt;!-|\{[.#]|\{(?:width|height)=|\[\^|!\[|\*\*|\] \(|<(?:p|h[1-6])\b[^>]*>(?:\s*<[^>]*>)*\s*(?:\||#|[:：]{3}|\[fit\]|--|\. \. \.|::\w+::|notes?(?:<[^>]*>)*:|\?\?\?|\^)/i
@@ -159,16 +159,17 @@ module Suada
           number = step["data-step"].to_i
           first = starts.fetch(number, []).map { |row| row["declaredAt"]["line"] }.min || 1
           step.css("p, h1, h2, h3, h4, h5, h6").each do |node|
-            rule, shown = visible_text(node)
-            next unless rule && shown
+            rule, texts = visible_text(node)
+            texts.each do |shown|
+              found = lines.each_index.find { |index| index >= first - 1 && lines.fetch(index).include?(shown) }
+              line = found ? found + 1 : first
+              note = rule == "visible-note" && !shown.start_with?("<!-")
+              message = "the audience can see #{'the text after ' if note}'#{shown}'"
+              next if rows.any? { |row| row["key"] == slide.key && row["message"] == message && row["line"] == line }
 
-            found = lines.each_index.find { |index| index >= first - 1 && lines.fetch(index).include?(shown) }
-            line = found ? found + 1 : first
-            next if rows.any? { |row| row["key"] == slide.key && row["rule"] == rule && row["line"] == line }
-
-            note = rule == "visible-note" && !shown.start_with?("<!-")
-            rows << { "rule" => rule, "message" => "the audience can see #{'the text after ' if note}'#{shown}'", "help" => note ? RULES.fetch(rule).fetch(2) : markup_help(shown),
-                      "line" => line, "key" => slide.key, "slide" => slide.number, "step" => number }
+              rows << { "rule" => rule, "message" => message, "help" => note ? RULES.fetch(rule).fetch(2) : markup_help(shown),
+                        "line" => line, "key" => slide.key, "slide" => slide.number, "step" => number }
+            end
           end
         end
       end
@@ -178,11 +179,11 @@ module Suada
     def self.visible_text(node)
       text = node.text.strip
       note = text[VISIBLE_NOTE, 1]
-      return ["visible-note", note] if note && node.name == "p" && node.ancestors.to_a.none? { |parent| %w[li blockquote dd].include?(parent.name) }
+      return ["visible-note", [note]] if note && node.name == "p" && node.ancestors.to_a.none? { |parent| %w[li blockquote dd].include?(parent.name) }
 
-      return if node.at_css("code")
+      return ["visible-markup", []] if node.at_css("code")
 
-      (comment = text[BROKEN_COMMENT]) ? ["visible-note", comment] : ["visible-markup", text[MARKUP] || text[SLIP]]
+      (comment = text[BROKEN_COMMENT]) ? ["visible-note", [comment]] : ["visible-markup", [MARKUP, SLIP].flat_map { |pattern| text.scan(pattern).map(&:to_s) }]
     end
 
     def self.markup_help(shown)

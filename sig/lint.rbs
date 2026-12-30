@@ -11,7 +11,7 @@ module Suada
     def self.source_rows: (Deck::Rendered, ?Hash[String, String]) -> Array[row]
     HEAVY_IMAGE: Integer
     private def self.visible_syntax: (Deck::Rendered, Hash[String, String]) -> Array[row]
-    private def self.visible_text: (Nokogiri::XML::Node) -> [String, String?]?
+    private def self.visible_text: (Nokogiri::XML::Node) -> [String, Array[String]]
     private def self.markup_help: (String) -> String
     private def self.lost_text: (String, ?String?) -> Array[row]
     private def self.visit: (untyped, bool) { (untyped) -> void } -> void
