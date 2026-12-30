@@ -500,6 +500,13 @@ RSpec.describe Suada::Pipeline do
     end
   end
 
+  it "starts the rest of a wrapped line of code to the right of the longest line" do
+    wraps = ["def a", "    if b", "    #{'x' * 24}", "#{' ' * 20}#{'x' * 24}\nend", "a\n#{'x' * 30}"].map do |code|
+      Nokogiri::HTML5.fragment(compile("# A\n\n```ruby\n#{code}\n```\n").slides.first.html).at_css("pre")["style"]
+    end
+    expect(wraps).to eq([nil, nil, "--suada-wrap: 8ch", "--suada-wrap: 12ch", nil])
+  end
+
   it "sets portrait and custom canvas dimensions and exposes a slide variant" do
     deck = compile("---\naspect_ratio: 9:16\n---\n<!-- {\"variant\":\"dark\"} -->\n# Portrait\n")
     expect(Suada::Manifest.for(deck)).to include(canvasWidth: 720, canvasHeight: 1280, aspectRatio: "9:16")

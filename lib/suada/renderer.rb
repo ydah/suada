@@ -408,6 +408,10 @@ module Suada
         pre["data-suada-flow"] = "" if part.attrs[:flow]
       end
       pre["data-compare"] = part.attrs[:compare] if part.attrs[:compare]
+      # The rest of a wrapped line must start farther right than the line itself. Shorter code fits even in a column.
+      longest = part.source.lines.map(&:chomp).max_by(&:size).to_s
+      indent = longest[/\A */].to_s.size
+      pre["style"] = "--suada-wrap: #{[indent, 8].min + 4}ch" if indent.positive? && longest.size > 24
       Motion::Glyphs.render(code, slide, path, part) if moving
       if part.attrs.keys.intersect?(%i[focus lines diff compare])
         # @type var pieces: Array[[String?, String]]
