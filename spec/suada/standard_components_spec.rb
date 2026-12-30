@@ -463,6 +463,17 @@ RSpec.describe "standard components" do
       expect(lefts.call([%w[A B], %w[B C], %w[C D]]).uniq { |gap| gap.round(1) }.size).to eq(1)
     end
 
+    it "moves the labels of crossing arrows apart, each to the side of the box that its arrow leaves" do
+      { "right" => "top", "down" => "left" }.each do |variant, side|
+        html = chart([%w[A C AC], %w[B D BD], %w[A D AD], %w[B C BC]], "variant=#{variant}")
+        labels, boxes = %w[.suada-label .suada-box].map { |selector| html.css(selector).to_h { |node| [node.text, node["style"][/#{side}: ([\d.]+)/, 1].to_f] } }
+        order = labels.sort_by(&:last)
+        expect(order.each_cons(2).map { |one, two| two.last - one.last }.min).to be > 5
+        expect(order[1..2].map { |name, _| boxes[name[0]] }).to eq(boxes.values_at("A", "B").sort)
+      end
+      expect(chart([["A", "B", "<br>"]]).css(".suada-label").size).to eq(1)
+    end
+
     it "draws frames that contain the boxes of their group and no other box" do
       random = Random.new(1)
       40.times do |turn|

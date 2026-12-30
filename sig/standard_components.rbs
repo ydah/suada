@@ -105,6 +105,8 @@ module Suada
     def self?.plan: (Array[String], Array[Arrow], Hash[Integer, Arrow], ranks, Array[Array[Arrow]], bool, Integer | Float, Float, Float, ?Array[Groups::Block]?) -> Plan
     def self?.place: (ranks, Array[Array[Integer]], Integer, Plan, ?Array[Groups::Block]?) -> Hash[Integer, Float]
     def self?.settle: (Array[Integer], Array[Float], ^(Integer) -> Float, Float, Float) -> Array[[Integer, Float]]
+    def self?.spread: (Array[Arrow], Array[Array[Integer]], Hash[Integer, Float], Plan) { (Integer) -> Float } -> Hash[Integer, Float]
+    def self?.twin?: (Array[Arrow], Arrow) -> bool
     def self?.draw: (Array[Nokogiri::XML::Node], Array[Arrow], Array[Array[Integer]], ranks, Hash[Integer, Float], Plan, Integer?, Float, ?Array[Groups::Block]) -> String
   end
 

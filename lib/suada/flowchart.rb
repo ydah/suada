@@ -265,6 +265,25 @@ module Suada
       rank.each_with_index.map { |box, index| [box, ((low.fetch(index) + high.fetch(index)) / 2).clamp(first, [first, last].max) + packed.fetch(index)] }
     end
 
+    # Moves the labels in a gap apart. Where two arrows cross, each label stands on the side of the box that its arrow leaves.
+    def spread(arrows, chains, centers, plan)
+      # The labels of two opposite arrows stand on both sides of their line and move together.
+      pairs = arrows.each_index.select { |index| chains.fetch(index).size == 2 && length(arrows.fetch(index), plan.size).positive? }.group_by { |index| chains.fetch(index) }.values.to_h { |list| [list.fetch(0), list] }
+      size = lambda do |index|
+        next pairs.fetch(index).map { |item| length(arrows.fetch(item), plan.size) }.max.to_f if plan.down
+
+        small(plan.size) * (twin?(arrows, arrows.fetch(index)) ? 2.52 : 1.2)
+      end #: ^(Integer) -> Float
+      middle = ->(index) { chains.fetch(index).sum(0.0) { |box| centers.fetch(box) } / 2 } #: ^(Integer) -> Float
+      places = pairs.keys.group_by { |index| yield chains.fetch(index).fetch(0) }.values.flat_map do |list|
+        list = list.sort_by { |index| [middle.call(index).round(6), centers.fetch(arrows.fetch(index).from)] }
+        settle(list, list.map(&middle), size, plan.down ? plan.width : plan.total, 0.0)
+      end
+      places.flat_map { |index, place| pairs.fetch(index).map { |item| [item, place] } }.to_h
+    end
+
+    def twin?(arrows, arrow) = arrows.any? { |other| other.from == arrow.to && other.to == arrow.from }
+
     def draw(names, arrows, chains, ranks, centers, plan, current, room, groups = [])
       long, wide = plan.down ? [plan.total, plan.width] : [plan.width, plan.total]
       depth = plan.down ? plan.height : plan.box
@@ -287,10 +306,11 @@ module Suada
         wrap = "; max-width: calc(#{(right - left).round(2)}% - 1.2em); white-space: normal" if plan.title > Groups.title(plan.size)
         [%(<div class="suada-group" style="left: #{left}%; top: #{top}%; width: #{(right - left).round(2)}%; height: #{(bottom - top).round(2)}%"></div>), %(<span class="suada-group-title" style="left: #{left}%; top: #{top}%#{wrap}">#{group.title}</span>)]
       end
-      marks = arrows.zip(chains).map do |arrow, chain|
+      places = spread(arrows, chains, centers, plan) { |box| starts.fetch(box) }
+      marks = arrows.zip(chains).each_with_index.map do |(arrow, chain), index|
         chain ||= [] #: Array[Integer]
         back = chain.first != arrow.from
-        twin = arrows.any? { |other| other.from == arrow.to && other.to == arrow.from }
+        twin = twin?(arrows, arrow)
         line = links([chain]).map do |from, to|
           a, b = starts.fetch(from) + depth, starts.fetch(to)
           # The line ends inside the arrowhead, which is narrower than the line at its tip.
@@ -307,7 +327,7 @@ module Suada
         unless name.empty?
           near = chain.fetch(back ? -2 : 1)
           spot = if chain.size > 2 then point.call(starts.fetch(near) + (depth / 2), centers.fetch(near))
-                 else point.call((starts.fetch(chain.fetch(0)) + depth + starts.fetch(chain.fetch(1)) - plan.start) / 2, (centers.fetch(arrow.from) + centers.fetch(arrow.to)) / 2)
+                 else point.call((starts.fetch(chain.fetch(0)) + depth + starts.fetch(chain.fetch(1)) - plan.start) / 2, places.fetch(index) { (centers.fetch(arrow.from) + centers.fetch(arrow.to)) / 2 })
                  end
           text = %(<span class="suada-label"#{%( data-side="#{back ? 'after' : 'before'}") if twin && chain.size == 2} style="left: #{spot[0]}%; top: #{spot[1]}%">#{name}</span>)
         end
