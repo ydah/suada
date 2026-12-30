@@ -141,6 +141,11 @@ RSpec.describe "standard components" do
     end
   end
 
+  it "puts long names above a line chart unless there is room for all their lines beside it" do
+    ends = ->(name, value) { render("line", "| Month | #{name} in Japan | #{name} in Europe |\n|---|---|---|\n| Jan | 0 | 20 |\n| Feb | #{value} | 95 |").css(".suada-end").size }
+    expect([["Users", 80], ["Monthly active users", 80], ["Monthly active users", 60]].map { |name, value| ends.call(name, value) }).to eq([2, 0, 2])
+  end
+
   it "chooses an axis that encloses negative, distant, equal and nearly equal values" do
     labels = ->(low, high) { Suada::LineChart.scale(low, high).then { |ticks| ticks.map { |tick| Suada::LineChart.label(tick, ticks, "", "") } } }
     expect([labels.call(-1.5, 2.0), labels.call(96.0, 99.0), labels.call(0.0, 0.0), labels.call(0.01, 0.04)])

@@ -3,6 +3,7 @@ module Suada
     SERIES: Integer
     WIDTHS: Array[Integer]
     NAME: Integer
+    LINE: Integer
     type labels = Array[[String, Float]]
 
     def self?.render: (Nokogiri::XML::Node) { (String) -> bot } -> String

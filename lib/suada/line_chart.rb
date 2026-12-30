@@ -6,8 +6,9 @@ module Suada
     SERIES = 4
     # The chart chooses the labels to show for each of these widths in em. The style sheet picks one of them.
     WIDTHS = [36, 24, 14, 7].freeze
-    # The height of a name next to the plot, in percent.
+    # The height of a name next to the plot, and of each of its lines when it is longer than the space there, in percent.
     NAME = 14
+    LINE = 10
 
     module_function
 
@@ -30,7 +31,11 @@ module Suada
       heights = cells.map { |cell| left.next unless cell.empty? }.each_slice(heads.size).to_a.transpose
       ends = heights.map(&:last)
       # The name of a line that stops early would stand alone at the edge.
-      named = ends.all? && ends.map(&:to_f).sort.each_cons(2).all? { |a, b| b.to_f - a.to_f >= NAME }
+      edges = ends.zip(heads).map do |y, head|
+        half = [NAME, Flowchart::Groups.wrap(head.to_s, 9.5) * LINE].max.to_i / 2
+        [y.to_f - half, y.to_f + half]
+      end.sort.flatten
+      named = ends.all? && edges == edges.sort
       "#{legend(heads) unless named}#{plot(rows.map { |row| row.fetch(0) }, ticks.map { |tick| label(tick, ticks, before, after) }, heights, named ? heads : [])}"
     end
 
