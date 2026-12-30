@@ -14,6 +14,30 @@ RSpec.describe "charts beside other content" do
     end
   end
 
+  it "keeps the numbers of stacked bars readable on any accent and hides those without room" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    require_relative "../support/chrome"
+
+    Dir.mktmpdir do |dir|
+      FileUtils.mkdir_p("#{dir}/css")
+      slide = "# Share\n\n::: {use=bars variant=stacked}\n| Year | A | B | C | D |\n|---|---|---|---|---|\n| 2025 | 100 | 100 | 100 | 100 |\n| 2026 | 100 | 100 | 2 | 100 |\n:::\n"
+      { "light" => nil, "dark" => nil, "navy" => "#001f5c", "yellow" => "#ffe45c" }.each do |name, accent|
+        File.write("#{dir}/css/slides.css", accent ? ".suada-slide { --accent: #{accent}; }\n" : "")
+        File.write("#{dir}/deck.md", "---\ntheme: #{accent ? 'light' : name}\n---\n#{slide}")
+        expect { expect(Suada::CLI.start(%W[lint #{dir}/deck.md])).to eq(0) }.not_to output(/SU\d+/).to_stderr
+      end
+      expect(Suada::CLI.start(%W[build --single-file #{dir}/one.html #{dir}/deck.md])).to eq(0)
+      browser = Chrome.start(timeout: 15)
+      page = browser.create_page
+      page.go_to("file://#{dir}/one.html")
+      Timeout.timeout(5) { sleep 0.02 until page.evaluate("!!document.querySelector('.suada-host')?.shadowRoot.querySelector('.suada-parts')") }
+      shown = page.evaluate("[...document.querySelector('.suada-host').shadowRoot.querySelectorAll('.suada-parts')].map(bar => [...bar.querySelectorAll('[data-room]')].filter(part => part.getClientRects().length).map(part => part.textContent))")
+      expect(shown).to eq([%w[100 100 100 100], %w[100 100 100]])
+    ensure
+      browser&.quit
+    end
+  end
+
   it "keeps bars visible and numbers and names on one line when a column has long labels" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     require_relative "../support/chrome"

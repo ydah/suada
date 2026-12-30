@@ -305,12 +305,45 @@
 .suada-bars .suada-groups td:not(:first-child)::before { content: ""; height: .62em; width: var(--suada-bar); background: var(--series); }
 .suada-bars tr[aria-current] { font-weight: 700; }
 .suada-bars tbody:has([aria-current]) tr:not([aria-current]) td::before { opacity: .35; }
+.suada-bars:has(.suada-stacks) { position: relative; }
+.suada-stacks { display: grid; grid-template-columns: auto minmax(20%, 1fr) auto; gap: .5em .55em; font-size: .8em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.suada-stacks > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.suada-stacks > p { display: flex; flex-wrap: wrap; justify-content: end; gap: .2em 1.2em; grid-column: 1 / -1; margin: 0; }
+.suada-stacks > p > span::before { content: ""; display: inline-block; width: .7em; height: .7em; margin-right: .4em; background: var(--series); }
+.suada-row-name { text-wrap: balance; word-break: auto-phrase; }
+.suada-total { text-align: right; white-space: nowrap; font-weight: 700; }
+.suada-parts { display: flex; }
+.suada-parts:last-child { grid-column: 2 / -1; }
+/* The text is black on light colors and white on dark ones, because the accent can be any color. */
+.suada-parts > span {
+  box-sizing: border-box;
+  container-type: inline-size;
+  height: 1.7em;
+  border-right: .08em solid transparent;
+  background: var(--series) padding-box;
+  color: #000;
+  color: color(from var(--series) srgb
+    clamp(0, (.21 - r * r * .2126 - g * g * .7152 - b * b * .0722) * 9999, 1)
+    clamp(0, (.21 - r * r * .2126 - g * g * .7152 - b * b * .0722) * 9999, 1)
+    clamp(0, (.21 - r * r * .2126 - g * g * .7152 - b * b * .0722) * 9999, 1));
+  line-height: 1.7;
+  text-align: center;
+  white-space: nowrap;
+}
+/* A number that is wider than its part of the bar stays hidden. */
+@container (width < 2em) { .suada-parts [data-room="2"] { display: none; } }
+@container (width < 3em) { .suada-parts [data-room="3"] { display: none; } }
+@container (width < 4em) { .suada-parts [data-room="4"] { display: none; } }
+@container (width < 6em) { .suada-parts [data-room="6"] { display: none; } }
+@container (width < 9em) { .suada-parts [data-room="9"] { display: none; } }
+.suada-stacks > div[aria-current] { font-weight: 700; }
+.suada-stacks:has(> [aria-current]) > div:not([aria-current]) .suada-parts > span { background-color: color-mix(in srgb, var(--series) 35%, transparent); color: inherit; }
 .suada-line { position: relative; }
-.suada-slide[data-backdrop] :is(.suada-line, .suada-flowchart, .suada-bars:has(.suada-groups, [aria-current])) { padding: .8em; border-radius: .25em; background: var(--suada-plate, #ebeef0); }
-.suada-line :is(g, .suada-line-names > span):nth-of-type(1), .suada-groups :is(th, td):nth-child(2) { --series: var(--accent, light-dark(#119789, #14a594)); }
-.suada-line :is(g, .suada-line-names > span):nth-of-type(2), .suada-groups :is(th, td):nth-child(3) { --series: light-dark(#cf5a24, #e0703c); }
-.suada-line :is(g, .suada-line-names > span):nth-of-type(3), .suada-groups :is(th, td):nth-child(4) { --series: light-dark(#3a7fb8, #4f97d6); }
-.suada-line :is(g, .suada-line-names > span):nth-of-type(4), .suada-groups :is(th, td):nth-child(5) { --series: light-dark(#a8790a, #c4941a); }
+.suada-slide[data-backdrop] :is(.suada-line, .suada-flowchart, .suada-bars:has(.suada-groups, .suada-stacks, [aria-current])) { padding: .8em; border-radius: .25em; background: var(--suada-plate, #ebeef0); }
+.suada-line :is(g, .suada-line-names > span):nth-of-type(1), .suada-groups :is(th, td):nth-child(2), .suada-stacks [data-series="1"] { --series: var(--accent, light-dark(#119789, #14a594)); }
+.suada-line :is(g, .suada-line-names > span):nth-of-type(2), .suada-groups :is(th, td):nth-child(3), .suada-stacks [data-series="2"] { --series: light-dark(#cf5a24, #e0703c); }
+.suada-line :is(g, .suada-line-names > span):nth-of-type(3), .suada-groups :is(th, td):nth-child(4), .suada-stacks [data-series="3"] { --series: light-dark(#3a7fb8, #4f97d6); }
+.suada-line :is(g, .suada-line-names > span):nth-of-type(4), .suada-groups :is(th, td):nth-child(5), .suada-stacks [data-series="4"] { --series: light-dark(#a8790a, #c4941a); }
 .suada-line-names { display: flex; flex-wrap: wrap; gap: .2em 1.2em; margin: 0 0 .7em; font-size: .8em; }
 .suada-line-names > span::before { content: ""; display: inline-block; width: 1em; height: .18em; margin-right: .4em; vertical-align: .28em; background: var(--series); }
 .suada-plot { container-type: inline-size; position: relative; height: 13em; margin: .5em calc(var(--suada-right) + .8em) 2.2em calc(var(--suada-left) + .5em); font-size: .8em; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -390,7 +423,7 @@
   border-radius: .18em;
 }
 
-.suada-line > table, .suada-flowchart > table, .suada-anatomy thead, .suada-sequence thead, .suada-sequence td:not(:last-child) {
+.suada-line > table, .suada-flowchart > table, .suada-bars .suada-stacks + table, .suada-anatomy thead, .suada-sequence thead, .suada-sequence td:not(:last-child) {
   position: absolute;
   width: 1px;
   height: 1px;

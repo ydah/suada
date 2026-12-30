@@ -2,6 +2,7 @@
 
 require_relative "flowchart"
 require_relative "line_chart"
+require_relative "stacked_bars"
 
 module Suada
   module StandardComponents
@@ -48,7 +49,8 @@ module Suada
         invalid.call("write two code blocks for the source and its output") unless kinds == %i[code code]
       when "bars", "line", "matrix", "shortcuts", "anatomy", "sequence", "waterfall", "breakdown"
         invalid.call("write one Markdown table") unless kinds == [:table]
-        body = render_table(part.name, active, body, &invalid)
+        invalid.call("use variant=stacked, or remove variant to draw a bar for each number") unless [nil, "stacked"].include?(part.variant)
+        body = render_table(part.name, active, body, stacked: !part.variant.nil?, &invalid)
       when "flowchart"
         invalid.call("write one Markdown table") unless kinds == [:table]
         table = Nokogiri::HTML5.fragment(body).at_css("table") || raise
@@ -112,7 +114,7 @@ module Suada
       %(<div class="suada-#{part.name}">#{body}</div>)
     end
 
-    def self.render_table(name, active, body)
+    def self.render_table(name, active, body, stacked: false)
       table = Nokogiri::HTML5.fragment(body).at_css("table") || yield("write one Markdown table")
       rows = table.css("tbody tr").to_a
       columns = table.css("thead th").count
@@ -142,11 +144,14 @@ module Suada
       when "bars", "breakdown"
         cells = table.css("tbody td:not(:first-child)").to_a
         shown = cells.map { |cell| cell.text.strip }
-        texts, = split_unit(shown) { |help| yield help }
+        texts, before, after = split_unit(shown) { |help| yield help }
         values = texts.zip(shown).map do |text, cell|
           decimal(text, cell.to_s) { |help| yield name == "bars" && text.match?(/\A-\d/) ? "use ::: {use=line} for negative numbers such as #{cell}" : help }
         end
-        if name == "bars"
+        if stacked
+          yield "add another column of numbers to stack, or remove variant=stacked" if columns < 3
+          prefix = StackedBars.render(table, values.each_with_index.map { |value, index| [texts.fetch(index), value] }, before, after)
+        elsif name == "bars"
           maximum = values.max || raise
           cells.each_with_index do |cell, index|
             width = maximum.zero? ? 0 : (values.fetch(index) / maximum * 100).round(4)

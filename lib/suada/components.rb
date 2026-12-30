@@ -12,8 +12,8 @@ module Suada
       "diagram" => Diagram::NAMES, "stopwatch" => %w[stopwatch], "interactive" => Interactive::NAMES
     }.freeze
     DOCUMENTS = %w[standard-components structures diagrams stopwatch].map { |name| File.expand_path("../../docs/#{name}.md", __dir__ || raise) }.freeze
-    # The components whose variant is the direction in which they grow.
-    DIRECTED = %w[flowchart tree traversal].freeze
+    # The components that accept a variant but no style.
+    VARIED = %w[bars flowchart tree traversal].freeze
     ELEMENTS = %w[div span p article aside header footer main nav section figure figcaption h1 h2 h3 h4 h5 h6
                   strong em b i small sub sup code pre kbd samp mark cite q blockquote ol ul li dl dt dd
                   table caption thead tbody tfoot tr th td br hr time details summary slot].freeze
@@ -21,7 +21,7 @@ module Suada
 
     def self.reference = DOCUMENTS.map { |file| File.read(file, encoding: "UTF-8") }.join("\n")
 
-    # The part of the reference that describes a component. The headings inside its examples do not divide it.
+    # The parts of the reference that describe a component. The headings inside its examples do not divide it.
     def self.help(name)
       fence = nil #: String?
       parts = reference.lines.slice_before do |line|
@@ -32,7 +32,8 @@ module Suada
         end
         false
       end
-      parts.map(&:join).find { |part| part.match?(/\{use=#{Regexp.escape(name)}[ }]/) }&.gsub(/\[([^\]]+)\]\([\w-]+\.md[^)]*\)/, '\1')
+      found = parts.map(&:join).select { |part| part.match?(/\{use=#{Regexp.escape(name)}[ }]/) }
+      found.join.gsub(/\[([^\]]+)\]\([\w-]+\.md[^)]*\)/, '\1')
     end
 
     def initialize(deck, aliases = {})
@@ -55,10 +56,10 @@ module Suada
           next unless part.is_a?(Fragment::Component)
 
           builtin = builtin?(part.name)
-          allowed = builtin && (Diagram::NAMES.include?(part.name) || (DIRECTED.include?(part.name) && !part.style))
+          allowed = builtin && (Diagram::NAMES.include?(part.name) || (VARIED.include?(part.name) && !part.style))
           if (part.variant || part.style) && !allowed
-            raise BuildError.for_frame(frame, @deck, :parse, part.line, "only arrows and shapes accept variant and style, and #{DIRECTED.join(', ')} accept variant",
-                                       "remove #{'variant and ' unless builtin && DIRECTED.include?(part.name)}style from '#{part.name}'")
+            raise BuildError.for_frame(frame, @deck, :parse, part.line, "only arrows and shapes accept variant and style, and #{VARIED.join(', ')} accept variant",
+                                       "remove #{'variant and ' unless builtin && VARIED.include?(part.name)}style from '#{part.name}'")
           end
           if builtin
             @builtins << part.name

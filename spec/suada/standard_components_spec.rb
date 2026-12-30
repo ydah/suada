@@ -160,6 +160,20 @@ RSpec.describe "standard components" do
     expect { render("breakdown", wide) }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("use 2 columns: label and number") }
   end
 
+  it "stacks the numbers of a row and adds them up" do
+    rows = "| Shop | Hot | Iced |\n|---|---|---|\n| A | $1,200.5 | $400 |\n| B | $0 | $800 |"
+    chart = render("bars variant=stacked active=2", rows)
+    bars = chart.css(".suada-stacks > div")
+    expect(bars.map { |bar| bar.css("[data-series]").map { |part| [part["data-series"], part["style"][/[\d.]+/].to_f, part.text] } }).to eq([[["1", 75.008, "1,200.5"], ["2", 24.992, "400"]], [["2", 49.984, "800"]]])
+    expect([chart.css(".suada-total").map(&:text), chart.css("p span").map(&:text), bars.map { |bar| bar["aria-current"] }]).to eq([["$1,600.5", "$800.0"], %w[Hot Iced], [nil, "step"]])
+    expect([chart.at_css(".suada-stacks")["aria-hidden"], chart.css(".suada-stacks + table td").size]).to eq(["true", 6])
+    share = render("bars variant=stacked", "| A | B | C |\n|---|---|---|\n| x | 30% | 70% |\n| y | 0% | 0% |")
+    expect([share.css("[data-room]").map(&:text), share.css(".suada-total").size]).to eq([%w[30% 70%], 0])
+    { "bars variant=up" => "use variant=stacked", "line variant=stacked" => "remove variant", "bars variant=stacked" => "add another column" }.each do |name, help|
+      expect { render(name, "| A | B |\n|---|---|\n| x | 1 |\n| y | 2 |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to include(help) }
+    end
+  end
+
   it "leaves a gap in a line for each empty cell" do
     chart = render("line", "| M | A | B |\n|---|---|---|\n| 1 | 0 | 10 |\n| 2 | 5 | |\n| 3 | | 10 |\n| 4 | | 10 |\n| 5 | 10 | |")
     expect(chart.css("g path:first-child").map { |path| path["d"] }).to eq(["M0.0 100.0L25.0 50.0M100.0 0.0", "M0.0 0.0M50.0 0.0L75.0 0.0"])

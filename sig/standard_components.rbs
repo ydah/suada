@@ -9,11 +9,18 @@ module Suada
     def self?.number: (String) { () -> bot } -> Float
     def self?.scale: (Float, Float) -> Array[Float]
     def self?.label: (Float, Array[Float], String, String) -> String
+    def self?.amount: (Float, Integer, String, String) -> String
     def self?.legend: (Array[String]) -> String
     def self?.plot: (Array[String], Array[String], Array[Array[Float?]], Array[String]) -> String
     def self?.spans: (String, labels) -> String
     def self?.share: (Integer | Float, Integer | Float) -> Float
     def self?.width: (String) -> Float
+  end
+
+  module StackedBars
+    ROOM: Array[Integer]
+    def self?.render: (Nokogiri::XML::Node, Array[[String, Float]], String, String) -> String
+    def self?.segment: (String, Integer, Float) -> String
   end
 
   module Flowchart
@@ -79,7 +86,7 @@ module Suada
     def self.split_unit: (Array[String]) { (String) -> bot } -> [Array[String], String, String]
     def self.ungroup: (String) -> String
     private
-    def self.render_table: (String, String?, String) { (String) -> bot } -> String
+    def self.render_table: (String, String?, String, ?stacked: bool) { (String) -> bot } -> String
     def self.decimal: (String, String) { (String) -> bot } -> Float
     def self.waterfall: (Array[Nokogiri::XML::Node]) { (String) -> bot } -> void
     def self.sequence: (Nokogiri::XML::Node, Array[Nokogiri::XML::Node]) { () -> bot } -> String

@@ -54,7 +54,10 @@ module Suada
 
     def label(value, ticks, before, after)
       step = ticks.fetch(1) - ticks.fetch(0)
-      digits = [-Math.log10(step * 1.001).floor, 0].max
+      amount(value, [-Math.log10(step * 1.001).floor, 0].max, before, after)
+    end
+
+    def amount(value, digits, before, after)
       whole, fraction = format("%.#{digits}f", value.abs).split(".")
       "#{'−' if value.negative?}#{before}#{[whole.to_s.gsub(/(?<=\d)(?=(?:\d{3})+\z)/, ','), fraction].compact.join('.')}#{after}"
     end

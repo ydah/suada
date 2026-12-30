@@ -2,7 +2,7 @@
 
 These components work with the default slide layout. Copy an example into `deck.md` and run `suada preview deck.md`. `suada explain bars` prints the section about `bars` in the terminal. To match the previews, save the [demo stylesheet](https://ydah.github.io/suada/reference/slides.css) as `css/slides.css` in a new project. A local template in `components/` takes precedence over a built-in component with the same name.
 
-Branch, Shortcuts, Anatomy, Sequence, Waterfall and Breakdown require Suada 1.2 or later. Agenda requires Suada 1.14 or later. Line requires Suada 1.21 or later. Grouped bars, and `active` for Bars, Line and Breakdown, require Suada 1.22 or later.
+Branch, Shortcuts, Anatomy, Sequence, Waterfall and Breakdown require Suada 1.2 or later. Agenda requires Suada 1.14 or later. Line requires Suada 1.21 or later. Grouped bars, and `active` for Bars, Line and Breakdown, require Suada 1.22 or later. Stacked bars require Suada 1.37 or later.
 
 ## Compare
 
@@ -325,6 +325,21 @@ To compare up to four numbers for each label, add columns to the table of `bars`
 | ----- | ------ | ------ |
 | Latte | 24     | 32     |
 | Mocha | 26     | 21     |
+:::
+```
+
+## Stacked bars
+
+To show what adds up to each total, set `variant=stacked`. Each row becomes one bar with a part for each number and the total at its end. Use two to four columns of numbers. A number that does not fit into its part of the bar stays hidden. Percentages have no total.
+
+```markdown
+# Orders per morning
+
+::: {use=bars variant=stacked}
+| Day    | Latte | Mocha | Tea |
+| ------ | ----- | ----- | --- |
+| Monday | 24    | 26    | 8   |
+| Friday | 32    | 21    | 14  |
 :::
 ```
 

@@ -300,7 +300,7 @@ module Suada
         return errors.any? { |error| error.severity == "error" } ? 1 : 0
       when "explain"
         if Components::STYLES.values.flatten.include?(path.downcase)
-          puts Components.help(path.downcase).to_s.strip
+          puts Components.help(path.downcase).strip
           return 0
         end
         code = Lint::RULES.dig(path, 0) || path.upcase.sub(/\A(?=\d)/, "SU")

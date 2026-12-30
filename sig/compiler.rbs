@@ -110,9 +110,9 @@ module Suada
     STYLES: Hash[String, Array[String]]
     DOCUMENTS: Array[String]
     def self.reference: () -> String
-    def self.help: (String) -> String?
+    def self.help: (String) -> String
     @builtins: Set[String]
-    DIRECTED: Array[String]
+    VARIED: Array[String]
     ELEMENTS: Array[String]
     ATTRIBUTES: Array[String]
     @deck: String
