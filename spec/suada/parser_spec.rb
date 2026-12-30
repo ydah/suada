@@ -259,6 +259,13 @@ RSpec.describe Suada::Parser do
     [12, 200].each { |size| expect(parse("<!-- {\"font_size\":#{size}} -->\n# A").slides.first.settings).to include(font_size: size) }
   end
 
+  it "shows how to write names and files in the settings of a deck" do
+    { "plugins: qr, mermaid" => "separate the names with spaces, as in plugins: qr mermaid", "plugins: [qr, mermaid]" => "separate the names with spaces, as in plugins: qr mermaid",
+      "theme: css/my.css" => "write css: css/my.css to use a CSS file", "ratio: 4:3" => "did you mean 'aspect_ratio'?" }.each do |setting, help|
+      expect { parse("---\n#{setting}\n---\n# A") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to eq(help) }
+    end
+  end
+
   it "explains a fence with other colons or braces" do
     { "::: use=bars" => "write ::: {use=bars}", "::: ｛use=bars｝" => "write ::: {use=bars}", ":: {use=bars}" => "three colons", "::{slot=left}" => "three colons" }.each do |fence, help|
       expect { parse("# A\n\n#{fence}\nText\n:::") }.to raise_error(Suada::BuildError, "unsupported fence '#{fence}'") { |error| expect(error.help).to include(help) }

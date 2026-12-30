@@ -15,7 +15,7 @@ module Suada
       **{ "Marp" => %w[marp], "Slidev" => %w[highlighter lineNumbers drawings mdc colorSchema fonts themeConfig routerMode], "Quarto" => %w[format execute] }.flat_map do |tool, names|
         names.map { |name| [name, "run suada migrate DECK --from #{tool.downcase} -o NEW to convert a #{tool} deck"] }
       end.to_h,
-      "paginate" => "did you mean 'page_numbers'?", "size" => "did you mean 'aspect_ratio'?",
+      "paginate" => "did you mean 'page_numbers'?", **%w[size ratio aspect].to_h { |name| [name, "did you mean 'aspect_ratio'?"] },
       "style" => "put the rules in css/local.css next to the deck, and set a theme such as theme: light to keep the other styles",
       **%w[font fontFamily font-family mainfont].to_h { |name| [name, "set font-family in a CSS file next to the deck, such as css/local.css, and set a theme such as theme: light to keep the other styles"] },
       "header" => "use footer; there is no setting for text at the top", "math" => "remove this line; $x^2$ and $$x^2$$ need no setting",
@@ -33,6 +33,7 @@ module Suada
     }.freeze
     TEXT = %w[title author description footer].freeze
     FLAT = "write settings as flat key: value pairs"
+    NAMES = "separate the names with spaces, as in %s: %s"
     LANGUAGE_TAG = /\A(?:
       (?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4,8})(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?
       (?:-(?:[a-z\d]{5,8}|\d[a-z\d]{3}))*(?:-[0-9a-wy-z](?:-[a-z\d]{2,8})+)*
@@ -79,6 +80,7 @@ module Suada
         name = name.to_sym
         fail_at(source, line, "duplicate setting '#{name}'") if setting_lines.key?(name)
         help = rewrite(lines[line - 1])
+        help ||= format(NAMES, name, node.children.filter_map { |item| item.value if item.is_a?(Psych::Nodes::Scalar) }.join(" ")) if %i[plugins trusted_html].include?(name) && node.is_a?(Psych::Nodes::Sequence)
         fail_at(source, line, "expected a scalar for '#{name}'", help || FLAT) unless node.is_a?(Psych::Nodes::Scalar) && !node.tag
         fail_at(source, line, "YAML does not read this value of '#{name}' as text", help) if help && node.value.empty? && !node.quoted
         setting_lines[name] = line
@@ -124,7 +126,7 @@ module Suada
       case name
       when :plugins, :trusted_html
         names = raw.split
-        fail_at(source, line, "invalid or duplicate plugin name") unless names.uniq == names && names.all? { |name| Plugins::NAME.match?(name) }
+        fail_at(source, line, "invalid or duplicate plugin name", format(NAMES, name, raw.split(/[\s,、，]+/).uniq.join(" "))) unless names.uniq == names && names.all? { |name| Plugins::NAME.match?(name) }
         return names.freeze
       when :time
         return PlannedTime.parse(raw) || fail_at(source, line, "invalid time '#{raw}'", "use minutes or a duration such as 1h30m")
@@ -144,6 +146,8 @@ module Suada
         return 1 if raw == "1"
       when :theme
         return raw if /\A[a-z0-9][a-z0-9-]*\z/.match?(raw)
+
+        fail_at(source, line, "invalid value for 'theme': #{raw}", "write css: #{raw} to use a CSS file") if raw.end_with?(".css")
       when :date
         return raw if /\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/.match?(raw)
 

@@ -28,7 +28,7 @@ RSpec.describe Suada::Attributes do
       e.help
     end
     expect(["label=決済 API", "label=Pay now or later count=1", "label=Pay cuont", 'label="Pay" api', "label=Pay keep count=1 API", "count=1 API"].map(&help)).to eq(
-      ['put quotes around a value with spaces, as in label="決済 API"', 'put quotes around a value with spaces, as in label="Pay now or later"', %(did you mean 'count'? put quotes around a value with spaces, as in label="Pay cuont"), "use one of: label, count, keep", described_class::HELP, described_class::HELP]
+      ['put quotes around a value with spaces, as in label="決済 API"', 'put quotes around a value with spaces, as in label="Pay now or later"', %(did you mean 'count'? put quotes around a value with spaces, as in label="Pay cuont"), *["use one of: label, count, keep"] * 3]
     )
   end
 

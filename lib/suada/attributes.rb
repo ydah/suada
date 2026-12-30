@@ -23,7 +23,7 @@ module Suada
         rest = quotes && scanner.check(WORDS)
         help = rest ? %(put quotes around a value with spaces, as in #{quotes} #{rest}") : nil
         name = scanner.scan(NAME)&.to_sym
-        fail_at(file, line, "expected an attribute name", help || HELP) unless name
+        fail_at(file, line, "expected an attribute name", help || "use one of: #{allowed.keys.join(', ')}") unless name
         fail_at(file, line, "duplicate attribute '#{name}'") if attrs.key?(name)
         type = allowed[name]
         fail_at(file, line, "unsupported attribute '#{name}'", Hint.near(name, allowed.keys.map(&:to_s), help || "use one of: #{allowed.keys.join(', ')}")) unless type
