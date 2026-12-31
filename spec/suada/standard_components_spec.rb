@@ -46,10 +46,10 @@ RSpec.describe "standard components" do
       Nokogiri::HTML5.fragment(deck.slides.first.html).css(".suada-metric").map { |metric| metric["style"].to_s[/\A--suada-fit: (\d+)px\z/, 1]&.to_i }
     end
     three = sizes.call(["¥4.82 億", "¥0.61 億", "-2.1%"])
-    expect([three.uniq.size, three.first]).to match([1, be_between(75, 100)])
-    expect(sizes.call(["¥4.82 億", "-2.1%"])).to all(be > 120)
+    expect([three.uniq.size, three.first]).to match([1, be_between(70, 90)])
+    expect(sizes.call(["¥4.82 億", "-2.1%"])).to all(be > 110)
     expect(sizes.call(["84%", "16%"])).to eq([nil, nil])
-    expect(sizes.call(["¥4.82 億", "-2.1%"], ',"widths":"1:2"')).to all(be_between(75, 100))
+    expect(sizes.call(["¥4.82 億", "-2.1%"], ',"widths":"1:2"')).to all(be_between(70, 90))
     sentence = "We answer every call from a customer within one working day"
     expect(sizes.call([sentence, "84%"])).to eq([nil, nil])
     expect(render("metric", "1,234,567,890,123,456,789")["style"]).to be_nil

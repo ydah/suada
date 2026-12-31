@@ -126,7 +126,9 @@ module Suada
         values = slot.children.filter_map { |part| part.children.first&.html if part.is_a?(Fragment::Component) && part.name == "metric" }
         values.map do |html|
           text = Nokogiri::HTML5.fragment(html).text.strip.tr("¥￥€£", "$")
-          (1184 * shares.fetch(slot.slot, 1.0) / [(LineChart.width(text) - (text.count(" .,") * 0.28)) * 1.1, 1.0].max.to_f).floor
+          # Bold digits are wider than the average letter, and punctuation is narrower. The rest is room for a wide font.
+          width = (LineChart.width(text) + (text.count("0-9") * 0.06) - (text.count(" .,") * 0.28)) * 1.15
+          (1120 * shares.fetch(slot.slot, 1.0) / [width, 1.0].max.to_f).floor
         end
       end
       # A value that needs less is a sentence, which reads better on several lines.
