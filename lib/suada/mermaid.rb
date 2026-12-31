@@ -26,7 +26,7 @@ module Suada
 
     # Returns nil for a chart that the component cannot show in the same way, and yields the first statement at fault, if there is one.
     def self.convert(code, &unknown)
-      code = code.gsub(/%%[^\n]*/, "")
+      code = code.gsub(/%%\{.*?\}%%|%%[^\n]*/m, "")
       return sequence(code.lines.map(&:strip).reject(&:empty?).drop(1), &unknown) if code.match?(/\A\s*sequenceDiagram[ \t]*\n/)
       return mindmap(code.lines.drop_while { |line| line.strip.empty? }.drop(1)) if code.match?(/\A\s*mindmap[ \t]*\n/)
       return states(code.lines.map(&:strip).reject(&:empty?).drop(1), &unknown) if code.match?(/\A\s*stateDiagram(?:-v2)?[ \t]*\n/)

@@ -205,6 +205,7 @@ RSpec.describe Suada::Migration::Slidev do
     {
       "graph LR;\nA[Text] --> B{Is it?}; B -->|One| C((Go))\nB -- two words --> D([End])" => "| Text | Is it? |  |\n| Is it? | Go | One |\n| Is it? | End | two words |",
       "flowchart\n%% note\nA[\"a | b<br/>c\"]:::x -.-> B & C\nclassDef x fill:#fff\nstyle B fill:#fff" => "| a \\| b<br>c | B |  |\n| a \\| b<br>c | C |  |",
+      "%%{init: {\n  'flowchart': {'curve': 'linear'}\n}}%%\ngraph LR\nA --> B\n%% note }%%\nB --> C" => "| A | B |  |\n| B | C |  |",
       "graph TB\nA ==> B <--> C" => "| A | B |  |\n| B | C |  |\n| C | B |  |",
       "graph LR\nsubgraph one [\"First, part\"]\ndirection TB\nA[1. Go]\nend\nsubgraph Second part\nA --> B\nend" =>
         "| 1. Go | B |  |\n\n- First, part\n  - 1\\. Go\n- Second part\n  - B"
