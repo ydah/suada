@@ -140,6 +140,7 @@ module Suada
       def binds_values?: () -> bool
       def columns: () -> Array[String]
       def share: (Fragment::part) -> Float
+      def shares: () -> Hash[String, Float]
       private def agenda?: (Array[untyped]) -> bool
       attr_reader assigned: assignments
       attr_reader unassigned: unassigned

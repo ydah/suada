@@ -28,7 +28,7 @@ cups.sum
 
 ## Metric
 
-Put one value in a paragraph or heading. An optional second paragraph explains what the value measures.
+Put one value in a paragraph or heading. An optional second paragraph explains what the value measures. To show two or three values next to each other, put a metric in each slot of the [`columns` layout](syntax.md#layout-contracts). The values share a size at which each fits on one line (Suada 1.41 or later).
 
 ```markdown
 # Morning rush

@@ -39,6 +39,22 @@ RSpec.describe "standard components" do
     expect(pair.at_css('div:last-child [data-k="result"]').text).to eq("Done")
   end
 
+  it "gives the metrics in columns one size at which each value fits on a line" do
+    sizes = lambda do |values, settings = ""|
+      slots = values.zip(values.size > 2 ? %w[left middle right] : %w[left right]).map { |value, slot| "::: {slot=#{slot}}\n::: {use=metric}\n#{value}\n\nCaption\n:::\n:::" }
+      deck = compile(%(<!-- {"layout":"columns"#{settings}} -->\n# A\n\n#{slots.join("\n\n")}\n))
+      Nokogiri::HTML5.fragment(deck.slides.first.html).css(".suada-metric").map { |metric| metric["style"].to_s[/\A--suada-fit: (\d+)px\z/, 1]&.to_i }
+    end
+    three = sizes.call(["¥4.82 億", "¥0.61 億", "-2.1%"])
+    expect([three.uniq.size, three.first]).to match([1, be_between(75, 100)])
+    expect(sizes.call(["¥4.82 億", "-2.1%"])).to all(be > 120)
+    expect(sizes.call(["84%", "16%"])).to eq([nil, nil])
+    expect(sizes.call(["¥4.82 億", "-2.1%"], ',"widths":"1:2"')).to all(be_between(75, 100))
+    sentence = "We answer every call from a customer within one working day"
+    expect(sizes.call([sentence, "84%"])).to eq([nil, nil])
+    expect(render("metric", "1,234,567,890,123,456,789")["style"]).to be_nil
+  end
+
   it "renders the statement, figure, timeline and transformation as Markdown" do
     expect(render("hero", "## Read **less**\n\nStart here.").at_css("h2 strong").text).to eq("less")
     expect(render("metric", "87%\n\nCache hits").css("p").map(&:text)).to eq(["87%", "Cache hits"])

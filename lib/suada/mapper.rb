@@ -19,12 +19,14 @@ module Suada
 
       # The part of the width of the slide that a component has, with an allowance for the gaps between columns.
       def share(part)
-        index = columns.index { |name| assigned.fetch(name).any? { |item| item.equal?(part) } }
-        return 1.0 unless index
+        name = columns.find { |column| assigned.fetch(column).any? { |item| item.equal?(part) } }
+        name ? shares.fetch(name) : 1.0
+      end
 
+      def shares
         widths = source.settings[:widths].to_s.split(":").map(&:to_i)
         widths = columns.map { 1 } if widths.size != columns.size
-        widths.fetch(index) * (1 - (0.04 * (columns.size - 1))) / widths.sum
+        columns.zip(widths).to_h { |name, width| [name, width.to_i * (1 - (0.04 * (columns.size - 1))) / widths.sum] }
       end
 
       # Whether the slide shows a value from elsewhere in the deck, such as the number of slides or the sections.

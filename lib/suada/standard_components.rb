@@ -38,6 +38,8 @@ module Suada
         unless %i[heading paragraph].include?(kinds.first) && (kinds.one? || kinds.drop(1) == [:paragraph])
           invalid.call("write one heading or paragraph followed by an optional caption paragraph")
         end
+        size = metric_size(frame) if part.name == "metric"
+        style = %( style="--suada-fit: #{size}px") if size
       when "references"
         invalid.call("write a list followed by an optional image") unless kinds == [:list] || kinds == %i[list image]
       when "transform"
@@ -112,7 +114,24 @@ module Suada
           end
         end
       end
-      %(<div class="suada-#{part.name}">#{body}</div>)
+      %(<div class="suada-#{part.name}"#{style}>#{body}</div>)
+    end
+
+    # The text in pixels at which the values in all columns of a slide fit on one line, or nil if they fit at any size of the themes.
+    def self.metric_size(frame)
+      shares = frame.shares
+      sizes = frame.source.steps.flat_map(&:fragments).flat_map do |slot|
+        next [] unless slot.is_a?(Fragment::SlotGroup)
+
+        values = slot.children.filter_map { |part| part.children.first&.html if part.is_a?(Fragment::Component) && part.name == "metric" }
+        values.map do |html|
+          text = Nokogiri::HTML5.fragment(html).text.strip.tr("¥￥€£", "$")
+          (1184 * shares.fetch(slot.slot, 1.0) / [(LineChart.width(text) - (text.count(" .,") * 0.28)) * 1.1, 1.0].max.to_f).floor
+        end
+      end
+      # A value that needs less is a sentence, which reads better on several lines.
+      size = sizes.select { |pixels| pixels >= 52 }.min
+      size if size && size < 141
     end
 
     def self.render_table(name, active, body, stacked: false)
@@ -305,6 +324,6 @@ module Suada
       end
       matches.first if matches.one?
     end
-    private_class_method :render_table, :decimal, :waterfall, :mark_replies, :sequence, :current_line, :current_item
+    private_class_method :metric_size, :render_table, :decimal, :waterfall, :mark_replies, :sequence, :current_line, :current_item
   end
 end

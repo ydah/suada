@@ -36,11 +36,13 @@
   text-wrap: balance;
 }
 .suada-metric > :first-child {
-  font-size: 3.2em;
+  font-size: min(3.2em, var(--suada-fit, 3.2em));
   font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, currentColor 52%, #099);
 }
 .suada-hero > :first-child + p, .suada-metric > :first-child + p { margin: 0; }
+/* Values next to each other start at the same height, however long their captions are. */
+:where(.suada-columns) .suada-metric { align-content: start; }
 
 .suada-transform {
   grid-template-columns: minmax(0, 1fr) minmax(3em, 24%) minmax(0, 1fr);
