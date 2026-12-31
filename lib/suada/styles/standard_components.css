@@ -347,6 +347,18 @@
 .suada-line-names { display: flex; flex-wrap: wrap; gap: .2em 1.2em; margin: 0 0 .7em; font-size: .8em; }
 .suada-line-names > span::before { content: ""; display: inline-block; width: 1em; height: .18em; margin-right: .4em; vertical-align: .28em; background: var(--series); }
 .suada-plot { container-type: inline-size; position: relative; height: 13em; margin: .5em calc(var(--suada-right) + .8em) 2.2em calc(var(--suada-left) + .5em); font-size: .8em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+/* Below a title, with at most one block above and one below it, or in a column, a chart shrinks to the height left on the
+   slide. It keeps its height if code or footnotes follow, because it could cover them. Margins do not collapse between
+   flex items, so only the larger one of each pair stays. */
+.suada-slide:where(.suada-fit:has(> h1 + .body > [class="slot-body"] > .suada-line:nth-child(-n+2):nth-last-child(-n+2))) { display: flex; flex-direction: column; }
+:where(.suada-fit > h1 + .body:has(> [class="slot-body"] > .suada-line:nth-child(-n+2):nth-last-child(-n+2)), .suada-fit > h1 + .body > [class="slot-body"]:has(> .suada-line:nth-child(-n+2):nth-last-child(-n+2))) { display: flex; flex-direction: column; }
+:where(.suada-fit > h1 + .body:has(> [class="slot-body"] > .suada-line:nth-child(-n+2):nth-last-child(-n+2)):not(:has(~ [class|="slot"], ~ .code > *)), .suada-fit > h1 + .body > [class="slot-body"]:has(> .suada-line:nth-child(-n+2):nth-last-child(-n+2))) { min-height: 0; }
+:where(.suada-fit > h1 + .body > [class="slot-body"]:has(> .suada-line:nth-child(-n+2):nth-last-child(-n+2)) > :first-child, .suada-fit > h1 + .body > [class="slot-body"] > .suada-line:nth-child(-n+2):nth-last-child(-n+2) + *, .suada-fit > h1 + .body:has(> [class="slot-body"] > .suada-line:nth-child(-n+2):nth-last-child(-n+2)) ~ * > :first-child) { margin-top: 0; }
+:where(.suada-fit > h1 + .body > [class="slot-body"] > .suada-line:nth-child(-n+2):nth-last-child(-n+2), .suada-columns > div > div > .suada-line, .suada-stacked > .slot-content > .suada-line) { display: flex; flex-direction: column; min-height: var(--suada-least); }
+.suada-plot:where(.suada-fit > h1 + .body > [class="slot-body"] > .suada-line:nth-child(-n+2):nth-last-child(-n+2) > *, .suada-line-names + *) { margin-top: 0; }
+.suada-plot { flex: 0 1 13em; min-height: 5em; }
+.suada-line { --suada-least: 5.8em; }
+.suada-line:has(> .suada-line-names) { --suada-least: 7.6em; }
 /* The padding keeps the dots at both ends inside the picture that PowerPoint gets. */
 .suada-plot svg { position: absolute; top: -.3em; left: -.3em; box-sizing: content-box; width: 100%; height: 100%; padding: .3em; overflow: visible; }
 .suada-plot path { fill: none; stroke: var(--series); stroke-width: .12em; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }

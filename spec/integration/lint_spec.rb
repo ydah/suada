@@ -187,6 +187,25 @@ RSpec.describe Suada::Lint do
     end
   end
 
+  it "shrinks a line chart to the height left below the title and the text in every built-in theme" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "deck.md")
+      chart = "::: {use=line}\n| Week | Before | After |\n| - | - | - |\n| 1 | 412 | 409 |\n| 2 | 405 | 402 |\n| 3 | 420 | 419 |\n:::\n"
+      title = "# A title that is long enough to need a second line on the slide"
+      slides = ["#{title}\n\n#{chart}", "# Text\n\nAbove\n\n#{chart}", "<!-- {\"layout\":\"columns\"} -->\n#{title}\n\n::: {slot=left}\n#{chart}:::\n\n::: {slot=right}\nText\n:::\n"]
+      found = %w[light dark talk].map do |theme|
+        File.write(path, "---\ntheme: #{theme}\nfooter: Example\n---\n#{slides.join("\n---\n\n")}")
+        described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path).map { |report| [report.slide_number, report.message] }
+      end
+      expect(found).to eq([[], [], []])
+      File.write(path, "---\ntheme: talk\n---\n#{title}\n\nAbove\n\n#{chart}\nBelow\n")
+      messages = described_class.run(Suada::Pipeline::Session.new(path, preview: true).compile, path).map(&:message)
+      expect(messages).to include("text leaves too little height for the chart")
+    end
+  end
+
   it "accepts a flowchart in either direction and counts its words once" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
 
