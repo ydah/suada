@@ -111,6 +111,56 @@ RSpec.describe "charts beside other content" do
     end
   end
 
+  it "draws negative bars from zero and keeps short values on one line" do
+    skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
+    require_relative "../support/chrome"
+
+    Dir.mktmpdir do |dir|
+      metrics = { "left" => "¥4.82 億", "middle" => "¥0.61 億", "right" => "-2.1%" }.map { |slot, value| "::: {slot=#{slot}}\n::: {use=metric}\n#{value}\n\nA caption\n:::\n:::\n" }
+      File.write("#{dir}/deck.md", <<~MD)
+        # Bars
+
+        ::: {use=bars}
+        | Shop | Change |
+        | --- | --- |
+        | A | 30 |
+        | B | -10 |
+        :::
+
+        ---
+
+        <!-- {"layout":"columns"} -->
+        # Metrics
+
+        #{metrics.join("\n")}
+        ---
+
+        # Table
+
+        | 課題 | 打ち手 | 期限 |
+        | --- | --- | --- |
+        | 客数の減少 | 平日限定の回数券を 20 店舗で試し、結果を見て全国の店舗に広げるかどうかを 3 月の会議で決める | 2 月末 |
+      MD
+      expect(Suada::CLI.start(%W[build --single-file #{dir}/one.html #{dir}/deck.md])).to eq(0)
+      browser = Chrome.start(timeout: 15)
+      page = browser.create_page
+      show = lambda do |key, selector, script|
+        page.go_to("about:blank")
+        page.go_to("file://#{dir}/one.html##{key}")
+        Timeout.timeout(5) { sleep 0.02 until page.evaluate("!!document.querySelector('.suada-host')?.shadowRoot.querySelector('#{selector}')") }
+        page.evaluate("[...document.querySelector('.suada-host').shadowRoot.querySelectorAll('#{selector}')].map(#{script})")
+      end
+      lines = "node => { const text = document.createRange(); text.selectNodeContents(node); return new Set([...text.getClientRects()].map(box => Math.round(box.top))).size; }"
+      bars = show.call("bars", ".suada-bars td:last-child", "cell => { const bar = getComputedStyle(cell, '::before'); return [parseFloat(bar.marginLeft), parseFloat(bar.width)]; }")
+      (from, plus), (start, minus) = bars
+      expect([start, from, plus]).to match([0, be_within(1).of(minus), be_within(2).of(minus * 3)])
+      expect(show.call("metrics", ".suada-metric > :first-child", lines)).to eq([1, 1, 1])
+      expect(show.call("table", "td:not(:nth-child(2))", lines)).to eq([1, 1])
+    ensure
+      browser&.quit
+    end
+  end
+
   it "keeps the width of charts and the lines of code on a centered slide" do
     skip "set SUADA_BROWSER_TEST=1 to launch Chrome" unless ENV["SUADA_BROWSER_TEST"] == "1"
     require_relative "../support/chrome"

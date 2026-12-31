@@ -304,6 +304,19 @@ RSpec.describe Suada::Pipeline do
     expect(whole.call(%w[Key Action], %w[Home First], layout: "default")).to be(false)
   end
 
+  it "keeps the shortest columns of a wide table on one line" do
+    short = lambda do |*rows|
+      lines = [rows.first, rows.first.map { "---" }, *rows.drop(1)].map { |row| "| #{row.join(" | ")} |\n" }.join
+      table = Nokogiri::HTML5.fragment(compile("# A\n\n#{lines}").slides.first.html).at_css("table")
+      table.css("tr").map { |row| row.element_children.map { |cell| cell["class"].to_s.delete_prefix("suada-") } }.uniq
+    end
+    action = "平日限定の回数券を 20 店舗で試し、結果を見て広げる"
+    expect(short.call(%w[課題 打ち手 期限], ["客数の減少", action, "2 月末"])).to eq([["short", "", "short"]])
+    expect(short.call(%w[課題 期限], ["客数の減少", "2 月末"])).to eq([["", ""]])
+    expect(short.call(%w[項目 開始日 終了日 状態 備考], ["回数券の設計と印刷", "1 月 20 日", "2 月 1 日", "進行中", action])).to eq([["", "short-wide", "short-wide", "short", ""]])
+    expect(short.call(%w[Date Method], ["12 Jan 2026", "`#{'long_name_' * 5}`"])).to eq([["", ""]])
+  end
+
   it "keeps words whole in the tables of components in a side column" do
     slide = lambda do |name, *rows|
       lines = [rows.first, rows.first.map { "---" }, *rows.drop(1)].map { |row| "| #{row.join(" | ")} |\n" }.join

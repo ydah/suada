@@ -241,6 +241,7 @@ module Suada
     def self?.dark?: (String) -> bool
     def self?.size_columns: (Nokogiri::XML::Node, Mapper::Frame, String, Array[String], Float) -> void
     def self?.keep_words: (Nokogiri::XML::Node, String, Numeric) -> void
+    def self?.keep_lines: (Nokogiri::XML::Node) -> void
     def self?.render_slot: (SlotContract, Array[Fragment::block], Mapper::Frame, String, ImageResolver, ?preview: bool) -> String
     def self?.fill_slots: (Nokogiri::XML::Node, Mapper::Frame, String, ImageResolver, preview: bool) -> void
     def self?.render_block: (Fragment::block, String, Mapper::Frame, String, ImageResolver, preview: bool) -> String

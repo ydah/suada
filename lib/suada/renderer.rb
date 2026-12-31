@@ -120,6 +120,7 @@ module Suada
         room = (columns.size == 3 ? 23.7 : 25.0) * 32 / (font_size || 32)
         size_columns(section, slide, path, columns, room.to_f)
       end
+      section.css(".slot-body > table").each { |table| keep_lines(table) }
       CodeComparison.apply(section, slide, path)
       slide.step.callouts.each do |call|
         node = Nokogiri::XML::Node.new("div", section.document)
@@ -190,6 +191,24 @@ module Suada
         end
         swatch = table.parent["data-component"] == "breakdown" ? 1.1 : 0
         table.add_class("suada-whole-words") if widths.sum + swatch <= limit
+      end
+    end
+
+    # Browsers narrow all columns of a table that is too wide, so that even a date breaks. Short columns keep their text
+    # on one line if the others still get 5em or their longest word. The style sheet compares the class with the width of
+    # the slide, because only it knows the size of the text. Columns of a similar width are treated alike.
+    def keep_lines(table)
+      columns = table.css("tr").map { |row| row.element_children.to_a }.transpose
+      texts = columns.map { |cells| cells.map { |cell| cell.text.strip } }
+      widths = texts.map { |cells| cells.map { |text| LineChart.width(text) }.max.to_f + 1.2 }
+      return if widths.sum <= 25
+
+      least = texts.map { |cells| [5.0, *cells.flat_map { |text| text.gsub(Parser::InlineSpans::WIDE, " ").split }.map { |word| LineChart.width(word) + 1.2 }].max.to_f }
+      columns.zip(widths) do |cells, width|
+        need = widths.zip(least).sum(0.0) { |other, minimum| other < width.to_f + 0.5 ? other : minimum }
+        next if width.to_f > 8.2 || need > 34
+
+        cells.each { |cell| cell.add_class(need > 25 ? "suada-short-wide" : "suada-short") }
       end
     end
 

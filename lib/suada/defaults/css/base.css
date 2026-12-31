@@ -65,6 +65,9 @@
 .suada-slide th, .suada-slide td { border-bottom: 1px solid; padding: .25em .6em; }
 /* Safari takes 100% as the height of the row without the image, and shrinks an SVG file that states no size. */
 .suada-slide :is(th, td) img { max-height: none; }
+:where(.suada-slide:has([class^="suada-short"])) { container-type: inline-size; }
+@container (width >= 25em) { :where(.suada-short) { white-space: nowrap; } }
+@container (width >= 34em) { :where(.suada-short-wide) { white-space: nowrap; } }
 .highlight .k, .highlight .kd, .highlight .kn { color: #7f3c73; }
 .highlight .s, .highlight .s1, .highlight .s2 { color: #0f614c; }
 .highlight .mi, .highlight .mf { color: #6b5113; }
