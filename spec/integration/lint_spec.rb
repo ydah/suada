@@ -193,7 +193,7 @@ RSpec.describe Suada::Lint do
     Dir.mktmpdir do |dir|
       path = File.join(dir, "deck.md")
       chart = "::: {use=line}\n| Week | Before | After |\n| - | - | - |\n| 1 | 412 | 409 |\n| 2 | 405 | 402 |\n| 3 | 420 | 419 |\n:::\n"
-      title = "# A title that is long enough to need a second line on the slide"
+      title = "# A title that needs a second line"
       slides = ["#{title}\n\n#{chart}", "# Text\n\nAbove\n\n#{chart}", "<!-- {\"layout\":\"columns\"} -->\n#{title}\n\n::: {slot=left}\n#{chart}:::\n\n::: {slot=right}\nText\n:::\n"]
       found = %w[light dark talk].map do |theme|
         File.write(path, "---\ntheme: #{theme}\nfooter: Example\n---\n#{slides.join("\n---\n\n")}")
