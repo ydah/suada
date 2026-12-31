@@ -221,7 +221,7 @@ RSpec.describe "standard components" do
   end
 
   it "rejects malformed chart data and missing matrix rows" do
-    [table, table + "| | 4 |", table + "| A | -2 |", table + "| A | 3-4 |", "| A | B | C |\n|---|---|---|\n| a | 1 | |"].each do |body|
+    [table, table + "| | 4 |", table + "| A | 3-4 |", "| A | B | C |\n|---|---|---|\n| a | 1 | |"].each do |body|
       expect { render("bars", body) }.to raise_error(Suada::BuildError, /bars/) do |err|
         expect(err.kind).to eq(:accepts)
       end
@@ -337,10 +337,23 @@ RSpec.describe "standard components" do
     expect(bars.first).to eq(bars.last)
     lines = ["| A | －５ |\n| B | ＋３ |", "| A | -5 |\n| B | 3 |"].map { |body| render("line", table + body).css("path").map { |path| path["d"] } }
     expect(lines.first).to eq(lines.last)
-    { "▲5" => /instead of '▲5'\z/, "約5" => /instead of '約5'\z/, "－5" => "use ::: {use=line} for negative numbers such as －5" }.each do |cell, help|
+    { "▲5" => /instead of '▲5'\z/, "約5" => /\Ause decimal values.*instead of '約5'\z/, "--5" => /instead of '--5'\z/ }.each do |cell, help|
       expect { render("bars", table + "| A | 3 |\n| B | #{cell} |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(help) }
     end
     expect { render("line", table + "| A | 3 |\n| B | ▲5 |") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to end_with("instead of '▲5'") }
+  end
+
+  it "draws bars for negative numbers to the left of zero" do
+    rows = "| A | +30円 |\n| B | －10円 |\n| C | 0円 |"
+    signed = render("bars active=2", table + rows).at_css("table")
+    expect([signed["class"], signed["style"]]).to eq(["suada-signed", "--suada-zero: 25.0%"])
+    expect(signed.css("tbody td:last-child").map { |cell| [cell.text, cell["style"]] }).to eq(
+      [["+30円", "--suada-bar: 75.0%; --suada-from: 25.0%"], ["－10円", "--suada-bar: 25.0%; --suada-from: 0.0%"], ["0円", "--suada-bar: 0.0%; --suada-from: 25.0%"]]
+    )
+    losses = render("bars", "| Shop | 2025 | 2026 |\n|---|---|---|\n| A | -5 | -1,000 |").at_css("table")
+    expect([losses["class"], losses["style"]]).to eq(["suada-groups suada-signed", "--suada-series: 2; --suada-zero: 100.0%"])
+    expect { render("bars variant=stacked", "| Shop | 2025 | 2026 |\n|---|---|---|\n| A | 5 | -1 |") }
+      .to raise_error(Suada::BuildError) { |error| expect(error.help).to eq("remove variant=stacked to show negative numbers such as -1") }
   end
 
   it "scales waterfall rows to the latest end time" do

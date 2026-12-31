@@ -303,6 +303,9 @@
 .suada-bars .suada-groups td:first-child { grid-area: 1 / 1 / span var(--suada-series); }
 .suada-bars .suada-groups td:not(:first-child) { display: grid; grid-template-columns: subgrid; align-items: center; text-align: right; white-space: nowrap; }
 .suada-bars .suada-groups td:not(:first-child)::before { content: ""; height: .62em; width: var(--suada-bar); background: var(--series); }
+/* With negative numbers, the bars start from a line at zero. The number stays in the last column. */
+.suada-signed td:not(:first-child)::before { grid-area: 1 / 1; margin-left: var(--suada-from); }
+.suada-signed td:not(:first-child)::after { content: ""; grid-area: 1 / 1; align-self: stretch; width: 1px; margin: -.32em 0 -.32em var(--suada-zero); background: currentcolor; }
 .suada-bars tr[aria-current] { font-weight: 700; }
 .suada-bars tbody:has([aria-current]) tr:not([aria-current]) td::before { opacity: .35; }
 .suada-bars:has(.suada-stacks) { position: relative; }

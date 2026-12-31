@@ -151,21 +151,26 @@ module Suada
         shown = cells.map { |cell| cell.text.strip }
         texts, before, after = split_unit(shown) { |help| yield help }
         values = texts.zip(shown).map do |text, cell|
-          decimal(text, cell.to_s) { |help| yield name == "bars" && text.match?(/\A-\d/) ? "use ::: {use=line} for negative numbers such as #{cell}" : help }
+          next decimal(text, cell.to_s) { |help| yield stacked && text.start_with?("-") ? "remove variant=stacked to show negative numbers such as #{cell}" : help } if stacked || name != "bars"
+
+          size = decimal(text.delete_prefix("-"), cell.to_s) { |help| yield help.sub("nonnegative ", "") }
+          text.start_with?("-") ? -size : size
         end
         if stacked
           yield "add another column of numbers to stack, or remove variant=stacked" if columns < 3
           prefix = StackedBars.render(table, values.each_with_index.map { |value, index| [texts.fetch(index), value] }, before, after)
         elsif name == "bars"
-          maximum = values.max || raise
+          least = [*values, 0.0].min.to_f
+          range = [*values, 0.0].max.to_f - least
           cells.each_with_index do |cell, index|
-            width = maximum.zero? ? 0 : (values.fetch(index) / maximum * 100).round(4)
-            cell["style"] = "--suada-bar: #{width}%"
+            value = values.fetch(index)
+            width = range.zero? ? 0 : (value.abs / range * 100).round(4)
+            cell["style"] = "--suada-bar: #{width}%#{"; --suada-from: #{(([value, 0.0].min.to_f - least) / range * 100).round(4)}%" if least.negative?}"
           end
-          if columns > 2
-            table["class"] = "suada-groups"
-            table["style"] = "--suada-series: #{columns - 1}"
-          end
+          names, styles = [], [] #: [Array[String], Array[String]]
+          names, styles = ["suada-groups"], ["--suada-series: #{columns - 1}"] if columns > 2
+          names, styles = [*names, "suada-signed"], [*styles, "--suada-zero: #{(-least / range * 100).round(4)}%"] if least.negative?
+          table["class"], table["style"] = names.join(" "), styles.join("; ") if names.any?
         else
           total = values.sum
           yield "use a positive, finite total" unless total.positive? && total.finite?

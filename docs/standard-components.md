@@ -295,7 +295,7 @@ The morning barista
 
 ## Bars
 
-Use a table with a header and at least one data row. Give each bar a label and a nonnegative number, such as `32`, `4.5` or `1,200`. All numbers can share a unit, such as `$32`, `45%`, `120 ms` or `30分`. Full-width digits, as in `１２０`, also work. The largest value fills the available width. If all values are zero, only the labels and numbers appear.
+Use a table with a header and at least one data row. Give each bar a label and a number, such as `32`, `4.5` or `1,200`. All numbers can share a unit, such as `$32`, `45%`, `120 ms` or `30分`. Full-width digits, as in `１２０`, also work. The largest value fills the available width. If all values are zero, only the labels and numbers appear. Bars for negative numbers, such as `-8`, point to the left from a line at zero (Suada 1.41 or later).
 
 ```markdown
 # First hour
@@ -330,7 +330,7 @@ To compare up to four numbers for each label, add columns to the table of `bars`
 
 ## Stacked bars
 
-To show what adds up to each total, set `variant=stacked`. Each row becomes one bar with a part for each number and the total at its end. Use two to four columns of numbers. A number that does not fit into its part of the bar stays hidden. Percentages have no total.
+To show what adds up to each total, set `variant=stacked`. Each row becomes one bar with a part for each number and the total at its end. Use two to four columns of nonnegative numbers. A number that does not fit into its part of the bar stays hidden. Percentages have no total.
 
 ```markdown
 # Orders per morning
