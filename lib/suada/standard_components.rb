@@ -114,7 +114,18 @@ module Suada
           end
         end
       end
+      dates = date_width(body) if part.name == "timeline"
+      style = %( style="--suada-date: #{dates}em") if dates
       %(<div class="suada-#{part.name}"#{style}>#{body}</div>)
+    end
+
+    # The room for the longest date, so that the texts behind the dates start at the same place, or nil if they do already.
+    def self.date_width(body)
+      dates = Nokogiri::HTML5.fragment(body).xpath("./*/li").map { |item| item.children.first }
+      return unless dates.all? { |date| date&.name == "strong" }
+
+      widths = dates.map { |date| (LineChart.width(date&.text.to_s) * 1.1).round(2) }.uniq
+      widths.max if widths.size > 1 && widths.all? { |width| width <= 9 }
     end
 
     # The text in pixels at which the values in all columns of a slide fit on one line, or nil if they fit at any size of the themes.
@@ -326,6 +337,6 @@ module Suada
       end
       matches.first if matches.one?
     end
-    private_class_method :metric_size, :render_table, :decimal, :waterfall, :mark_replies, :sequence, :current_line, :current_item
+    private_class_method :date_width, :metric_size, :render_table, :decimal, :waterfall, :mark_replies, :sequence, :current_line, :current_item
   end
 end

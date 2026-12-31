@@ -106,6 +106,7 @@
   background: #119789;
 }
 .suada-timeline strong { margin-right: .6em; }
+:where(.suada-timeline[style] > * > li > strong:first-child) { display: inline-block; min-width: var(--suada-date); }
 
 .suada-pipeline > :is(ol, ul) {
   display: flex;

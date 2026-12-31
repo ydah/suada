@@ -55,6 +55,13 @@ RSpec.describe "standard components" do
     expect(render("metric", "1,234,567,890,123,456,789")["style"]).to be_nil
   end
 
+  it "gives the dates of a timeline the room of the longest one unless they have the same width" do
+    expect(render("timeline", "- **July** Draft\n- **December** Release")["style"]).to match(/\A--suada-date: 5\.\d+em\z/)
+    ["- **07:00** Heat\n- **07:05** Brew", "- **July** Draft\n- Release", "- **May** Draft\n- **As soon as the review is done** Release"].each do |list|
+      expect(render("timeline", list)["style"]).to be_nil
+    end
+  end
+
   it "renders the statement, figure, timeline and transformation as Markdown" do
     expect(render("hero", "## Read **less**\n\nStart here.").at_css("h2 strong").text).to eq("less")
     expect(render("metric", "87%\n\nCache hits").css("p").map(&:text)).to eq(["87%", "Cache hits"])
