@@ -165,10 +165,10 @@ RSpec.describe "charts beside other content" do
         # Stages
 
         ::: {use=pipeline}
-        - 作業フォルダーの準備
-        - ステージ
-        - 手元のリポジトリ
-        - 共有のリポジトリ
+        - Working directory
+        - Staging area
+        - Local repository
+        - Shared repository
         :::
       MD
       expect(Suada::CLI.start(%W[build --single-file #{dir}/one.html #{dir}/deck.md])).to eq(0)
@@ -191,8 +191,8 @@ RSpec.describe "charts beside other content" do
       expect(sizes[2]).to be < sizes[1]
       tops = show.call("row", ".suada-metrics strong:first-child", "value => value.getBoundingClientRect().top")
       expect(tops.uniq.size).to eq(1)
-      tops = show.call("stages", ".suada-pipeline li", "stage => Math.round(stage.getBoundingClientRect().top)")
-      expect(tops.tally.values).to eq([2, 2])
+      stages = show.call("stages", ".suada-pipeline :is(ul, li)", "node => { const box = node.getBoundingClientRect(); return [Math.round(box.top), Math.round(box.width)]; }")
+      expect(stages.drop(1).map(&:first).tally.values).to eq([2, 2]), stages.inspect
       starts = show.call("timeline", ".suada-timeline li", "item => { const text = document.createRange(); text.setStart(item.lastChild, 1); text.setEnd(item.lastChild, 2); return text.getBoundingClientRect().left; }")
       expect(starts.last).to be_within(1).of(starts.first)
     ensure
