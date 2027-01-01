@@ -38,7 +38,7 @@ module Suada
         return metrics(body, frame.share(part), &invalid) if part.name == "metric" && kinds == [:list]
 
         unless %i[heading paragraph].include?(kinds.first) && (kinds.one? || kinds.drop(1) == [:paragraph])
-          invalid.call("write one heading or paragraph followed by an optional caption paragraph")
+          invalid.call("write one heading or paragraph followed by an optional caption paragraph#{", or only a list of two to four values" if part.name == "metric"}")
         end
         size = metric_size(frame) if part.name == "metric"
         style = %( style="--suada-fit: #{size}px") if size

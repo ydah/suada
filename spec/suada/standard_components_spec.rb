@@ -65,7 +65,7 @@ RSpec.describe "standard components" do
       compile("# A\n\n::: {use=metric}\n- **#{value}** A\n#{"- **1** B\n" * 3}:::\n").slides.first.html[/--suada-fit: (\d+)px/, 1].to_i
     end
     expect(sizes).to match([be_between(25, 35), 0, 0])
-    { "- **1** A" => /two to four/, (["- **1** A"] * 5).join("\n") => /two to four/, "- **1** A\n- B" => /in bold/, "- **1** A\n\n- **2** B" => /blank lines/ }.each do |list, help|
+    { "- **1** A" => /two to four/, (["- **1** A"] * 5).join("\n") => /two to four/, "- **1** A\n- B" => /in bold/, "- **1** A\n\n- **2** B" => /blank lines/, "- **1** A\n- **2** B\n\nText" => /only a list/ }.each do |list, help|
       expect { compile("# A\n\n::: {use=metric}\n#{list}\n:::\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(help) }
     end
   end
