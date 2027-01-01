@@ -125,6 +125,9 @@ module Suada
     private
     def self.date_width: (String) -> Numeric?
     def self.metric_size: (Mapper::Frame) -> Integer?
+    def self.metrics: (String, Float) { (String) -> bot } -> String
+    def self.value_size: (String, Float) -> Integer?
+    def self.common_size: (Array[Integer?]) -> Integer?
     def self.render_table: (String, String?, String, ?stacked: bool) { (String) -> bot } -> String
     def self.decimal: (String, String) { (String) -> bot } -> Float
     def self.waterfall: (Array[Nokogiri::XML::Node]) { (String) -> bot } -> void

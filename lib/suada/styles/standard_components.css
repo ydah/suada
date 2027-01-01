@@ -27,7 +27,7 @@
   min-height: 6em;
   gap: .55em;
 }
-.suada-hero > :first-child, .suada-metric > :first-child {
+.suada-hero > :first-child, .suada-metric > :first-child, .suada-metrics > * > li > strong:first-child {
   margin: 0;
   font-size: 1.85em;
   font-weight: 750;
@@ -35,7 +35,7 @@
   line-height: 1.08;
   text-wrap: balance;
 }
-.suada-metric > :first-child {
+.suada-metric > :first-child, .suada-metrics > * > li > strong:first-child {
   font-size: min(3.2em, var(--suada-fit, 3.2em));
   font-variant-numeric: tabular-nums;
   color: color-mix(in srgb, currentColor 52%, #099);
@@ -43,6 +43,16 @@
 .suada-hero > :first-child + p, .suada-metric > :first-child + p { margin: 0; }
 /* Values next to each other start at the same height, however long their captions are. */
 :where(.suada-columns) .suada-metric { align-content: start; }
+.suada-slide .suada-metrics > :is(ol, ul) {
+  display: grid;
+  grid-template-columns: repeat(var(--suada-values), minmax(0, 1fr));
+  gap: 1.5em;
+  margin: 0;
+  padding: .55em 0;
+  list-style: none;
+  text-align: center;
+}
+.suada-metrics > * > li > strong:first-child { display: block; margin-bottom: .17em; }
 
 .suada-transform {
   grid-template-columns: minmax(0, 1fr) minmax(3em, 24%) minmax(0, 1fr);
@@ -624,5 +634,5 @@
 }
 
 /* Teal sinks into many colors that a slide can have as its background. */
-.suada-slide[data-backdrop] :is(.suada-metric > :first-child, :is(.suada-anatomy, .suada-sequence, .suada-waterfall) tr[aria-current]) { color: var(--accent, inherit); }
+.suada-slide[data-backdrop] :is(.suada-metric > :first-child, .suada-metrics > * > li > strong:first-child, :is(.suada-anatomy, .suada-sequence, .suada-waterfall) tr[aria-current]) { color: var(--accent, inherit); }
 .suada-slide[data-backdrop] .suada-anatomy tr[aria-current] td:first-child { background: var(--accent, var(--suada-foreground)); }

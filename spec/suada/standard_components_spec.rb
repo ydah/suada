@@ -55,6 +55,21 @@ RSpec.describe "standard components" do
     expect(render("metric", "1,234,567,890,123,456,789")["style"]).to be_nil
   end
 
+  it "shows a list of metrics in a row at one size" do
+    page = Nokogiri::HTML5.fragment(compile("# A\n\n::: {use=metric}\n- **¥4.82 億** 売上、`前年比` +12%\n- **¥0.61 億** 利益\n- **-2.1%** 客数\n:::\n").slides.first.html)
+    row = page.at_css(".suada-metrics")
+    expect(row["style"]).to match(/\A--suada-values: 3; --suada-fit: [78]\dpx\z/)
+    expect(row.css("li > strong").map(&:text)).to eq(["¥4.82 億", "¥0.61 億", "-2.1%"])
+    expect(row.at_css("li").text).to eq("¥4.82 億 売上、前年比 +12%")
+    sizes = ["$1,234,567,890", "¥4 億 8,200 万円", "We answer within one day"].map do |value|
+      compile("# A\n\n::: {use=metric}\n- **#{value}** A\n#{"- **1** B\n" * 3}:::\n").slides.first.html[/--suada-fit: (\d+)px/, 1].to_i
+    end
+    expect(sizes).to match([be_between(25, 35), 0, 0])
+    { "- **1** A" => /two to four/, (["- **1** A"] * 5).join("\n") => /two to four/, "- **1** A\n- B" => /in bold/, "- **1** A\n\n- **2** B" => /blank lines/ }.each do |list, help|
+      expect { compile("# A\n\n::: {use=metric}\n#{list}\n:::\n") }.to raise_error(Suada::BuildError) { |error| expect(error.help).to match(help) }
+    end
+  end
+
   it "gives the dates of a timeline the room of the longest one unless they have the same width" do
     expect(render("timeline", "- **July** Draft\n- **December** Release")["style"]).to match(/\A--suada-date: 5\.\d+em\z/)
     ["- **07:00** Heat\n- **07:05** Brew", "- **July** Draft\n- Release", "- **May** Draft\n- **As soon as the review is done** Release"].each do |list|

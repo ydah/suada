@@ -35,6 +35,8 @@ module Suada
         end
         body = "<div>#{rendered.take(split).join}</div><div>#{rendered.drop(split).join}</div>"
       when "metric", "hero"
+        return metrics(body, frame.share(part), &invalid) if part.name == "metric" && kinds == [:list]
+
         unless %i[heading paragraph].include?(kinds.first) && (kinds.one? || kinds.drop(1) == [:paragraph])
           invalid.call("write one heading or paragraph followed by an optional caption paragraph")
         end
@@ -134,16 +136,35 @@ module Suada
       sizes = frame.source.steps.flat_map(&:fragments).flat_map do |slot|
         next [] unless slot.is_a?(Fragment::SlotGroup)
 
-        values = slot.children.filter_map { |part| part.children.first&.html if part.is_a?(Fragment::Component) && part.name == "metric" }
-        values.map do |html|
-          text = Nokogiri::HTML5.fragment(html).text.strip.tr("¥￥€£", "$")
-          # Bold digits are wider than the average letter, and punctuation is narrower. The rest is room for a wide font.
-          width = (LineChart.width(text) + (text.count("0-9") * 0.06) - (text.count(" .,") * 0.28)) * 1.15
-          (1120 * shares.fetch(slot.slot, 1.0) / [width, 1.0].max.to_f).floor
-        end
+        values = slot.children.filter_map { |part| part.children.first if part.is_a?(Fragment::Component) && part.name == "metric" }
+        values.grep_v(Fragment::List).map { |value| value_size(Nokogiri::HTML5.fragment(value.html.to_s).text, 1120 * shares.fetch(slot.slot, 1.0)) }
       end
-      # A value that needs less is a sentence, which reads better on several lines.
-      size = sizes.select { |pixels| pixels >= 52 }.min
+      common_size(sizes)
+    end
+
+    def self.metrics(body, share)
+      list = Nokogiri::HTML5.fragment(body)
+      items = list.xpath("./*/li").to_a
+      yield "list two to four values" unless items.size.between?(2, 4)
+      values = items.map { |item| item.children.first }
+      yield "start each item with its value in bold, as in - **84%** of orders, without blank lines between the items" unless values.all? { |value| value&.name == "strong" }
+      # The gaps between the values take 48px each in the default theme.
+      room = ((1120 * share) - (50 * (items.size - 1))) / items.size
+      size = common_size(values.map { |value| value_size(value&.text.to_s, room) })
+      %(<div class="suada-metrics" style="--suada-values: #{items.size}#{"; --suada-fit: #{size}px" if size}">#{body}</div>)
+    end
+
+    def self.value_size(text, room)
+      text = text.strip.tr("¥￥€£", "$")
+      # Bold digits are wider than the average letter, and punctuation is narrower. The rest is room for a wide font.
+      width = (LineChart.width(text) + (text.count("0-9") * 0.06) + (text.count("%") * 0.15) - (text.count(" .,") * 0.28)) * 1.15
+      size = (room / [width, 1.0].max.to_f).floor
+      # A sentence that needs small text reads better on several lines. A number must not break.
+      size if size >= 52 || (!text.match?(/\s/) && text.scan(Parser::InlineSpans::WIDE).size < 5)
+    end
+
+    def self.common_size(sizes)
+      size = sizes.compact.min
       size if size && size < 141
     end
 
@@ -337,6 +358,6 @@ module Suada
       end
       matches.first if matches.one?
     end
-    private_class_method :date_width, :metric_size, :render_table, :decimal, :waterfall, :mark_replies, :sequence, :current_line, :current_item
+    private_class_method :date_width, :metric_size, :metrics, :value_size, :common_size, :render_table, :decimal, :waterfall, :mark_replies, :sequence, :current_line, :current_item
   end
 end

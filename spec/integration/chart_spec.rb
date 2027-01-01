@@ -149,6 +149,16 @@ RSpec.describe "charts beside other content" do
         - **2026 年 4 月** Draft
         - **2026 年 12 月** Release
         :::
+
+        ---
+
+        # Row
+
+        ::: {use=metric}
+        - **$1,234,567** revenue
+        - **99.95%** uptime in **all** regions
+        - **¥4.82 億** sales
+        :::
       MD
       expect(Suada::CLI.start(%W[build --single-file #{dir}/one.html #{dir}/deck.md])).to eq(0)
       browser = Chrome.start(timeout: 15)
@@ -165,6 +175,11 @@ RSpec.describe "charts beside other content" do
       expect([start, from, plus]).to match([0, be_within(1).of(minus), be_within(2).of(minus * 3)])
       expect(show.call("metrics", ".suada-metric > :first-child", lines)).to eq([1, 1, 1])
       expect(show.call("table", "td:not(:nth-child(2))", lines)).to eq([1, 1])
+      expect(show.call("row", ".suada-metrics strong:first-child", lines)).to eq([1, 1, 1])
+      sizes = show.call("row", ".suada-metrics strong", "value => parseFloat(getComputedStyle(value).fontSize)")
+      expect(sizes[2]).to be < sizes[1]
+      tops = show.call("row", ".suada-metrics strong:first-child", "value => value.getBoundingClientRect().top")
+      expect(tops.uniq.size).to eq(1)
       starts = show.call("timeline", ".suada-timeline li", "item => { const text = document.createRange(); text.setStart(item.lastChild, 1); text.setEnd(item.lastChild, 2); return text.getBoundingClientRect().left; }")
       expect(starts.last).to be_within(1).of(starts.first)
     ensure

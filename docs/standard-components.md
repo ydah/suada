@@ -28,7 +28,7 @@ cups.sum
 
 ## Metric
 
-Put one value in a paragraph or heading. An optional second paragraph explains what the value measures. To show two or three values next to each other, put a metric in each slot of the [`columns` layout](syntax.md#layout-contracts). The values share a size at which each fits on one line (Suada 1.41 or later).
+Put one value in a paragraph or heading. An optional second paragraph explains what the value measures.
 
 ```markdown
 # Morning rush
@@ -37,6 +37,20 @@ Put one value in a paragraph or heading. An optional second paragraph explains w
 84%
 
 of orders were to go
+:::
+```
+
+## Metrics in a row
+
+List two to four values, each in bold and followed by what it measures. The values share a size at which each fits on one line. This requires Suada 1.42 or later. To put other content next to a value, use a metric with one value in the [`columns` layout](syntax.md#layout-contracts).
+
+```markdown
+# Third quarter
+
+::: {use=metric}
+- **$4.82M** revenue, up 12%
+- **1,240** new customers
+- **-2.1%** visits
 :::
 ```
 
