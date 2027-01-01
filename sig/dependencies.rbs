@@ -173,6 +173,7 @@ module Zip
     def self.open: (String) { (OutputStream) -> void } -> void
     def comment=: (String) -> String
     def put_next_entry: (Entry) -> untyped
+    def close: () -> void
     def write: (String) -> Integer
   end
 end

@@ -85,6 +85,7 @@ module Suada
             <Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>
             #{overrides.join}</Types>
           XML
+          apart { zip.close }
         end
       end
       if report
@@ -215,8 +216,18 @@ module Suada
       entry = Zip::Entry.new("", name)
       # Very large parts still need room for ZIP64 if compression expands them.
       entry.size = data.bytesize if data.bytesize < 0x8000_0000
-      zip.put_next_entry(entry)
-      zip.write(data)
+      apart do
+        zip.put_next_entry(entry)
+        zip.write(data)
+      end
+    end
+
+    # A signal or another thread that wakes this one during Zlib's work makes Ruby drop compressed data without an error.
+    # Nothing wakes a thread of its own.
+    def self.apart(&work)
+      thread = Thread.new(&work)
+      thread.report_on_exception = false
+      thread.value
     end
 
     def self.properties(deck)
@@ -269,6 +280,6 @@ module Suada
         <p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>#{paragraphs.empty? ? "<a:p/>" : paragraphs}</p:txBody></p:sp>
       XML
     end
-    private_class_method :sections, :each_slide, :hyperlink, :link_areas, :add, :properties, :relationships, :page, :masters, :picture, :note_shape
+    private_class_method :sections, :each_slide, :hyperlink, :link_areas, :add, :apart, :properties, :relationships, :page, :masters, :picture, :note_shape
   end
 end
