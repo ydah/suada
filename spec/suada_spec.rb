@@ -2,6 +2,6 @@
 
 RSpec.describe Suada do
   it "reports the gem version" do
-    expect(Suada::VERSION).to eq("1.40.1")
+    expect(Suada::VERSION).to eq("1.41.0")
   end
 end
