@@ -55,6 +55,16 @@ RSpec.describe "standard components" do
     expect(render("metric", "1,234,567,890,123,456,789")["style"]).to be_nil
   end
 
+  it "gives a pipeline of four or more stages the width of two even rows" do
+    widths = lambda do |labels|
+      html = compile("# A\n\n::: {use=pipeline}\n#{labels.map { |label| "- #{label}\n" }.join}:::\n").slides.first.html
+      html.match(/suada-pipeline" style="--suada-row: ([\d.]+)em; --suada-half: ([\d.]+)em"/)&.captures&.map(&:to_f)
+    end
+    row, half = widths.call(%w[作業フォルダー ステージ 手元のリポジトリ 共有のリポジトリ])
+    expect([row, half]).to match([be_between(33, 38), be_between(20, 24)])
+    expect(widths.call(%w[Lexer Parser Emitter])).to be_nil
+  end
+
   it "shows a list of metrics in a row at one size" do
     page = Nokogiri::HTML5.fragment(compile("# A\n\n::: {use=metric}\n- **¥4.82 億** 売上、`前年比` +12%\n- **¥0.61 億** 利益\n- **-2.1%** 客数\n:::\n").slides.first.html)
     row = page.at_css(".suada-metrics")

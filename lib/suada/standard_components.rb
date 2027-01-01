@@ -118,7 +118,21 @@ module Suada
       end
       dates = date_width(body) if part.name == "timeline"
       style = %( style="--suada-date: #{dates}em") if dates
+      row, half = row_widths(body) if part.name == "pipeline"
+      style = %( style="--suada-row: #{row}em; --suada-half: #{half}em") if half
       %(<div class="suada-#{part.name}"#{style}>#{body}</div>)
+    end
+
+    # The width of all stages in one row, and of the longer row when two rows are as even as possible.
+    def self.row_widths(body)
+      stages = Nokogiri::HTML5.fragment(body).xpath("./*/li").map { |item| LineChart.width(item.text.strip) + 1.1 }
+      return if stages.size < 4
+
+      # The gap between two stages takes 1.9em.
+      width = ->(row) { row.reduce(0.0) { |sum, stage| sum + stage } + (1.9 * (row.size - 1)) }
+      half = (1...stages.size).map { |split| [width.call(stages.take(split)), width.call(stages.drop(split))].max || 0.0 }.min || 0.0
+      # A row that just fits must stay, and a wide font needs room in the two rows.
+      [(width.call(stages) * 0.95).round(2), (half * 1.1).round(2)]
     end
 
     # The room for the longest date, so that the texts behind the dates start at the same place, or nil if they do already.
@@ -358,6 +372,6 @@ module Suada
       end
       matches.first if matches.one?
     end
-    private_class_method :date_width, :metric_size, :metrics, :value_size, :common_size, :render_table, :decimal, :waterfall, :mark_replies, :sequence, :current_line, :current_item
+    private_class_method :row_widths, :date_width, :metric_size, :metrics, :value_size, :common_size, :render_table, :decimal, :waterfall, :mark_replies, :sequence, :current_line, :current_item
   end
 end

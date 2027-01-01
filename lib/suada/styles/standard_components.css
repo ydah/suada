@@ -126,6 +126,11 @@
   align-items: center;
   justify-content: center;
 }
+/* Stages that do not fit in one row make two even rows. */
+.suada-slide .suada-pipeline[style] > :is(ol, ul) {
+  max-width: max(var(--suada-half), (100% - var(--suada-row)) * 999);
+  margin-inline: auto;
+}
 .suada-pipeline > :is(ol, ul) > li, .suada-steps > :is(ol, ul) > li {
   position: relative;
   padding: .3em .55em;

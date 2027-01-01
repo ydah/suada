@@ -159,6 +159,17 @@ RSpec.describe "charts beside other content" do
         - **99.95%** uptime in **all** regions
         - **¥4.82 億** sales
         :::
+
+        ---
+
+        # Stages
+
+        ::: {use=pipeline}
+        - 作業フォルダーの準備
+        - ステージ
+        - 手元のリポジトリ
+        - 共有のリポジトリ
+        :::
       MD
       expect(Suada::CLI.start(%W[build --single-file #{dir}/one.html #{dir}/deck.md])).to eq(0)
       browser = Chrome.start(timeout: 15)
@@ -180,6 +191,8 @@ RSpec.describe "charts beside other content" do
       expect(sizes[2]).to be < sizes[1]
       tops = show.call("row", ".suada-metrics strong:first-child", "value => value.getBoundingClientRect().top")
       expect(tops.uniq.size).to eq(1)
+      tops = show.call("stages", ".suada-pipeline li", "stage => Math.round(stage.getBoundingClientRect().top)")
+      expect(tops.tally.values).to eq([2, 2])
       starts = show.call("timeline", ".suada-timeline li", "item => { const text = document.createRange(); text.setStart(item.lastChild, 1); text.setEnd(item.lastChild, 2); return text.getBoundingClientRect().left; }")
       expect(starts.last).to be_within(1).of(starts.first)
     ensure

@@ -123,6 +123,7 @@ module Suada
     def self.split_unit: (Array[String]) { (String) -> bot } -> [Array[String], String, String]
     def self.ungroup: (String) -> String
     private
+    def self.row_widths: (String) -> [Float, Float]?
     def self.date_width: (String) -> Numeric?
     def self.metric_size: (Mapper::Frame) -> Integer?
     def self.metrics: (String, Float) { (String) -> bot } -> String
