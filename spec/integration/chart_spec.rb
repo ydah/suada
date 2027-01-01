@@ -140,6 +140,15 @@ RSpec.describe "charts beside other content" do
         | 課題 | 打ち手 | 期限 |
         | --- | --- | --- |
         | 客数の減少 | 平日限定の回数券を 20 店舗で試し、結果を見て全国の店舗に広げるかどうかを 3 月の会議で決める | 2 月末 |
+
+        ---
+
+        # Timeline
+
+        ::: {use=timeline}
+        - **2026 年 4 月** Draft
+        - **2026 年 12 月** Release
+        :::
       MD
       expect(Suada::CLI.start(%W[build --single-file #{dir}/one.html #{dir}/deck.md])).to eq(0)
       browser = Chrome.start(timeout: 15)
@@ -156,6 +165,8 @@ RSpec.describe "charts beside other content" do
       expect([start, from, plus]).to match([0, be_within(1).of(minus), be_within(2).of(minus * 3)])
       expect(show.call("metrics", ".suada-metric > :first-child", lines)).to eq([1, 1, 1])
       expect(show.call("table", "td:not(:nth-child(2))", lines)).to eq([1, 1])
+      starts = show.call("timeline", ".suada-timeline li", "item => { const text = document.createRange(); text.setStart(item.lastChild, 1); text.setEnd(item.lastChild, 2); return text.getBoundingClientRect().left; }")
+      expect(starts.last).to be_within(1).of(starts.first)
     ensure
       browser&.quit
     end
